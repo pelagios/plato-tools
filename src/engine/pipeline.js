@@ -1465,7 +1465,8 @@ async function makeWriter(target, env, rep, options, typing, outputs, input) {
         if (ev.type === 'attestation') loss({ kind: 'attestation-centric', value: ev.value?.['@id'] || `item ${ev.n}` });
         if (ev.type !== 'record') return;
         placed.add(ev.value['@id']);
-        const f = recordToFeature(ev.value, options.idrsBySubject.get(ev.value['@id']) || [], featureLoss, options.withdrawn, options.regions);
+        const f = recordToFeature(ev.value, options.idrsBySubject.get(ev.value['@id']) || [], featureLoss, options.withdrawn, options.regions,
+          { authorityLinks: options.authorityLinks === true, note: (kind, value) => rep.add('note', kind, LOSS_TEXT[kind] || kind, value, 1) });
         if (watch) watch.feature(featureToV2(f), ++written);
         sink.write(seq ? JSON.stringify(f) + '\n' : (first ? '' : ',') + JSON.stringify(f)); first = false;
       },

@@ -283,7 +283,7 @@ function start(action, earlier) {
     // A table is finished by the review's own matching of its columns, unless another has been loaded since: that is sent, and said to differ.
     ...(isTable(input) && columns && reviewMapping !== undefined && mappingText(columnOptions()) !== reviewMapping ? { columns: columnOptions() } : {}) } });
   // Elenchos: a check given candidate sets (`earlier`), one file for each, to check the files chosen with.
-  else worker.postMessage({ cmd: 'run', files, action, target, candidates: action === 'check' && earlier?.length ? earlier : undefined, options: { base, typing: $('typing').checked, cube: target === 'ntriples' && $('cube').checked, gzip: action === 'convert' && $('gzip').checked,
+  else worker.postMessage({ cmd: 'run', files, action, target, candidates: action === 'check' && earlier?.length ? earlier : undefined, options: { base, typing: $('typing').checked, cube: target === 'ntriples' && $('cube').checked, gzip: action === 'convert' && $('gzip').checked, authorityLinks: action === 'convert' && /^lpf/.test(target) && $('authority-links').checked,
     // Hermes: the matching of columns shown, as chosen (the same JSON as the command line's --columns,
     // a pattern column in its object form), and the reading options chosen.
     ...(isTable(input) && columns ? { columns: columnOptions() } : {}), ...sheetOption(), ...readingOptions(), ...(isTable(input) ? spellings.options() : {}),
@@ -1094,7 +1094,10 @@ $('match').onclick = () => { const problem = matchProblem(); if (problem) return
 $('others').onchange = (e) => { const others = [...e.target.files]; e.target.value = ''; if (others.length) start('match', others); };
 $('resume').onclick = () => $('workfile').click();
 $('workfile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) resume(f); };
-$('target').onchange = () => { document.querySelector('[data-for="ntriples-output"]').hidden = $('target').value !== 'ntriples'; };
+$('target').onchange = () => {
+  document.querySelector('[data-for="ntriples-output"]').hidden = $('target').value !== 'ntriples';
+  document.querySelector('[data-for="lpf-output"]').hidden = !/^lpf/.test($('target').value);
+};
 
 // ---- The tools, chosen first or not at all -------------------------------------------------------
 // The data can be chosen first, and step 2 then offers everything that can be done with it, Chora's
@@ -1524,6 +1527,9 @@ methodos = mountMethodos({
     // The step's operation, from Methodos (step(): of a workflow followed; a plan not yet begun has none).
     const at = step ? methodos?.step() : null;
     workflowStep = step && { ...step, op: at?.id === step.id ? at.op : null };
+    // Gone on, from inside the map, to a step of one of the page's own tools (Convert, in the last step of Map your data): the
+    // map is left, or the step's own button (Press Convert below) stays hidden behind it. The map's own steps have no page tool.
+    if (step?.tool && choraShown()) leaveChora();
     chooseTool(step?.tool ?? null); setHash(step?.tool ?? null);
     // Come to a step (gone on, gone back, or taken up again after a reload), what the step's run needs is set as the
     // step says, once, so that the user may still change it: Agora's part ("What to prepare", which stayed at its

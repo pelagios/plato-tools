@@ -103,6 +103,7 @@ export const LOSS_TEXT = {
   'property-value': 'Properties other than descriptions and depictions have no LPF slot and are dropped.',
   'identity-type': 'LPF links are exact or close matches; "related" becomes a close match.',
   'identity-certainty-or-basis': 'The certainty and basis of identity matches have no LPF slot and are dropped.',
+  'authority-link': "A match with a record WHG holds from Pleiades, Wikidata, GeoNames or Getty TGN is linked at that gazetteer's own address, not WHG's (the id is the same one).",
   'lpf-fclasses-missing': 'LPF requires feature classes (A, H, L, P, R, S, T); none could be derived for some places.',
   'lpf-duration': 'LPF durations (such as P100Y) have no PLATO equivalent and are dropped.',
   'lpf-extra-source-labels': 'Only the first source label of an LPF type fits.',

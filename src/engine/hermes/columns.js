@@ -28,7 +28,7 @@ import { parseGridRef, gridRefToWgs84, looksLikeGridRef, isMissingMarker } from 
 /** What each field of the mapping means, and whether one column only may be mapped to it. */
 export const FIELDS = {
   name: { single: true, words: "the place's name: its label, and a name the file attests" },
-  alternativeNames: { single: false, words: 'other names for the place; several in one cell are separated by ; or |, and a name written with its language after an @ (Livorno@it) is read as the name and its language' },
+  alternativeNames: { single: false, words: 'other names for the place; several in one cell are separated by ; or |, and a name written with its language after an @ (Livorno@it) is read as the name and its language. One written with none has none: the language column is the name\'s only, since other names are so often in other languages (Roma, Rome, Urbs). Give each its own language with an @, or its own row' },
   latitude: { single: true, words: 'latitude, in decimal degrees' },
   longitude: { single: true, words: 'longitude, in decimal degrees' },
   wkt: { single: true, words: 'a point or shape in Well-Known Text (WKT)' },
@@ -39,6 +39,7 @@ export const FIELDS = {
   type: { single: false, words: 'what kind of place it is; several in one cell are separated by ; or |' },
   language: { single: true, words: 'the language of the name, as a code such as en, la or grc' },
   source: { single: false, words: 'the source the row comes from: a title, or a web address' },
+  locator: { single: true, words: "where in the row's source its statement is found: a page, a folio, a passage (book 2, chapter 1). It is the citation's locator. With no source column, the file is the source, and the locator is added to the row's place in it" },
   date: { single: true, words: 'the date as the source writes it' },
   start: { single: true, words: 'the earliest date: a year (such as -0500 or 1066) or an ISO date' },
   end: { single: true, words: 'the latest date: a year (such as -0500 or 1066) or an ISO date' },
@@ -176,6 +177,8 @@ const HEADINGS = {
   language: ['language', 'lang', 'languagecode', 'langcode', 'namelanguage', 'namelang'],
   // title_source: the World Historical Gazetteer's LP-TSV heading for where the name (its "title") was found.
   source: ['source', 'sources', 'citation', 'citations', 'reference', 'references', 'bibliography', 'ref', 'bibref', 'titlesource'],
+  // Where in the source (the citation's locator). Not "page" or "location": a table's own page or place is more often something else.
+  locator: ['locator', 'locus', 'passage', 'citationlocator', 'sourcelocator', 'pinpoint', 'folio'],
   // The rest of the LP-TSV template's own headings (fclasses, aat_types, matches, ccodes), each read as
   // its field only while its sampled values have that field's form (guessColumns).
   featureClass: ['fclasses'],
@@ -223,7 +226,7 @@ const nameLike = (vs) => vs.length > 0 && vs.every((v) => /\p{L}/u.test(v) && !i
 const FIELD_WORDS = {
   name: "the place's name", alternativeNames: 'other names', latitude: 'latitude', longitude: 'longitude', wkt: 'Well-Known Text', geometry: 'a geometry',
   gridref: 'a grid reference',
-  id: 'an identifier', address: "the place's web address", type: 'a type', language: 'a language', source: 'a source', date: 'a date', start: 'a start date', end: 'an end date',
+  id: 'an identifier', address: "the place's web address", type: 'a type', language: 'a language', source: 'a source', locator: 'where in the source', date: 'a date', start: 'a start date', end: 'an end date',
   within: 'a region the place lies in', split: 'several regions in one cell',
   featureClass: 'a class of feature', aatType: 'a type, as an identifier of the Getty Art & Architecture Thesaurus', matches: "the same place's web addresses in gazetteers", countryCodes: 'country codes', description: 'a description of the place',
   period: 'the period of the figures', dimension: 'a coordinate of the figures', value: 'a figure', figure: 'a figure',
@@ -850,7 +853,7 @@ export function geometryToPlato(g, report = () => {}, where = '') {
  * a value that is already a web address is read as one, not through the pattern.
  */
 export function applyColumns(row, mapping, { where = '', report = () => {}, fileName = 'the file', geometry, idAsNote = false, patterns = {}, levels = {}, from = {}, withinNote: noteWithin = true } = {}) {
-  let name, id, idCol, address, addressFrom, addressText, addressLost = false, language, languageCol, date, start, end, wkt, lat = '', lon = '', geomCell;
+  let name, id, idCol, address, addressFrom, addressText, addressLost = false, language, languageCol, locator, date, start, end, wkt, lat = '', lon = '', geomCell;
   const alternatives = [], types = [], sources = [], notes = [], skipped = [], within = [], countries = [];
   const classes = [], aats = [], matches = [], ccodes = [], ccodeCells = [], descriptions = [], variantsSeen = new Set();
   let gridCell;
@@ -911,6 +914,7 @@ export function applyColumns(row, mapping, { where = '', report = () => {}, file
       }
       case 'type': for (const x of cellList(raw)) types.push(isWebAddress(x) ? { identifier: x, label: x } : { label: x }); break;
       case 'language': language = v; languageCol = col; break;
+      case 'locator': locator = v; break;
       // A class of feature: one of LPF's seven; anything else is kept in the notes, and said.
       case 'featureClass': for (const x of cellList(raw)) {
         const c = featureClass(x);
@@ -1034,7 +1038,8 @@ export function applyColumns(row, mapping, { where = '', report = () => {}, file
   if (geometry !== undefined) geometries.push(...geometryToPlato(geometry, report, where));
 
   // The file is the source, and the row its locator, unless a source column names the source.
-  const cited = sources.length ? sources.map((s) => ({ source: s })) : [{ source: { title: fileName, authorityType: 'source' }, locator: where }];
+  // A locator column says where in that source the statement is found; with no source column the file is the source, and it is added to the row's place in the file.
+  const cited = sources.length ? sources.map((s) => ({ source: s, ...(locator ? { locator } : {}) })) : [{ source: { title: fileName, authorityType: 'source' }, locator: locator ? `${where}, ${locator}` : where }];
   const attestation = clean({
     names, geometries, types,
     // A description, as the LPF reader writes one (lpf.js), so that the LPF writers put it back in `descriptions`.

@@ -347,6 +347,10 @@
         <label><input id="gzip" type="checkbox"> Gzip the converted file</label>
         <small>Compressed as it is written, with <code>.gz</code> added to its name; the same data gives the same bytes. Not the spreadsheet tables, which are a zip already.</small>
       </div>
+      <div class="opt" data-for="lpf-output" hidden>
+        <label><input id="authority-links" type="checkbox"> Link matches at their own gazetteer's address</label>
+        <small>A match with a record the World Historical Gazetteer holds from Pleiades, Wikidata, GeoNames or the Getty TGN is linked at that gazetteer's own address (<code>https://pleiades.stoa.org/places/423025</code>), not WHG's (<code>https://w3id.org/whg/id/place:pl:423025</code>, which opens WHG's page for the record). The report names each. PLATO JSON keeps WHG's address either way.</small>
+      </div>
       <div class="opt" data-for="ntriples-output">
         <label><input id="typing" type="checkbox" checked> Add node types and typed dates, as the DEEP RDF export does</label>
         <small>Adds <code>rdf:type</code> from the ontology's domains and ranges, <code>xsd:gYear</code> on year bounds, and WKT points.</small>

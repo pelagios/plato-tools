@@ -37,6 +37,27 @@ const { columnValues } = await import('../src/engine/hermes/generic.js');
 
 const PKG = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
+/**
+ * The help for one command: its usage lines, then the options that name it ("lookup: …", "check, convert,
+ * preview: …"), as HELP gives them; the whole help for a word that is no command.
+ */
+function helpFor(command) {
+  const lines = HELP.split('\n');
+  const starts = lines.map((l, i) => (new RegExp(`^  plato-tools ${command}( |$)`).test(l) ? i : -1)).filter((i) => i >= 0);
+  if (!starts.length) return HELP;
+  const out = [`plato-tools ${command}: from the full help (plato-tools --help).`, '', 'Usage:'];
+  for (const i of starts) { out.push(lines[i]); for (let j = i + 1; j < lines.length && /^ {20,}\S/.test(lines[j]); j++) out.push(lines[j]); }
+  out.push('', 'Options:');
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^ {2}(?:-\w, )?(--[\w-]+)(?: [A-Z][A-Z\[\],.|…=-]*)?\s+(.*)$/.exec(lines[i]);
+    if (!m) continue;
+    const prefix = m[2].split(':')[0];
+    if (!prefix || prefix.length > 60 || !prefix.split(/[,\s]+/).includes(command)) continue;
+    out.push(lines[i]);
+    for (let j = i + 1; j < lines.length && /^ {20,}\S/.test(lines[j]); j++) out.push(lines[j]);
+  }
+  return out.join('\n') + '\n';
+}
 const HELP = `plato-tools: check and convert PLATO data, and compare versions of it, from the command line.
 
 Usage:
@@ -249,6 +270,11 @@ does not apply to):
                     and so on), with the places it would refuse and why. A Linked Places Format
                     v2 file is held to that schema as it stands. Without --whg, check applies
                     PLATO's rules only, which do not ask for what WHG asks.
+  --authority-links convert --to lpf, lpf-seq, lpf2, lpf2-seq: link a match with a record WHG holds from
+                    Pleiades, Wikidata, GeoNames or Getty TGN at that gazetteer's own address
+                    (https://pleiades.stoa.org/places/423025), not WHG's (https://w3id.org/whg/id/
+                    place:pl:423025, which opens WHG's page for the record). Each is named in the
+                    report. PLATO JSON keeps WHG's address, with the id, either way.
   --gzip            convert: gzip the output as it is written, and add .gz to its name; the
                     same data gives the same bytes. Not --to tables, which is a zip already.
   --candidates SET  check, convert --to lpf, lpf-seq, lpf2 or lpf2-seq, apply: a candidate set (PLATO JSON or
@@ -353,6 +379,11 @@ ${QUALIFIER_LISTS.map((l) => `                    ${l.id}: ${l.label}${l.status 
                     word last. A candidate found only by its head word never passes WHG's guards.
   --countries       lookup: send each place's own countries as a filter. A filter leaves out
                     every candidate outside it, the right one too if the data is wrong.
+  --sources NS,NS   lookup, WHG only: look only in these WHG sources, given as their short codes
+                    (pl for Pleiades, wd Wikidata, gn GeoNames, tgn Getty TGN, osm, ohm…), as the
+                    page's Scope does under "Only these sources". They narrow WHG's search itself:
+                    without them, WHG's best answers can all be from other gazetteers, and
+                    crowd out the one you want. A code WHG does not have is refused.
   --near KM         lookup: send each place's point and a radius of KM kilometres as a filter
                     (this sends its coordinates). The edge is approximate, and WHG then answers
                     from its upstream sources only.
@@ -480,7 +511,7 @@ async function main(argv) {
       args: argv, allowPositionals: true, allowNegative: true, strict: true,
       options: {
         to: { type: 'string' }, out: { type: 'string', default: '.' }, overwrite: { type: 'boolean', default: false },
-        base: { type: 'string' }, typing: { type: 'boolean', default: true }, cube: { type: 'boolean', default: false }, gzip: { type: 'boolean', default: false }, whg: { type: 'boolean', default: false },
+        base: { type: 'string' }, typing: { type: 'boolean', default: true }, cube: { type: 'boolean', default: false }, gzip: { type: 'boolean', default: false }, 'authority-links': { type: 'boolean', default: false }, whg: { type: 'boolean', default: false },
         columns: { type: 'string' }, sheet: { type: 'string' }, limit: { type: 'string' }, split: { type: 'string', multiple: true, default: [] },
         clusters: { type: 'string' }, column: { type: 'string' }, method: { type: 'string' },
         'same-id': { type: 'boolean', default: false }, 'list-places': { type: 'boolean', default: false },
@@ -493,7 +524,7 @@ async function main(argv) {
         candidates: { type: 'string', multiple: true }, 'previous-candidates': { type: 'string', multiple: true }, 'set-iri': { type: 'string' },
         georef: { type: 'string', multiple: true }, manifest: { type: 'string', multiple: true },
         gazetteer: { type: 'string' }, places: { type: 'string' }, 'all-names': { type: 'boolean', default: false }, variants: { type: 'boolean', default: false }, countries: { type: 'boolean', default: false },
-        near: { type: 'string' }, lang: { type: 'string' }, limit: { type: 'string' }, batch: { type: 'string' }, 'dry-run': { type: 'boolean', default: false }, token: { type: 'string' },
+        near: { type: 'string' }, sources: { type: 'string' }, lang: { type: 'string' }, limit: { type: 'string' }, batch: { type: 'string' }, 'dry-run': { type: 'boolean', default: false }, token: { type: 'string' },
         'token-env': { type: 'string' }, 'gazetteer-iri': { type: 'string' },
         levels: { type: 'boolean', default: false }, level: { type: 'string' }, relax: { type: 'string' }, unconstrained: { type: 'boolean', default: false },
         'work-dir': { type: 'string' }, json: { type: 'boolean', default: false }, brief: { type: 'boolean', default: false },
@@ -509,7 +540,7 @@ async function main(argv) {
   } catch (e) { return usage(e.message); }
   const { values: o, positionals } = parsed;
   if (o.token !== undefined) return usage(LOOKUP_WORDS.tokenOnCommandLine);
-  if (o.help) { process.stdout.write(HELP); return 0; }
+  if (o.help) { process.stdout.write(positionals[0] ? helpFor(positionals[0]) : HELP); return 0; }
   const resources = await nodeResources();
   if (o.version) {
     const v = resources.version;
@@ -534,6 +565,7 @@ async function main(argv) {
   // --candidates is check's (sets checked together), convert's (LPF's region matches) and apply's (what the answers point into).
   if (o.candidates && action !== 'check' && action !== 'apply' && (action !== 'convert' || !isLpfTarget(o.to))) return usage('--candidates is for check, convert --to lpf, lpf-seq, lpf2 or lpf2-seq, and apply.');
   if (o.gzip && action !== 'convert') return usage('--gzip is for convert.');
+  if (o['authority-links'] && !(action === 'convert' && /^lpf/.test(o.to || ''))) return usage('--authority-links is for convert --to lpf, lpf-seq, lpf2 or lpf2-seq.');
   if (o.whg && action !== 'check') return usage('--whg is for check; convert --to lpf2 says the same of the file it writes.');
   if (action === 'cluster') return clusterCommand(args, o);
   if (o.column !== undefined || o.method !== undefined) return usage('--column and --method are for cluster.');
@@ -556,7 +588,7 @@ async function main(argv) {
   if (action === 'wikidata') return wikidataCommand(args, o, resources);
   if (o['allow-host'].length || o.consent || o.statements !== undefined || o.user !== undefined || o.qids !== undefined || o.api !== undefined) return usage('--allow-host, --consent, --statements, --user, --qids and --api are for wikidata.');
   // (--limit, for lookup and preview, is refused above for any other command.)
-  if (o.gazetteer || o.places || o['all-names'] || o.variants || o.countries || o.near || o.lang || o.batch || o['dry-run'] || o['token-env'] || o['gazetteer-iri']) return usage('--gazetteer, --token-env, --gazetteer-iri, --places, --all-names, --variants, --countries, --near, --lang, --batch and --dry-run are for lookup.');
+  if (o.gazetteer || o.places || o['all-names'] || o.variants || o.countries || o.near || o.sources !== undefined || o.lang || o.batch || o['dry-run'] || o['token-env'] || o['gazetteer-iri']) return usage('--gazetteer, --token-env, --gazetteer-iri, --places, --all-names, --variants, --countries, --near, --sources, --lang, --batch and --dry-run are for lookup.');
   if (o.levels || o.level !== undefined || o.relax !== undefined || o.unconstrained) return usage('--levels, --level, --relax and --unconstrained are for lookup.');
   if (o.with || o.threshold || o['max-distance'] || o.top || o.qualifiers !== undefined || o.review || o.output || o.reviewer || o.orcid || o['others-title'] !== undefined || o['draft-answers'] !== undefined) return usage('--with, --threshold, --max-distance, --top, --qualifiers, --review, --output, --reviewer, --orcid, --others-title and --draft-answers are for match and apply.');
   if (!reads && action !== 'compare') return usage(`"${action}" is not a command; the commands are check, convert, preview, cluster, compare, revise, publish, match, apply, lookup, wikidata, candidates, datacube and project.`);
@@ -1044,7 +1076,7 @@ async function runOne(item, action, o, resources, host, live, seen) {
   const xlsx = input.container === 'workbook' ? await import('xlsx') : undefined;
   const { env, finish } = host.env(resources, { progress, xlsx });
   let result = null, failure = null;
-  try { result = await run({ input, action, target: r.target, options: { base: o.base, typing: o.typing, cube: o.cube, gzip: o.gzip, name: input.format === 'csv' ? undefined : item.name, columns: columnsFor(item, o), ...(table && o.savedClusters ? { clusters: o.savedClusters } : {}), candidates: o.candidateInputs, ...(action === 'check' && o.whg ? { whg: true } : {}), ...reading } }, env); }
+  try { result = await run({ input, action, target: r.target, options: { base: o.base, typing: o.typing, cube: o.cube, gzip: o.gzip, authorityLinks: o['authority-links'], name: input.format === 'csv' ? undefined : item.name, columns: columnsFor(item, o), ...(table && o.savedClusters ? { clusters: o.savedClusters } : {}), candidates: o.candidateInputs, ...(action === 'check' && o.whg ? { whg: true } : {}), ...reading } }, env); }
   catch (e) { failure = e; }
   if (live) process.stderr.write('\r\x1b[K');
   // A file the engine could not read to the end comes back as a report marked incomplete; any
@@ -1467,7 +1499,20 @@ async function lookupCommand(args, o, resources) {
     const differ = await filesDiffer(work.subjects, input.files);
     if (differ.length) r.warnings.push(`The work file was made from other files than ${differ.join(', ')}: its places may no longer match the data.`);
   }
-  const options = { service, places: o.places, allNames: o['all-names'], variants: o.variants, countries: o.countries, nearKm: near, limit, maxDistanceKm, lang: o.lang ?? null };
+  // --sources: the page's Scope, "Only these sources" (scope.js): sent to WHG as namespaces, which narrow its search itself.
+  let scope = null;
+  if (o.sources !== undefined) {
+    if (!isWhgService) return usage('--sources is for the World Historical Gazetteer only.');
+    const { emptyScope, normaliseScope } = await import('../src/engine/krisis/scope.js');
+    const { BUNDLED_SOURCES } = await import('../src/engine/krisis/scope-data.js');
+    const asked = o.sources.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+    const known = new Set(BUNDLED_SOURCES.map((x) => x.namespace));
+    const unknown = asked.filter((x) => !known.has(x));
+    if (!asked.length) return usage('--sources needs the short codes of one or more WHG sources, such as pl for Pleiades.');
+    if (unknown.length) return usage(`--sources ${unknown.join(', ')} ${unknown.length === 1 ? 'is not a source' : 'are not sources'} of WHG that these tools know; they are ${[...known].join(', ')}.`);
+    scope = normaliseScope({ ...emptyScope(), sources: asked });
+  }
+  const options = { service, places: o.places, allNames: o['all-names'], variants: o.variants, countries: o.countries, nearKm: near, limit, maxDistanceKm, lang: o.lang ?? null, ...(scope ? { scope } : {}) };
   if (o.levels) return levelsCommand();
   if (o['dry-run']) {
     // Planned as the lookup would plan it: in requests of --batch, or the gazetteer module's 25.

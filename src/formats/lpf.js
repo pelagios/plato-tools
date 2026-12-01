@@ -459,13 +459,31 @@ export function featureToV2(f) {
 export const LPF2_CONTEXT = 'https://whgazetteer.org/schema/lpo_v2.0.jsonld';
 
 /**
+ * A match with a record of a gazetteer WHG holds (https://w3id.org/whg/id/place:pl:423025), as that gazetteer's own
+ * address (https://pleiades.stoa.org/places/423025), or undefined where there is none to make: the gazetteer is
+ * not one whose records are addressed by the id WHG keeps (these four are: the id after the code is the
+ * gazetteer's own), or the id is not the shape that gazetteer's ids have. The one form each gives (hermes/addresses.js).
+ */
+const WHG_RECORD = /^https:\/\/w3id\.org\/whg\/id\/place:([a-z]+):([^/#?\s]+)$/;
+const AUTHORITY = { pl: [/^\d+$/, 'https://pleiades.stoa.org/places/'], wd: [/^Q\d+$/, 'http://www.wikidata.org/entity/'],
+  gn: [/^\d+$/, 'https://sws.geonames.org/', '/'], tgn: [/^\d+$/, 'http://vocab.getty.edu/tgn/'] };
+export function authorityAddress(iri) {
+  const m = typeof iri === 'string' ? WHG_RECORD.exec(iri) : null;
+  const a = m && Object.hasOwn(AUTHORITY, m[1]) ? AUTHORITY[m[1]] : null;
+  return a && a[0].test(m[2]) ? `${a[1]}${m[2]}${a[2] || ''}` : undefined;
+}
+
+/**
  * PLATO place-centric record -> LPF Feature; `loss(l)` receives what LPF cannot hold. `withdrawn`
  * (attestation @id -> 'retracted' | 'superseded') is what the rest of the document withdraws or
  * replaces: LPF has no meta-attestations, so it shows the current state and leaves those out.
  * `regions` (a RegionIndex) is what the document says of the regions its places are ContainedIn;
  * without it, a ContainedIn is written as it stands.
  */
-export function recordToFeature(rec, idrs = [], loss = () => {}, withdrawn = null, regions = null) {
+export function recordToFeature(rec, idrs = [], loss = () => {}, withdrawn = null, regions = null, { authorityLinks = false, note = () => {} } = {}) {
+  // With authorityLinks, a match with a record WHG holds of Pleiades, Wikidata, GeoNames or Getty TGN is linked at that
+  // gazetteer's own address (authorityAddress); `note` is told of each, so that the report says so.
+  const linkTo = (iri) => { const a = authorityLinks ? authorityAddress(iri) : undefined; if (a) note('authority-link', `${iri} → ${a}`); return a || iri; };
   const f = { '@id': rec['@id'], type: 'Feature', properties: clean({ title: rec.label, ccodes: rec.ccodes?.length ? rec.ccodes : undefined }), names: [], types: [], relations: [], links: [], descriptions: [], depictions: [] };
   const geoms = [], fclasses = [], whens = [], matched = [];
   dropKeys(rec, 'spatialEntity', KEEPS.spatialEntity, loss);
@@ -568,8 +586,8 @@ export function recordToFeature(rec, idrs = [], loss = () => {}, withdrawn = nul
   }
   for (const ir of [...list(rec.identityRelations), ...idrs]) {
     dropKeys(ir, 'identityRelation', KEEPS.identityRelation, loss);
-    if (ir.identityType === 'exactMatch' || ir.identityType === 'closeMatch') f.links.push({ type: ir.identityType, identifier: ir.object });
-    else { f.links.push({ type: 'closeMatch', identifier: ir.object }); loss({ kind: 'identity-type', value: ir.identityType }); }
+    if (ir.identityType === 'exactMatch' || ir.identityType === 'closeMatch') f.links.push({ type: ir.identityType, identifier: linkTo(ir.object) });
+    else { f.links.push({ type: 'closeMatch', identifier: linkTo(ir.object) }); loss({ kind: 'identity-type', value: ir.identityType }); }
     if (ir.certainty !== undefined || ir.basis) loss({ kind: 'identity-certainty-or-basis' });
   }
   // The matches its attestations accept, after those stated on their own; one the record already
@@ -579,9 +597,10 @@ export function recordToFeature(rec, idrs = [], loss = () => {}, withdrawn = nul
     const type = ir.identityType === 'exactMatch' ? 'exactMatch' : 'closeMatch';
     if (ir.identityType !== 'exactMatch' && ir.identityType !== 'closeMatch') loss({ kind: 'identity-type', value: ir.identityType });
     if (ir.certainty !== undefined || ir.basis) loss({ kind: 'identity-certainty-or-basis' });
-    const same = f.links.find((l) => l.type === type && l.identifier === ir.object);
+    const object = linkTo(ir.object);
+    const same = f.links.find((l) => l.type === type && l.identifier === object);
     if (same) { if (score !== undefined && same.whg_match_score === undefined) same.whg_match_score = score; continue; }
-    f.links.push(score === undefined ? { type, identifier: ir.object } : { type, identifier: ir.object, whg_match_score: score });
+    f.links.push(score === undefined ? { type, identifier: object } : { type, identifier: object, whg_match_score: score });
   }
   if (fclasses.length) f.properties.fclasses = [...new Set(fclasses)];
   else loss({ kind: 'lpf-fclasses-missing' });
