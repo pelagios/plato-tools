@@ -527,7 +527,7 @@ export async function detect(files) {
     if (shape) return { format: 'w3c-annotations', shape, files };
     // One GeoJSON Feature on its own (tested after the annotations, whose bodies may hold Features).
     if (type === 'Feature' && !isLpf(top)) return { format: 'geojson', shape: 'feature', files };
-    return { format: null, reason: 'This JSON document is neither a PLATO document (a dataset or a candidate set: it has no "profile"), an LPF FeatureCollection, nor W3C Web Annotations.' };
+    return { format: null, reason: 'This JSON document is neither a PLATO document (a dataset or a candidate set: it has no "profile"), an LPF FeatureCollection, nor W3C Web Annotations. A JSON file in a shape of your own is not read as it is: write its rows out as a CSV file, one row for each statement (an id, a name, a language, the source, where in it), and read that as a table of places (https://plato.pelagios.org/guide/tables-of-places.html).' };
   }
   if (h.startsWith('[')) {
     if (annotationShape(h, true)) return { format: 'w3c-annotations', shape: 'array', files };

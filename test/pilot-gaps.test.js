@@ -104,3 +104,14 @@ test('convert --authority-links is for the LPF targets; it writes the gazetteer\
   assert.match(o.stdout, /linked at that gazetteer's own address/);
   assert.match(readFileSync(join(dir, 'm.geojson'), 'utf8'), /"identifier":"https:\/\/pleiades\.stoa\.org\/places\/423025"/);
 });
+
+test('a JSON file in a shape of its own is refused with the way to bring it in: its rows as a CSV file', () => {
+  const p = file('own.json', JSON.stringify({ schema: 2, entities: [{ id: 'athens', kind: 'place', name: 'Atenas', aliases: ['Athenae'], loci: ['1.6.4'] }] }));
+  for (const cmd of ['check', 'preview']) {
+    const r = run([cmd, p]);
+    const text = r.stdout + r.stderr;
+    assert.match(text, /not a PLATO document|neither a PLATO document/, cmd);
+    assert.match(text, /write its rows out as a CSV file, one row for each statement/, cmd);
+    assert.match(text, /guide\/tables-of-places\.html/, cmd);
+  }
+});
