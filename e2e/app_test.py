@@ -4828,7 +4828,11 @@ def map_your_data_checks(pw, url, tmp):
         step_is('see', 'current', 15)
         until(page, "() => /locations are on record/.test(document.getElementById('methodos-message').textContent)", 30)
         seen = {'message': track()['message'], 'link': page.inner_text('#methodos-chora') if page.is_visible('#methodos-chora') else None}
+        # Said done from inside the map, as a user does: the map is left, or the last step's own button (Press Convert
+        # below) stays hidden behind it (December 2026: the page went on to the step and left the map on the screen).
+        page.click('#methodos-chora'); until(page, "() => !document.getElementById('chora').hidden && !!window.__chora", 90)
         page.click('#methodos-done'); step_is('see', 'done', 15)
+        until(page, "() => document.getElementById('chora').hidden", 15)
         # The tracker narrows step 2 to the step's tool (Metaphrasis) once it comes to it.
         until(page, "() => { const t = document.getElementById('target'); return !!t && !!t.offsetParent; }", 30)
         # The result is written as the spreadsheet (one row for each place), the format a list of names put on a map is begun

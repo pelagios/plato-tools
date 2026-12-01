@@ -1413,6 +1413,10 @@ $('chora-tools').addEventListener('click', () => {
   if (on && $('toolbox').getBoundingClientRect().top > innerHeight) $('toolbox').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
 });
 $('chora-leave').addEventListener('click', () => { leaveChora(); focusStep1(); });
+// The tracker's "This step is done" pressed (methodos/page.js does what it says): remembered until the workflow goes on to another
+// step (onStep), or for a few seconds, so that leaving the map follows saying so and nothing else.
+let saidDone = false, saidDoneTimer;
+$('methodos-done').addEventListener('click', () => { saidDone = true; clearTimeout(saidDoneTimer); saidDoneTimer = setTimeout(() => { saidDone = false; }, 8000); });
 if (choraInHash()) openChora();
 
 // The project file's destination, asked for at the click "Save the project": where the browser has a save
@@ -1527,9 +1531,11 @@ methodos = mountMethodos({
     // The step's operation, from Methodos (step(): of a workflow followed; a plan not yet begun has none).
     const at = step ? methodos?.step() : null;
     workflowStep = step && { ...step, op: at?.id === step.id ? at.op : null };
-    // Gone on, from inside the map, to a step of one of the page's own tools (Convert, in the last step of Map your data): the
-    // map is left, or the step's own button (Press Convert below) stays hidden behind it. The map's own steps have no page tool.
-    if (step?.tool && choraShown()) leaveChora();
+    // Said done, from inside the map ("See your places on a map": This step is done), and gone on to a step of one of the page's
+    // own tools (Convert, in the last step of Map your data): the map is left, or the step's own button (Press Convert below)
+    // stays hidden behind it. Only when said: a save in Chora also does a step, and its result (the file to download, what the
+    // version check found) is to be seen where it was made, in the map.
+    if (saidDone && step && step.id !== was?.id) { saidDone = false; if (step.tool && choraShown()) leaveChora(); }
     chooseTool(step?.tool ?? null); setHash(step?.tool ?? null);
     // Come to a step (gone on, gone back, or taken up again after a reload), what the step's run needs is set as the
     // step says, once, so that the user may still change it: Agora's part ("What to prepare", which stayed at its
