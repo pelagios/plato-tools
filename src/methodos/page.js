@@ -39,6 +39,12 @@ const VIEW = 'map.view';
 const onMap = (op) => CHORA_STEPS.has(op) || op === VIEW;
 // (In a workflow in plain words, a recipe's `plain`, the map is named as the map: src/engine/plain.js, PLAIN_MAP.)
 const mapWords = (op, plain = false) => (op === VIEW ? 'See your places on the map' : plain ? PLAIN_MAP.open : 'Open Chora');
+// The steps done in the map-image tool (#georef; src/georef/app.js): the image placed there, and its files saved from there.
+// The tool's name is kept in one place (src/engine/georef/author.js) and written into the page as it is built: it is read from
+// the page here, never spelt.
+const GEOREF_STEPS = new Set(['georeference', 'georeference.save']);
+const georefName = () => document.querySelector('#georef-h [data-georef-name]')?.textContent.trim() || 'the map image tool';
+const georefOpen = () => `Open “${georefName()}”`;
 /**
  * A step's tool and what it does, in a row of a list of steps: "Hermes: Match the columns to PLATO"; in a workflow in plain
  * words (a recipe's `plain`), the act first and the tool's own name after it, small, titled "Hermes: the tool that does this".
@@ -100,6 +106,7 @@ const TOOL_LINKS = {
   figures: ['Arithmos', '#tool=figures', 'figures as RDF Data Cube'], versions: ['Mneme', '#tool=versions', 'compare two versions'],
   publish: ['Agora', '#tool=publish', 'prepare it for publishing'], match: ['Krisis', '#tool=match', 'match it with another dataset, or a gazetteer'],
   chora: ['Chora', '#chora', 'see it on the map, and draw places'],
+  get georef() { return [georefName(), '#georef', 'place a map image on the world map']; },
 };
 // The steps that ask the World Historical Gazetteer, which answers only queries that carry an account's token; its site; and
 // the example files the page offers in step 1 (index.html, #try-files: the browser checks read the two addresses together).
@@ -364,7 +371,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (!fileKey(recipe)) {
       wf = { ...runner.start(recipe, pending.answers, {}), id: pending.id };
       pending = null;
-      say('Begun: its first step makes the dataset, so no file is chosen first.');
+      say(GEOREF_STEPS.has(recipe.steps[0].op) ? 'Begun: the map image is chosen in the tool, so no file is chosen first.' : 'Begun: its first step makes the dataset, so no file is chosen first.');
       await keep(); close(false); render(true);
       return;
     }
@@ -822,6 +829,18 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       return { dataset: went };
     }
     if (s.op === 'map.export') throw new Error('Make the map in Chora (“Make a map”, under its places) and download it there: its download does this step.');
+    if (s.op === 'georeference') {
+      // Said done: only once the tool has an image and has fitted it (the image and its points are the tool's, kept by it; nothing is handed on).
+      const g = page.georef?.();
+      if (!g?.image) throw new Error(`${georefOpen()}, choose the map image there and place its control points first: the step is done once the image is fitted.`);
+      if (!g.fitted) throw new Error(`${g.image} is not fitted yet (${g.points === 1 ? '1 control point' : `${g.points} control points`}): place points in the tool until it says how the image is fitted, then say the step is done.`);
+      return {};
+    }
+    if (s.op === 'georeference.save') {
+      const g = page.georef?.();
+      if (!g?.saved?.length) throw new Error('No file has been saved from the tool since this page was loaded: save the ones you want there (“Save the georeference”, under the control points). The first one saved does this step.');
+      return {};
+    }
     throw new Error(`The step “${s.title}” is done by the tools, when its run finishes.`);
   }
   async function finishInteractive(s, outputs) {
@@ -889,6 +908,20 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       }
       try { await finishInteractive(s, { map: await refsHeld([...files], 'map') }); } catch (e) { say(e.message, true); render(false); resolve(null); return; }
       say(`${names(files)}, made in Chora: the step “${s.title}” is done with it.`); render(false);
+      resolve(`The workflow's step “${s.title}” is done with it.`);
+    }).then(() => resolve(null)));
+  }
+  /**
+   * A file of the georeference saved in the map-image tool (`name`): with the workflow at its step "georeference.save", the
+   * step is done (the file is the user's, on their computer: the workflow keeps no copy and hands nothing on). Resolves with
+   * what to say of it under the save, in words, or null when the workflow is not at that step.
+   */
+  function georefSaved(kind, name) {
+    return new Promise((resolve) => chain(async () => {
+      const s = wf && !changed ? atStep() : null;
+      if (!s || s.op !== 'georeference.save') { resolve(null); return; }
+      try { await finishInteractive(s, {}); } catch (e) { say(e.message, true); render(false); resolve(null); return; }
+      say(`${name}, saved from the tool: the step “${s.title}” is done. The other files can still be saved there.`); render(false);
       resolve(`The workflow's step “${s.title}” is done with it.`);
     }).then(() => resolve(null)));
   }
@@ -1358,7 +1391,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
         : `Open the map (“${mapWords(VIEW)}”)${n ? `: ${n.toLocaleString('en-GB')} ${n === 1 ? 'location is' : 'locations are'} on record` : ''}. Say when you have looked, and the step is done. A place you put there by hand is kept by saving on the map: the workflow then carries on with the file saved.`;
     }
     // The map's step has no "This step is done": its download in Chora does it, and nothing else can.
-    else if (s && op.kind === 'interactive') next = `This step is yours: it waits for ${(plain && PLAIN_WAITS[s.op]) || op.waitsFor}.${s.op === 'map.export' ? ' Open Chora, frame the view, and make the map there (“Make a map”).' : ' Say when it is done.'}`;
+    else if (s && op.kind === 'interactive') next = `This step is yours: it waits for ${(plain && PLAIN_WAITS[s.op]) || op.waitsFor}.${s.op === 'map.export' ? ' Open Chora, frame the view, and make the map there (“Make a map”).' : s.op === 'georeference.save' ? ' If you have saved them already, say that it is done.' : ' Say when it is done.'}`;
     else if (ready) next = `Ready to download: ${names(main)} is already in the format this workflow writes, so it is not converted into itself. Download it, and the step is done.`;
     else if (toCompare && sameRefs(main, chosenRefs)) next = `Press “Compare with ${names(toCompare)}”: the workflow kept that file for you, so there is none to find.`;
     else if (toReview && RECORDS.has(s.op)) next = `Press “Open the review (${toReview.name})”: the decisions you made are in it. Then press ${plain ? PRESS_SAVE : 'Finish, below the review'}.`;
@@ -1382,8 +1415,11 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     restartB.hidden = changed?.action !== 'changed';
     leaveB.textContent = !shown ? 'Discard this workflow' : 'Leave the workflow';
     downloadB.hidden = !ready;
-    choraB.hidden = !(s && onMap(s.op) && wf && !changed);
-    choraB.textContent = mapWords(s?.op, plain);
+    // The one link to where the step is done: Chora's map, or the map-image tool (hidden while that is shown: styles.css).
+    const inGeoref = !!s && GEOREF_STEPS.has(s.op);
+    choraB.hidden = !(s && (onMap(s.op) || inGeoref) && wf && !changed);
+    choraB.textContent = inGeoref ? georefOpen() : mapWords(s?.op, plain);
+    choraB.setAttribute('href', inGeoref ? '#georef' : '#chora');
     // The locate step's own controls: the box for sources with no licence stated (only where ticking it would use more), the one
     // press, a way on without, a way to count again after a failure; and, once done, a way to undo while it is the last step done.
     const atLoc = !!(s && s.op === 'locate' && wf && !changed && !viewing && s.state !== 'running' && loc), lc = atLoc ? locCounts() : null;
@@ -1426,7 +1462,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       const p = wf ? { title: recipeOf(wf)?.title } : plan(pending.key, pending.answers);
       // The locate step has no tool of its own in the centre: what it would do is said there too, as in the tracker.
       onStep({ id: s.id, n: i, title, tool: PAGE_TOOL[s.op] ?? null, text: `${plain ? '' : 'Methodos, '}${p.title}.${op.kind === 'interactive' && op.waitsFor ? ` This step is yours: it waits for ${(plain && PLAIN_WAITS[s.op]) || op.waitsFor}.` : ''}${(s.op === 'locate' || (plain && PLAIN_PUBLISH[s.op] && !run)) && next ? ` ${next}` : ''}`,   // (and a publishing step in plain words: which entry of the list to choose is said where the list is, at any width)
-        link: onMap(s.op) ? { href: '#chora', words: mapWords(s.op, plain) } : null });
+        link: onMap(s.op) ? { href: '#chora', words: mapWords(s.op, plain) } : GEOREF_STEPS.has(s.op) ? { href: '#georef', words: georefOpen() } : null });
     } else onStep(null);
     // Ready to download as it is: Download is the one primary action, so Convert, beside it in the centre, is not marked as one (simple S12).
     if (ready) document.getElementById('convert')?.classList.remove('primary');
@@ -2107,6 +2143,6 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     return { step: s.id, value: typeof s.options?.target === 'string' ? s.options.target : null, choices: asks(s) ? recipeOf(wf).asks?.target?.choices || [] : [] };
   };
   const stepNow = () => { const s = wf && !changed && !viewing ? atStep() : null; return s ? { id: s.id, op: s.op, answers: { ...wf.answers } } : null; };
-  return { open, chosen, placed, mapped, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
+  return { open, chosen, placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
     scope: scopeNow, setScope, scoped: () => !!(wf || pending || changed), viewShared, openFromWhg, shareTokens: () => [...shareTokens], tokenGiven };
 }

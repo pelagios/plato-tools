@@ -14490,9 +14490,10 @@ GEOREF_PAGE = """() => { const $ = (id) => document.getElementById(id), v = (e) 
 GEOREF_KEPT = """async () => { try { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'); const out = {};
   for await (const [name, h] of d.entries()) out[name] = (await h.getFile()).size; return out; } catch { return null; } }"""
 
-def georef_truth(x, y):
-    """Where pixel (x, y) of the synthetic map truly is: [longitude, latitude]."""
-    th, s, ox, oy = math.radians(20), 10, -20000, 6700000
+def georef_truth(x, y, s=10):
+    """Where pixel (x, y) of the synthetic map truly is: [longitude, latitude]. (`s`: the metres of the projection to a pixel;
+    at 40 the same image is a map of about 50 km across, large enough for a gazetteer's point to place a control point.)"""
+    th, ox, oy = math.radians(20), -20000, 6700000
     mx, my = ox + s * (math.cos(th) * x + math.sin(th) * y), oy + s * (math.sin(th) * x - math.cos(th) * y)
     R = 6378137.0
     return [math.degrees(mx / R), math.degrees(2 * math.atan(math.exp(my / R)) - math.pi / 2)]
@@ -14741,14 +14742,261 @@ def georef_checks(pw, url, tmp):
             'asked': asked_p.get('licenceForm'), 'record': {k: rec.get(k) for k in ('type', 'tool', 'image', 'licence', 'transformation')}, 'line': told.get('licenceLine'), 'names': [rec_name, name2, wname, pname, cname], 'world file': six}
     attempt('Georeference: the georeference record asks the image\'s licence once (public domain is one click), records it with the image\'s fingerprint and the points, and is not asked again; the world file is named from the image with its projection beside it, and the four corners are the fit\'s', outputs)
 
-    def nothing_asked_elsewhere():
+    def nothing_asked_before_naming():
         own = urlparse(base).netloc
         other = sorted({urlparse(u).netloc for u in asked if urlparse(u).scheme in ('http', 'https') and urlparse(u).netloc != own})
         mine = [u for u in asked if urlparse(u).netloc == own]
         p = gp()
         return (other == [] and len(mine) > 5 and any('/basemap/' in u or 'natural' in u.lower() for u in mine) and p['layer'] and not errors and p['titles'] == 0
                 and page.evaluate('() => document.querySelectorAll("#georef [data-tip]").length') >= 5), {'other sites asked': other, 'this site asked': len(mine), 'page errors': errors, 'titles': p.get('titles')}
-    attempt('Georeference: through all of it nothing was asked of any other site (the world map is this site\'s own, and was asked for), no error was thrown, and no element has a title attribute', nothing_asked_elsewhere)
+    attempt('Georeference: through all of that (clicking, numbers, files) nothing was asked of any other site (the world map is this site\'s own, and was asked for), no error was thrown, and no element has a title attribute', nothing_asked_before_naming)
+
+    # ---- The name route (docs/plans/georeference-a-map.md, 4.3 and 14.2): a place found by its name in the World Historical
+    # Gazetteer, which a stand-in answers here (nothing reaches the gazetteer itself). `reconciles` is every request for
+    # names the stand-in was sent; `whg_seen` everything it was sent at all (the Scope editor asks it for its list of sources).
+    reconciles, whg_seen = [], []
+    whg_scale = {'s': 10}                       # where the stand-in puts places: on the map as it truly is, or as the wider map read from a file below
+    cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, content-type, accept, user-agent'}
+    NAMED = {'hertford': (700, 500), 'ware': (1500, 900), 'wrong': (500, 900)}
+    def east(pos, km): return [pos[0] + km / 111.32 / math.cos(math.radians(pos[1])), pos[1]]
+    def whg_answers(name):
+        t = lambda x, y: georef_truth(x, y, whg_scale['s'])
+        c = lambda id_, nm, pos, **more: {'id': id_, 'name': nm, 'score': 100, 'match': False, 'description': 'Country: GB', 'ccodes': ['GB'], 'repr_point': [round(pos[0], 6), round(pos[1], 6)],
+                                          'namespace': id_.split(':')[1], 'alt_names': [], 'has_geom': False, 'place_types': [{'identifier': 'aat:300008347', 'label': 'tgn'}], **more}
+        hertford = c('place:gn:2647042', 'Hertford', east(t(*NAMED['hertford']), 0.15))
+        if name == 'Hertford': return [hertford, c('place:osm:n27365306', 'Hertford', t(1900, 1300), score=97)]
+        if name == 'Hartford': return [c('place:gn:2647140', 'Hartford End', t(200, 200), score=80), hertford]
+        if name == 'Ware': return ([c('place:gn:2634723', 'Ware', east(t(*NAMED['ware']), 0.1)), c('place:tgn:7008153', 'Ware (district)', t(1400, 800), has_geom=True)]
+                                   + [c(f'place:osm:n{5000 + i}', f'Ware {i}', t(100 + 100 * i, 300), score=60 - i) for i in range(12)])
+        if name == 'Wrongham': return [c('place:gn:9990001', 'Wrongham', east(t(*NAMED['wrong']), 20))]
+        return []
+    def fake_whg(route):
+        req = route.request
+        if req.method == 'OPTIONS': return route.fulfill(status=204, headers=cors)
+        whg_seen.append(req.url)
+        if req.method != 'POST' or '/reconcile' not in req.url:
+            return route.fulfill(status=404, headers={**cors, 'Content-Type': 'application/json'}, body='{"detail": "Not found"}')
+        body = json.loads(req.post_data or '{}')
+        reconciles.append({'queries': body.get('queries'), 'authorised': req.all_headers().get('authorization') == 'Bearer ' + LOOKUP_TOKEN, 'token in body': LOOKUP_TOKEN in (req.post_data or '')})
+        out = {'attribution': LOOKUP_ATTRIBUTION, **{k: {'result': whg_answers(q['query'])} for k, q in (body.get('queries') or {}).items()}}
+        route.fulfill(status=200, headers={**cors, 'Content-Type': 'application/json'}, body=json.dumps(out))
+    ctx.route(re.compile(r'^https?://([^/]*\.)?whgazetteer\.org/'), fake_whg)
+    nm = lambda: (gs().get('name') or {})
+    NAME_PAGE = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), t = (id) => (v($(id)) ? $(id).textContent.trim() : null);
+      const items = [...document.querySelectorAll('#georef-name-found > li')].map((li) => ({ id: li.dataset.id, text: li.textContent.replace(/\\s+/g, ' ').trim(), use: !!li.querySelector('button[data-use]'), identity: !!li.querySelector('button[data-identity]'),
+        area: !!li.querySelector('.georef-cand-area'), looking: li.hasAttribute('data-looking') }));
+      return { form: v($('georef-name')), open: v($('georef-name-open')), refused: t('georef-name-refused'), said: t('georef-name-said'), scope: t('georef-name-scope'), permission: t('georef-name-permission'),
+        gate: t('georef-name-gate'), warning: t('georef-name-warning'), used: t('georef-name-used'), more: t('georef-name-more'), items, token: v($('georef-token')), tokenValue: $('georef-token') ? $('georef-token').value.length : null,
+        chosen: document.querySelectorAll('#georef-name :checked, #georef-name [aria-selected="true"], #georef-name [aria-pressed="true"]').length, next: $('georef-next-words')?.textContent ?? null,
+        editor: v($('scope-editor')), section: v($('georef')) }; }"""
+    np = lambda: page.evaluate(NAME_PAGE) or {}
+    def open_name(x, y):
+        """A place clicked on the image, and "Name it" opened for it."""
+        click_image(x, y)
+        until(page, '() => !!window.__georef.pending.pixel && !document.getElementById("georef-name-open").hidden', 10)
+        page.click('#georef-name-open')
+        until(page, '() => window.__georef.name.open === true', 10)
+    def names(label, modern=''):
+        """Both names put in their fields at once (no pause between them), and Enter pressed."""
+        page.evaluate('([l, m]) => { document.getElementById("georef-name-label").value = l; document.getElementById("georef-name-modern").value = m; }', [label, modern])
+        page.press('#georef-name-modern' if modern else '#georef-name-label', 'Enter')
+    def answered(n, timeout=20):
+        """Wait until the form is at rest with `n` requests sent in all, and nothing in flight."""
+        until(page, 'n => { const g = window.__georef.name; return g.requests === n && g.phase !== "asking"; }', timeout, n)
+        return nm()
+
+    def name_needs_permission():
+        # The wrong point of above is deleted first: what follows needs a fit that is the map's own.
+        page.locator('#georef-points tr[data-point="6"] button[data-act="remove"]').click()
+        five = fitted(5)
+        open_name(*NAMED['hertford'])
+        opened = np(); s0 = nm()
+        names('Hartford', 'Hertford')
+        until(page, '() => window.__georef.name.phase === "refused"', 10)
+        first = np(); s1 = nm()
+        until(page, '() => window.__georef.workKept === true', 15)
+        page.click('#georef-name-permission button')
+        until(page, '() => { const p = document.getElementById("permissions-panel"); return !!p && !p.hidden && !!p.querySelector(\'fieldset.perm[data-key="gazetteer:whg"] input[value="allowed"]\'); }', 15)
+        page.check('#permissions-panel fieldset.perm[data-key="gazetteer:whg"] input[value="allowed"]')
+        page.click('#permissions-panel [data-reload]')
+        until(page, '() => !!document.querySelector("#permissions-panel [data-reload-confirmed]")', 10)
+        loses = page.inner_text('#permissions-panel')
+        with page.expect_navigation(timeout=T(60) * 1000): page.click('#permissions-panel [data-reload-confirmed]')
+        until(page, '() => window.__georef && window.__georef.phase === "ready" && window.__georef.points.length === 5 && !!window.__georef.result', 90)
+        until(page, '() => !!window.__georef_map && !!window.__georef_map.getLayer("georef-image")', 60)
+        s, p = gs(), gp()
+        policy = page.evaluate('() => (window.__platoCsp || {}).origins || []')
+        st['five'] = s
+        return (len(five['points']) == 5 and opened['form'] and not opened['open'] and s0['open'] and s0['where'] is False and 'Needs permission' in (opened['permission'] or '') and opened['token']
+                and s1['refused'] == 'scope' and (first['refused'] or '').startswith('Nothing was sent: a name is looked up only within a Scope') and first['items'] == []
+                and 'half placed' in loses and reconciles == [] and whg_seen == []
+                and s['image']['sha256'] == sha and s['points'] == five['points'] and abs(s['result']['rmsMetres'] - five['result']['rmsMetres']) < 1e-6 and p['section'] and p['work'] and p['layer']
+                and 'https://whgazetteer.org' in policy and s['pending']['pixel'] is None and s['name']['requests'] == 0), {
+            'opened': opened, 'refused': first.get('refused'), 'loses': loses[-400:], 'policy': policy, 'points after': len(s.get('points', [])), 'requests to the stand-in': len(whg_seen)}
+    attempt('Georeference, by name: "Name it" opens for a place clicked on the image, with the names\' two fields, the Scope, the token and the gazetteer\'s permission line; allowed from that line, the page says what the reload loses (the point half placed), reloads, and the image, its five points, the fit and the image on the world map are all back; nothing was sent to the gazetteer', name_needs_permission)
+
+    def name_needs_scope():
+        open_name(*NAMED['hertford'])
+        page.type('#georef-token', LOOKUP_TOKEN); page.press('#georef-token', 'Enter')
+        until(page, '() => document.getElementById("georef-token").value === "" && !document.getElementById("georef-token-forget").hidden', 10)
+        allowed = np()
+        names('Hartford', 'Hertford')
+        until(page, '() => window.__georef.name.phase === "refused"', 10)
+        time.sleep(1.0)                                                            # longer than the pause after which a name is asked
+        refused, rs = np(), nm()
+        sent_before = len(reconciles)
+        # The Scope set in the page's own editor: the United Kingdom.
+        page.click('#georef-scope-edit')
+        until(page, "() => !document.getElementById('scope-editor').hidden", 10)
+        editing = np()
+        page.check('#scope-where-countries'); page.fill('#scope-country-filter', 'United Kingdom'); page.check('#scope-c-GB')
+        page.click('#scope-done'); until(page, "() => document.getElementById('scope-editor').hidden", 10)
+        until(page, '() => window.__georef.name.where === true && window.__georef.name.open === true', 10)
+        back = np(); bs = nm()
+        kept_names = page.evaluate('() => [document.getElementById("georef-name-label").value, document.getElementById("georef-name-modern").value]')
+        sent_scoped = len(reconciles)
+        page.press('#georef-name-modern', 'Enter')                                 # the same action as was refused
+        s = answered(1); p = np()
+        q = (reconciles[0]['queries'] if reconciles else {})
+        return (allowed['permission'] is None and allowed['token'] and allowed['tokenValue'] == 0
+                and rs['refused'] == 'scope' and rs['requests'] == 0 and rs['where'] is False and (refused['refused'] or '').startswith('Nothing was sent: a name is looked up only within a Scope')
+                and 'the countries, a place in the gazetteer that contains your map' in refused['refused'] and refused['items'] == [] and sent_before == 0
+                and editing['editor'] and not editing['section'] and back['section'] and back['form'] and back['scope'] == 'Looked up within your Scope: GB.' and bs['phase'] == 'scope-changed' and kept_names == ['Hartford', 'Hertford'] and sent_scoped == 0
+                and len(reconciles) == 1 and reconciles[0]['authorised'] and not reconciles[0]['token in body']
+                and q == {'q0': {'countries': ['GB'], 'query': 'Hertford', 'type': 'Place', 'limit': 200}, 'q1': {'countries': ['GB'], 'query': 'Hartford', 'type': 'Place', 'limit': 200}}
+                and s['kind'] == 'found' and s['requests'] == 1 and 'Requests this tool has sent in this tab: 1.' in (p['used'] or '') and '5,000 a day' in p['used']
+                and LOOKUP_TOKEN not in page.evaluate('() => document.documentElement.outerHTML + JSON.stringify(window.__georef)')), {
+            'refused': refused.get('refused'), 'state refused': rs, 'sent with no Scope': sent_before, 'scope line': back.get('scope'), 'sent': [r['queries'] for r in reconciles], 'authorised': [r['authorised'] for r in reconciles], 'used': p.get('used')}
+    attempt('Georeference, by name: with the gazetteer allowed and a token given but no Scope, a name is refused in plain words that say how to set one, and the stand-in is sent nothing at all; with the Scope set in the page\'s editor (the United Kingdom) the same Enter sends one request of two queries, the modern name first, each within the Scope and asking for 200, the token in its header only; the requests used are counted against 5,000 a day', name_needs_scope)
+
+    def name_gate():
+        s, p, before = nm(), np(), gs()
+        ids = [c['id'] for c in s['candidates']]
+        first = p['items'][0] if p['items'] else {}
+        page.click('#georef-name-found > li:first-child button[data-identity]')
+        until(page, '() => window.__georef.name.open === false && !!window.__georef.pending.identity', 10)
+        kept_id = gs(); keptp = np()
+        click_world(*georef_truth(*NAMED['hertford']))
+        six = fitted(6); new = six['points'][5]
+        return (ids == ['place:gn:2647042', 'place:osm:n27365306', 'place:gn:2647140'] and [c['foundBy'] for c in s['candidates']] == ['both', 'name', 'label']
+                and s['gate'] is True and 'kept as the name’s identity only' in (p['gate'] or '') and len(p['items']) == 3 and all(i['identity'] and not i['use'] for i in p['items'])
+                and 'Hertford' in first['text'] and 'gn' in first['text'] and 'https://w3id.org/whg/id/place:gn:2647042' in first['text'] and 'where the gazetteer puts it' in first['text'].lower()
+                and 'may not be where this map draws it' in (p['warning'] or '') and p['chosen'] == 0 and not any(i['looking'] for i in p['items']) and s['looking'] is None
+                and not re.search(r'score|%|probab|likel|confiden', ' '.join(i['text'] for i in p['items']), re.I) and 'Kind of place' in first['text']
+                and len(before['points']) == 5 and before['pending']['pixel'] and kept_id['pending']['identity'] == 'https://w3id.org/whg/id/place:gn:2647042' and len(kept_id['points']) == 5
+                and 'Hertford is kept as this point’s identity' in (keptp['next'] or '')
+                and new['origin'] == 'clicked' and new['id'] == 'https://w3id.org/whg/id/place:gn:2647042' and new['source'] == 'WHG' and new['label'] == 'Hartford' and new['name'] == 'Hertford'
+                and georef_metres(new['geo'], georef_truth(*NAMED['hertford'])) < 150 and len(reconciles) == 1), {
+            'candidates': s.get('candidates'), 'items': p.get('items'), 'gate': p.get('gate'), 'warning': p.get('warning'), 'next': keptp.get('next'), 'point': new}
+    attempt('Georeference, by name: the candidates are listed, the modern name\'s first, each with its kind, source, identifier and where the gazetteer puts it, with the warning that this may not be where the map draws it, no score, and none chosen; on a map this small no candidate\'s position is offered: the one chosen is kept as the point\'s identity, and the position is the click that follows (a point the user clicked, with the gazetteer\'s identifier)', name_gate)
+
+    def name_points():
+        # The same image read as a map of about 50 km across (its points from a file): a gazetteer's point may now place a control point.
+        whg_scale['s'] = 40
+        wide = files / 'wide.csv'
+        wide.write_text('pixel_x,pixel_y,longitude,latitude\n' + ''.join('%d,%d,%r,%r\n' % (x, y, *[round(v, 7) for v in georef_truth(x, y, 40)]) for x, y in WANT + [(1000, 700)]))
+        page.set_input_files('#georef-import', str(wide))
+        until(page, '() => window.__georef.points.length === 5 && !!window.__georef.result && window.__georef.result.rmsMetres < 1 && window.__georef.name.gate === false', 30)
+        base_fit = gs()
+        # One: both names, at Enter (the label spelt another way than before: the same two names would be answered from what was kept, with no request).
+        open_name(*NAMED['hertford']); at = len(reconciles)
+        names('Hertforde', 'Hertford')
+        until(page, '() => window.__georef.name.phase === "answered" && window.__georef.name.kind === "found"', 20)
+        s1, p1 = nm(), np(); sent1 = len(reconciles) - at; asked1 = [[q['query'] for q in r['queries'].values()] for r in reconciles[at:]]
+        page.click('#georef-name-found > li:first-child button[data-use]')
+        six = fitted(6); hertford = six['points'][5]; said1 = gp()['status']
+        # Two: the label alone, typed letter by letter, and no Enter: asked once, when the typing pauses.
+        open_name(*NAMED['ware']); at = len(reconciles)
+        page.type('#georef-name-label', 'Ware', delay=15)
+        until(page, '() => window.__georef.name.phase === "answered" && window.__georef.name.kind === "found"', 20)
+        time.sleep(0.8)
+        s2, p2 = nm(), np(); typed = [r['queries'] for r in reconciles[at:]]
+        page.click('#georef-name-more')
+        until(page, '() => window.__georef.name.shown === 14', 10)
+        p2m = np()
+        page.click('#georef-name-found > li:first-child button[data-use]')
+        seven = fitted(7); ware = seven['points'][6]
+        st['seven'] = seven
+        want1, want2 = [east(georef_truth(*NAMED[k], 40), km) for k, km in (('hertford', 0.15), ('ware', 0.1))]
+        return (base_fit['name']['gate'] is False and s1['gate'] is False and p1['gate'] is None and sent1 == 1 and asked1 == [['Hertford', 'Hertforde']] and len(p1['items']) == 2 and all(i['use'] and i['identity'] for i in p1['items']) and p1['chosen'] == 0
+                and hertford['origin'] == 'named' and hertford['source'] == 'WHG' and hertford['id'] == 'https://w3id.org/whg/id/place:gn:2647042' and hertford['label'] == 'Hertforde' and hertford['name'] == 'Hertford'
+                and georef_metres(hertford['geo'], want1) < 1 and 'Point 6 added at the gazetteer’s position for Hertford' in (said1 or '')
+                and typed == [{'q0': {'countries': ['GB'], 'query': 'Ware', 'type': 'Place', 'limit': 200}}]
+                and len(s2['candidates']) == 14 and len(p2['items']) == 12 and '14 places found, the first 12 shown' in (p2['said'] or '') and 'Show 2 more' in (p2['more'] or '') and len(p2m['items']) == 14 and p2m['more'] is None
+                and p2['items'][1]['area'] and not p2['items'][0]['area'] and 'only a representative one' in p2['items'][1]['text']
+                and ware['origin'] == 'named' and ware['id'] == 'https://w3id.org/whg/id/place:gn:2634723' and ware['label'] == 'Ware' and ware['name'] == 'Ware' and georef_metres(ware['geo'], want2) < 1
+                and len(seven['points']) == 7 and seven['result']['rmsMetres'] < 200 and [pt['origin'] for pt in seven['points']] == ['clicked'] * 5 + ['named'] * 2), {
+            'gate': [base_fit['name'].get('gate'), s1.get('gate')], 'requests': [sent1, typed], 'said': [said1, p2.get('said'), p2.get('more')], 'hertford': hertford, 'ware': ware, 'rms': seven['result'].get('rmsMetres'), 'area': [i.get('area') for i in p2.get('items', [])[:2]]}
+    attempt('Georeference, by name: on a map of about 50 km a candidate chosen makes the control point where the gazetteer puts it (named, with its w3id identifier, WHG as its source, the label and the name kept); a name typed letter by letter is asked once, when the typing pauses; fourteen candidates are shown twelve at first with "show more", and the one with an outline says its point is only a representative one', name_points)
+
+    def name_empty():
+        before = gs(); at = len(reconciles)
+        open_name(300, 300)
+        names('Mancloghay')
+        until(page, '() => window.__georef.name.phase === "answered"', 20)
+        s, p = nm(), np(); sent = len(reconciles) - at
+        page.press('#georef-name-label', 'Enter')                                  # asked again: answered from what is kept, no request
+        time.sleep(0.8)
+        again = len(reconciles) - at
+        after = gs()
+        page.click('#georef-name-close')
+        until(page, '() => window.__georef.name.open === false', 10)
+        page.click('#georef-cancel')
+        until(page, '() => !window.__georef.pending.pixel', 10)
+        return (sent == 1 and reconciles[-1]['queries']['q0']['query'] == 'Mancloghay' and s['kind'] == 'none' and s['candidates'] == [] and p['items'] == []
+                and 'no point was added' in (p['said'] or '') and 'try the other name, a looser spelling, or click the map yourself' in p['said']
+                and again == 1 and len(after['points']) == 7 and after['points'] == before['points'] and after['pending']['pixel'] and p['warning'] is None), {
+            'sent': sent, 'again': again, 'said': p.get('said'), 'points': [len(before.get('points', [])), len(after.get('points', []))]}
+    attempt('Georeference, by name: a name the gazetteer has no place for within the Scope was asked (one request) and adds no point: the page says so, and what to try; asked again, it is answered from what was kept, with no second request', name_empty)
+
+    def name_csv():
+        before = gs()
+        out, name = saved('csv', 'grid-control-points.csv')
+        rows = list(csv.reader(open(out, newline=''))) if out else []
+        page.locator('#georef-points tr[data-point="6"] button[data-act="remove"]').click()
+        fewer = fitted(6)
+        page.set_input_files('#georef-import', str(out))
+        until(page, 'r => window.__georef.points.length === 7 && !!window.__georef.result && Math.abs(window.__georef.result.rmsMetres - r) < 1e-9', 20, before['result']['rmsMetres'])
+        after = gs()
+        return (bool(out) and len(rows) == 8 and rows[6][4:] == ['Hertforde', 'Hertford', 'https://w3id.org/whg/id/place:gn:2647042', 'WHG', 'named'] and rows[7][4:] == ['Ware', 'Ware', 'https://w3id.org/whg/id/place:gn:2634723', 'WHG', 'named']
+                and rows[1][4:] == ['', '', '', '', 'clicked'] and len(fewer['points']) == 6 and abs(fewer['result']['rmsMetres'] - before['result']['rmsMetres']) > 1e-9
+                and after['points'] == before['points'] and after['result']['metres'] == before['result']['metres'] and after['result']['corners'] == before['result']['corners']), {
+            'file': name, 'rows': rows[6:], 'fewer': fewer.get('result', {}).get('rmsMetres'), 'before': before.get('result', {}).get('rmsMetres'), 'after': after.get('result', {}).get('rmsMetres')}
+    attempt('Georeference, by name: the CSV carries each named point\'s label, name, identifier, source and origin (a clicked point\'s are empty); with a named point deleted the fit is another, and the CSV read back gives the same points and the same fit, to the last figure', name_csv)
+
+    def name_wrong():
+        good = gs(); goodp = gp()
+        open_name(*NAMED['wrong'])
+        names('Wrongham')
+        until(page, '() => window.__georef.name.phase === "answered" && window.__georef.name.kind === "found"', 20)
+        one = np()
+        page.click('#georef-name-found > li:first-child button[data-use]')
+        s = fitted(8); p = gp()
+        doubted = [row['n'] for row in p['rows'] if row['doubt']]
+        st['eight'] = s
+        return (len(good['points']) == 7 and not any(row['doubt'] for row in goodp['rows']) and not any('point to doubt' in f for f in goodp['flags'])
+                and 'One place found' in (one['said'] or '') and one['chosen'] == 0
+                and s['points'][7]['origin'] == 'named' and s['points'][7]['label'] == 'Wrongham' and s['result']['worstByLoo'] == 7 and s['result']['loo'][7] > 15000
+                and doubted == ['8'] and any(f.startswith('Wrongham is the point to doubt') for f in p['flags'])), {
+            'before': {'flags': goodp.get('flags'), 'loo': good.get('result', {}).get('loo')}, 'after': {'flags': p.get('flags'), 'loo': s.get('result', {}).get('loo'), 'doubted': doubted}}
+    attempt('Georeference, by name: a named point the gazetteer puts 20 km from where the map draws it is named, by its label, as the point to doubt, with how far the others miss it; the two named points before it raised no such doubt', name_wrong)
+
+    def name_survives():
+        before = st.get('eight') or gs()
+        until(page, '() => window.__georef.workKept === true', 15)
+        page.reload()
+        until(page, '() => window.__georef && window.__georef.phase === "ready" && window.__georef.points.length === 8 && !!window.__georef.result', 90)
+        s = gs()
+        own = urlparse(base).netloc
+        other = sorted({urlparse(u).netloc for u in asked if urlparse(u).scheme in ('http', 'https') and urlparse(u).netloc != own})
+        to_whg = [u for u in asked if urlparse(u).netloc.endswith('whgazetteer.org')]
+        posts = [u for u in whg_seen if '/reconcile' in u]
+        return (s['points'] == before['points'] and [pt['origin'] for pt in s['points']].count('named') == 3 and s['result']['worstByLoo'] == 7 and s['name']['requests'] == len(reconciles) == 5
+                and other == ['whgazetteer.org'] and len(to_whg) >= len(whg_seen) > 0 and len(posts) == len(reconciles) and not errors
+                and page.evaluate('() => document.querySelectorAll("#georef [title]").length') == 0
+                and page.evaluate('() => Object.keys(localStorage).concat(Object.keys(sessionStorage)).filter((k) => /georef/.test(k)).sort()') == ['plato-tools.georef.requests']), {
+            'points': len(s.get('points', [])), 'requests counted': s.get('name', {}).get('requests'), 'requests the stand-in had': len(reconciles), 'other sites asked': other, 'page errors': errors}
+    attempt('Georeference, by name: a reload keeps the named points with the rest and the count of requests (five, as many as the stand-in was sent); through all of it the only other site asked was the gazetteer, every request to it answered by the stand-in, and no error was thrown', name_survives)
 
     def forgets_and_leaves():
         had = kept(); before = gs()
@@ -14761,11 +15009,47 @@ def georef_checks(pw, url, tmp):
         page.click('#georef-leave')
         until(page, '() => document.getElementById("georef").hidden', 10)
         left = gp()
-        return (bool(had) and had.get('image') == png.stat().st_size and had.get('work.json', 0) > 0 and len(before['points']) == 6
+        return (bool(had) and had.get('image') == png.stat().st_size and had.get('work.json', 0) > 0 and len(before['points']) == 8
                 and gone is None and not p['work'] and p['drop'] and not p['layer'] and 'forgotten' in (p['status'] or '')
                 and after['image'] is None and after['points'] == [] and ap['section'] and not ap['work']
                 and not left['section'] and not left['body'] and left['toolbox'] and left['files'] and left['hash'] == '' and left['current'] is None), {'kept before': had, 'kept after': gone, 'after reload': after, 'left': left}
     attempt('Georeference: "Forget this map" removes the image and its points from the browser\'s storage, where they were, and a reload brings nothing back; "Leave" gives the page back, its steps and its tools', forgets_and_leaves)
+    def workflow():
+        # The interview's "A map image" + "Place a map image on the world map": two steps, both done in the tool, which by now is left and holds no map.
+        track = lambda: page.evaluate('''() => { const v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), t = document.getElementById('methodos-tracker'), a = document.getElementById('methodos-chora');
+          return { tracker: v(t), recipe: t?.dataset.recipe || null, status: t?.dataset.status || null, steps: [...document.querySelectorAll('#methodos-track li.track-step')].map((li) => [li.dataset.step, li.dataset.state]),
+            link: v(a) ? [a.getAttribute('href'), a.textContent.trim()] : null, message: document.getElementById('methodos-message')?.textContent || '', done: v(document.getElementById('methodos-done')), georef: v(document.getElementById('georef')) }; }''')
+        page.click('#methodos-ask'); until(page, "() => !document.getElementById('methodos').hidden", 10)
+        page.check('input[name="methodos-have"][value="map"]'); page.check('input[name="methodos-want"][value="georeference"]')
+        plan = page.evaluate("() => ({ recipe: document.getElementById('methodos').dataset.recipe || null, steps: [...document.querySelectorAll('#methodos-plan li.track-step')].map((li) => li.dataset.step) })")
+        page.click('#methodos-start'); until(page, "() => ['pending', 'idle', 'waiting'].includes(document.getElementById('methodos-tracker').dataset.status)", 15)
+        until(page, "() => !document.getElementById('methodos-chora').hidden", 10)
+        one = track()
+        page.click('#methodos-done')                                               # step 1, with no image in the tool: not yet
+        until(page, "() => /choose the map image there/.test(document.getElementById('methodos-message').textContent)", 10)
+        early = track()
+        page.click('#methodos-chora')
+        until(page, '() => !document.getElementById("georef").hidden && window.__georef.phase === "empty"', 30)
+        there = track()
+        page.set_input_files('#georef-file', str(png))
+        until(page, '() => window.__georef.phase === "ready"', 60)
+        by_numbers(100, 100, *georef_truth(100, 100)); by_numbers(1900, 200, *georef_truth(1900, 200))
+        page.click('#methodos-done')                                               # step 1: the image is fitted, so it may be said done
+        until(page, "() => document.querySelector('#methodos-track li.track-step[data-step=\"place\"]')?.dataset.state === 'done'", 15)
+        page.click('#methodos-done')                                               # step 2: nothing saved since the page loaded, so not yet
+        until(page, "() => /No file has been saved from the tool/.test(document.getElementById('methodos-message').textContent)", 10)
+        two = track()
+        out, name = saved('csv', 'grid-control-points.csv')
+        until(page, "() => document.querySelector('#methodos-track li.track-step[data-step=\"save\"]')?.dataset.state === 'done'", 15)
+        end = track(); status = gp()['status']
+        return (plan == {'recipe': 'georeference-a-map', 'steps': ['place', 'save']} and one['tracker'] and one['recipe'] == 'georeference-a-map' and [x[0] for x in one['steps']] == ['place', 'save'] and one['steps'][0][1] != 'done'
+                and one['link'] == ['#georef', f'Open “{GEOREF_NAME}”'] and one['done'] and not one['georef']
+                and early['steps'][0][1] != 'done' and f'Open “{GEOREF_NAME}”, choose the map image there and place its control points first' in early['message']
+                and two['steps'][0][1] == 'done' and two['steps'][1][1] != 'done' and 'No file has been saved from the tool since this page was loaded' in two['message']
+                and there['georef'] and there['link'] is None and bool(out) and [x[1] for x in end['steps']] == ['done', 'done'] and 'The workflow\'s step “Save the georeference” is done with it.' in (status or '')), {
+            'plan': plan, 'at first': one, 'too early': early, 'refused': two, 'in the tool': there, 'at the end': end, 'status': status}
+    attempt('Georeference, in a workflow: "A map image" and "Place a map image on the world map" lead to its two steps; the tracker\'s link is named from the tool\'s own name and opens it; the first step is refused while the tool has no image and said done once one is fitted, the second is refused while no file has been saved, and a file saved in the tool does it, which the tool says', workflow)
+
     ctx.close()
 
 # The page as `npm run dev` serves it: each module on its own, as written, where the built page is one bundle. The

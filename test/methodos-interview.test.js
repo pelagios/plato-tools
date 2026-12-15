@@ -62,8 +62,8 @@ test('"not sure" gives the plain grid, whatever is had; nothing is chosen until 
 });
 
 test('every other pair names no recipe, says why, and names tools that exist', () => {
-  const named = new Set(['table|map', 'table|publish', 'table|match', 'plato|publish', 'plato|version', 'plato|match', 'tei|map', 'tei|publish', 'recogito|map', 'recogito|publish', 'map|map', 'map|publish', 'table|commons', 'plato|commons']);
-  const keys = new Set(['read', 'check', 'convert', 'figures', 'versions', 'publish', 'match', 'chora']);
+  const named = new Set(['table|map', 'table|publish', 'table|match', 'plato|publish', 'plato|version', 'plato|match', 'tei|map', 'tei|publish', 'recogito|map', 'recogito|publish', 'map|map', 'map|publish', 'table|commons', 'plato|commons', 'map|georeference']);
+  const keys = new Set(['read', 'check', 'convert', 'figures', 'versions', 'publish', 'match', 'chora', 'georef']);
   let none = 0;
   for (const h of HAVE) for (const w of WANT) {
     if (w.key === 'unsure' || named.has(`${h.key}|${w.key}`)) continue;

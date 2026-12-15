@@ -83,7 +83,10 @@ test('at Finish, a base address in Options other than the review\'s saved addres
 
 // ---- Stephen's decision of 12 October 2026: every workflow that publishes asks the base address, in one shared field ----
 test('every workflow that publishes asks the base address, in the same words (one shared question), optional where nothing is minted under it before publishing', () => {
-  const words = new Set(Object.values(RECIPES).map((r) => r.asks.base?.question));
+  // The one workflow that asks none mints nothing and publishes nothing (a map image placed on the world map: it has no dataset).
+  assert.deepEqual(Object.values(RECIPES).filter((r) => !r.asks.base).map((r) => r.key), ['georeference-a-map']);
+  assert.ok(!RECIPES['georeference-a-map'].steps.some((s) => s.op.startsWith('publish.') || s.op === 'convert'));
+  const words = new Set(Object.values(RECIPES).filter((r) => r.asks.base).map((r) => r.asks.base.question));
   assert.equal(words.size, 1, [...words].join(' | '));
   assert.ok([...words][0]);
   // Map your data without regions, publishing: asked, optional; given, it goes into the answers and so to the conversion.

@@ -80,6 +80,20 @@ export const OPERATIONS = Object.fromEntries([
   op({ key: 'map.export', title: 'Make the map, and download it', tool: 'Chora', kind: 'interactive',
     waitsFor: 'the map to be made in Chora ("Make a map") and downloaded there, which does the step',
     takes: { dataset: { types: ANY } }, gives: { map: 'map' } }),
+  // A map image placed on the world map (the recipe "georeference-a-map"; src/georef/app.js, at #georef): the image is
+  // chosen in that tool and kept by it, with its control points, in this browser; nothing is handed to this step and it hands
+  // nothing on, since nothing yet takes a georeference (no hand-off type until something does). It is done by saying so, once
+  // the image is fitted. It asks another site only where the user places a point by its name (the World Historical
+  // Gazetteer, in the tool's own "Needs permission" line): clicking both maps asks nothing of anyone.
+  op({ key: 'georeference', title: 'Place a map image on the world map', tool: null, kind: 'interactive', networked: true, permissions: [['gazetteer', 'whg']],
+    waitsFor: 'you to choose the map image in the tool, and to mark places on it and on the world map (or find them by name) until the image is fitted',
+    takes: {}, gives: {} }),
+  // The georeference's files, saved from the tool to the user's own computer (the control points, the record, the world file
+  // with its projection, the four corners): a save there does this step, as a download in Chora does the map's. They are the
+  // user's from then on: the workflow keeps no copy and hands none on.
+  op({ key: 'georeference.save', title: 'Save the georeference', tool: null, kind: 'interactive',
+    waitsFor: 'you to save the files you want from the tool (“Save the georeference”, under the control points): the first one saved does this step',
+    takes: {}, gives: {} }),
   // The regions a table's places lie in (Hermes's "within" columns, minted as regions of their own when
   // the table is converted under a base address), identified level by level, the widest first, each
   // level looked up within the match of the level above (Krisis's region review, src/engine/krisis/

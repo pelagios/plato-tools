@@ -909,7 +909,8 @@ section.chora .chora-main { display: grid; grid-template-columns: minmax(16rem, 
 section.chora .chora-panel { padding: 0 .6rem .8rem .8rem; }
 section.chora .chora-panel section { padding: .6rem .7rem; }
 section.chora .note { color: var(--muted); font-size: .92rem; }
-#methodos-chora[hidden], body[data-chora] #methodos-chora, body[data-chora] #for-tool .step-link:has(a[href="#chora"]) { display: none; }   /* the tracker's "Open Chora", and the step's under the centre's title: hidden but at the step "place" (a.button would show it), and while Chora is shown */
+#methodos-chora[hidden], body[data-chora] #methodos-chora, body[data-chora] #for-tool .step-link:has(a[href="#chora"]),
+body[data-georef] #methodos-chora, body[data-georef] #for-tool .step-link:has(a[href="#georef"]) { display: none; }   /* the tracker's "Open Chora", and the step's under the centre's title: hidden but at the step "place" (a.button would show it), and while Chora is shown */
 @container (width < 50rem) {
   section.chora .chora-main { display: flex; flex-direction: column-reverse; height: auto; min-height: 0; overflow: visible; }
   section.chora .chora-mapwrap { height: 60vh; }
@@ -1047,6 +1048,9 @@ h2[hidden] { display: none; }
    page back as it was. The image beside the world map where the section is at least 50rem wide; narrower, one above
    the other. The marks on the image and on the map keep their colours in both themes, as the map itself does. */
 body[data-georef]:not(.scope-editing) main.layout > :not(#workflow-rail, #workflow-head, #georef) { display: none; }
+/* The Scope edited from the tool's name route (body.scope-editing shows the editor in the tool's place): the tools stay folded away,
+   as the editor has the centre's width here and they would lie over it. */
+body[data-georef].scope-editing main.layout > #toolbox { display: none; }
 @media (min-width: 78rem) { body[data-georef] main.layout > :not(#toolbox, .workflow-rail) { grid-column: 1 / 3; } }
 section.georef { padding: .75rem .9rem .9rem; container-type: inline-size; }
 .georef-lede { margin: 0 0 .5rem; }
@@ -1078,10 +1082,27 @@ section.georef { padding: .75rem .9rem .9rem; container-type: inline-size; }
 .georef-mark.new { background: #f3c969; color: #101a3a; border-color: #101a3a; }
 .georef-mark.again { background: #ffffff; color: #1f45b8; border-color: #1f45b8; }
 .georef-mark.doubt { background: #a1261b; border-style: dashed; }
+/* A candidate of the name route being looked at: where the gazetteer puts it, which is not a control point. */
+.georef-mark.cand { background: #ffffff; color: #6a2a8a; border-color: #6a2a8a; border-style: dotted; }
 /* The centre of a view, marked while the keyboard is in it: where "Mark the centre" (or Enter) puts the point. */
 .georef-cross { position: absolute; left: 50%; top: 50%; width: 1.5rem; height: 1.5rem; margin: -.75rem 0 0 -.75rem; pointer-events: none; display: none;
   background: linear-gradient(#101a3a, #101a3a) center / 2px 100% no-repeat, linear-gradient(#101a3a, #101a3a) center / 100% 2px no-repeat; filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #ffffff); }
 .georef-view:focus-visible .georef-cross, .georef-view:focus-within .georef-cross, .georef-pane:has(.georef-tools :focus-visible) .georef-cross { display: block; }
+/* The name route's form, below the two panes: the names, the Scope it looks within, and the candidates, each a card of its own. */
+.georef-name { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; margin: .7rem 0; padding: .2rem .8rem .5rem; }
+.georef-name h3 { margin: .5rem 0 .2rem; font-size: 1rem; }
+.georef-name-scope { margin: .3rem 0; }
+.georef-name-token { margin: .3rem 0; display: grid; gap: .15rem; }
+.georef-name-token:empty { display: none; }
+.georef-name-said { margin: .4rem 0 .2rem; min-height: 1.4em; font-weight: 600; }
+.georef-name-found { list-style: decimal; margin: .3rem 0; padding-left: 1.6rem; display: grid; gap: .45rem; }
+.georef-name-found:empty { display: none; }
+.georef-name-found li { border: 1px solid var(--line); border-radius: 6px; padding: .3rem .6rem .35rem; background: var(--card); }
+.georef-name-found li[data-looking] { outline: 2px dotted var(--accent); outline-offset: 1px; }
+.georef-name-found p { margin: .12rem 0; }
+.georef-cand-facts, .georef-cand-where { font-size: .92rem; overflow-wrap: anywhere; }
+.georef-cand-acts { display: flex; flex-wrap: wrap; gap: .35rem; }
+.georef-cand-acts button { font-size: .88rem; padding: .18rem .6rem; }
 .georef-numbers { margin: .7rem 0; }
 .georef-fields { display: flex; flex-wrap: wrap; align-items: end; gap: .4rem .8rem; margin: .3rem 0; }
 .georef-fields label { display: grid; gap: .1rem; font-size: .9rem; }

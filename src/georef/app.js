@@ -12,16 +12,29 @@
 // The image and the control points are kept in the browser's private storage from the first click, so
 // that a reload (which allowing a permission asks for) loses nothing. window.__georef is the tool's
 // state, for the browser checks; window.__georef_map is the world map.
+//
+// The name route (the plan's 4.3 and 14.2; its pure part is src/engine/georef/name-route.js): a place clicked
+// on the image may be found by its name in the World Historical Gazetteer in place of a click on the world
+// map. It asks only through what the page gives it (`host`, from src/app.js): the page's one WHG lookup (one
+// queue, whoever asks, made with permissions.fetch) and the Scope in force (the workflow's, else this tab's:
+// src/scope-page.js), which is edited in the page's own Scope editor. With no Where in the Scope nothing is
+// sent. The token is its one keeper's (permissions.token), shown by the shared token field, and is never read
+// here but to know that there is one. This module itself makes no request.
 import * as permissions from '../lib/permissions.js';
 import { createMap } from '../chora/map.js';
 import * as basemaps from '../chora/basemaps.js';
-import { GEOREF_WORDS as W } from '../engine/words.js';
-import { TOOL_NAME, FIT_CHOICES, controlPoint, checkPoints, assess, fmtMetres, cornersOf, worldFile, projectionFile, cornerSnippet, pointsCsv, readPointsCsv, georeferenceRecord } from '../engine/georef/author.js';
+import { GEOREF_WORDS as W, SCOPE_WORDS as SW } from '../engine/words.js';
+import { TOOL_NAME, FIT_CHOICES, controlPoint, checkPoints, assess, fmtMetres, cornersOf, scaleWarning, worldFile, projectionFile, cornerSnippet, pointsCsv, readPointsCsv, georeferenceRecord } from '../engine/georef/author.js';
+import { NAME_LIMIT, SHOWN_AT_ONCE, PAUSE_MS, hasWhere, enoughTyped, nameQueries, answerOf, namedPoint, problemKind, createAnswerCache } from '../engine/georef/name-route.js';
+import { normaliseScope } from '../engine/krisis/scope.js';
+import { WHG_REQUESTS_A_DAY } from '../engine/krisis/lookup.js';
+import { tokenFieldHtml, giveToken, rememberToken, forgetToken, noteInput } from '../lib/token-field.js';
 import { version as toolsVersion } from '../../package.json';
 import { ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, fitView, zoomAt, panBy, toImage, toView, onImage } from './image.js';
 import { georefStore } from './store.js';
 
 const RELOADING = 'plato-tools.georef.reloading';   // sessionStorage: this load follows a reload for a permission
+const REQUESTS = 'plato-tools.georef.requests';     // sessionStorage: how many requests the name route has sent in this tab (a number, nothing else)
 const LAYER = 'georef-image';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fitName = (k) => FIT_CHOICES[k].words.split(' (')[0];
@@ -30,7 +43,13 @@ const round = (v, places) => Number(v.toFixed(places));
 let root = null, state = null, store = null, mapApi = null, shown = false, styleReady = false;
 let image = null;      // { file, about, url, pw, ph, own }: the image chosen, and the copy of it shown (its address, its size)
 let work = { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
-let pending = { pixel: null, geo: null }, redo = null;   // a point half placed; the point being placed again (its index)
+let pending = { pixel: null, geo: null }, redo = null;   // a point half placed (with `identity`, a gazetteer record chosen for it, its position still to click); the point being placed again (its index)
+let host = {};         // what the page gives: lookup(), onRefused(fn), scope(), editScope(from), saved(kind, name)
+// The name route: its form, what was asked and what came back. `answer` is answerOf()'s; `shown` how many candidates are listed.
+let naming = { open: false, phase: 'idle', refused: null, problem: null, answer: null, shown: SHOWN_AT_ONCE, looking: null, asked: null, sent: null };
+let nameTimer = null, nameFlight = null, nameQueued = false, requests = 0;
+const answers = createAnswerCache();
+const outputsSaved = new Set();
 let view = { s: 1, tx: 0, ty: 0 }, viewFitted = false;
 let fitted = null, problem = null, fitSeq = 0, taking = 0, overlayUrl = null, putBack = null, phase = 'empty', loaded = false;
 const $ = (id) => root.querySelector(`#georef-${id}`);
@@ -51,7 +70,7 @@ const html = () => `
   <div id="georef-work" hidden>
     <p class="georef-image-line"><span id="georef-image-line"></span> <button type="button" id="georef-forget">${esc(W.forget)}</button></p>
     <p id="georef-kept-warning" class="warn" hidden></p>
-    <p id="georef-next" class="georef-next"><span id="georef-next-words"></span> <button type="button" id="georef-cancel" class="link" hidden>${esc(W.cancelPending)}</button></p>
+    <p id="georef-next" class="georef-next"><span id="georef-next-words"></span> <button type="button" id="georef-name-open" data-tip="${esc(W.name.openTip)}" hidden>${esc(W.name.open)}</button> <button type="button" id="georef-cancel" class="link" hidden>${esc(W.cancelPending)}</button></p>
     <div class="georef-panes">
       <div class="georef-pane">
         <h3 id="georef-image-h">${esc(W.imagePane)}</h3>
@@ -75,6 +94,25 @@ const html = () => `
         <p id="georef-world-help" class="note">${esc(W.worldHelp)}</p>
       </div>
     </div>
+    <section id="georef-name" class="georef-name" aria-labelledby="georef-name-h" hidden>
+      <h3 id="georef-name-h" tabindex="-1">${esc(W.name.heading)}</h3>
+      <p class="note">${esc(W.name.lede)}</p>
+      <p class="georef-name-scope"><span id="georef-name-scope"></span> <button type="button" id="georef-scope-edit" class="link"></button></p>
+      <p id="georef-name-permission" hidden></p>
+      <div id="georef-name-token" class="georef-name-token"></div>
+      <p class="georef-fields">
+        <label>${esc(W.name.label)} <input id="georef-name-label" maxlength="200" size="26" autocomplete="off" spellcheck="false"></label>
+        <label>${esc(W.name.modern)} <input id="georef-name-modern" maxlength="200" size="26" autocomplete="off" spellcheck="false"></label>
+        <button type="button" id="georef-name-close">${esc(W.name.close)}</button>
+      </p>
+      <p id="georef-name-refused" class="warn" role="alert" hidden></p>
+      <p id="georef-name-said" class="georef-name-said" role="status" aria-live="polite"></p>
+      <p id="georef-name-gate" class="warn" hidden>${esc(W.name.scaleGate)}</p>
+      <p id="georef-name-warning" class="note" hidden>${esc(W.name.warning)}</p>
+      <ol id="georef-name-found" class="georef-name-found"></ol>
+      <p><button type="button" id="georef-name-more" hidden></button></p>
+      <p id="georef-name-used" class="note"></p>
+    </section>
     <details id="georef-numbers" class="georef-numbers"><summary>${esc(W.numbers)}</summary>
       <form id="georef-numbers-form">
         <p class="note">${esc(W.numbersHelp)}</p>
@@ -133,7 +171,11 @@ function publish() {
     phase: loaded ? phase : 'loading', tool: TOOL_NAME, shown,
     image: image ? { ...image.about, previewWidth: image.pw, previewHeight: image.ph } : null,
     fit: work.fit, points: work.points.map((p) => ({ ...p, pixel: [...p.pixel], geo: [...p.geo] })), licence: work.licence, opacity: work.opacity,
-    pending: { pixel: pending.pixel, geo: pending.geo }, redo,
+    pending: { pixel: pending.pixel, geo: pending.geo, identity: pending.identity ? pending.identity.candidate.iri : null }, redo,
+    // The name route, for the checks: nothing of the token, and of the request only the queries as they were sent.
+    name: { open: naming.open, phase: naming.phase, refused: naming.refused, problem: naming.problem, kind: naming.answer?.kind ?? null, asked: naming.asked, sent: naming.sent,
+      candidates: (naming.answer?.candidates || []).map((c) => ({ ...c })), shown: Math.min(naming.shown, naming.answer?.candidates?.length ?? 0), looking: naming.looking,
+      requests, cached: answers.size, gate: scaleGate(), limit: NAME_LIMIT, where: hasWhere(scopeNow()) },
     result: fitted ? { rmsMetres: fitted.rmsMetres, maxMetres: fitted.maxMetres, worst: fitted.worst, worstByLoo: fitted.worstByLoo, metres: [...fitted.metres], loo: [...fitted.loo], flags: [...fitted.flags], corners: cornersOf(fitted) } : null,
     problem, view: { ...view },
   });
@@ -234,6 +276,9 @@ function drawMapMarks() {
   if (!m || mapApi.none || !image) { on.replaceChildren(); return; }
   const items = work.points.map((p, i) => [p.geo, String(i + 1), i === redo ? 'again' : fitted?.worstByLoo === i && doubted() ? 'doubt' : '']);
   if (pending.geo) items.push([pending.geo, '+', 'new']);
+  // The candidate being looked at ("Show it on the world map"): where the gazetteer puts it, not a point of the fit.
+  const seen = naming.open && naming.looking ? naming.answer?.candidates?.find((c) => c.id === naming.looking) : null;
+  if (seen?.coords) items.push([seen.coords, '?', 'cand']);
   on.replaceChildren(...items.map(([geo, n, cls]) => {
     const el = mark(n, cls), at = m.project(geo);
     el.style.left = `${at.x}px`; el.style.top = `${at.y}px`; return el;
@@ -259,7 +304,12 @@ function markWorld(lng, lat) {
   half();
 }
 function half() {
-  if (pending.pixel && pending.geo) { add({ pixel: pending.pixel, geo: pending.geo, origin: 'clicked' }, redo); return; }
+  if (pending.pixel && pending.geo) {
+    // A gazetteer record chosen for this point as its identity only: the position is the one clicked (name-route.js, namedPoint).
+    const id = pending.identity;
+    add(id ? namedPoint(id.candidate, { pixel: pending.pixel, label: id.label, name: id.name, geo: pending.geo }) : { pixel: pending.pixel, geo: pending.geo, origin: 'clicked' }, redo);
+    return;
+  }
   render();
 }
 /** Add a control point, or put it in place of point `at`; false, with why said in `errorEl`, when it is not one. */
@@ -282,6 +332,184 @@ function removePoint(i) {
   if (redo !== null) redo = null;
   putBack = null;
   say(W.deleted(i + 1)); keep(); refit();
+}
+
+// ---- The name route --------------------------------------------------------------------------------
+/** The Scope in force, as the page gives it (the workflow's, else this tab's), made safe; with no page, none. */
+function scopeNow() { try { return normaliseScope(host.scope?.() ?? null); } catch { return normaliseScope(null); } }
+/** The map so small that a gazetteer's point cannot place it (author.js, scaleWarning): a candidate is then its point's identity only. */
+const scaleGate = () => !!fitted && !!scaleWarning(cornersOf(fitted));
+const whgAllowed = () => permissions.allowed('gazetteer', 'whg');
+function drawToken() { $('name-token').innerHTML = tokenFieldHtml(permissions.token, 'georef-token', esc); }
+function openName() {
+  if (!image || !pending.pixel || pending.geo) return;
+  naming = { open: true, phase: 'idle', refused: hasWhere(scopeNow()) ? null : 'scope', problem: null, answer: null, shown: SHOWN_AT_ONCE, looking: null, asked: null, sent: naming.sent };
+  // The names of the point being placed again are offered as they were.
+  const was = redo !== null ? work.points[redo] : null;
+  $('name-label').value = was?.label || ''; $('name-modern').value = was?.name || '';
+  drawToken();
+  render();
+  $('name').scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  $(permissions.token.get() === null && whgAllowed() ? 'token' : 'name-label').focus({ preventScroll: true });
+}
+function closeName() {
+  if (!naming.open) return;
+  clearTimeout(nameTimer); nameQueued = false;
+  naming = { ...naming, open: false, phase: 'idle', refused: null, problem: null, answer: null, looking: null, asked: null };
+  $('name').hidden = true;
+}
+/** Nothing is sent, and why is said: no Where in the Scope, no permission, or no token. */
+function refuseName(why) {
+  naming.refused = why; naming.phase = 'refused'; naming.answer = null; naming.problem = null; naming.asked = null;
+  renderName(); publish();
+}
+/** Ask when the typing pauses (PAUSE_MS, three letters or more); `soon`, at once, as at Enter. Never at each letter. */
+function scheduleName(soon = false) {
+  clearTimeout(nameTimer);
+  if (!naming.open) return;
+  if (soon) { askName(true); return; }
+  if (!enoughTyped($('name-label').value, $('name-modern').value)) return;
+  nameTimer = setTimeout(() => askName(false), PAUSE_MS);
+}
+async function askName(entered) {
+  clearTimeout(nameTimer);
+  if (!naming.open || !pending.pixel) return;
+  const label = $('name-label').value, name = $('name-modern').value;
+  const plan = nameQueries({ label, name, scope: scopeNow() });
+  if (plan.refused === 'nothing') { naming.phase = 'idle'; naming.answer = null; naming.problem = null; naming.asked = null; renderName(); publish(); return; }
+  // In this order: with no Where nothing is sent whatever else stands; then the permission; then the token.
+  if (plan.refused === 'scope') { refuseName('scope'); return; }
+  if (!whgAllowed()) { refuseName('permission'); return; }
+  if (permissions.token.get() === null) { refuseName('token'); return; }
+  naming.refused = null;
+  const kept = answers.get(plan.key);
+  if (kept) { showAnswer(kept, plan); return; }
+  // One request in flight: what is typed meanwhile is asked when it has come back, and its own answer, stale by then, is not shown.
+  if (nameFlight) { nameQueued = true; return; }
+  const me = (nameFlight = { key: plan.key, ctl: new AbortController() });
+  Object.assign(naming, { phase: 'asking', problem: null, answer: null, looking: null, asked: plan.key, sent: plan.queries.map((q) => ({ ...(q.params || {}), query: q.query, limit: q.limit })) });
+  requests += 1;
+  try { sessionStorage.setItem(REQUESTS, String(requests)); } catch { /* storage refused: counted for this page only */ }
+  renderName(); publish();
+  let lists = null, err = null;
+  try { lists = await host.lookup().reconcile(plan.queries, { signal: me.ctl.signal }); } catch (e) { err = me.ctl.signal.reason?.name === 'PermissionError' ? me.ctl.signal.reason : e; }
+  nameFlight = null;
+  const answer = err ? null : answerOf(lists, plan.order);
+  // Kept for the session, in memory only, when it is an answer (a failure is asked again).
+  if (answer && answer.kind !== 'unanswered') answers.set(plan.key, answer);
+  if (!naming.open) { publish(); return; }
+  const now = nameQueries({ label: $('name-label').value, name: $('name-modern').value, scope: scopeNow() });
+  if (nameQueued || now.key !== plan.key) {
+    // Stale: dropped. What is typed now is asked if it was asked for meanwhile; else its own pause asks.
+    const again = nameQueued; nameQueued = false;
+    naming.phase = 'idle'; naming.asked = null;
+    renderName(); publish();
+    if (again) askName(entered);
+    return;
+  }
+  if (err) { naming.phase = 'problem'; naming.problem = problemKind(err); naming.answer = null; renderName(); publish(); return; }
+  if (answer.kind === 'unanswered') { naming.phase = 'problem'; naming.problem = 'unanswered'; naming.answer = null; renderName(); publish(); return; }
+  showAnswer(answer, plan);
+}
+function showAnswer(answer, plan) {
+  // (The fit-seeded proposals, src/engine/georef/propose.js, would re-sort `answer.candidates` here: not in this module yet.)
+  Object.assign(naming, { phase: 'answered', problem: null, answer, shown: SHOWN_AT_ONCE, looking: null, asked: plan.key });
+  renderName(); publish();
+}
+function candidateOf(id) { return naming.answer?.candidates?.find((c) => c.id === id) || null; }
+/** The candidate chosen with the gazetteer's own position: the control point is made there. */
+function useCandidate(id) {
+  const c = candidateOf(id);
+  if (!c?.coords || scaleGate() || !pending.pixel) return;
+  const p = namedPoint(c, { pixel: pending.pixel, label: $('name-label').value, name: $('name-modern').value });
+  const n = redo !== null ? redo + 1 : work.points.length + 1;
+  if (add(p, redo)) say(W.name.added(n, c.name));
+}
+/** The candidate chosen as the point's identity only: its position is the next click on the world map. */
+function keepIdentity(id) {
+  const c = candidateOf(id);
+  if (!c || !pending.pixel) return;
+  pending.identity = { candidate: c, label: $('name-label').value, name: $('name-modern').value };
+  closeName(); render();
+  if (c.coords && mapApi && !mapApi.none) mapApi.map.jumpTo({ center: c.coords, zoom: Math.max(mapApi.map.getZoom(), 11) });
+  $('map-centre').focus({ preventScroll: true });
+}
+function renderName() {
+  const box = $('name');
+  box.hidden = !naming.open;
+  if (!naming.open) return;
+  const scope = scopeNow(), where = hasWhere(scope);
+  $('name-scope').textContent = where ? W.name.scopeLine(SW.line(scope)) : '';
+  $('scope-edit').textContent = where ? W.name.scopeEdit : W.name.scopeSet;
+  $('scope-edit').classList.toggle('link', where);
+  // The permission's one line (the module's, which opens Permissions); nothing once it is allowed.
+  const line = $('name-permission');
+  if (whgAllowed()) { permissions.unneed(line); line.hidden = true; } else { try { permissions.needs(line, 'gazetteer', 'whg'); } catch { line.hidden = true; } }
+  const refused = $('name-refused'), r = naming.refused;
+  refused.textContent = r === 'scope' ? W.name.noScope : r === 'permission' ? W.name.noPermission : r === 'token' ? W.name.noToken : '';
+  refused.hidden = !r;
+  const a = naming.answer, list = a?.kind === 'found' ? a.candidates : [], gate = scaleGate();
+  $('name-said').textContent = naming.phase === 'asking' ? W.name.asking : naming.phase === 'scope-changed' ? W.name.scopeChanged : naming.phase === 'problem' ? W.name.problem[naming.problem] || W.name.problem.server
+    : a?.kind === 'none' ? W.name.none : a?.kind === 'failed-closed' ? W.name.failedClosed : a?.kind === 'found' ? W.name.found(list.length, Math.min(naming.shown, list.length)) : '';
+  $('name-said').classList.toggle('warn', naming.phase === 'problem' || a?.kind === 'none' || a?.kind === 'failed-closed');
+  $('name-gate').hidden = !(gate && list.length);
+  $('name-warning').hidden = !list.length;
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+  $('name-found').replaceChildren(...list.slice(0, naming.shown).map((c) => {
+    const li = el('li'); li.dataset.id = c.id;
+    if (c.id === naming.looking) li.dataset.looking = '';
+    const head = el('p', undefined, 'georef-cand-head'); head.append(el('strong', c.name), ' ', el('span', `(${W.name.foundBy[c.foundBy]})`, 'muted'));
+    const facts = el('p', [W.name.kind(c.kinds), W.name.source(c.source, c.iri || c.id), c.description].filter(Boolean).join(' · '), 'georef-cand-facts');
+    const at = el('p', c.coords ? `${W.name.where(c.coords)}.` : W.name.noWhere, 'georef-cand-where');
+    li.append(head, facts, at);
+    if (c.area) li.append(el('p', W.name.area, 'note georef-cand-area'));
+    const acts = el('p', undefined, 'georef-cand-acts');
+    const button = (act, words, label, primary) => { const b = el('button', words); b.type = 'button'; b.dataset[act] = c.id; b.setAttribute('aria-label', label); if (primary) b.className = 'primary'; acts.append(b, ' '); };
+    // Under the scale gate, and for a record with no position, only the identity can be kept.
+    if (c.coords && !gate) button('use', W.name.use, W.name.useLabel(c.name), !c.area);
+    button('identity', W.name.identity, W.name.identityLabel(c.name), gate || !c.coords || c.area);
+    if (c.coords && mapApi && !mapApi.none) button('show', W.name.show, W.name.showLabel(c.name), false);
+    li.append(acts);
+    return li;
+  }));
+  const more = $('name-more'), left = list.length - naming.shown;
+  more.hidden = left <= 0; more.textContent = left > 0 ? W.name.more(Math.min(SHOWN_AT_ONCE, left)) : '';
+  $('name-used').textContent = W.name.used(requests, WHG_REQUESTS_A_DAY);
+  drawMapMarks();
+}
+function listenName() {
+  $('name-open').onclick = openName;
+  $('name-close').onclick = () => { closeName(); render(); $('image-view').focus({ preventScroll: true }); };
+  $('scope-edit').onclick = () => host.editScope?.('#georef-scope-edit');
+  const box = $('name');
+  box.addEventListener('input', (e) => {
+    if (e.target.id === 'georef-token') { noteInput(e); return; }
+    if (e.target.id === 'georef-name-label' || e.target.id === 'georef-name-modern') scheduleName();
+  });
+  // The token typed, and the field left: given to its one keeper, for the tab (as at Enter).
+  box.addEventListener('focusout', (e) => { if (e.target.id === 'georef-token' && e.target.value && !$('name-token').contains(e.relatedTarget)) { giveToken(permissions.token, e.target); drawToken(); } });
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    // The token field is in no <form>: Enter gives the token to its one keeper, for the tab, and the focus goes on to the name.
+    if (e.target.id === 'georef-token') { e.preventDefault(); giveToken(permissions.token, e.target); drawToken(); $('name-label').focus(); return; }
+    if (e.target.id === 'georef-name-label' || e.target.id === 'georef-name-modern') { e.preventDefault(); scheduleName(true); }
+  });
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'georef-token-remember') { rememberToken(permissions.token, $('token')); drawToken(); $('token').focus(); }
+    else if (b.id === 'georef-token-forget') { forgetToken(permissions.token, host.lookup(), $('token')); drawToken(); $('token').focus(); }
+    else if (b.id === 'georef-name-more') { naming.shown += SHOWN_AT_ONCE; renderName(); publish(); $('name-found').children[naming.shown - SHOWN_AT_ONCE]?.querySelector('button')?.focus(); }
+    else if (b.dataset.use) useCandidate(b.dataset.use);
+    else if (b.dataset.identity) keepIdentity(b.dataset.identity);
+    else if (b.dataset.show) {
+      const c = candidateOf(b.dataset.show);
+      if (!c?.coords || !mapApi || mapApi.none) return;
+      naming.looking = c.id;
+      mapApi.map.jumpTo({ center: c.coords, zoom: Math.max(mapApi.map.getZoom(), 10) });
+      renderName(); publish();
+    }
+  });
 }
 
 // ---- The fit ---------------------------------------------------------------------------------------
@@ -354,8 +582,13 @@ function noWorldMap() {
 function render() {
   if (!image) { publish(); return; }
   const n = work.points.length;
-  $('next-words').textContent = redo !== null ? W.next.redo(redo + 1) : pending.pixel ? W.next.pixel : pending.geo ? W.next.geo : W.next.none;
+  // A point whose pixel is clicked and whose position is not: the world map, or its name. (With no world map, its name alone.)
+  const nameable = !!pending.pixel && !pending.geo;
+  if (!nameable && naming.open) closeName();
+  $('next-words').textContent = pending.identity && nameable ? W.name.identityNext(pending.identity.candidate.name) : redo !== null && !nameable ? W.next.redo(redo + 1) : nameable ? W.next.pixelOrName : pending.geo ? W.next.geo : W.next.none;
+  $('name-open').hidden = !nameable || naming.open;
   $('cancel').hidden = !(pending.pixel || pending.geo || redo !== null);
+  renderName();
   // The fit, in a sentence; what stops it, or what to doubt, below.
   const line = $('fit-line');
   if (fitted) {
@@ -429,7 +662,12 @@ async function output(kind) {
     text = JSON.stringify(georeferenceRecord(work.points, fitted, { image: { name: image.about.name, sha256: image.about.sha256 }, licence: work.licence.licence, attribution: work.licence.attribution ?? null, version: toolsVersion }), null, 2) + '\n';
     type = 'application/json';
   } else return;
-  if (await saveText(text, names[kind], type)) { say(W.saved(names[kind])); state.lastOutput = { kind, name: names[kind] }; }
+  if (await saveText(text, names[kind], type)) {
+    say(W.saved(names[kind])); state.lastOutput = { kind, name: names[kind] }; outputsSaved.add(kind);
+    // In a workflow at its step for these files, the save does the step (src/methodos/page.js, georefSaved): what it says is said here too.
+    const told = await Promise.resolve(host.saved?.(kind, names[kind])).catch(() => null);
+    if (told) say(`${W.saved(names[kind])} ${told}`);
+  }
 }
 function askLicence() {
   const l = work.licence;
@@ -482,6 +720,7 @@ function listen() {
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); chosen(e.dataTransfer.files); };
   $('forget').onclick = forget;
   $('cancel').onclick = () => { pending = { pixel: null, geo: null }; redo = null; render(); };
+  listenName();
 
   // The image: a click marks, a drag moves, the wheel zooms about the pointer; and the keyboard does each.
   const box = $('image-view');
@@ -556,22 +795,26 @@ function listen() {
  * Mount the tool in `rootEl` (once in a page): { show(), hide() }. What was kept in this browser, if
  * working data is kept (or this load follows a reload for a permission), is taken up again.
  */
-export function mountGeoref(rootEl) {
+export function mountGeoref(rootEl, given = {}) {
   if (root) throw new Error('The tool is mounted once in a page.');
-  root = rootEl;
+  root = rootEl; host = given || {};
+  try { requests = Math.max(0, Math.floor(Number(sessionStorage.getItem(REQUESTS)) || 0)); } catch { requests = 0; }
   state = (window.__georef = { phase: 'loading', tool: TOOL_NAME, image: null, points: [], result: null, mapReadyCount: 0, overlay: null });
   store = georefStore();
   root.innerHTML = html();
   listen();
-  // The World Historical Gazetteer's permission, as a note only: the name route that needs it is to come.
+  // The World Historical Gazetteer's permission, said where the image is chosen (the name route needs it), and again in the name route's form.
   try { permissions.needs($('whg'), 'gazetteer', 'whg'); } catch { /* no line: the note stands alone */ }
+  // A request refused for want of permission stops the one in flight, with why (as Chora's adoption is told).
+  host.onRefused?.((e) => nameFlight?.ctl.abort(e));
+  permissions.token.onChange?.(() => { if (naming.open) { drawToken(); if (naming.refused === 'token' && permissions.token.get() !== null) { naming.refused = null; scheduleName(true); } renderName(); } });
   // A reload for a permission keeps the map and its points (they are kept already); a point half placed is said to be lost.
   permissions.onBeforeReload(async () => {
     if (!image) return;
     await store.settled();
     try { sessionStorage.setItem(RELOADING, '1'); } catch { /* storage refused: kept only if working data is */ }
-  }, { loses: () => (shown && (pending.pixel || pending.geo) ? W.reloadLoses : null) });
-  permissions.onChange?.(() => { if (!permissions.keepWorkingData() && !image) store.forget(); });
+  }, { loses: () => (shown && naming.open && naming.answer?.kind === 'found' ? W.name.reloadLoses : shown && (pending.pixel || pending.geo) ? W.reloadLoses : null) });
+  permissions.onChange?.(() => { if (!permissions.keepWorkingData() && !image) store.forget(); if (naming.open) renderName(); });
   let reloaded = false;
   try { reloaded = sessionStorage.getItem(RELOADING) === '1'; sessionStorage.removeItem(RELOADING); } catch { /* storage refused */ }
   const started = (async () => {
@@ -584,5 +827,16 @@ export function mountGeoref(rootEl) {
     show() { shown = true; started.then(() => { if (shown) layout(); }); layout(); publish(); },
     hide() { shown = false; publish(); },
     started,
+    /** The Scope in force changed (src/scope-page.js told the page): the name route says the new one. */
+    scopeChanged() {
+      if (!naming.open) return;
+      // Nothing is asked by a change of Scope (the editor makes one at every tick of a box): what was found within the old one goes, and Enter asks within the new.
+      clearTimeout(nameTimer);
+      const where = hasWhere(scopeNow());
+      Object.assign(naming, { phase: where ? 'scope-changed' : 'refused', refused: where ? null : 'scope', problem: null, answer: null, looking: null, asked: null });
+      renderName(); publish();
+    },
+    /** What a workflow's step asks of the tool: the image's name, how many points, whether they are fitted, and the files saved since the page loaded. */
+    summary: () => ({ image: image?.about.name ?? null, points: work.points.length, fitted: !!fitted, saved: [...outputsSaved] }),
   };
 }

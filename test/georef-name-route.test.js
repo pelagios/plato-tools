@@ -1,0 +1,181 @@
+// The map-image tool's name route, its pure part (src/engine/georef/name-route.js; docs/plans/georeference-a-map.md,
+// 4.3, 13.3 and 14.2): the queries a label and a modern name make within a Scope, what an answer is, the control
+// point a candidate chosen makes, and the page's rules that can be read from its source. A stand-in gazetteer
+// answers here: nothing goes on the network. Every refusal or absence asserted has a control beside it in the
+// same test that succeeds or is present.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { NAME_LIMIT, SHOWN_AT_ONCE, MIN_CHARS, PAUSE_MS, hasWhere, enoughTyped, nameQueries, candidatesOf, answerOf, namedPoint, identityOf, problemKind, createAnswerCache } from '../src/engine/georef/name-route.js';
+import { controlPoint, pointsCsv, readPointsCsv, scaleWarning } from '../src/engine/georef/author.js';
+import { createLookup, memoryLedger, WHG_ENDPOINT, GazetteerError } from '../src/engine/gazetteer/index.js';
+import { placeQuery, WHG_REQUESTS_A_DAY } from '../src/engine/krisis/lookup.js';
+import { GEOREF_WORDS as W } from '../src/engine/words.js';
+
+const HERTS = { where: { mode: 'place', place: { id: 'gn:2647043', label: 'Hertfordshire' } } };
+const AREA = { where: { mode: 'area', area: { type: 'Polygon', coordinates: [[[-0.6, 51.6], [0.2, 51.6], [0.2, 52.1], [-0.6, 52.1], [-0.6, 51.6]]] } } };
+const GB = { where: { mode: 'countries', countries: ['gb'] } };
+
+/** A stand-in WHG: `answers[query]` is the result for a name, else nothing; every request's body is kept. */
+function fakeWhg(answers, { status = 200, perQuery = {} } = {}) {
+  const bodies = [], headers = [];
+  const fetch = async (url, init = {}) => {
+    headers.push(init.headers || {});
+    const body = JSON.parse(init.body); bodies.push(body);
+    if (status !== 200) return new Response(JSON.stringify({ detail: 'Invalid API token' }), { status, headers: { 'WWW-Authenticate': 'Bearer' } });
+    const out = { attribution: null };
+    for (const [k, q] of Object.entries(body.queries)) out[k] = { result: answers[q.query] || [], ...(perQuery[q.query] || {}) };
+    return new Response(JSON.stringify(out), { status: 200 });
+  };
+  const lookup = createLookup({ endpoint: WHG_ENDPOINT, token: 'test-token', fetch, shared: false, locks: null, ledger: memoryLedger(), queryRate: null, entityRate: null, maxRetries: 0, sleep: async () => {} });
+  return { lookup, bodies, headers };
+}
+const cand = (id, name, point, more = {}) => ({ id, name, score: 100, match: false, description: 'Country: GB', ccodes: ['GB'], repr_point: point, namespace: id.split(':')[1], alt_names: [], has_geom: false, ...more });
+const HERTFORD = cand('place:gn:2647042', 'Hertford', [-0.07854, 51.79588], { place_types: [{ identifier: 'PPLA2', label: 'P' }] });
+const HERTFORD_OSM = cand('place:osm:n27365306', 'Hertford', [-0.0779, 51.7959], { score: 97, place_types: [{ identifier: 'town', label: 'osm' }] });
+const HARTFORD = cand('place:gn:2647140', 'Hartford End', [0.41, 51.83], { score: 80, place_types: [{ identifier: 'aat:300008372', label: 'tgn' }] });
+const COUNTY = cand('place:tgn:7008153', 'Hertfordshire', [-0.25, 51.83], { has_geom: true, place_types: [{ identifier: 'aat:300000774', label: 'tgn' }] });
+
+test('with no Where in the Scope nothing is to be sent, whatever else it holds; with one, the queries are made', () => {
+  for (const scope of [null, undefined, {}, { where: { mode: 'anywhere' } }, { types: [{ id: 'aat:300008347', label: 'Inhabited places' }], when: { start: 1500, end: 1600 }, sources: ['gn'] },
+    { where: { mode: 'countries', countries: [] } }, { where: { mode: 'place', place: { id: 'not an id' } } }]) {
+    assert.equal(hasWhere(scope), false, JSON.stringify(scope));
+    assert.deepEqual(nameQueries({ label: 'Hartford', name: 'Hertford', scope }), { refused: 'scope' });
+  }
+  for (const scope of [HERTS, AREA, GB]) { assert.equal(hasWhere(scope), true); assert.equal(nameQueries({ label: 'Hartford', scope }).queries.length, 1); }
+  assert.deepEqual(nameQueries({ label: '  ', name: '', scope: HERTS }), { refused: 'nothing' }, 'and no name is nothing to ask');
+  assert.match(W.name.noScope, /^Nothing was sent: a name is looked up only within a Scope/);
+  assert.match(W.name.noScope, /the countries, a place in the gazetteer that contains your map \(its county, say\), or an area you draw/);
+});
+
+test('the modern name is asked first, then the label, in one request of two queries, each within the Scope as every lookup sends it, and each asking for 200', async () => {
+  const plan = nameQueries({ label: ' Hartford ', name: 'Hertford', scope: HERTS });
+  assert.deepEqual(plan.queries.map((q) => q.query), ['Hertford', 'Hartford']);
+  assert.deepEqual(plan.order, ['name', 'label']);
+  assert.equal(NAME_LIMIT, 200); assert.ok(plan.queries.every((q) => q.limit === 200));
+  // The Scope reaches WHG as contained_in, bounds or countries: the same keys Krisis's own query for a place carries.
+  const krisis = placeQuery({ iri: 'https://example.org/p', label: 'Hertford' }, { scope: HERTS }).sent;
+  assert.deepEqual(plan.queries[0].params, { contained_in: ['gn:2647043'] }); assert.deepEqual(krisis.contained_in, ['gn:2647043']);
+  assert.deepEqual(nameQueries({ label: 'Ware', scope: AREA }).queries[0].params, { bounds: AREA.where.area });
+  assert.deepEqual(nameQueries({ label: 'Ware', scope: GB }).queries[0].params, { countries: ['GB'] });
+  // Sent: one POST, two queries, the names and the Scope and nothing else (no point, no country of its own, no area_only).
+  const whg = fakeWhg({ Hertford: [HERTFORD, HERTFORD_OSM], Hartford: [HARTFORD, HERTFORD] });
+  const lists = await whg.lookup.reconcile(plan.queries);
+  assert.equal(whg.bodies.length, 1, 'one request');
+  assert.deepEqual(whg.bodies[0].queries, { q0: { contained_in: ['gn:2647043'], query: 'Hertford', type: 'Place', limit: 200 }, q1: { contained_in: ['gn:2647043'], query: 'Hartford', type: 'Place', limit: 200 } });
+  assert.equal(whg.headers[0].Authorization ?? whg.headers[0].authorization, 'Bearer test-token', 'the token only in the header');
+  assert.ok(!JSON.stringify(whg.bodies[0]).includes('test-token'));
+  // The label alone, and the two the same name: one query.
+  assert.deepEqual(nameQueries({ label: 'Hartford', scope: HERTS }).order, ['label']);
+  assert.equal(nameQueries({ label: 'ware', name: 'Ware', scope: HERTS }).queries.length, 1);
+  // A different Scope, name or limit is a different request (the cache's key); the same is the same.
+  const key = (o) => nameQueries({ label: 'Hartford', name: 'Hertford', scope: HERTS, ...o }).key;
+  assert.equal(key({}), key({ label: 'Hartford  ' }));
+  assert.equal(new Set([key({}), key({ scope: GB }), key({ name: 'Hertforde' }), key({ limit: 20 })]).size, 4);
+  return lists;
+});
+
+test('the candidates: the modern name\'s first, in the gazetteer\'s own order, then those only the label found, each once; with kind, source, identifier and position, and no score', async () => {
+  const plan = nameQueries({ label: 'Hartford', name: 'Hertford', scope: HERTS });
+  const whg = fakeWhg({ Hertford: [HERTFORD, HERTFORD_OSM, COUNTY], Hartford: [HARTFORD, HERTFORD] });
+  const a = answerOf(await whg.lookup.reconcile(plan.queries), plan.order);
+  assert.equal(a.kind, 'found');
+  assert.deepEqual(a.candidates.map((c) => [c.id, c.foundBy]), [['place:gn:2647042', 'both'], ['place:osm:n27365306', 'name'], ['place:tgn:7008153', 'name'], ['place:gn:2647140', 'label']]);
+  const [first, , county, village] = a.candidates;
+  assert.deepEqual(first, { id: 'place:gn:2647042', iri: 'https://w3id.org/whg/id/place:gn:2647042', name: 'Hertford', description: 'Country: GB', kinds: ['gn:P.PPLA2'], source: 'gn', coords: [-0.07854, 51.79588], area: false, foundBy: 'both' });
+  assert.deepEqual(a.candidates[1].kinds, ['town'], 'a source\'s own word for the kind, in words');
+  assert.deepEqual(village.kinds, ['villages'], 'an AAT type by its label');
+  assert.equal(county.area, true, 'an outline in the gazetteer: its point is a representative one');
+  assert.ok(a.candidates.every((c) => !('score' in c) && !('match' in c) && !('confidence' in c)), 'no score is kept: it is relative to its own answer');
+  assert.ok(Object.keys(first).includes('coords'), 'the control: the position is kept');
+  // Same-name places are both listed, neither chosen: two Hertfords, in the order given.
+  assert.deepEqual(a.candidates.filter((c) => c.name === 'Hertford').map((c) => c.source), ['gn', 'osm']);
+  // A re-sort (the proposals' seam) may reorder, and may not lose a candidate: one that does is not used.
+  const reversed = candidatesOf(await whg.lookup.reconcile(plan.queries), plan.order, { reorder: (l) => l.reverse() });
+  assert.deepEqual(reversed.map((c) => c.id), a.candidates.map((c) => c.id).reverse());
+  assert.deepEqual(candidatesOf(await whg.lookup.reconcile(plan.queries), plan.order, { reorder: (l) => l.slice(1) }).map((c) => c.id), a.candidates.map((c) => c.id));
+  assert.equal(SHOWN_AT_ONCE, 12);
+});
+
+test('an empty answer adds nothing and is said as that; an answer refused, or a Scope WHG could not apply, is not "no place found"', async () => {
+  const plan = nameQueries({ label: 'Mancloghay', name: 'Maenclochog', scope: HERTS });
+  const none = answerOf(await fakeWhg({}).lookup.reconcile(plan.queries), plan.order);
+  assert.deepEqual(none, { kind: 'none' });
+  assert.match(W.name.none, /no point was added\. About a quarter of the names on an old map find none: try the other name, a looser spelling, or click the map yourself\.$/);
+  // The control: the same names with a candidate are found.
+  assert.equal(answerOf(await fakeWhg({ Maenclochog: [HERTFORD] }).lookup.reconcile(plan.queries), plan.order).kind, 'found');
+  // A query refused inside a 200 (its empty list is not a finding), and a contained_in WHG could not apply (failed closed).
+  const refused = await fakeWhg({}, { perQuery: { Maenclochog: { error: 'Query refused' } } }).lookup.reconcile(plan.queries);
+  assert.deepEqual(answerOf(refused, plan.order), { kind: 'unanswered' });
+  const closed = await fakeWhg({}, { perQuery: { Maenclochog: { scope: { applied: false } }, Mancloghay: { scope: { applied: false } } } }).lookup.reconcile(plan.queries);
+  assert.deepEqual(answerOf(closed, plan.order), { kind: 'failed-closed' });
+  assert.deepEqual(answerOf([], plan.order), { kind: 'unanswered' }, 'no answer at all is not an empty one');
+  assert.match(W.name.problem.unanswered, /this is not “no place found”/);
+});
+
+test('a candidate chosen makes the control point at the gazetteer\'s position: origin named, the record\'s w3id, source WHG, the label and the name kept, and the CSV carries them', async () => {
+  const plan = nameQueries({ label: 'Hartford', name: 'Hertford', scope: HERTS });
+  const [c] = answerOf(await fakeWhg({ Hertford: [HERTFORD] }).lookup.reconcile(plan.queries), plan.order).candidates;
+  const p = namedPoint(c, { pixel: [812.5, 640], label: ' Hartford ', name: 'Hertford' });
+  assert.deepEqual(p, { pixel: [812.5, 640], geo: [-0.07854, 51.79588], origin: 'named', source: 'WHG', id: 'https://w3id.org/whg/id/place:gn:2647042', label: 'Hartford', name: 'Hertford' });
+  assert.deepEqual(controlPoint(p, { width: 2000, height: 1500 }), { pixel: [812.5, 640], geo: [-0.07854, 51.79588], origin: 'named', label: 'Hartford', name: 'Hertford', id: p.id, source: 'WHG' });
+  const csv = pointsCsv([controlPoint(p)]);
+  assert.equal(csv.split('\n')[1], '812.5,640,-0.07854,51.79588,Hartford,Hertford,https://w3id.org/whg/id/place:gn:2647042,WHG,named');
+  assert.deepEqual(readPointsCsv(csv), [controlPoint(p)], 'and it reads back as it was');
+  // With no modern name given, the gazetteer's own name for the record is the point's name; the label stays the map's.
+  assert.deepEqual(identityOf(c, { label: 'Hartford', name: '' }), { source: 'WHG', id: p.id, label: 'Hartford', name: 'Hertford' });
+  // A record with no position makes no point of its own (the control above made one).
+  assert.equal(namedPoint({ ...c, coords: null }, { pixel: [1, 1], label: 'x' }), null);
+});
+
+test('a candidate kept as the identity only: the position is the one clicked, the point is the user\'s (origin clicked), and the record is still named; this is the rule under the scale gate and for an area', () => {
+  const c = { id: 'place:tgn:7008153', iri: 'https://w3id.org/whg/id/place:tgn:7008153', name: 'Hertfordshire', coords: [-0.25, 51.83], area: true };
+  const p = namedPoint(c, { pixel: [10, 20], label: 'Hartfordshire', name: '', geo: [-0.1234567891, 51.7654321987] });
+  assert.deepEqual(p, { pixel: [10, 20], geo: [-0.1234568, 51.7654322], origin: 'clicked', source: 'WHG', id: c.iri, label: 'Hartfordshire', name: 'Hertfordshire' });
+  assert.notDeepEqual(p.geo, c.coords, 'not the gazetteer\'s point');
+  assert.equal(namedPoint(c, { pixel: [10, 20], label: 'Hartfordshire' }).origin, 'named', 'the control: without a click it is the gazetteer\'s');
+  // The gate is author.js's: a map under about 20 km across; a county map is not gated.
+  const box = (w, s, e, n) => [[w, n], [e, n], [e, s], [w, s]];
+  assert.match(scaleWarning(box(-0.10, 51.75, 0.0, 51.80)), /covers only about/);
+  assert.equal(scaleWarning(box(-0.75, 51.6, 0.2, 52.1)), null);
+  assert.match(W.name.scaleGate, /kept as the name’s identity only: you then click where the map draws it/);
+  assert.match(W.name.area, /only a representative one/);
+});
+
+test('when to ask: three letters or more on a pause of about 400 ms, never per letter; the failures in words; the answers kept in memory only', () => {
+  assert.equal(MIN_CHARS, 3); assert.equal(PAUSE_MS, 400);
+  assert.equal(enoughTyped('Wa', ''), false); assert.equal(enoughTyped('War', ''), true); assert.equal(enoughTyped('', ' Ware '), true); assert.equal(enoughTyped('  W a ', ''), true);
+  assert.equal(problemKind(null), null);
+  assert.equal(problemKind(new GazetteerError('x', { status: 429, kind: 'quota' })), 'quota');
+  assert.equal(problemKind(new GazetteerError('x', { status: 401, kind: 'auth' })), 'auth');
+  assert.equal(problemKind(Object.assign(new Error('no'), { name: 'PermissionError' })), 'permission');
+  assert.equal(problemKind(new Error('odd')), 'server');
+  for (const k of ['permission', 'quota', 'auth', 'rate', 'network', 'server', 'unanswered']) assert.ok(W.name.problem[k], k);
+  assert.match(W.name.used(7, WHG_REQUESTS_A_DAY), /^Requests this tool has sent in this tab: 7\. The gazetteer allows 5,000 a day for your token, shared with every other lookup/);
+  const cache = createAnswerCache(2);
+  cache.set('a', { kind: 'none' }); cache.set('b', { kind: 'none' }); cache.set('c', { kind: 'found', candidates: [] });
+  assert.equal(cache.get('a'), null, 'the oldest let go'); assert.deepEqual(cache.get('c'), { kind: 'found', candidates: [] }); assert.equal(cache.size, 2);
+});
+
+// ---- The page's rules that its source shows (the behaviour itself is checked in a browser: e2e/app_test.py, georef_checks) ----
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+test('the page: it asks only through the page\'s one lookup, checks the Scope before the permission and the token, keeps nothing of an answer in storage, shows no score, and has no proposals yet', () => {
+  const page = read('src/georef/app.js'), pure = read('src/engine/georef/name-route.js');
+  assert.match(page, /host\.lookup\(\)\.reconcile\(plan\.queries/);
+  assert.doesNotMatch(page, /createLookup|\bfetch\(|XMLHttpRequest|sendBeacon/, 'no lookup or request of its own');
+  assert.match(read('src/app.js'), /lookup: \(\) => whgLookup\(\), onRefused: \(f\) => refusedToo\.add\(f\),\n\s+\/\/ Within the Scope in force/, 'the page gives it its one lookup');
+  // The order of the refusals: the Scope first (nothing is sent with no Where, whatever else stands).
+  const [scope, permission, token] = ["refuseName('scope')", "refuseName('permission')", "refuseName('token')"].map((t) => page.indexOf(`{ ${t}; return; }`));
+  assert.ok(scope > 0 && scope < permission && permission < token && token < page.indexOf('host.lookup().reconcile'), [scope, permission, token].join(' '));
+  // What is written to storage is the count alone; the token is never read but to know there is one.
+  assert.deepEqual([...page.matchAll(/sessionStorage\.setItem\(([A-Z_]+)/g)].map((m) => m[1]).sort(), ['RELOADING', 'REQUESTS']);
+  assert.doesNotMatch(page, /localStorage/);
+  assert.deepEqual([...page.matchAll(/permissions\.token\.get\(\)[^;,)]*/g)].map((m) => m[0].replace(/\s+/g, ' ')).filter((t) => !/(===|!==) null/.test(t)), [], 'the token is only ever compared with null');
+  assert.doesNotMatch(page, /console\.(log|info|debug)/);
+  assert.doesNotMatch(page + pure, /\.score\b|confidence/, 'no score is read or shown');
+  assert.match(pure, /typesOf\(c\)/, 'the control: the search finds what the module does read of a candidate');
+  // The fit-seeded proposals are another module, not used here yet: the seam is named, and nothing imports it.
+  assert.doesNotMatch(page + pure, /from '[^']*propose\.js'/);
+  assert.match(page, /from '\.\.\/engine\/georef\/name-route\.js'/, 'the control: an import is found by that search');
+  assert.match(pure, /reorder/);
+});

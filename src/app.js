@@ -1442,7 +1442,17 @@ async function openGeoref() {
   $('georef-h').focus({ preventScroll: true });
   if (!georef) { const p = document.createElement('p'); p.setAttribute('role', 'status'); p.textContent = GEOREF_WORDS.loading; $('georef-root').replaceChildren(p); }
   try {
-    georefLoading ??= import('./georef/app.js').then((m) => { $('georef-root').replaceChildren(); georef = m.mountGeoref($('georef-root')); });
+    georefLoading ??= import('./georef/app.js').then((m) => {
+      $('georef-root').replaceChildren();
+      georef = m.mountGeoref($('georef-root'), {
+        // The name route asks WHG through the page's one lookup (one queue, whoever asks; made with permissions.fetch), and is told when a request is refused.
+        lookup: () => whgLookup(), onRefused: (f) => refusedToo.add(f),
+        // Within the Scope in force (the workflow's while one is followed, else this tab's), edited in the page's own Scope editor.
+        scope: () => scopeUi?.current() ?? null, editScope: (from) => scopeUi?.open(from),
+        // A file saved there: in a workflow at its step for the tool's files, that does the step (Methodos's georefSaved).
+        saved: (kind, name) => methodos?.georefSaved?.(kind, name) ?? null,
+      });
+    });
     await georefLoading;
   } catch (e) {
     georefLoading = null;
@@ -1530,6 +1540,8 @@ methodos = mountMethodos({
     // The matching a workflow's step kept, shown again for the table chosen, as "Use a saved matching…" shows one: not while the file is still being looked at.
     applyMapping: (m, name) => { if (!isTable(input) || state.phase === 'detecting') return false; requestColumns(m, name); return true; },
     review: () => (work ? { text: serialiseWork(work), name: workName } : null),
+    // The map-image tool, once opened (src/georef/app.js): its image's name, its points, whether they are fitted, the files saved; null until it is.
+    georef: () => georef?.summary() ?? null,
     // The World Historical Gazetteer, asked for as a workflow is begun (src/methodos/whg-ask.js): how its permission stands; allowed by
     // the card's click and the page loaded again (permissions.reload keeps what is open, and asks first if anything would be lost).
     whg: () => ({ state: permissions.state('gazetteer', 'whg'), inPolicy: permissions.allowed('gazetteer', 'whg'), enforced: permissions.canaryState()?.enforced !== false }),
@@ -1620,7 +1632,7 @@ methodos = mountMethodos({
 });
 // Scope: the workflow's while one is followed, else this tab's; its chips in the rail and the lookup panel,
 // edited in the centre column. Every WHG lookup below takes it (lookupOptions, regionRun).
-scopeUi = mountScope({ methodos, lookup: () => whgLookup(), token: permissions.token, onChange: () => refreshPreview(), state });
+scopeUi = mountScope({ methodos, lookup: () => whgLookup(), token: permissions.token, onChange: () => { refreshPreview(); georef?.scopeChanged(); }, state });
 // ---- The page's layout while a workflow is followed (Issue #33; src/styles.css, body[data-workflow]) -----
 // One numbering: the page's own section numbers are hidden and the centre is titled with the workflow's
 // step; #for-tool goes under that title; step 1 folds to one line once its file is chosen; and the

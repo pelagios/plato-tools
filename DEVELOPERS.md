@@ -3111,11 +3111,65 @@ the page loads as it starts.
   corners `cornersOf()` gives, which is exact for the two fits offered (both are affine in Web Mercator).
   The marks on both panes are the page's own elements, placed by the view's transform and by
   `map.project`.
-- **The gazetteer's permission** is shown on the choose-image step as a note (`permissions.needs`); the
-  route that places a point by its name is not in this module yet.
-- **State for the checks**: `window.__georef` (phase, image, points, fit, result, pending, overlay, kept)
-  and `window.__georef_map`. The browser checks are `georef_checks` in `e2e/app_test.py`, on a synthetic
-  grid drawn there with a known Helmert.
+- **The gazetteer's permission** is shown on the choose-image step as a note (`permissions.needs`), and
+  again as the one line in the name route's form.
+- **State for the checks**: `window.__georef` (phase, image, points, fit, result, pending, overlay, kept,
+  and `name`, the name route's: open, phase, refused, candidates, requests, gate, where, and the queries
+  as last sent) and `window.__georef_map`. The browser checks are `georef_checks` in `e2e/app_test.py`,
+  on a synthetic grid drawn there with a known Helmert; the gazetteer is a stand-in there
+  (`ctx.route`), which the name route's checks count the requests to.
+
+**The name route** (the plan's 4.3 and 14.2; "Name it", offered once a place is clicked on the image)
+finds the place in the World Historical Gazetteer by name in place of a click on the world map. Its pure
+part is `src/engine/georef/name-route.js` (`test/georef-name-route.test.js`); the form is in
+`src/georef/app.js`, which makes no request of its own (`test/georef-page.test.js` holds it to that).
+
+- **What it asks, and through what.** `nameQueries()` makes the queries with Krisis's `planQueries`
+  (`src/engine/krisis/lookup.js`), so the Scope reaches WHG as every lookup sends it (`countries`,
+  `contained_in` or `bounds`, with the kinds, dates and sources of the Scope): the modern name first when
+  one is given, then the name as the map writes it, both in one POST, each asking for `NAME_LIMIT` (200)
+  candidates. They are sent through the page's one WHG lookup (`whgLookup()` in `src/app.js`, made with
+  `permissions.fetch`: one queue whoever asks), given to the tool with the Scope as `mountGeoref`'s second
+  argument (`lookup`, `onRefused`, `scope`, `editScope`, `saved`).
+- **A Scope is needed.** With no *Where* in the Scope in force (`hasWhere`) nothing is sent, and the form
+  says how to set one. This is checked first, before the permission and before the token. The Scope is the
+  page's own (`src/scope-page.js`, unchanged): the workflow's while one is followed, else this tab's
+  (`sessionStorage`, `plato-tools.scope`), read with `scopeUi.current()` and edited in the page's editor
+  (`scopeUi.open('#georef-scope-edit')`, which shows over the tool: `body.scope-editing`). The one change
+  outside the tool is that `src/app.js` tells it of a change (`georef.scopeChanged()` in `mountScope`'s
+  `onChange`); a change of Scope asks nothing by itself, since the editor reports one at every tick.
+- **When it asks.** At Enter, or when the typing pauses (`PAUSE_MS`, 400 ms, with `MIN_CHARS`, 3,
+  characters), never at each letter. One request is in flight at a time: what is typed meanwhile is asked
+  when it comes back, and the answer that came back, stale by then, is kept but not shown (it is not
+  aborted: an aborted request has still been counted by the gazetteer). Answers are kept for the session,
+  in memory only (`createAnswerCache`); the count of requests the tool has sent in this tab is kept in
+  `sessionStorage` (`plato-tools.georef.requests`, a number) so that it survives the permission's reload,
+  and is shown against `WHG_REQUESTS_A_DAY`.
+- **The candidates** (`candidatesOf`): those the modern name found, in the gazetteer's order, then those
+  only the label found, each once; twelve shown at a time (`SHOWN_AT_ONCE`). Each shows its name, kind,
+  source, identifier (the w3id form, `whgIri`) and where the gazetteer puts it (`repr_point`). No score is
+  kept or shown (it is relative to its own answer), nothing is chosen for the user, and an empty answer
+  adds nothing and says so (`answerOf` tells it from an answer refused or a Scope WHG could not apply).
+- **A candidate chosen** makes the control point with `namedPoint()`: at the gazetteer's position,
+  `origin: 'named'`, `source: 'WHG'`, the w3id as `id`, the label and the name kept. Or it is kept as the
+  point's identity only, and the position is the next click on the world map (`origin: 'clicked'`, the
+  identity still recorded). That is offered always, and put first for a record that has an outline (its
+  point is only a representative one, and the form says so); it is the only choice when the fitted map is
+  under about 20 km across (`scaleWarning` in `author.js`, the plan's gate) or the record has no position.
+- **Not in it yet**: the fit-seeded proposals of the plan's 14.2 to 14.4 (`src/engine/georef/propose.js`
+  is their pure module; `candidatesOf`'s `reorder` and the comment in `showAnswer` mark where they join),
+  a second search when the Scoped one is empty, and a record's own geometry (only its representative
+  point is used).
+
+**The workflow** (`src/engine/methodos/recipes/georeference-a-map.js`; `test/methodos-georeference.test.js`)
+is the interview's "A map image" with the want "Place a map image on the world map". It begins from no
+file and has two steps, both the user's and both done in the tool: `georeference` (said done, which the
+tracker refuses until the tool has an image fitted: `page.georef()`, the tool's `summary()`) and
+`georeference.save` (done by the first file saved in the tool, through `methodos.georefSaved`, as a
+download in Chora does the map's step). Neither takes nor gives a hand-off: there is no type for a
+georeference until something takes one. The tracker's link opens the tool at `#georef`. The workflow is
+titled by what it does: Methodos's files do not spell the tool's name, and read it from the page's mark
+where they say it.
 
 ### The shaded relief
 

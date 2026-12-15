@@ -329,5 +329,15 @@
    "again",
    "map"
   ]
+ },
+ {
+  "have": "map",
+  "want": "georeference",
+  "yes": {},
+  "recipe": "georeference-a-map",
+  "steps": [
+   "place",
+   "save"
+  ]
  }
 ]

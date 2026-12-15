@@ -27,6 +27,7 @@ export const WANT = Object.freeze([
   ['match', 'A match of two datasets'],
   ['cube', 'Figures as a Data Cube'],
   ['commons', 'A map image for Wikipedia or Commons'],
+  ['georeference', 'Place a map image on the world map'],
   ['unsure', 'I am not sure: show me what the tools can do'],
 ].map(([key, words]) => Object.freeze({ key, words })));
 
@@ -78,6 +79,9 @@ const ROUTES = [
   // PLATO dataset, whose places have theirs, not asked.
   { have: 'table', want: 'commons', recipe: 'make-an-open-map', set: { 'from-table': true }, ask: [], base: { needed: true, why: LISTED } },
   { have: 'plato', want: 'commons', recipe: 'make-an-open-map', set: { 'from-table': false }, ask: [] },
+  // A scan or a photograph of a map, placed on the world map in the map-image tool (docs/plans/georeference-a-map.md, slice 1):
+  // nothing is asked, and no base address (nothing is minted). Tracing its places into a dataset is the other workflow ("map" to "map").
+  { have: 'map', want: 'georeference', recipe: 'georeference-a-map', set: {}, ask: [] },
 ];
 
 // Answers that name no recipe yet: what to use meanwhile, by what is wanted, as the page's tool keys
@@ -89,6 +93,7 @@ const MEANWHILE = {
   convert: { why: 'A conversion is one step, not a workflow.', tools: ['read', 'convert'] },
   match: { why: 'Match two datasets starts from a table of places, or a dataset in a PLATO format: bring yours into PLATO first, or match it with Krisis, which matches any two datasets, one step at a time.', tools: ['read', 'match'] },
   cube: { why: 'Figures as a Data Cube is one tool, not a workflow.', tools: ['figures'] },
+  georeference: { why: 'Placing a map image on the world map starts from the image itself, a scan or a photograph of a map: no dataset is needed. Open the tool and choose the image there.', tools: ['georef'] },
   commons: { why: 'Make an open map starts from a list of place names, a table, or a dataset in a PLATO format: bring yours into PLATO first; or open a dataset in Chora, and make the map there ("Make a map").', tools: ['read', 'chora'] },
 };
 const TEXT = 'Places from a text is not available yet: finding the places named in a text is deferred.';
