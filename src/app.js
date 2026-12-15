@@ -9,7 +9,7 @@ import { pastedListFile } from './engine/hermes/pasted.js';
 // Hermes: grouping similar spellings for lookup, a panel of its own (src/hermes-spellings.js).
 import { spellingsPanel } from './hermes-spellings.js';
 import { splitMatching } from './engine/hermes/cluster.js';
-import { review as W, POOL_BUSY, POOL_STUCK, PREVIEW_WORDS, CANCEL_RELEASING, CHORA_HANDOVER, NO_STORAGE, storageRefused, NOT_DOWNLOADED, downloadFailed, NO_ENGINE_STORAGE, engineStorageLacking, NO_ROOM, noRoom } from './engine/words.js';
+import { review as W, POOL_BUSY, POOL_STUCK, PREVIEW_WORDS, CANCEL_RELEASING, CHORA_HANDOVER, NO_STORAGE, storageRefused, NOT_DOWNLOADED, downloadFailed, NO_ENGINE_STORAGE, engineStorageLacking, NO_ROOM, noRoom, GEOREF_WORDS } from './engine/words.js';
 const REVIEW_WORDS = W;   // the review's words, where W names the words for the columns
 import { REVIEW_KEPT } from './engine/words.js';
 import { progressStore, recordOf as progressRecord, recordSlowly as progressRecordSlowly, onOpen as progressOnOpen, reviewKey, recordChars, SLOWLY_FROM } from './lib/review-progress.js';
@@ -1282,7 +1282,7 @@ function leaveFigures() {
 }
 function setHash(key) {
   // While Chora is on screen the address is #chora, so that a reload or a link comes back to it.
-  const hash = choraShown() ? '#chora' : key ? `#tool=${key}` : '';
+  const hash = choraShown() ? '#chora' : georefShown() ? '#georef' : key ? `#tool=${key}` : '';
   if (hash === location.hash) return;   // as it is: no entry rewritten for nothing
   try { history.replaceState(history.state, '', location.pathname + location.search + hash); } catch {}
 }
@@ -1298,7 +1298,7 @@ $('toolbox').addEventListener('click', (e) => {
   const a = e.target.closest('.tool-link[data-tool]');
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
   e.preventDefault();
-  leaveChora();                              // a tool chosen while the map is shown: back to the steps
+  leaveChora(); leaveGeoref();               // a tool chosen while the map (or the map-image tool) is shown: back to the steps
   if (a.dataset.tool === 'read') {          // Hermes: to the drop zone, with every action still offered
     chooseTool('read'); setHash(null);
     $('drop').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center' });
@@ -1310,7 +1310,9 @@ $('toolbox').addEventListener('click', (e) => {
 window.addEventListener('hashchange', () => {
   if (/whg-shared=/.test(location.hash)) { openShared(sharedFromAddress()); return; }   // a share link pasted into the address bar
   if (choraInHash()) { openChora(); return; }
+  if (georefInHash()) { openGeoref(); return; }
   if (choraShown()) leaveChora();
+  if (georefShown()) leaveGeoref();
   chooseTool(toolFromHash()); if (location.hash === '#methodos') methodos.open();
 });
 chooseTool(toolFromHash());
@@ -1330,6 +1332,7 @@ const choraInHash = () => { try { return new URLSearchParams(location.hash.repla
 async function openChora() {
   if (choraShown()) return;
   $('chora').hidden = false; document.body.dataset.chora = ''; toolsShown(false);
+  leaveGeoref();   // one of the two in the centre at a time
   $('toolbox').querySelector('.tool-link[href="#chora"]')?.setAttribute('aria-current', 'true');   // its card marked, as a tool's is when chosen
   if (files.length && input?.format && input.reason === undefined) foldFiles(true);   // step 1, its file recognised: one line above the map
   setHash(tool);
@@ -1418,6 +1421,49 @@ $('chora-leave').addEventListener('click', () => { leaveChora(); focusStep1(); }
 let saidDone = false, saidDoneTimer;
 $('methodos-done').addEventListener('click', () => { saidDone = true; clearTimeout(saidDoneTimer); saidDoneTimer = setTimeout(() => { saidDone = false; }, 8000); });
 if (choraInHash()) openChora();
+
+// ---- A map image placed on the world map, in the centre column (src/georef/app.js) --------------------
+// Opened at #georef (its card, or the address), as Chora is at #chora: the module, and with it the map
+// libraries, is loaded the first time it is opened, and only then; it is mounted once, and shown and hidden
+// after that, so that what it has open stays as it was. While it is shown (body[data-georef]) the rest of
+// the centre and the tools are hidden; "Leave" gives the page back. It takes no file from step 1: the image
+// is chosen in the tool, and kept by it (src/georef/store.js). Its name, in its card and heading, is written
+// into the page as it is built or served (scripts/vite-tool-name.mjs), from the one place it is kept.
+let georef = null, georefLoading = null;
+function georefShown() { return !$('georef').hidden; }
+const georefInHash = () => { try { return new URLSearchParams(location.hash.replace(/^#/, '')).has('georef'); } catch { return false; } };
+async function openGeoref() {
+  if (georefShown()) return;
+  $('georef').hidden = false; document.body.dataset.georef = '';
+  leaveChora();   // one of the two in the centre at a time
+  $('toolbox').querySelector('.tool-link[href="#georef"]')?.setAttribute('aria-current', 'true');
+  setHash(tool);
+  $('georef').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+  $('georef-h').focus({ preventScroll: true });
+  if (!georef) { const p = document.createElement('p'); p.setAttribute('role', 'status'); p.textContent = GEOREF_WORDS.loading; $('georef-root').replaceChildren(p); }
+  try {
+    georefLoading ??= import('./georef/app.js').then((m) => { $('georef-root').replaceChildren(); georef = m.mountGeoref($('georef-root')); });
+    await georefLoading;
+  } catch (e) {
+    georefLoading = null;
+    // As for the map: a module that failed to load stays failed for the page's life, so the way to try again is a reload, which comes back here (#georef).
+    const said = Object.assign(document.createElement('p'), { className: 'warn', textContent: `The tool could not be loaded (${e.message}). Reload the page to try again: it opens here.` });
+    const again = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Reload the page' });
+    again.onclick = () => location.reload();
+    $('georef-root').replaceChildren(said, again);
+    return;
+  }
+  if (georefShown()) georef.show();
+}
+function leaveGeoref() {
+  if (!georefShown()) return;
+  georef?.hide();
+  $('georef').hidden = true; delete document.body.dataset.georef;
+  $('toolbox').querySelector('.tool-link[href="#georef"]')?.removeAttribute('aria-current');
+  setHash(tool);
+}
+$('georef-leave').addEventListener('click', () => { leaveGeoref(); focusStep1(); });
+if (georefInHash()) openGeoref();
 
 // The project file's destination, asked for at the click "Save the project": where the browser has a save
 // dialogue (Chromium), the zip is written straight into the file chosen, a chunk at a time; elsewhere it
@@ -1668,7 +1714,7 @@ for (const li of document.querySelectorAll('#toolbox .tool')) {
 $('base').addEventListener('input', () => methodos.baseChanged());
 for (const id of ['methodos-card', 'methodos-ask']) $(id).addEventListener('click', (e) => {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;   // a first tap on the card's name shows its tooltip (src/lib/tooltip.js)
-  e.preventDefault(); leaveChora(); methodos.open();   // the interview is in the centre, where the map is while it is shown
+  e.preventDefault(); leaveChora(); leaveGeoref(); methodos.open();   // the interview is in the centre, where the map is while it is shown
 });
 if (location.hash === '#methodos') methodos.open();
 // ---- A share link (#whg-shared=<token>; src/methodos/page.js viewShared) ------------------------------

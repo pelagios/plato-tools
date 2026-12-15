@@ -3079,6 +3079,44 @@ one. It needs `librsvg2-bin`, `fonts-dejavu-core` and `fonts-noto-core` (the gat
 skips, without them. The browser checks probe the PNG's pixels on a test style of Natural Earth's (its colours
 flat and loud, answered by a route), never screenshot diffs.
 
+### A map image placed on the world map
+
+The map-image tool (its name is `TOOL_NAME` in `src/engine/georef/author.js`, not yet confirmed, and is
+written nowhere else in `src/` or `index.html`: `scripts/vite-tool-name.mjs` writes it into the page's
+marks, `<span data-georef-name></span>` and `<!-- georef-name -->`, as the page is built or served, and `test/georef-page.test.js`
+fails if another source file spells it) is slice 1 of `docs/plans/georeference-a-map.md` (13.3). It opens
+at `#georef` from its card, as Chora does at `#chora`: `src/app.js` (`openGeoref`) imports
+`src/georef/app.js` the first time, mounts it once into `#georef-root`, and shows and hides it after
+that (`body[data-georef]`: the rest of the centre and the tools are hidden, and "Leave" gives them back).
+The page's own script does not import `src/engine/georef/` for the name: that brought 114 kB into what
+the page loads as it starts.
+
+- **The pure parts**: `src/engine/georef/author.js` (control points, the Helmert and affine fits through
+  Allmaps, misses and leave-one-out in metres, `assess()` and its plain-words flags, the text outputs)
+  and `src/georef/image.js` (which images are taken, the 100-megapixel limit and what it says, the size
+  of the copy shown, the view's pan and zoom, the files' names, the licence's form).
+- **The image** is a local PNG, JPEG or WebP. It is decoded once (`createImageBitmap`), which gives its
+  size; over the limit it is refused with a size that would be taken; a copy of at most 3,840 pixels on
+  its long side is what is shown and what is drawn on the map. Positions are kept in the image's own
+  pixels, measured from its top left corner (a click is measured from inside the view's border).
+- **What is kept** (`src/georef/store.js`): the image's bytes, its description and the work on it (the
+  points, the fit chosen, the licence, the opacity) in OPFS, folder `georef-map`, from the moment the
+  image is chosen and at every change, so that the reload a permission asks for loses nothing. One map
+  at a time; "Forget this map" removes it. What is read back is checked (the description, each point
+  as a new one is, the image's SHA-256 against its description). With "Keep my working data" off, what
+  was kept is removed when the tool is next opened, unless that load is the reload for a permission
+  (`sessionStorage` `plato-tools.georef.reloading`, set by the tool's `onBeforeReload`).
+- **The world map** is Chora's `createMap` on the site's own Natural Earth style, and nothing else: the
+  tool asks nothing of any other site. The image is drawn as a MapLibre `image` source at the four
+  corners `cornersOf()` gives, which is exact for the two fits offered (both are affine in Web Mercator).
+  The marks on both panes are the page's own elements, placed by the view's transform and by
+  `map.project`.
+- **The gazetteer's permission** is shown on the choose-image step as a note (`permissions.needs`); the
+  route that places a point by its name is not in this module yet.
+- **State for the checks**: `window.__georef` (phase, image, points, fit, result, pending, overlay, kept)
+  and `window.__georef_map`. The browser checks are `georef_checks` in `e2e/app_test.py`, on a synthetic
+  grid drawn there with a known Helmert.
+
 ### The shaded relief
 
 `basemap/relief.pmtiles`: a multidirectional shaded relief from NASA SRTM GL3 (3″, void-filled) and USGS

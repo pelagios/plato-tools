@@ -31,8 +31,9 @@ test('the list of tools on the page: each card is named in plain words first, it
     const card = new RegExp(`<span class="plain-name">${plain}</span></h4><p class="label"><span class="why greek-name" data-tip="${greek}: the tool that does this\\. [^"]+">${greek}</span></p>`);
     assert.ok(card.test(HTML), `${greek}: its card is not named “${plain}” first`);
   }
-  // No card is headed by a tool's own name any more (the control: the cards are there, nine of them, each with its plain name).
-  assert.equal((HTML.match(/<span class="plain-name">/g) || []).length, 9);
+  // No card is headed by a tool's own name any more (the control: the cards are there, each with its plain name: the nine
+  // above, and the map-image tool's, which has no other name and is written by the page from TOOL_NAME, test/georef-page.test.js).
+  assert.equal((HTML.match(/<span class="plain-name">/g) || []).length, 10);
   // Only the tool still planned (Peripleo, no card to choose) is headed by its own name.
   const headed = [...HTML.matchAll(/<\/svg><span class="why" data-tip="[^"]*">([A-Za-z]+)<\/span><\/h4>/g)].map((m) => m[1]);
   assert.deepEqual(headed, ['Peripleo']);

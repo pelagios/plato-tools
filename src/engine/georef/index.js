@@ -81,7 +81,7 @@ function library() {
 // ---- Transformations ---------------------------------------------------------------------------
 
 /** Our names -> Allmaps' names, with the fewest control points each needs. */
-const TRANSFORMATIONS = {
+export const TRANSFORMATIONS = {
   polynomial: { allmaps: 'polynomial1', min: 3, words: 'polynomial order 1' },
   polynomial2: { allmaps: 'polynomial2', min: 6, words: 'polynomial order 2' },
   polynomial3: { allmaps: 'polynomial3', min: 10, words: 'polynomial order 3' },
@@ -269,7 +269,7 @@ function segmentDistance(p, a, b) {
 }
 /** One fitted transformer per georeference and transformation, kept while g is in use. */
 const cache = new WeakMap();
-async function transformerFor(g, name) {
+export async function transformerFor(g, name) {
   let byName = cache.get(g);
   if (!byName) { byName = new Map(); cache.set(g, byName); }
   if (!byName.has(name)) {
@@ -310,12 +310,28 @@ const km2 = (v) => Math.round(v * 100) / 100;
  * through every control point (a thin plate spline), whose misfit there is nothing by construction.
  * A measure of the georeference, not of the accuracy of any position placed with it.
  */
-function misfitOf(g, name, t) {
+export function misfitOf(g, name, t) {
   if (INTERPOLATING.has(name) || !Array.isArray(g.controlPoints) || !g.controlPoints.length) return { rmsKm: null, maxKm: null };
   const d = g.controlPoints.map((p) => haversineKm(fromMercator(t.transformToGeo(p.resource)), p.geo));
   if (!d.every(Number.isFinite)) return { rmsKm: null, maxKm: null };
   return { rmsKm: km2(Math.sqrt(d.reduce((s, v) => s + v * v, 0) / d.length)), maxKm: km2(Math.max(...d)) };
 }
+
+
+/**
+ * The misfit of every control point, in metres on the ground, unrounded (misfitOf rounds to 0.01 km,
+ * which is too coarse for a map of a county): one number per control point, in the order given, or
+ * null for a transformation that passes through every point or a number that is not finite.
+ */
+export function residualsMetres(g, name, t) {
+  if (INTERPOLATING.has(name) || !Array.isArray(g.controlPoints) || !g.controlPoints.length) return null;
+  const d = g.controlPoints.map((p) => haversineKm(fromMercator(t.transformToGeo(p.resource)), p.geo) * 1000);
+  return d.every(Number.isFinite) ? d : null;
+}
+/** Great-circle distance in metres between two [longitude, latitude] positions. */
+export const groundMetres = (a, b) => haversineKm(a, b) * 1000;
+/** Web Mercator (EPSG:3857) metres to and from longitude and latitude, as the fit uses them. */
+export { toMercator, fromMercator };
 
 /** Allmaps' midpoint refinement: split a segment while its midpoint is off by more than `limit`. */
 const refinement = (limit) => ({ maxDepth: MAX_DEPTH, minOffsetRatio: Infinity, minOffsetDistance: limit });

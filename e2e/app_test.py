@@ -3307,6 +3307,7 @@ def main():
             iiif_checks(pw, url, tmp)
             trace_map_checks(pw, url, tmp)
             trace_workflow_checks(pw, url, tmp)
+            georef_checks(pw, url, tmp)
             open_map_basemap_checks(pw, url, tmp)
             open_map_compose_checks(pw, url, tmp)
             open_map_export_checks(pw, url, tmp)
@@ -8916,6 +8917,8 @@ def main_page(ctx, base):
 # Each check finds what it looks for before it trusts an absence, and was seen to fail on the page as
 # it was before (no introduction button, the tools in a panel of their own, no Chora row in step 2).
 FRONT_FILE = ROOT / 'test/fixtures/lpf-readme-example.json'
+# The map-image tool's name, from the one place it is kept (src/engine/georef/author.js): the page takes it from there too.
+GEOREF_NAME = re.search(r"^export const TOOL_NAME = '([^']+)';", (ROOT / 'src/engine/georef/author.js').read_text(), re.M).group(1)
 VISIBLE = '''(ids) => Object.fromEntries(ids.map((id) => { const e = document.getElementById(id);
   return [id, !!e && !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length)]; }))'''
 ACTIONS = ['check', 'convert', 'compare', 'publish', 'match', 'to-chora']
@@ -9181,9 +9184,9 @@ def front_page_checks(browser, url):
                   drawing: !!document.querySelector('#intro .plato-mark')?.offsetWidth, chora: !!document.getElementById('to-chora')?.offsetWidth })''')
             finally: ctx.close()
         s, h = out.get('shown', {}), out.get('hidden', {})
-        return (s and h and s['scroll'] <= 390 and h['scroll'] <= 390 and len(s['cards']) == 10 and len(set(s['cards'])) == 1
+        return (s and h and s['scroll'] <= 390 and h['scroll'] <= 390 and len(s['cards']) == 11 and len(set(s['cards'])) == 1
                 and s['drawing'] and not h['drawing'] and s['chora']), out
-    attempt('front page at 390 px: one column of the ten cards, step 2 with Chora\'s row, and no sideways scroll, with the introduction shown or hidden', phone)
+    attempt('front page at 390 px: one column of the eleven cards, step 2 with Chora\'s row, and no sideways scroll, with the introduction shown or hidden', phone)
 
     def planned():
         # Peripleo is planned, not here: its card says so, links nowhere (bar its More), and choosing it
@@ -9238,16 +9241,16 @@ def front_page_checks(browser, url):
                      'current': page.eval_on_selector_all('#toolbox [aria-current]', 'es => es.map((e) => e.dataset.tool)')}
             # Each card by its plain name (18 November 2026); its own name is the small label under it, read below.
             want = [('Guided workflows', ['Guided steps']), ('Bring your data in', ['Read my table']), ('Check and convert', ['Check', 'Convert', 'Count and compare']),
-                    ('Identify and locate', ['Find in gazetteers', 'Map']), ('Publish and keep', ['Publish', 'Compare versions']), ('Explore', ['Peripleo'])]
+                    ('Identify and locate', ['Find in gazetteers', 'Map', GEOREF_NAME]), ('Publish and keep', ['Publish', 'Compare versions']), ('Explore', ['Peripleo'])]
             own = page.eval_on_selector_all('#toolbox .tool .label .greek-name', 'es => es.map((e) => e.textContent.trim())')
-            return ([(g['heading'], g['cards']) for g in got] == want and all(g['visible'] and g['list'] for g in got) and every == 10
+            return ([(g['heading'], g['cards']) for g in got] == want and all(g['visible'] and g['list'] for g in got) and every == 11
                     and first == {'name': 'Guided steps', 'coming': False, 'link': True}
                     and own == ['Methodos', 'Hermes', 'Elenchos', 'Metaphrasis', 'Arithmos', 'Krisis', 'Chora', 'Agora', 'Mneme']
                     and chose == {'hash': '#tool=check', 'tool': 'check', 'current': ['check']}
                     and vw == 1200 and rows.get('start') == rows.get('in') and rows.get('publish') == rows.get('explore')
                     and rows['in'] < rows['check'] < rows['locate'] < rows['publish'] and one_column), {'groups': got, 'first card': first, 'cards': every, 'Elenchos chosen': chose, 'heading tops at 1200 px': rows, 'width': vw, 'the rail at 1280 px (top, left)': rail}
         finally: ctx.close()
-    attempt('front page: the ten cards are in six groups under plain headings, in the order decided, Methodos (a link to its interview) first, the groups of one sharing a row as cards below the steps and in one column as the tools rail, and a card in a group is still chosen', grouped)
+    attempt('front page: the eleven cards are in six groups under plain headings, in the order decided, Methodos (a link to its interview) first, the groups of one sharing a row as cards below the steps and in one column as the tools rail, and a card in a group is still chosen', grouped)
 
     def guide_links():
         # The masthead's Guide and step 1's temPlato link go where the guide has them: the presence is
@@ -9312,16 +9315,16 @@ def front_page_checks(browser, url):
             guide = 'https://plato.pelagios.org/guide/'
             by = {c['name']: c for c in opened}
             chora, krisis, peripleo, methodos = by.get('Map', {}), by.get('Find in gazetteers', {}), by.get('Peripleo', {}), by.get('Guided steps', {})
-            ok = (len(closed) == 10 and all(c['has'] and not c['open'] and c['said'] == 'More' and c['body'] == 0 and c['named'] and not c['insideLink'] for c in closed)
+            ok = (len(closed) == 11 and all(c['has'] and not c['open'] and c['said'] == 'More' and c['body'] == 0 and c['named'] and not c['insideLink'] for c in closed)
                   and all(c['open'] and c['said'] == 'Less' and c['body'] > 60 for c in opened) and kept
-                  and all(c['links'] and c['links'][-1].startswith(guide) for c in opened if c['name'] not in ('Peripleo', 'Guided steps')) and peripleo.get('links') == []
+                  and all(c['links'] and c['links'][-1].startswith(guide) for c in opened if c['name'] not in ('Peripleo', 'Guided steps', GEOREF_NAME))   # the map-image tool has no page in the guide yet and peripleo.get('links') == []
                   and methodos.get('links') == ['https://github.com/pelagios/plato-tools/issues']
                   and chora.get('coming') == [] and 'and trace places from it by hand or with assistance from its ink: what you trace cites the map' in chora.get('rest', '')
                   and krisis.get('coming') == [] and KRISIS_NOW in krisis.get('rest', '')
                   and not again['open'] and again['said'] == 'More')
             return ok, {'closed': closed, 'opened': opened, 'step 2 and #tool kept': kept, 'before': before, 'first, closed by Enter': again}
         finally: ctx.close()
-    attempt('front page: each of the ten cards has a closed "More"; opened, it shows its text and reads "Less", and leaves #tool= and step 2 as they were; Chora\'s tracing and Krisis\'s WHG lookup are in the present tense, with nothing "coming next"', card_details)
+    attempt('front page: each of the eleven cards has a closed "More"; opened, it shows its text and reads "Less", and leaves #tool= and step 2 as they were; Chora\'s tracing and Krisis\'s WHG lookup are in the present tense, with nothing "coming next"', card_details)
 
     def card_details_phone():
         # At a phone's width, with every card's More open, the cards stay one column, with no sideways scroll.
@@ -9330,9 +9333,9 @@ def front_page_checks(browser, url):
             page.evaluate("() => document.querySelectorAll('#toolbox details.more').forEach((d) => { d.open = true; })")
             r = page.evaluate('''() => ({ scroll: document.documentElement.scrollWidth, open: document.querySelectorAll('#toolbox details.more[open]').length,
               cards: [...document.querySelectorAll('#toolbox .tool')].map((t) => [Math.round(t.getBoundingClientRect().left), Math.round(t.getBoundingClientRect().right)]) })''')
-            return r['open'] == 10 and r['scroll'] <= 390 and len(r['cards']) == 10 and len(set(map(tuple, r['cards']))) == 1 and r['cards'][0][1] <= 390, r
+            return r['open'] == 11 and r['scroll'] <= 390 and len(r['cards']) == 11 and len(set(map(tuple, r['cards']))) == 1 and r['cards'][0][1] <= 390, r
         finally: ctx.close()
-    attempt('front page at 390 px: with every card\'s More open, one column of ten cards and no sideways scroll', card_details_phone)
+    attempt('front page at 390 px: with every card\'s More open, one column of eleven cards and no sideways scroll', card_details_phone)
 
     # The acknowledgement of ISHI ends the footer: a rebase once dropped it unseen. The map's credits are
     # there too, since Chora came into the page (13 October 2026).
@@ -14462,6 +14465,308 @@ def serve_site(directory):
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Pages, directory=str(directory)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
+
+# ---- A map image placed on the world map (src/georef/app.js; docs/plans/georeference-a-map.md, 13.3, slice 1) ----
+# A synthetic map is drawn here: a grid of 2000 by 1500 pixels whose true place on the world is a known Helmert in
+# Web Mercator (10 m a pixel, turned 20 degrees, as in test/georef-author.test.js). Points are placed as a user places
+# them, by a click on the image and a click on the world map (and by the keyboard, and by numbers); the fit is read
+# from the page's own state and from its table, the files from what the browser downloads, what is kept from the
+# browser's private storage. Every absence is asserted beside a presence in the same check, so that each fails on a
+# page without the tool.
+GEOREF_W, GEOREF_H = 2000, 1500
+GEOREF_STATE = '() => (window.__georef ? JSON.parse(JSON.stringify(window.__georef)) : null)'
+GEOREF_PAGE = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight);
+  const rows = [...document.querySelectorAll('#georef-points tbody tr[data-point]')].map((tr) => ({ n: tr.dataset.point, doubt: tr.hasAttribute('data-doubt'), cells: [...tr.cells].map((c) => c.textContent.trim()) }));
+  return { section: v($('georef')), heading: $('georef-h')?.textContent.trim() ?? null, body: document.body.hasAttribute('data-georef'), hash: location.hash, toolbox: v($('toolbox')), files: v($('files')),
+    current: document.querySelector('#toolbox .tool-link[href="#georef"]')?.getAttribute('aria-current') ?? null, drop: v($('georef-drop')), work: v($('georef-work')), whgNote: v(document.querySelector('.georef-whg-note')),
+    whg: v($('georef-whg')) ? $('georef-whg').textContent : null, error: v($('georef-error')) ? $('georef-error').textContent : null, status: $('georef-status')?.textContent ?? null,
+    imageLine: $('georef-image-line')?.textContent ?? null, next: $('georef-next-words')?.textContent ?? null, fitLine: $('georef-fit-line')?.textContent ?? null,
+    flags: [...document.querySelectorAll('#georef-flags li')].map((li) => li.textContent), rows, fit: document.querySelector('input[name="georef-fit"]:checked')?.value ?? null,
+    out: Object.fromEntries([...document.querySelectorAll('#georef-root button[data-out]')].map((b) => [b.dataset.out, !b.disabled])), licenceForm: v($('georef-licence-form')),
+    licenceLine: v($('georef-licence-line')) ? $('georef-licence-words').textContent : null, putBack: v($('georef-put-back')), importError: v($('georef-import-error')) ? $('georef-import-error').textContent : null,
+    marks: [document.querySelectorAll('#georef-image-marks .georef-mark').length, document.querySelectorAll('#georef-map-marks .georef-mark').length],
+    layer: !!(window.__georef_map && window.__georef_map.getLayer('georef-image')), opacity: window.__georef_map && window.__georef_map.getLayer('georef-image') ? window.__georef_map.getPaintProperty('georef-image', 'raster-opacity') : null,
+    titles: document.querySelectorAll('#georef [title]').length }; }"""
+GEOREF_KEPT = """async () => { try { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'); const out = {};
+  for await (const [name, h] of d.entries()) out[name] = (await h.getFile()).size; return out; } catch { return null; } }"""
+
+def georef_truth(x, y):
+    """Where pixel (x, y) of the synthetic map truly is: [longitude, latitude]."""
+    th, s, ox, oy = math.radians(20), 10, -20000, 6700000
+    mx, my = ox + s * (math.cos(th) * x + math.sin(th) * y), oy + s * (math.sin(th) * x - math.cos(th) * y)
+    R = 6378137.0
+    return [math.degrees(mx / R), math.degrees(2 * math.atan(math.exp(my / R)) - math.pi / 2)]
+def georef_metres(a, b):
+    """Great-circle metres between two [longitude, latitude] positions."""
+    la1, la2, dlo, dla = math.radians(a[1]), math.radians(b[1]), math.radians(b[0] - a[0]), math.radians(b[1] - a[1])
+    h = math.sin(dla / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin(dlo / 2) ** 2
+    return 2 * 6371008.8 * math.asin(math.sqrt(h))
+def georef_image(tmp):
+    """The synthetic map, a PNG: a grid every 100 pixels, its crossings numbered by column and row, a border."""
+    from PIL import Image, ImageDraw
+    d = tmp / 'georef-files'; d.mkdir(exist_ok=True)
+    im = Image.new('RGB', (GEOREF_W, GEOREF_H), (247, 240, 222)); g = ImageDraw.Draw(im)
+    for x in range(0, GEOREF_W + 1, 100): g.line([(x, 0), (x, GEOREF_H)], fill=(120, 96, 70), width=3 if x % 500 == 0 else 1)
+    for y in range(0, GEOREF_H + 1, 100): g.line([(0, y), (GEOREF_W, y)], fill=(120, 96, 70), width=3 if y % 500 == 0 else 1)
+    for x in range(100, GEOREF_W, 400):
+        for y in range(100, GEOREF_H, 400): g.ellipse([x - 6, y - 6, x + 6, y + 6], fill=(160, 30, 30)); g.text((x + 9, y + 6), f'{x // 100},{y // 100}', fill=(30, 30, 30))
+    g.rectangle([0, 0, GEOREF_W - 1, GEOREF_H - 1], outline=(30, 30, 30), width=6)
+    im.save(d / 'grid.png')
+    (d / 'notes.txt').write_text('Not an image.\n')
+    (d / 'places.csv').write_text('name,county\nWare,Hertfordshire\nHitchin,Hertfordshire\n')
+    (d / 'broken.png').write_bytes(b'\x89PNG\r\n\x1a\n' + b'not a picture at all' * 20)
+    return d
+
+def georef_checks(pw, url, tmp):
+    base = url.rstrip('/') + '/'
+    files = georef_image(tmp); png = files / 'grid.png'
+    sha = hashlib.sha256(png.read_bytes()).hexdigest()
+    ctx = pw.chromium.launch_persistent_context(str(tmp / 'georef-profile'), headless=True, accept_downloads=True, args=GL,
+                                                viewport={'width': 1500, 'height': 1000}, reduced_motion='reduce')
+    ctx.add_init_script('window.__plato_forceDownload = true;')
+    ctx.set_default_timeout(T(30) * 1000)
+    asked = []; ctx.on('request', lambda r: asked.append(r.url))
+    errors = []
+    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+    page.on('pageerror', lambda e: errors.append(str(e)[:200]))
+    gs = lambda: page.evaluate(GEOREF_STATE) or {}
+    gp = lambda: page.evaluate(GEOREF_PAGE) or {}
+    kept = lambda: page.evaluate(GEOREF_KEPT)
+    st = {}
+    def fitted(n, timeout=30):
+        """Wait until the page has fitted `n` points (or says why it cannot)."""
+        until(page, 'n => { const g = window.__georef; return !!g && g.phase === "ready" && g.points.length === n && (!!g.result || !!g.problem) && !g.pending.pixel && !g.pending.geo; }', timeout, n)
+        return gs()
+    def to_world(lon, lat):
+        """The world map moved so that the place is near its middle, at a zoom of about 35 m a pixel; where the place is on screen."""
+        page.evaluate('([lon, lat]) => window.__georef_map.jumpTo({ center: [lon + 0.01, lat - 0.006], zoom: 10.5 })', [lon, lat])
+        until(page, '() => !window.__georef_map.isMoving()', 20)
+        page.locator('#georef-map').scroll_into_view_if_needed()
+        return page.evaluate('([lon, lat]) => { const p = window.__georef_map.project([lon, lat]), r = document.getElementById("georef-map").getBoundingClientRect(); return [r.left + p.x, r.top + p.y]; }', [lon, lat])
+    def on_image(x, y):
+        """Where pixel (x, y) of the image is on screen, the whole image in its view."""
+        page.click('#georef-zoom-fit'); page.locator('#georef-image-view').scroll_into_view_if_needed()
+        return page.evaluate('([x, y, w, h]) => { const r = document.getElementById("georef-img").getBoundingClientRect(); return [r.left + (x / w) * r.width, r.top + (y / h) * r.height]; }', [x, y, GEOREF_W, GEOREF_H])
+    def click_image(x, y): sx, sy = on_image(x, y); page.mouse.click(sx, sy)
+    def click_world(lon, lat): sx, sy = to_world(lon, lat); page.mouse.click(sx, sy)
+    def place(x, y, world_first=False, geo=None):
+        lon, lat = geo or georef_truth(x, y); n = len(gs().get('points', []))
+        if world_first: click_world(lon, lat); click_image(x, y)
+        else: click_image(x, y); click_world(lon, lat)
+        return fitted(n + 1)
+    def by_numbers(x, y, lon, lat):
+        n = len(gs().get('points', []))
+        page.evaluate('() => { document.getElementById("georef-numbers").open = true; }')
+        for id_, v in (('georef-n-x', x), ('georef-n-y', y), ('georef-n-lon', lon), ('georef-n-lat', lat)): page.fill('#' + id_, repr(v))
+        page.click('#georef-numbers-form button[type=submit]')
+        return fitted(n + 1)
+    def saved(kind, name):
+        with page.expect_download(timeout=T(20) * 1000) as dl: page.click(f'#georef-root button[data-out="{kind}"]')
+        d = dl.value; out = tmp / 'georef-files' / ('saved-' + d.suggested_filename); d.save_as(out)
+        return d.suggested_filename == name and out, d.suggested_filename
+
+    def opens():
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base)
+        wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
+        before = {'module': page.evaluate('() => typeof window.__georef'), 'page': gp(), 'card': page.evaluate('() => document.querySelector(\'#toolbox .tool-link[href="#georef"] h4\')?.textContent.trim() ?? null')}
+        page.click('#toolbox .tool-link[href="#georef"]')
+        until(page, '() => window.__georef && window.__georef.phase === "empty"', 60)
+        s, p = gs(), gp()
+        return (before['module'] == 'undefined' and not before['page']['section'] and before['page']['toolbox'] and before['page']['files'] and before['card'] == GEOREF_NAME
+                and p['section'] and p['heading'] == GEOREF_NAME and s['tool'] == GEOREF_NAME and p['body'] and p['hash'] == '#georef' and p['current'] == 'true'
+                and p['drop'] and not p['work'] and not p['toolbox'] and not p['files'] and p['whgNote'] and 'World Historical Gazetteer' in (p['whg'] or '')
+                and s['image'] is None and kept() is None and p['titles'] == 0), {'before': before, 'state': s, 'page': p}
+    attempt('Georeference: its card opens it at #georef, its module not loaded until then; it is named from the one place its name is kept, the steps and the tools give it the centre, it asks for a map image, and it notes the gazetteer\'s permission', opens)
+
+    def refuses():
+        page.set_input_files('#georef-file', str(files / 'notes.txt'))
+        until(page, '() => !document.getElementById("georef-error").hidden', 15)
+        text = gp(); s1 = gs()
+        page.set_input_files('#georef-file', str(files / 'broken.png'))
+        until(page, '() => /could not read broken\\.png/.test(document.getElementById("georef-error").textContent)', 20)
+        broken = gp(); s2 = gs()
+        return ('notes.txt is not a PNG, JPEG or WebP image' in (text['error'] or '') and s1['phase'] == 'empty' and s1['image'] is None
+                and 'This browser could not read broken.png as an image' in (broken['error'] or '') and s2['phase'] == 'empty' and not broken['work'] and broken['drop'] and kept() is None), {'text': text.get('error'), 'broken': broken.get('error'), 'phases': [s1.get('phase'), s2.get('phase')]}
+    attempt('Georeference: a file that is not an image, and one that cannot be read as one, are each refused in plain words, and nothing is taken or kept', refuses)
+
+    def takes():
+        page.set_input_files('#georef-file', str(png))
+        until(page, '() => window.__georef.phase === "ready"', 60)
+        s, p, k = gs(), gp(), kept()
+        st['sha'] = s['image']['sha256']
+        return (s['image']['width'] == GEOREF_W and s['image']['height'] == GEOREF_H and s['image']['sha256'] == sha and s['image']['name'] == 'grid.png' and s['image']['previewWidth'] == GEOREF_W
+                and s['kept'] == 'kept' and k and k.get('image') == png.stat().st_size and k.get('about.json', 0) > 0 and p['work'] and p['error'] is None
+                and 'grid.png: 2,000 by 1,500 pixels' in (p['imageLine'] or '') and p['fit'] == 'helmert' and s['points'] == [] and s['result'] is None
+                and p['out'] == {'csv': False, 'record': False, 'world': False, 'prj': False, 'corners': False} and 'Click a place on the map image' in (p['next'] or '')
+                and page.evaluate('() => { const i = document.getElementById("georef-img"); return i.complete && i.naturalWidth; }') == GEOREF_W), {'state': s, 'page': p, 'kept': k}
+    attempt('Georeference: a PNG chosen is read at its own size, fingerprinted (SHA-256, as Python gives it) and kept in the browser\'s private storage at once; Helmert is the fit offered first, and nothing is offered to save yet', takes)
+
+    WANT = [(100, 100), (1900, 200), (1800, 1400), (200, 1300)]
+    def click_click():
+        until(page, '() => window.__georef.mapReadyCount >= 1 && window.__georef_map.isStyleLoaded()', 60)
+        sx, sy = on_image(*WANT[0]); page.mouse.click(sx, sy)
+        until(page, '() => !!window.__georef.pending.pixel', 10)
+        half = gs(); halfp = gp()
+        sx, sy = to_world(*georef_truth(*WANT[0])); page.mouse.click(sx, sy)
+        one = fitted(1)
+        onep = gp()
+        two = place(*WANT[1], world_first=True)        # the world first, then the image: either order makes a point
+        twop = gp()
+        return (half['points'] == [] and half['pending']['pixel'] and math.hypot(half['pending']['pixel'][0] - 100, half['pending']['pixel'][1] - 100) < 5 and 'Now click the same place on the world map' in halfp['next'] and halfp['marks'] == [1, 0]
+                and len(one['points']) == 1 and one['points'][0]['origin'] == 'clicked' and one['result'] is None and 'Helmert needs at least 2 control points; there is 1' in (onep['fitLine'] or '') and onep['marks'] == [1, 1] and not onep['layer']
+                and len(two['points']) == 2 and two['result'] and two['result']['maxMetres'] < 1 and georef_metres(two['points'][1]['geo'], georef_truth(*WANT[1])) < 150
+                and any('only as many control points as this fit needs' in f for f in twop['flags']) and twop['layer'] and twop['marks'] == [2, 2] and twop['out']['csv'] and twop['out']['world']), {
+            'half': half.get('pending'), 'one': onep.get('fitLine'), 'two': {'points': two.get('points'), 'result': two.get('result'), 'flags': twop.get('flags'), 'layer': twop.get('layer')}}
+    attempt('Georeference: a click on the image and a click on the world map make a control point, in either order; one point is not yet a fit and says so, two are a Helmert fit, said to be unable to show a wrong point, and the image is drawn on the world map', click_click)
+
+    def residuals():
+        place(*WANT[2]); s = place(*WANT[3]); p = gp()
+        r = s['result']; st['helmert'] = r
+        corners_out = [georef_metres(c, georef_truth(x, y)) for c, (x, y) in zip(r['corners'], [(0, 0), (GEOREF_W, 0), (GEOREF_W, GEOREF_H), (0, GEOREF_H)])]
+        pixels_out = [math.hypot(pt['pixel'][0] - x, pt['pixel'][1] - y) for pt, (x, y) in zip(s['points'], WANT)]
+        missed = [row['cells'][3] for row in p['rows']]; left_out = [row['cells'][4] for row in p['rows']]
+        page.check('input[name="georef-fit"][value="polynomial"]')
+        until(page, '() => window.__georef.fit === "polynomial" && !!window.__georef.result && window.__georef.result.loo.every((v) => v !== null)', 20)
+        a = gs(); ap = gp()
+        page.check('input[name="georef-fit"][value="helmert"]')
+        until(page, 'r => window.__georef.fit === "helmert" && !!window.__georef.result && Math.abs(window.__georef.result.rmsMetres - r) < 1e-6', 20, r['rmsMetres'])
+        return (len(s['points']) == 4 and 0 < r['rmsMetres'] < 150 and max(corners_out) < 400 and max(pixels_out) < 5 and len(r['metres']) == 4 and all(isinstance(v, (int, float)) and v > 0 for v in r['loo'])
+                and len(p['rows']) == 4 and all(re.fullmatch(r'\d+ m|\d+\.\d+ km', t) for t in missed + left_out) and 'Helmert, from 4 control points: the points are missed by' in p['fitLine'] and 'The image is drawn on the world map' in p['fitLine']
+                and not any(row['doubt'] for row in p['rows']) and not any('point to doubt' in f for f in p['flags'])
+                and a['result']['rmsMetres'] != r['rmsMetres'] and a['result']['rmsMetres'] <= r['rmsMetres'] and 'Affine, from 4 control points' in ap['fitLine'] and ap['fit'] == 'polynomial'), {
+            'helmert': r, 'corners out by (m)': corners_out, 'pixels out by': pixels_out, 'rows': p.get('rows'), 'affine': a.get('result'), 'lines': [p.get('fitLine'), ap.get('fitLine')]}
+    attempt('Georeference: four points clicked recover the map\'s true place (its corners within a few hundred metres, as a click allows); each point is listed with how far it is missed and how far the others miss it left out, in metres; Affine is a different, closer fit, and Helmert comes back as it was', residuals)
+
+    def keyboard():
+        page.click('#georef-zoom-fit')
+        page.focus('#georef-image-view'); page.keyboard.press('Enter')
+        until(page, '() => !!window.__georef.pending.pixel', 10)
+        px = gs()['pending']['pixel']
+        page.evaluate('([lon, lat]) => window.__georef_map.jumpTo({ center: [lon, lat], zoom: 12 })', georef_truth(*px))
+        until(page, '() => !window.__georef_map.isMoving()', 20)
+        page.focus('#georef-map-centre'); page.keyboard.press('Enter')
+        s = fitted(5); p = gp()
+        new = s['points'][4]
+        page.locator('#georef-points tr[data-point="5"] button[data-act="again"]').press('Enter')
+        until(page, '() => window.__georef.redo === 4', 10)
+        again = gp()
+        page.click('#georef-cancel')
+        until(page, '() => window.__georef.redo === null', 10)
+        page.locator('#georef-points tr[data-point="5"] button[data-act="remove"]').press('Enter')
+        back = fitted(4)
+        return (math.hypot(px[0] - GEOREF_W / 2, px[1] - GEOREF_H / 2) < 12 and georef_metres(new['geo'], georef_truth(*px)) < 5 and s['result']['metres'][4] < 60 and len(p['rows']) == 5
+                and 'Placing point 5 again' in (again['next'] or '') and len(back['points']) == 4 and abs(back['result']['rmsMetres'] - st['helmert']['rmsMetres']) < 1e-6), {
+            'pixel': px, 'point': new, 'missed by': s['result']['metres'], 'again': again.get('next'), 'after delete': len(back.get('points', []))}
+    attempt('Georeference: by keyboard alone, Enter in the image marks the place at its centre and the button marks the centre of the world map, making a point; a point can be set to be placed again, and deleted, which gives back the fit before it', keyboard)
+
+    def csv_round_trip():
+        before = gs()
+        out, name = saved('csv', 'grid-control-points.csv')
+        rows = list(csv.reader(open(out, newline=''))) if out else []
+        page.locator('#georef-points tr[data-point="2"] button[data-act="remove"]').click()
+        fewer = fitted(3)
+        page.set_input_files('#georef-import', str(files / 'places.csv'))
+        until(page, '() => !document.getElementById("georef-import-error").hidden', 10)
+        bad = gp(); still = gs()
+        page.set_input_files('#georef-import', str(out))
+        until(page, 'r => window.__georef.points.length === 4 && !!window.__georef.result && Math.abs(window.__georef.result.rmsMetres - r) < 1e-6', 20, before['result']['rmsMetres'])
+        after = gs(); p = gp()
+        return (bool(out) and rows[0] == ['pixel_x', 'pixel_y', 'longitude', 'latitude', 'label', 'name', 'identifier', 'source', 'origin'] and len(rows) == 5 and all(r[8] == 'clicked' for r in rows[1:])
+                and len(fewer['points']) == 3 and abs(fewer['result']['rmsMetres'] - before['result']['rmsMetres']) > 1e-6
+                and 'needs columns for the pixel' in (bad['importError'] or '') and len(still['points']) == 3
+                and after['points'] == before['points'] and after['result']['metres'] == before['result']['metres'] and after['result']['corners'] == before['result']['corners']
+                and 'Read 4 control points from saved-grid-control-points.csv, in place of the 3 that were here' in (p['status'] or '') and p['putBack'] and p['importError'] is None), {
+            'file': name, 'rows': rows[:2], 'fewer': len(fewer.get('points', [])), 'bad': bad.get('importError'), 'status': p.get('status'), 'before': before.get('result'), 'after': after.get('result')}
+    attempt('Georeference: the control points are saved as CSV, a header and a row each; with a point deleted the fit is another, a file that is not a table of points is refused in words and changes nothing, and the CSV read back gives the same points and the same fit, to the last figure', csv_round_trip)
+
+    def worst_point():
+        good = by_numbers(1000, 700, *georef_truth(1000, 700)); goodp = gp()
+        lon, lat = georef_truth(500, 900)
+        off = [lon + 5 / 111.32 / math.cos(math.radians(lat)), lat]                # 5 km east of where it is
+        bad = by_numbers(500, 900, *off); badp = gp()
+        st['six'] = bad
+        doubted = [row['n'] for row in badp['rows'] if row['doubt']]
+        return (len(good['points']) == 5 and good['result']['worstByLoo'] is not None and not any(row['doubt'] for row in goodp['rows']) and not any('point to doubt' in f for f in goodp['flags']) and good['result']['metres'][4] < 100
+                and len(bad['points']) == 6 and bad['result']['worstByLoo'] == 5 and bad['result']['loo'][5] > 4000 and doubted == ['6'] and any(f.startswith('point 6 is the point to doubt') for f in badp['flags'])
+                and 'the point to doubt' in badp['rows'][5]['cells'][0] and 'km' in badp['rows'][5]['cells'][4] and badp['marks'] == [6, 6]), {
+            'five': {'flags': goodp.get('flags'), 'loo': good.get('result', {}).get('loo')}, 'six': {'flags': badp.get('flags'), 'loo': bad.get('result', {}).get('loo'), 'doubted': doubted}}
+    attempt('Georeference: a point added by its numbers 5 km from where it belongs is named as the point to doubt, in the list and beside its row, with how far the others miss it; a fifth point put where it belongs raised no such doubt', worst_point)
+
+    def survives_reload():
+        before = st.get('six') or gs()
+        page.evaluate('() => window.__georef_map.jumpTo({ center: [0, 20], zoom: 2 })')
+        until(page, '() => window.__georef.workKept === true', 15)
+        page.reload()
+        until(page, '() => window.__georef && window.__georef.phase === "ready" && window.__georef.points.length === 6 && !!window.__georef.result', 90)
+        until(page, '() => !!window.__georef_map && !!window.__georef_map.getLayer("georef-image")', 60)
+        s, p = gs(), gp()
+        return (len(before['points']) == 6 and s['image']['sha256'] == sha and s['image']['width'] == GEOREF_W and s['points'] == before['points'] and s['fit'] == before['fit']
+                and abs(s['result']['rmsMetres'] - before['result']['rmsMetres']) < 1e-6 and s['result']['worstByLoo'] == 5 and p['section'] and p['hash'] == '#georef' and p['work']
+                and len(p['rows']) == 6 and p['layer'] and 'grid.png is back as you left it, with 6 control points' in (p['status'] or '')
+                and page.evaluate('() => document.getElementById("georef-img").naturalWidth') == GEOREF_W), {'before': {'points': len(before.get('points', [])), 'rms': (before.get('result') or {}).get('rmsMetres')}, 'state': s, 'page': p}
+    attempt('Georeference: a reload loses nothing: the page comes back to the tool with the image (the same fingerprint), its six points, the fit and the image on the world map, and says so', survives_reload)
+
+    def overlay_opacity():
+        before = gp()
+        page.evaluate('() => { const o = document.getElementById("georef-opacity"); o.value = "30"; o.dispatchEvent(new Event("input", { bubbles: true })); o.dispatchEvent(new Event("change", { bubbles: true })); }')
+        until(page, '() => window.__georef_map.getPaintProperty("georef-image", "raster-opacity") === 0.3', 10)
+        after = gp(); s = gs()
+        src = page.evaluate('() => { const s = window.__georef_map.getSource("georef-image"); return { type: s.type, corners: s.coordinates }; }')
+        return (before['layer'] and before['opacity'] == 0.7 and after['opacity'] == 0.3 and s['opacity'] == 0.3 and src['type'] == 'image' and src['corners'] == s['result']['corners']
+                and len(src['corners']) == 4), {'before': before.get('opacity'), 'after': after.get('opacity'), 'source': src, 'corners': (s.get('result') or {}).get('corners')}
+    attempt('Georeference: the image on the world map is MapLibre\'s image source at the fit\'s own four corners, and the slider makes it fainter', overlay_opacity)
+
+    def outputs():
+        s = gs()
+        page.click('#georef-root button[data-out="record"]')                      # asked first: no file yet
+        until(page, '() => !document.getElementById("georef-licence-form").hidden', 10)
+        asked_p = gp(); asked_s = gs()
+        with page.expect_download(timeout=T(20) * 1000) as dl: page.click('#georef-licence-pd')
+        rec_file = tmp / 'georef-files' / 'saved-record.json'; dl.value.save_as(rec_file); rec_name = dl.value.suggested_filename
+        rec = json.loads(rec_file.read_text())
+        told = gp()
+        out2, name2 = saved('record', 'grid-georeference.json')                   # asked once: straight to the file now
+        again = gp()
+        world, wname = saved('world', 'grid.pgw'); prj, pname = saved('prj', 'grid.prj'); corners, cname = saved('corners', 'grid-corners.json')
+        six = [float(x) for x in open(world).read().split()] if world else []
+        snippet = json.loads(open(corners).read()) if corners else {}
+        return (asked_p['licenceForm'] and asked_s.get('lastOutput', {}).get('kind') != 'record' and asked_s['licence'] is None
+                and rec_name == 'grid-georeference.json' and rec['type'] == 'PlatoGeoreferenceRecord' and rec['tool'].startswith(GEOREF_NAME) and rec['image'] == {'name': 'grid.png', 'sha256': sha, 'width': GEOREF_W, 'height': GEOREF_H}
+                and rec['licence'] == 'Public domain' and rec['transformation'] == 'helmert' and len(rec['controlPoints']) == 6 and rec['controlPoints'][0]['origin'] == 'clicked' and rec['crs'] == 'EPSG:3857'
+                and 'Annotation' not in json.dumps(rec) and not told['licenceForm'] and 'The image’s licence: Public domain.' == told['licenceLine']
+                and bool(out2) and not again['licenceForm'] and json.loads(open(out2).read())['licence'] == 'Public domain'
+                and bool(world) and len(six) == 6 and 8 < math.hypot(six[0], six[1]) < 12 and six[3] < 0
+                and bool(prj) and 'Pseudo-Mercator' in open(prj).read() and bool(corners) and snippet.get('type') == 'image' and len(snippet.get('coordinates', [])) == 4
+                and all(georef_metres(a, b) < 1 for a, b in zip(snippet['coordinates'], s['result']['corners']))), {
+            'asked': asked_p.get('licenceForm'), 'record': {k: rec.get(k) for k in ('type', 'tool', 'image', 'licence', 'transformation')}, 'line': told.get('licenceLine'), 'names': [rec_name, name2, wname, pname, cname], 'world file': six}
+    attempt('Georeference: the georeference record asks the image\'s licence once (public domain is one click), records it with the image\'s fingerprint and the points, and is not asked again; the world file is named from the image with its projection beside it, and the four corners are the fit\'s', outputs)
+
+    def nothing_asked_elsewhere():
+        own = urlparse(base).netloc
+        other = sorted({urlparse(u).netloc for u in asked if urlparse(u).scheme in ('http', 'https') and urlparse(u).netloc != own})
+        mine = [u for u in asked if urlparse(u).netloc == own]
+        p = gp()
+        return (other == [] and len(mine) > 5 and any('/basemap/' in u or 'natural' in u.lower() for u in mine) and p['layer'] and not errors and p['titles'] == 0
+                and page.evaluate('() => document.querySelectorAll("#georef [data-tip]").length') >= 5), {'other sites asked': other, 'this site asked': len(mine), 'page errors': errors, 'titles': p.get('titles')}
+    attempt('Georeference: through all of it nothing was asked of any other site (the world map is this site\'s own, and was asked for), no error was thrown, and no element has a title attribute', nothing_asked_elsewhere)
+
+    def forgets_and_leaves():
+        had = kept(); before = gs()
+        page.click('#georef-forget')
+        until(page, '() => window.__georef.phase === "empty" && window.__georef.image === null', 15)
+        gone = kept(); p = gp()
+        page.reload()
+        until(page, '() => window.__georef && window.__georef.phase === "empty"', 60)
+        after = gs(); ap = gp()
+        page.click('#georef-leave')
+        until(page, '() => document.getElementById("georef").hidden', 10)
+        left = gp()
+        return (bool(had) and had.get('image') == png.stat().st_size and had.get('work.json', 0) > 0 and len(before['points']) == 6
+                and gone is None and not p['work'] and p['drop'] and not p['layer'] and 'forgotten' in (p['status'] or '')
+                and after['image'] is None and after['points'] == [] and ap['section'] and not ap['work']
+                and not left['section'] and not left['body'] and left['toolbox'] and left['files'] and left['hash'] == '' and left['current'] is None), {'kept before': had, 'kept after': gone, 'after reload': after, 'left': left}
+    attempt('Georeference: "Forget this map" removes the image and its points from the browser\'s storage, where they were, and a reload brings nothing back; "Leave" gives the page back, its steps and its tools', forgets_and_leaves)
+    ctx.close()
 
 # The page as `npm run dev` serves it: each module on its own, as written, where the built page is one bundle. The
 # two differ in what a mistake costs. A `let` at the top of a module read before its line is reached (by a function

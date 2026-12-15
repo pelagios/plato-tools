@@ -1,0 +1,111 @@
+// The map-image tool: the image and its control points, kept in this browser's private file storage
+// (OPFS) from the first click, so that a reload loses nothing (the page reloads when a permission is
+// allowed). One map at a time, in the folder 'georef-map': the image's bytes as 'image', then
+// 'about.json' ({ kept: 1, name, size, type, sha256, width, height, chosen }), written last so that a
+// half-written copy is never taken for one, and 'work.json' ({ kept: 1, sha256, fit, points, licence,
+// opacity }), written again at every change. Choosing another image replaces it; "Forget this map"
+// removes the folder. Nothing leaves the computer.
+//
+// What OPFS holds can be written by any page of the site's origin on this computer (DEVELOPERS.md, "The
+// shared origin"), so what is read back is checked: the description (aboutOf), every control point as a
+// new one is (controlPoint), the fit as one offered, the licence as the form checks it. Every write and
+// removal goes through one queue (after src/lib/kept-file.js), so that "Forget this map" is never
+// overtaken by a write still in flight.
+import { controlPoint, FIT_CHOICES } from '../engine/georef/author.js';
+import { MAX_PIXELS, TYPES, licenceOf } from './image.js';
+
+export const FOLDER = 'georef-map', IMAGE = 'image', ABOUT = 'about.json', WORK = 'work.json';
+export const MAX_POINTS = 2000;
+// A name the page can show as it is: no path, no control or invisible characters, at most 255.
+const NAME = /^[^/\\\u0000-\u001f\u007f​-‏‪-‮⁦-⁩﻿]{1,255}$/;
+const nameOk = (n) => typeof n === 'string' && NAME.test(n) && /\S/.test(n) && n !== '.' && n !== '..';
+const whole = (v) => Number.isSafeInteger(v) && v > 0;
+
+/** What `about.json` says, checked: { name, size, type, sha256, width, height, chosen }, or null. */
+export function aboutOf(v) {
+  if (!v || typeof v !== 'object' || v.kept !== 1 || !nameOk(v.name) || !Number.isSafeInteger(v.size) || v.size < 0) return null;
+  if (!Object.hasOwn(TYPES, v.type) || typeof v.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(v.sha256)) return null;
+  if (!whole(v.width) || !whole(v.height) || v.width * v.height > MAX_PIXELS) return null;
+  if (typeof v.chosen !== 'string' || Number.isNaN(Date.parse(v.chosen))) return null;
+  return { name: v.name, size: v.size, type: v.type, sha256: v.sha256, width: v.width, height: v.height, chosen: v.chosen };
+}
+/**
+ * What `work.json` says, checked against the image it is for: { fit, points, licence, opacity }. Work
+ * for another image, or none, is the empty work; a point that is not one is left out.
+ */
+export function workOf(v, about) {
+  const empty = { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
+  if (!v || typeof v !== 'object' || v.kept !== 1 || !about || v.sha256 !== about.sha256) return empty;
+  const points = [];
+  for (const p of Array.isArray(v.points) ? v.points.slice(0, MAX_POINTS) : []) {
+    try { points.push(controlPoint(p, about)); } catch { /* not a control point: left out */ }
+  }
+  return {
+    fit: Object.hasOwn(FIT_CHOICES, v.fit) ? v.fit : 'helmert', points, licence: licenceOf(v.licence),
+    opacity: typeof v.opacity === 'number' && v.opacity >= 0 && v.opacity <= 1 ? v.opacity : 0.7,
+  };
+}
+
+/** The store. `root()` (OPFS's root directory) and `estimate()` can be replaced, for the tests. */
+export function georefStore({ root = () => navigator.storage.getDirectory(), estimate = () => navigator.storage.estimate() } = {}) {
+  let queue = Promise.resolve();
+  const serial = (fn) => { const run = queue.then(fn); queue = run.catch(() => {}); return run; };
+  const folder = async (create) => (await root()).getDirectoryHandle(FOLDER, { create });
+  const remove = async () => { try { await (await root()).removeEntry(FOLDER, { recursive: true }); } catch { /* none there */ } };
+  const write = async (dir, name, blob) => { await blob.stream().pipeTo(await (await dir.getFileHandle(name, { create: true })).createWritable()); };
+  const readJson = async (dir, name) => { try { return JSON.parse(await (await (await dir.getFileHandle(name)).getFile()).text()); } catch { return null; } };
+  let sha = null;   // the image kept now: work for any other is not written
+  return {
+    /**
+     * Keep `file` (the image chosen) in place of what was kept, described by `about` ({ sha256, width,
+     * height }): 'kept', 'short' (the browser says it has not the room) or 'failed'. Only 'kept' leaves
+     * anything; the image kept before is let go either way (it is not the one being worked on).
+     */
+    keepImage(file, about, now = new Date()) {
+      return serial(async () => {
+        sha = null;
+        await remove();
+        const a = aboutOf({ kept: 1, name: file.name, size: file.size, type: about.type, sha256: about.sha256, width: about.width, height: about.height, chosen: now.toISOString() });
+        if (!a) return 'failed';
+        let e = null;
+        try { e = await estimate(); } catch { /* not said: tried */ }
+        if (e && typeof e.quota === 'number' && e.quota - (e.usage || 0) < file.size * 1.1 + 1e6) return 'short';
+        try {
+          const dir = await folder(true);
+          await write(dir, IMAGE, file);
+          if ((await (await dir.getFileHandle(IMAGE)).getFile()).size !== file.size) throw new Error('not kept whole');
+          await write(dir, ABOUT, new Blob([JSON.stringify({ kept: 1, ...a })]));
+          sha = a.sha256;
+          return 'kept';
+        } catch { await remove(); return 'failed'; }
+      });
+    },
+    /** Keep the work on the image kept (its `sha256`): true once written, false when that image is not the one kept. */
+    keepWork(sha256, work) {
+      return serial(async () => {
+        if (!sha || sha !== sha256) return false;
+        try {
+          await write(await folder(false), WORK, new Blob([JSON.stringify({ kept: 1, sha256, fit: work.fit, points: work.points, licence: work.licence ?? null, opacity: work.opacity })]));
+          return true;
+        } catch { return false; }
+      });
+    },
+    /** What is kept, checked: { file, about, work }, the file under its own name, or null. A copy that is not whole is let go. */
+    read() {
+      return serial(async () => {
+        let dir;
+        try { dir = await folder(false); } catch { return null; }
+        const about = aboutOf(await readJson(dir, ABOUT));
+        let blob = null;
+        try { blob = await (await dir.getFileHandle(IMAGE)).getFile(); } catch { blob = null; }
+        if (!about || !blob || blob.size !== about.size) { sha = null; await remove(); return null; }
+        sha = about.sha256;
+        return { file: new File([blob], about.name, { type: about.type }), about, work: workOf(await readJson(dir, WORK), about) };
+      });
+    },
+    /** Let it all go (the user's "Forget this map", or working data not kept), after any write in flight. */
+    forget() { return serial(async () => { sha = null; await remove(); }); },
+    /** Every write asked so far is done. */
+    settled: () => queue,
+  };
+}
