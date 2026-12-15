@@ -116,14 +116,18 @@ export function identityOf(candidate, { label, name } = {}) {
 
 /**
  * The control point a chosen candidate makes at the gazetteer's own position (origin 'named'), or null when the
- * candidate has no position. With `geo`, a position the user clicked instead, the point is the user's (origin
- * 'clicked') and the candidate only its identity: the rule for a map too small for a gazetteer's point, and
- * for a place the gazetteer holds as an area.
+ * candidate has no position. With `geo`, a position the user marked on the world map instead, the point is the
+ * user's (origin 'clicked') and the candidate only its identity: the rule for a map too small for a gazetteer's
+ * point, and for a place the gazetteer holds as an area. A position marked that IS the gazetteer's (the same to
+ * seven places: the map's centre marked where "Show it on the world map" had put it, say) is recorded as what
+ * it is, the gazetteer's (origin 'named'), never as one the user found.
  */
 export function namedPoint(candidate, { pixel, label, name, geo = null } = {}) {
   const at = geo || candidate?.coords;
   if (!Array.isArray(at) || !Array.isArray(pixel)) return null;
-  return { pixel: [pixel[0], pixel[1]], geo: [round7(at[0]), round7(at[1])], origin: geo ? 'clicked' : 'named', ...identityOf(candidate, { label, name }) };
+  const position = [round7(at[0]), round7(at[1])], own = Array.isArray(candidate?.coords) ? [round7(candidate.coords[0]), round7(candidate.coords[1])] : null;
+  const gazetteers = !geo || (!!own && own[0] === position[0] && own[1] === position[1]);
+  return { pixel: [pixel[0], pixel[1]], geo: position, origin: gazetteers ? 'named' : 'clicked', ...identityOf(candidate, { label, name }) };
 }
 
 /** The kind of a lookup's failure, for the words: 'permission' | 'quota' | 'auth' | 'rate' | 'network' | 'server'. */

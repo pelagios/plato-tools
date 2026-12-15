@@ -7,7 +7,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { TOOL_NAME, FIT_CHOICES } from '../src/engine/georef/author.js';
 import { GEOREF_WORDS as W } from '../src/engine/words.js';
-import { MAX_PIXELS, PREVIEW_MAX, ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, licenceOf, fitView, zoomAt, panBy, toImage, toView, onImage } from '../src/georef/image.js';
+import { MAX_PIXELS, PREVIEW_MAX, ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, licenceOf, fitView, zoomAt, panBy, toImage, toView, onImage, exifOrientation, orientationWords } from '../src/georef/image.js';
+import { FOLDER as KEPT_FOLDER, RELOADING, takeReloadFlag, forgetUnlessKept } from '../src/lib/georef-kept.js';
 import { georefStore, aboutOf, workOf, FOLDER, MAX_POINTS } from '../src/georef/store.js';
 import { fakeOpfs } from './opfs-fake.js';
 import { toolName, named, NAME_MARK, NAME_TEXT_MARK } from '../scripts/vite-tool-name.mjs';
@@ -143,7 +144,7 @@ test('what is read back is checked: a description or a point that is not one is 
     points: [POINTS[0], { pixel: [5000, 1], geo: [0, 0] }, { pixel: [1, 1], geo: [0, 95] }, 'x', { ...POINTS[1], origin: 'guessed', name: '<b>' }] }, about);
   assert.equal(w.fit, 'helmert', 'a fit not offered is not used'); assert.ok(Object.hasOwn(FIT_CHOICES, w.fit));
   assert.equal(w.opacity, 0.7); assert.equal(w.licence, null);
-  assert.deepEqual(w.points, [POINTS[0], { ...POINTS[1], origin: 'clicked', name: '<b>' }], 'points off the image or off the world are left out; the rest are kept');
+  assert.deepEqual(w.points, [POINTS[0], { ...POINTS[1], origin: 'entered', name: '<b>' }], 'points off the image or off the world are left out; the rest are kept, one whose origin is not one of ours as entered');
   assert.deepEqual(workOf({ kept: 1, sha256: '1'.repeat(64), points: POINTS }, about).points, [], 'work for another image is not this image\'s');
   assert.equal(workOf({ kept: 1, sha256: ABOUT.sha256, points: Array.from({ length: MAX_POINTS + 50 }, () => POINTS[0]) }, about).points.length, MAX_POINTS);
   // In the store: the image cut short after it was kept is let go, where the whole one was read.
@@ -223,4 +224,84 @@ test('the tool is loaded only when it is opened, makes no request of its own, an
   assert.match(page, /data-tip="\$\{esc\(W\.outTip\.csv\)\}"/, 'its tooltips are the site\'s own');
   assert.match(page, /createMap\(\$\('map'\)/); assert.match(page, /builtIn\(\)\.find\(\(b\) => b\.local\)/);
   assert.match(read('src/chora/basemaps.js'), /\bfetch\(/, 'the control: the search finds a request where there is one');
+});
+
+// ---- A photograph that asks to be shown turned (EXIF orientation) ---------------------------------
+/** The first bytes of a JPEG: SOI, an APP0, then an APP1 "Exif" whose first directory has `entries` ([tag, value] shorts), in either byte order. */
+function jpegHead(entries, { little = true, before = [0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46] } = {}) {
+  const u16 = (v) => (little ? [v & 255, v >> 8] : [v >> 8, v & 255]), u32 = (v) => (little ? [v & 255, (v >> 8) & 255, 0, 0] : [0, 0, (v >> 8) & 255, v & 255]);
+  const tiff = [...(little ? [0x49, 0x49] : [0x4d, 0x4d]), ...u16(42), ...u32(8), ...u16(entries.length),
+    ...entries.flatMap(([tag, value]) => [...u16(tag), ...u16(3), ...u32(1), ...u16(value), 0, 0]), 0, 0, 0, 0];
+  const app1 = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff], len = app1.length + 2;
+  return new Uint8Array([0xff, 0xd8, ...before, 0xff, 0xe1, len >> 8, len & 255, ...app1, 0xff, 0xda, 0, 2, 1, 2, 3]);
+}
+test('a JPEG\'s EXIF orientation is read from its first bytes, in either byte order; a file that says none, or is not a JPEG, gives none; and the words say how it asks to be shown', () => {
+  for (let n = 1; n <= 8; n++) {
+    assert.equal(exifOrientation(jpegHead([[0x010f, 7], [0x0112, n], [0x0128, 2]])), n, `little-endian, ${n}`);
+    assert.equal(exifOrientation(jpegHead([[0x0112, n]], { little: false })), n, `big-endian, ${n}`);
+  }
+  assert.equal(exifOrientation(jpegHead([[0x0112, 6]], { before: [] })), 6, 'with no segment before the EXIF one');
+  assert.equal(exifOrientation(jpegHead([[0x010f, 7], [0x0128, 2]])), null, 'EXIF data with no orientation in it');
+  assert.equal(exifOrientation(jpegHead([[0x0112, 9]])), null, 'a number that is no orientation');
+  assert.equal(exifOrientation(new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 0xff, 0xe1, 0, 16])), null, 'nothing before the picture begins');
+  assert.equal(exifOrientation(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a])), null, 'a PNG');
+  assert.equal(exifOrientation(jpegHead([[0x0112, 6]]).slice(0, 30)), null, 'cut short: not guessed');
+  assert.equal(exifOrientation(new Uint8Array(0)), null); assert.equal(exifOrientation(null), null);
+  // The words: none for "as stored" or nothing said; a quarter turn, a half turn and a flip each said as that.
+  assert.equal(orientationWords(1), null); assert.equal(orientationWords(null), null);
+  assert.equal(orientationWords(6), 'turned a quarter turn clockwise'); assert.equal(orientationWords(8), 'turned a quarter turn anticlockwise');
+  assert.equal(orientationWords(3), 'turned upside down'); assert.equal(orientationWords(2), 'flipped left to right');
+  for (let n = 2; n <= 8; n++) assert.ok(orientationWords(n), String(n));
+  assert.match(W.turned(orientationWords(6)), /should be shown turned a quarter turn clockwise\. It is shown here as its pixels are stored, not turned or flipped, because that is the grid a GIS program reads/);
+  assert.match(W.chooseSmall, /A photograph is used as its pixels are stored: a camera’s note to show it turned is not followed\./);
+  // The page decodes and shows the file as stored (the browser's own behaviour is not run here: see the page module).
+  const page = read('src/georef/app.js');
+  assert.match(page, /createImageBitmap\(file, \{ imageOrientation: 'none' \}\)/);
+  assert.doesNotMatch(page, /createImageBitmap\(file\)/, 'never decoded turned as the camera asks');
+  assert.match(page, /if \(size\.scale !== 1 \|\| turned\) \{/, 'a file that asks to be turned is shown from a copy of its pixels as stored');
+  assert.match(read('src/styles.css'), /\.georef-stage img \{[^}]*image-orientation: none;/);
+});
+
+// ---- What is kept, when working data is not kept and the tool is never opened again -------------
+test('as the page starts, the tool\'s kept map is let go unless working data is kept or this load follows the reload for a permission; and the page does it without loading the tool', async () => {
+  assert.equal(KEPT_FOLDER, FOLDER, 'the folder the page lets go is the one the tool keeps its map in');
+  const kept = async () => { const fs = fakeOpfs(); await georefStore({ root: fs.root, estimate: async () => null }).keepImage(image(), ABOUT); assert.ok(fs.dirs.has(FOLDER)); return fs; };
+  // Working data not kept, an ordinary load: gone.
+  let fs = await kept();
+  assert.equal(await forgetUnlessKept({ keeping: false, reloaded: false, root: fs.root }), true);
+  assert.equal(fs.dirs.has(FOLDER), false);
+  // Kept between visits; and not kept, but this load is the reload a permission asked for: both left as they were (the same call, the same folder).
+  for (const [keeping, reloaded] of [[true, false], [false, true], [true, true]]) {
+    fs = await kept();
+    assert.equal(await forgetUnlessKept({ keeping, reloaded, root: fs.root }), false, `${keeping} ${reloaded}`);
+    assert.ok(fs.dirs.has(FOLDER) && fs.dirs.get(FOLDER).has('image'), `${keeping} ${reloaded}: still there`);
+  }
+  // Nothing there, or no private storage at all: no error.
+  assert.equal(await forgetUnlessKept({ keeping: false, root: fakeOpfs().root }), true);
+  assert.equal(await forgetUnlessKept({ keeping: false, root: async () => { throw new Error('no storage'); } }), true);
+  // The flag is read once: the load after the reload is an ordinary one.
+  const session = new Map(), storage = { getItem: (k) => session.get(k) ?? null, removeItem: (k) => session.delete(k) };
+  assert.equal(takeReloadFlag(storage), false);
+  session.set(RELOADING, '1');
+  assert.equal(takeReloadFlag(storage), true); assert.equal(session.has(RELOADING), false); assert.equal(takeReloadFlag(storage), false);
+  assert.equal(takeReloadFlag({ getItem() { throw new Error('refused'); } }), false);
+  // The page: it does this as it starts, from a module that is not the tool's (so the tool is not loaded for it), and tells the tool what it found.
+  const app = read('src/app.js');
+  assert.match(app, /import \{ takeReloadFlag as georefReloadFlag, forgetUnlessKept as georefForgetUnlessKept \} from '\.\/lib\/georef-kept\.js';/);
+  assert.match(app, /const georefReloaded = georefReloadFlag\(\);\nconst georefForgotten = georefForgetUnlessKept\(\{ keeping: permissions\.keepWorkingData\(\), reloaded: georefReloaded \}\);/);
+  assert.match(app, /reloaded: georefReloaded, forgotten: georefForgotten,/);
+  assert.match(app, /if \(!georef && !georefLoading\) georefForgetUnlessKept\(\{ keeping: false \}\);/, 'and when the setting is turned off with the tool not opened');
+  assert.doesNotMatch(read('src/lib/georef-kept.js'), /(^|\n)import\b/, 'the module the page loads for this imports nothing');
+  assert.match(read('src/georef/store.js'), /(^|\n)import\b/, 'the control: an import is found by that search');
+  const page = read('src/georef/app.js');
+  assert.match(page, /const reloaded = typeof host\.reloaded === 'boolean' \? host\.reloaded : takeReloadFlag\(\);/);
+  assert.match(page, /await Promise\.resolve\(host\.forgotten\)\.catch\(\(\) => \{\}\);/);
+});
+
+test('the tips do not say the .prj is enough: the world file gives the corners, and the projection (EPSG:3857) is to be told to the program', () => {
+  assert.match(W.outTip.world, /give the image’s corners in Web Mercator/);
+  assert.match(W.outTip.world, /It does not say which projection its numbers are in: tell the program it is EPSG:3857 \(QGIS asks; GDAL takes -a_srs EPSG:3857\)\./);
+  assert.match(W.outTip.prj, /for the programs that read a \.prj beside an image\. Not all do \(GDAL does not, beside a PNG\)/);
+  assert.doesNotMatch(W.outTip.world, /with its projection file/);
+  assert.match(W.outTip.record, /fingerprint/, 'the control: the tips are read');
 });

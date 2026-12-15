@@ -22,6 +22,7 @@ import { STAND_IN_BASE } from './engine/agora/address.js';
 import { acceptGuarded, undoBatch, guardOf, guardsFirst, planGuarded } from './engine/krisis/guards.js';
 import { KRISIS_CANDIDATES, KRISIS_WITHDRAW, guardWords as GW, variantWords as VW, rowWords as RW } from './engine/words.js';
 import { keptFileStore, keptLine, sameAbout, onChange as keptChanged } from './lib/kept-file.js';
+import { takeReloadFlag as georefReloadFlag, forgetUnlessKept as georefForgetUnlessKept } from './lib/georef-kept.js';
 import { storageNeed } from './engine/storage.js';
 import * as permissions from './lib/permissions.js';
 import { keepNotes, restoreNotes } from './lib/typed-notes.js';
@@ -1430,6 +1431,11 @@ if (choraInHash()) openChora();
 // is chosen in the tool, and kept by it (src/georef/store.js). Its name, in its card and heading, is written
 // into the page as it is built or served (scripts/vite-tool-name.mjs), from the one place it is kept.
 let georef = null, georefLoading = null;
+// What the tool keeps (its image and control points) honours "Keep my working data" whether or not the tool is opened
+// in this visit: as the page starts it is let go, without loading the tool, unless working data is kept or this load
+// is the reload that follows allowing a permission (src/lib/georef-kept.js), as the kept file is (keptAtStart).
+const georefReloaded = georefReloadFlag();
+const georefForgotten = georefForgetUnlessKept({ keeping: permissions.keepWorkingData(), reloaded: georefReloaded });
 function georefShown() { return !$('georef').hidden; }
 const georefInHash = () => { try { return new URLSearchParams(location.hash.replace(/^#/, '')).has('georef'); } catch { return false; } };
 async function openGeoref() {
@@ -1451,6 +1457,8 @@ async function openGeoref() {
         scope: () => scopeUi?.current() ?? null, editScope: (from) => scopeUi?.open(from),
         // A file saved there: in a workflow at its step for the tool's files, that does the step (Methodos's georefSaved).
         saved: (kind, name) => methodos?.georefSaved?.(kind, name) ?? null,
+        // What the page did as it started with what the tool had kept (above): whether this load follows a reload for a permission, and the removal, if any, to wait for.
+        reloaded: georefReloaded, forgotten: georefForgotten,
       });
     });
     await georefLoading;
@@ -1785,7 +1793,7 @@ $('whg-shared-not-now').onclick = () => {
 permissions.onChange(() => { if (sharedHeld) openShared(); });
 // "Keep working data" turned off in the Permissions panel: Methodos's records go at once, not at its next save.
 let keptBefore = permissions.keepWorkingData();
-permissions.onChange(() => { const now = permissions.keepWorkingData(); if (now !== keptBefore) { keptBefore = now; methodos.keepChanged(now); progressKeepChanged(); if (!now) { kept.forget(); keptOffer(null); } } });
+permissions.onChange(() => { const now = permissions.keepWorkingData(); if (now !== keptBefore) { keptBefore = now; methodos.keepChanged(now); progressKeepChanged(); if (!now) { kept.forget(); keptOffer(null); if (!georef && !georefLoading) georefForgetUnlessKept({ keeping: false }); } } });   // (the tool, once loaded, sees to its own: src/georef/app.js)
 // A permission decided, here or in the panel: the workflow's question about the World Historical Gazetteer follows it.
 permissions.onChange(() => methodos?.permissionsChanged());
 // The kept file, offered (keptAtStart, above).

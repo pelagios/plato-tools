@@ -232,7 +232,7 @@ function checkControlPoint(p, i, who) {
  * -179.5° came out at [0, 10.1] (as it does in Allmaps). Such a set is refused. A world map, whose
  * points spread round the world with no gap wider than 180°, is not: it fits in Web Mercator.
  */
-function checkAntimeridian(points, who) {
+export function checkAntimeridian(points, who) {
   const lons = points.map((p) => p.geo[0]).sort((a, b) => a - b);
   if (lons.length < 2) return;
   const across = lons[0] + 360 - lons[lons.length - 1];

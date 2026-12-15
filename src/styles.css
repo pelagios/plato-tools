@@ -1071,7 +1071,8 @@ section.georef { padding: .75rem .9rem .9rem; container-type: inline-size; }
 #georef-image-view.dragging { cursor: grabbing; }
 #georef-image-view:focus-visible, .georef-mapwrap:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .georef-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.georef-stage img { display: block; max-width: none; user-select: none; -webkit-user-drag: none; }
+/* image-orientation: the file's own pixel grid, as stored: a camera's note to turn it (EXIF) is not followed, or a click would not be where a GIS counts it. */
+.georef-stage img { display: block; max-width: none; user-select: none; -webkit-user-drag: none; image-orientation: none; }
 #georef-map { position: absolute; inset: 0; }
 #georef-map canvas { cursor: crosshair; }
 #georef-map .no-map-said { margin: 1.5rem; color: var(--muted); text-align: center; }

@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromMercator } from '../src/engine/georef/index.js';
-import { seedFor, rerank, roundSeed, proposalWords, createProposalCache, SEED_WEIGHT, nameScores, cacheParts, proposeOrder, originOf, seedSummary } from '../src/engine/georef/propose.js';
+import { seedFor, rerank, roundSeed, proposalWords, createProposalCache, SEED_WEIGHT, TOP_SHOWN, nameScores, cacheParts, proposeOrder, shownOf, originOf, seedSummary } from '../src/engine/georef/propose.js';
+import { SHOWN_AT_ONCE } from '../src/engine/georef/name-route.js';
 import { candidatesOf, nameQueries, namedPoint } from '../src/engine/georef/name-route.js';
 
 const W = 2000, H = 1500, TH = (20 * Math.PI) / 180, S = 10, OX = -20000, OY = 6700000;
@@ -129,7 +130,7 @@ test('with two points or more the nearer candidate is listed first, marked as mo
   assert.equal(r5.find((c) => c.id === 'far').beyond, true); assert.match(r5.find((c) => c.id === 'far').words, /much further than the fit expects; check it/);
   assert.equal(r5.find((c) => c.id === 'near').beyond, false);
   // The page's candidate is passed on as it was, and no score with it.
-  const { bestName, seedDistanceKm, beyond, position, movedUp, words, ...rest } = r5[0];
+  const { bestName, topName, seedDistanceKm, beyond, position, movedUp, words, ...rest } = r5[0];
   assert.deepEqual(rest, list[1]);
   assert.equal(JSON.stringify(r5).includes('score'), false); assert.equal(JSON.stringify(r5).includes('repr_point'), false);
   assert.ok(JSON.stringify(rerank([{ id: 'a', score: 1, repr_point: null }], five)).includes('nameScore'), 'the control: rerank itself has them');
@@ -167,4 +168,57 @@ test('an answer is kept under the names, the Scope as sent and the limit: the sa
   assert.equal(cache.get(...cacheParts(c.queries)), undefined);
   assert.equal(cacheParts(a.queries).length, 3); assert.equal(cacheParts(a.queries)[2], 200);
   assert.equal(JSON.stringify(cacheParts(a.queries)).includes('GB'), true);
+});
+
+test('the best name match is never behind "show more": with a dozen nearer places listed first it is kept in view, marked, with the others whose names match as well, up to a cap', async () => {
+  const seed = await seedFor([1400, 500], PTS, OPTS);
+  // Thirteen homonyms the gazetteer scores 100, all 40 km and more away, and twelve places a little worse by name right where the fit puts the point.
+  const homonyms = Array.from({ length: 13 }, (_, i) => cand(`h${i}`, 'Newton', 100, near(HERE, 40 + i)));
+  const nearby = Array.from({ length: 12 }, (_, i) => cand(`n${i}`, `Newton ${i}`, 95, near(HERE, 0.1 * i)));
+  const lists = [[...homonyms, ...nearby]], list = candidatesOf(lists, ['label']);
+  const ranked = proposeOrder(list, nameScores(lists), seed);
+  assert.equal(ranked.length, 25);
+  assert.deepEqual(ranked.slice(0, SHOWN_AT_ONCE).map((c) => c.id), nearby.map((c) => c.id), 'the fit lists the twelve nearer places first');
+  const best = ranked.findIndex((c) => c.bestName);
+  assert.equal(ranked[best].id, 'h0'); assert.ok(best >= SHOWN_AT_ONCE, `the best name match is number ${best + 1} in the fit's order: behind "show more" if only the first twelve were shown`);
+  assert.equal(ranked.filter((c) => c.topName).length, 13); assert.ok(ranked.filter((c) => c.topName).every((c) => c.id.startsWith('h')));
+  // In view: the first twelve, then every one of the thirteen, each marked as kept in view; the best name match among them, marked as that.
+  const view = shownOf(ranked, SHOWN_AT_ONCE);
+  assert.deepEqual(view.slice(0, 12).map((c) => c.id), nearby.map((c) => c.id));
+  assert.deepEqual(view.slice(12).map((c) => c.id), homonyms.map((c) => c.id));
+  assert.ok(view.slice(12).every((c) => c.pinned === true) && view.slice(0, 12).every((c) => !c.pinned));
+  assert.equal(view.filter((c) => c.bestName).length, 1); assert.equal(view.find((c) => c.bestName).id, 'h0');
+  assert.equal(JSON.stringify(view).includes('score'), false, 'and still no score is passed on');
+  // With all of them asked for, none is pinned (the control for the mark), and none is listed twice.
+  const all = shownOf(ranked, 36);
+  assert.equal(all.length, 25); assert.ok(all.every((c) => !c.pinned)); assert.equal(new Set(all.map((c) => c.id)).size, 25);
+  // A cap: of forty homonyms, TOP_SHOWN are kept in view, and the best name match is always one of them, even when it would be the last.
+  const forty = [[...nearby, ...Array.from({ length: 40 }, (_, i) => cand(`h${i}`, 'Newton', 100, near(HERE, 40 + i)))]];
+  const many = shownOf(proposeOrder(candidatesOf(forty, ['label']), nameScores(forty), seed), SHOWN_AT_ONCE);
+  assert.equal(TOP_SHOWN, 24); assert.equal(many.length, 12 + 24); assert.ok(many.some((c) => c.bestName));
+  const farBest = [[...Array.from({ length: 30 }, (_, i) => cand(`h${i}`, 'Newton', 100, near(HERE, 80 - i)))]];
+  const rankedFar = proposeOrder(candidatesOf(farBest, ['label']), nameScores(farBest), seed);
+  assert.ok(shownOf(rankedFar, 12, { cap: 12 }).some((c) => c.bestName), 'the best name match is in view whatever the cap');
+  assert.equal(shownOf(rankedFar, 12, { cap: 12 }).length, 12 + (rankedFar.findIndex((c) => c.bestName) >= 12 ? 1 : 0));
+  // With no seed (the gazetteer's own order) the same holds: a best match only the second query found, far down the merged list, is in view.
+  const merged = [[...Array.from({ length: 14 }, (_, i) => cand(`a${i}`, `Aston ${i}`, 80 - i, near(HERE, i)))], [cand('b', 'Aston', 100, near(HERE, 3))]];
+  const plain = shownOf(proposeOrder(candidatesOf(merged, ['name', 'label']), nameScores(merged), null), SHOWN_AT_ONCE);
+  assert.equal(plain.length, 13); assert.equal(plain[12].id, 'b'); assert.equal(plain[12].bestName, true); assert.equal(plain[12].pinned, true);
+  assert.deepEqual(shownOf([], 12), []); assert.deepEqual(shownOf(null, 12), []);
+});
+
+test('the seed\'s sigma is from a leave-one-out figure of the seed\'s OWN fit: one made with another fit is not used, and its own is worked out', async () => {
+  // Five points, so the seed is an affine fit. One point is out by about 3 km, so the leave-one-out figure is large and sigma with it.
+  const pts = PTS.map((p, i) => (i === 4 ? { ...p, geo: near(p.geo, 3) } : p));
+  const own = await seedFor([1400, 500], pts, OPTS);
+  assert.equal(own.fit, 'polynomial');
+  assert.ok(own.sigmaKm > 3, `its own leave-one-out figure widens sigma: ${own.sigmaKm}`);
+  // The page's fit is Helmert here: its figure, however small or large, is not the affine seed's.
+  const helmertSmall = await seedFor([1400, 500], pts, { ...OPTS, looRmsMetres: 1, looFit: 'helmert' });
+  const helmertHuge = await seedFor([1400, 500], pts, { ...OPTS, looRmsMetres: 500000, looFit: 'helmert' });
+  assert.equal(helmertSmall.sigmaKm, own.sigmaKm); assert.equal(helmertHuge.sigmaKm, own.sigmaKm);
+  assert.equal((await seedFor([1400, 500], pts, { ...OPTS, looRmsMetres: 500000 })).sigmaKm, own.sigmaKm, 'nor one that does not say which fit it is of');
+  // The control: a figure of the same fit is used as given.
+  const same = await seedFor([1400, 500], pts, { ...OPTS, looRmsMetres: 500000, looFit: 'polynomial' });
+  assert.ok(same.sigmaKm > 100 * own.sigmaKm / 10 && same.sigmaKm > 900, `${same.sigmaKm}`);
 });

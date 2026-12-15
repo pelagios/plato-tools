@@ -9,6 +9,9 @@
 //
 // The image is decoded once, to learn its size and to make the copy shown (at most 3,840 pixels on its
 // long side); positions are kept in the pixels of the image itself, measured from its top left corner.
+// It is decoded and shown AS STORED: a camera's note to show a photograph turned (EXIF orientation) is not
+// followed, here or on the world map, because the file's own grid is the one a GIS reads; when a JPEG carries
+// such a note the page says so (image.js, exifOrientation).
 // The image and the control points are kept in the browser's private storage from the first click, so
 // that a reload (which allowing a permission asks for) loses nothing. window.__georef is the tool's
 // state, for the browser checks; window.__georef_map is the world map.
@@ -32,9 +35,9 @@ import * as permissions from '../lib/permissions.js';
 import { createMap } from '../chora/map.js';
 import * as basemaps from '../chora/basemaps.js';
 import { GEOREF_WORDS as W, SCOPE_WORDS as SW } from '../engine/words.js';
-import { TOOL_NAME, FIT_CHOICES, controlPoint, checkPoints, assess, fmtMetres, cornersOf, scaleWarning, worldFile, projectionFile, cornerSnippet, pointsCsv, readPointsCsv, georeferenceRecord } from '../engine/georef/author.js';
+import { TOOL_NAME, FIT_CHOICES, controlPoint, checkPoints, assess, fitIsOf, fmtMetres, cornersOf, scaleWarning, worldFile, projectionFile, cornerSnippet, pointsCsv, readPointsCsv, georeferenceRecord } from '../engine/georef/author.js';
 import { NAME_LIMIT, SHOWN_AT_ONCE, PAUSE_MS, hasWhere, enoughTyped, nameQueries, answerOf, namedPoint, problemKind } from '../engine/georef/name-route.js';
-import { seedFor, createProposalCache, nameScores, cacheParts, proposeOrder, originOf, seedSummary } from '../engine/georef/propose.js';
+import { seedFor, createProposalCache, nameScores, cacheParts, proposeOrder, shownOf, originOf, seedSummary } from '../engine/georef/propose.js';
 import { controlPointDataset, datasetLpf, dropWords } from '../engine/georef/dataset.js';
 import { load as rememberedContributor } from '../chora/contributor.js';
 import { platoProblems } from './rules.js';
@@ -42,10 +45,10 @@ import { normaliseScope } from '../engine/krisis/scope.js';
 import { WHG_REQUESTS_A_DAY } from '../engine/krisis/lookup.js';
 import { tokenFieldHtml, giveToken, rememberToken, forgetToken, noteInput } from '../lib/token-field.js';
 import { version as toolsVersion } from '../../package.json';
-import { ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, fitView, zoomAt, panBy, toImage, toView, onImage } from './image.js';
+import { ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, fitView, zoomAt, panBy, toImage, toView, onImage, exifOrientation, orientationWords } from './image.js';
 import { georefStore } from './store.js';
+import { RELOADING, takeReloadFlag } from '../lib/georef-kept.js';   // sessionStorage: this load follows a reload for a permission (read by the page as it starts, or here)
 
-const RELOADING = 'plato-tools.georef.reloading';   // sessionStorage: this load follows a reload for a permission
 const REQUESTS = 'plato-tools.georef.requests';     // sessionStorage: how many requests the name route has sent in this tab (a number, nothing else)
 const LAYER = 'georef-image';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -64,6 +67,7 @@ let nameTimer = null, nameFlight = null, nameQueued = false, requests = 0, rankS
 const answers = createProposalCache();
 const outputsSaved = new Set();
 let view = { s: 1, tx: 0, ty: 0 }, viewFitted = false;
+let fitDone = Promise.resolve();   // the fit being made now, or the last made: what a file written from the fit waits for (currentFit)
 let fitted = null, problem = null, fitSeq = 0, taking = 0, overlayUrl = null, putBack = null, phase = 'empty', loaded = false;
 const $ = (id) => root.querySelector(`#georef-${id}`);
 
@@ -82,8 +86,9 @@ const html = () => `
   </div>
   <div id="georef-work" hidden>
     <p class="georef-image-line"><span id="georef-image-line"></span> <button type="button" id="georef-forget">${esc(W.forget)}</button></p>
+    <p id="georef-turned" class="note" hidden></p>
     <p id="georef-kept-warning" class="warn" hidden></p>
-    <p id="georef-next" class="georef-next"><span id="georef-next-words"></span> <button type="button" id="georef-name-open" data-tip="${esc(W.name.openTip)}" hidden>${esc(W.name.open)}</button> <button type="button" id="georef-cancel" class="link" hidden>${esc(W.cancelPending)}</button></p>
+    <p id="georef-next" class="georef-next" tabindex="-1"><span id="georef-next-words"></span> <button type="button" id="georef-name-open" data-tip="${esc(W.name.openTip)}" hidden>${esc(W.name.open)}</button> <button type="button" id="georef-cancel" class="link" hidden>${esc(W.cancelPending)}</button></p>
     <div class="georef-panes">
       <div class="georef-pane">
         <h3 id="georef-image-h">${esc(W.imagePane)}</h3>
@@ -186,14 +191,14 @@ function refuse(text) { const e = $('error'); e.textContent = text; e.hidden = !
 function publish() {
   Object.assign(state, {
     phase: loaded ? phase : 'loading', tool: TOOL_NAME, shown,
-    image: image ? { ...image.about, previewWidth: image.pw, previewHeight: image.ph } : null,
+    image: image ? { ...image.about, previewWidth: image.pw, previewHeight: image.ph, orientation: image.orientation } : null,
     fit: work.fit, points: work.points.map((p) => ({ ...p, pixel: [...p.pixel], geo: [...p.geo] })), licence: work.licence, opacity: work.opacity,
     pending: { pixel: pending.pixel, geo: pending.geo, identity: pending.identity ? pending.identity.candidate.iri : null }, redo,
     // The name route, for the checks: nothing of the token, and of the request only the queries as they were sent.
     name: { open: naming.open, phase: naming.phase, refused: naming.refused, problem: naming.problem, kind: naming.answer?.kind ?? null, asked: naming.asked, sent: naming.sent,
-      candidates: listed().map((c) => ({ ...c })), shown: Math.min(naming.shown, naming.answer?.candidates?.length ?? 0), looking: naming.looking, seed: seedSummary(naming.seed),
+      candidates: listed().map((c) => ({ ...c })), shown: inView().length, pinned: inView().filter((c) => c.pinned).map((c) => c.id), looking: naming.looking, seed: seedSummary(naming.seed),
       requests, cached: answers.size, gate: scaleGate(), limit: NAME_LIMIT, where: hasWhere(scopeNow()) },
-    result: fitted ? { rmsMetres: fitted.rmsMetres, maxMetres: fitted.maxMetres, worst: fitted.worst, worstByLoo: fitted.worstByLoo, metres: [...fitted.metres], loo: [...fitted.loo], flags: [...fitted.flags], corners: cornersOf(fitted) } : null,
+    result: fitted ? { rmsMetres: fitted.rmsMetres, maxMetres: fitted.maxMetres, worst: fitted.worst, worstByLoo: fitted.worstByLoo, doubt: fitted.doubt, metres: [...fitted.metres], loo: [...fitted.loo], flags: [...fitted.flags], corners: cornersOf(fitted) } : null,
     problem, view: { ...view },
   });
 }
@@ -208,14 +213,18 @@ async function take(file, restored = null) {
   const type = typeOf(file);
   if (!type) { stop(W.notImage(file.name)); return; }
   phase = 'reading'; say(W.reading(file.name)); publish();
-  let bitmap;
-  try { bitmap = await createImageBitmap(file); } catch { stop(W.undecodable(file.name)); return; }
+  // Decoded as stored ('none'): without it a browser turns a photograph as its EXIF data asks, and the pixels would not be the file's.
+  let bitmap, orientation = null;
+  try { bitmap = await createImageBitmap(file, { imageOrientation: 'none' }); } catch { stop(W.undecodable(file.name)); return; }
+  try { if (type === 'image/jpeg') orientation = exifOrientation(new Uint8Array(await file.slice(0, 262144).arrayBuffer())); } catch { orientation = null; }
+  const turned = orientation !== null && orientation !== 1;
   const { width, height } = bitmap;
   const no = sizeRefusal(width, height);
   if (no) { bitmap.close(); stop(no); return; }
   const size = previewSize(width, height);
   let copy = file;
-  if (size.scale !== 1) {
+  // A file that asks to be shown turned is never shown from its own bytes (the world map's library would turn it): the copy is drawn from the pixels as stored.
+  if (size.scale !== 1 || turned) {
     try {
       const c = document.createElement('canvas');
       c.width = size.width; c.height = size.height;
@@ -236,7 +245,7 @@ async function take(file, restored = null) {
   if (seq !== taking) return;
   if (image) URL.revokeObjectURL(image.url);
   const about = restored ? restored.about : { name: file.name, size: file.size, type, sha256, width, height, chosen: new Date().toISOString() };
-  image = { file, about, url: URL.createObjectURL(copy), pw: size.width, ph: size.height };
+  image = { file, about, url: URL.createObjectURL(copy), pw: size.width, ph: size.height, orientation: turned ? orientation : null };
   work = restored ? restored.work : { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
   pending = { pixel: null, geo: null }; redo = null; putBack = null; fitted = null; problem = null; viewFitted = false; overlayUrl = null;
   state.kept = kept; state.workKept = null;
@@ -253,6 +262,8 @@ function showWork() {
   if (!has) { publish(); return; }
   const a = image.about;
   $('image-line').textContent = W.imageLine({ ...a, shown: image.pw === a.width ? null : [image.pw, image.ph] });
+  const how = orientationWords(image.orientation), turnedLine = $('turned');
+  turnedLine.hidden = !how; turnedLine.textContent = how ? W.turned(how) : '';
   const img = $('img');
   img.width = image.pw; img.height = image.ph; img.src = image.url;
   for (const r of root.querySelectorAll('input[name="georef-fit"]')) r.checked = r.value === work.fit;
@@ -280,7 +291,7 @@ const kx = () => image.about.width / image.pw, ky = () => image.about.height / i
 function mark(n, cls) { const m = document.createElement('span'); m.className = `georef-mark ${cls || ''}`.trim(); m.textContent = n; return m; }
 function drawMarks() {
   if (!image) return;
-  const on = $('image-marks'), items = work.points.map((p, i) => [p.pixel, String(i + 1), i === redo ? 'again' : fitted?.worstByLoo === i && doubted() ? 'doubt' : '']);
+  const on = $('image-marks'), items = work.points.map((p, i) => [p.pixel, String(i + 1), i === redo ? 'again' : fitted?.doubt === i ? 'doubt' : '']);
   if (pending.pixel) items.push([pending.pixel, '+', 'new']);
   on.replaceChildren(...items.map(([px, n, cls]) => {
     const m = mark(n, cls), [x, y] = toView(view, px[0] / kx(), px[1] / ky());
@@ -291,7 +302,7 @@ function drawMarks() {
 function drawMapMarks() {
   const m = mapApi?.map, on = $('map-marks');
   if (!m || mapApi.none || !image) { on.replaceChildren(); return; }
-  const items = work.points.map((p, i) => [p.geo, String(i + 1), i === redo ? 'again' : fitted?.worstByLoo === i && doubted() ? 'doubt' : '']);
+  const items = work.points.map((p, i) => [p.geo, String(i + 1), i === redo ? 'again' : fitted?.doubt === i ? 'doubt' : '']);
   if (pending.geo) items.push([pending.geo, '+', 'new']);
   // The candidate being looked at ("Show it on the world map"): where the gazetteer puts it, not a point of the fit.
   const seen = naming.open && naming.looking ? candidateOf(naming.looking) : null;
@@ -301,8 +312,6 @@ function drawMapMarks() {
     el.style.left = `${at.x}px`; el.style.top = `${at.y}px`; return el;
   }));
 }
-/** Whether the fit names a point to doubt (author.js, assess: its flag, not merely the largest miss). */
-const doubted = () => !!fitted && fitted.flags.some((t) => /is the point to doubt/.test(t));
 
 // ---- Placing points --------------------------------------------------------------------------------
 /** A place marked on the image, at (x, y) of its view. */
@@ -312,8 +321,9 @@ function markImage(x, y) {
   if (!onImage(p, image.pw, image.ph)) return;
   pending.pixel = [round(Math.min(image.about.width, Math.max(0, p[0] * kx())), 2), round(Math.min(image.about.height, Math.max(0, p[1] * ky())), 2)];
   half();
-  // Another place clicked while its name's candidates are listed: they are put in order again for it (no request).
-  if (naming.open && naming.phase === 'answered' && naming.answer?.kind === 'found') showAnswer(naming.answer, { key: naming.asked }, naming.marks);
+  // Another place clicked while a name's candidates are listed: they are put in order again for it (no request), whatever
+  // else the form is doing: a list in the order of another pixel would say "moved up by the fit" of the wrong place.
+  if (naming.open && naming.answer?.kind === 'found') showAnswer(naming.answer, { key: naming.asked }, naming.marks);
 }
 /** A place marked on the world map. */
 function markWorld(lng, lat) {
@@ -324,7 +334,8 @@ function markWorld(lng, lat) {
 }
 function half() {
   if (pending.pixel && pending.geo) {
-    // A gazetteer record chosen for this point as its identity only: the position is the one clicked (name-route.js, namedPoint).
+    // A gazetteer record chosen for this point as its identity only: the position is the one marked here (name-route.js,
+    // namedPoint: origin clicked; or named, when what was marked is the gazetteer's own position to the last figure).
     const id = pending.identity;
     add(id ? namedPoint(id.candidate, { pixel: pending.pixel, label: id.label, name: id.name, geo: pending.geo }) : { pixel: pending.pixel, geo: pending.geo, origin: 'clicked' }, redo);
     return;
@@ -423,7 +434,9 @@ async function askName(entered) {
   if (nameQueued || now.key !== plan.key) {
     // Stale: dropped. What is typed now is asked if it was asked for meanwhile; else its own pause asks.
     const again = nameQueued; nameQueued = false;
-    naming.phase = 'idle'; naming.asked = null;
+    // Only what this request was itself showing ("Asking…") is cleared. An answer shown since (one kept, for the name typed
+    // now) stands as it is, with its phase: a list left on screen under 'idle' was not put in order again for another pixel.
+    if (naming.phase === 'asking' && naming.asked === plan.key) { naming.phase = 'idle'; naming.asked = null; }
     renderName(); publish();
     if (again) askName(entered);
     return;
@@ -445,33 +458,44 @@ async function showAnswer(answer, plan, marks) {
   if (found.length && pixel) {
     const pts = seedPoints();
     // The leave-one-out figure is the fit's as it stands: not used while a point of it is being placed again.
-    try { seed = await seedFor(pixel, pts, { width: image.about.width, height: image.about.height, looRmsMetres: redo === null && fitted?.looRms ? fitted.looRms : null }); } catch { seed = null; }
+    // (and only when it was made with the fit the seed uses: propose.js works its own out otherwise.)
+    try { seed = await seedFor(pixel, pts, { width: image.about.width, height: image.about.height, looRmsMetres: redo === null && fitted?.looRms ? fitted.looRms : null, looFit: fitted?.fit ?? null }); } catch { seed = null; }
     if (seed && !seed.lonLat.every(Number.isFinite)) seed = null;
   }
   if (seq !== rankSeq || !naming.open) return;
-  Object.assign(naming, { phase: 'answered', problem: null, answer, ranked: proposeOrder(found, marks, seed), seed, marks, shown: SHOWN_AT_ONCE, looking: null, asked: plan.key });
+  Object.assign(naming, { phase: 'answered', problem: null, answer, ranked: proposeOrder(found, marks, seed), rankedFor: pixel, seed, marks, shown: SHOWN_AT_ONCE, looking: null, asked: plan.key });
   renderName(); publish();
 }
 /** The candidates as they are listed: in the proposals' order when there is an answer. */
 const listed = () => (naming.answer?.kind === 'found' ? naming.ranked : []);
+/** Those in view: the first `naming.shown`, and any further down whose name matches as well as the best (propose.js, shownOf: the best name match is never behind "show more"). */
+const inView = () => shownOf(listed(), naming.shown);
+/** Whether the list is in the order made for the pixel being placed now (it is put in order again, a moment later, when another is clicked). */
+const rankedForNow = () => !!naming.rankedFor && !!pending.pixel && naming.rankedFor[0] === pending.pixel[0] && naming.rankedFor[1] === pending.pixel[1];
 function candidateOf(id) { return listed().find((c) => c.id === id) || null; }
 /** The candidate chosen with the gazetteer's own position: the control point is made there. */
 function useCandidate(id) {
   const c = candidateOf(id);
   if (!c?.coords || scaleGate() || !pending.pixel) return;
   // A candidate the seed had moved up the list is recorded as proposed; any other, as named (propose.js, originOf).
-  const p = { ...namedPoint(c, { pixel: pending.pixel, label: $('name-label').value, name: $('name-modern').value }), origin: originOf(c) };
+  // (and only when the list is in the order made for THIS pixel: an order made for another says nothing of this one.)
+  const p = { ...namedPoint(c, { pixel: pending.pixel, label: $('name-label').value, name: $('name-modern').value }), origin: rankedForNow() ? originOf(c) : 'named' };
   const n = redo !== null ? redo + 1 : work.points.length + 1;
   if (add(p, redo)) say(p.origin === 'proposed' ? W.name.addedProposed(n, c.name) : W.name.added(n, c.name));
 }
-/** The candidate chosen as the point's identity only: its position is the next click on the world map. */
+/**
+ * The candidate chosen as the point's identity only: its position is the user's to give, by the next mark on the world map.
+ * The world map is NOT moved to where the gazetteer puts the place, and the focus is not put on "Mark the centre": either
+ * would make one press of Enter record the gazetteer's position as the user's own. The focus goes to the line that says
+ * what to do next.
+ */
 function keepIdentity(id) {
   const c = candidateOf(id);
   if (!c || !pending.pixel) return;
   pending.identity = { candidate: c, label: $('name-label').value, name: $('name-modern').value };
   closeName(); render();
-  if (c.coords && mapApi && !mapApi.none) mapApi.map.jumpTo({ center: c.coords, zoom: Math.max(mapApi.map.getZoom(), 11) });
-  $('map-centre').focus({ preventScroll: true });
+  $('next').focus({ preventScroll: true });
+  $('next').scrollIntoView({ block: 'nearest', behavior: 'auto' });
 }
 function renderName() {
   const box = $('name');
@@ -487,19 +511,20 @@ function renderName() {
   const refused = $('name-refused'), r = naming.refused;
   refused.textContent = r === 'scope' ? W.name.noScope : r === 'permission' ? W.name.noPermission : r === 'token' ? W.name.noToken : '';
   refused.hidden = !r;
-  const a = naming.answer, list = listed(), gate = scaleGate(), seed = naming.seed;
+  const a = naming.answer, list = listed(), inSight = inView(), pinned = inSight.filter((c) => c.pinned).length, gate = scaleGate(), seed = naming.seed;
   $('name-said').textContent = naming.phase === 'asking' ? W.name.asking : naming.phase === 'scope-changed' ? W.name.scopeChanged : naming.phase === 'problem' ? W.name.problem[naming.problem] || W.name.problem.server
-    : a?.kind === 'none' ? W.name.none : a?.kind === 'failed-closed' ? W.name.failedClosed : a?.kind === 'found' ? (seed && list.length > 1 ? W.name.foundRanked(list.length, Math.min(naming.shown, list.length), seed.points) : W.name.found(list.length, Math.min(naming.shown, list.length))) : '';
+    : a?.kind === 'none' ? W.name.none : a?.kind === 'failed-closed' ? W.name.failedClosed : a?.kind === 'found' ? (seed && list.length > 1 ? W.name.foundRanked(list.length, inSight.length, seed.points, pinned) : W.name.found(list.length, inSight.length, pinned)) : '';
   $('name-said').classList.toggle('warn', naming.phase === 'problem' || a?.kind === 'none' || a?.kind === 'failed-closed');
   $('name-gate').hidden = !(gate && list.length);
   $('name-warning').hidden = !list.length;
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
-  $('name-found').replaceChildren(...list.slice(0, naming.shown).map((c) => {
+  $('name-found').replaceChildren(...inSight.map((c) => {
     const li = el('li'); li.dataset.id = c.id;
     if (c.id === naming.looking) li.dataset.looking = '';
     const head = el('p', undefined, 'georef-cand-head'); head.append(el('strong', c.name), ' ', el('span', `(${W.name.foundBy[c.foundBy]})`, 'muted'));
     // With a seed the order may not be the gazetteer's: its own best match by name is marked wherever it falls.
     if (seed && c.bestName) { li.dataset.best = ''; head.append(' ', el('span', W.name.bestName, 'georef-cand-best')); }
+    if (c.pinned) { li.dataset.pinned = ''; head.append(' ', el('span', W.name.pinned, 'georef-cand-best')); }
     if (c.movedUp) li.dataset.movedUp = '';
     if (c.beyond) li.dataset.beyond = '';
     const facts = el('p', [W.name.kind(c.kinds), W.name.source(c.source, c.iri || c.id), c.description].filter(Boolean).join(' · '), 'georef-cand-facts');
@@ -517,7 +542,7 @@ function renderName() {
     li.append(acts);
     return li;
   }));
-  const more = $('name-more'), left = list.length - naming.shown;
+  const more = $('name-more'), left = list.length - inSight.length;
   more.hidden = left <= 0; more.textContent = left > 0 ? W.name.more(Math.min(SHOWN_AT_ONCE, left)) : '';
   $('name-used').textContent = W.name.used(requests, WHG_REQUESTS_A_DAY);
   drawMapMarks();
@@ -558,7 +583,18 @@ function listenName() {
 }
 
 // ---- The fit ---------------------------------------------------------------------------------------
-async function refit({ show = false } = {}) {
+/** Fit the points as they are now. Every change of the points or of the fit asked for comes through here; `fitDone` is the latest. */
+function refit(options) { const made = fitNow(options); fitDone = made.catch(() => {}); return made; }
+/**
+ * The fit of the control points AS THEY ARE NOW, for a file written from it: one still being made is waited for, and
+ * one that is of other points (a point was placed again and the new fit has not landed, or could not be made) is not
+ * used: null. A file's residuals and corners are then never those of points it does not list.
+ */
+async function currentFit() {
+  for (let seen = null; seen !== fitDone;) { seen = fitDone; await seen; }
+  return image && fitted && fitted.fit === work.fit && fitIsOf(fitted, work.points) ? fitted : null;
+}
+async function fitNow({ show = false } = {}) {
   const seq = ++fitSeq, points = work.points.map((p) => ({ ...p }));
   let got = null, why = null;
   if (points.length) {
@@ -645,7 +681,7 @@ function render() {
   // The points.
   const cell = (text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; return td; };
   const rows = work.points.map((p, i) => {
-    const tr = document.createElement('tr'), doubt = fitted?.worstByLoo === i && doubted();
+    const tr = document.createElement('tr'), doubt = fitted?.doubt === i;   // author.js, assess: the point it names, not merely the largest miss
     tr.dataset.point = String(i + 1);
     if (doubt) tr.dataset.doubt = '';
     if (i === redo) tr.dataset.again = '';
@@ -696,16 +732,20 @@ async function saveText(text, name, type) {
 let afterLicence = null;   // the output that waits on the licence being given: 'record' | 'dataset'
 async function output(kind) {
   if (!image || (kind === 'csv' ? !work.points.length : !fitted)) return;
+  // The image's licence, asked once for this map, before its record is first written.
+  if (kind === 'record' && !work.licence) { afterLicence = 'record'; askLicence(); return; }
+  // What is written from the fit is written from the fit of the points as they are now, or not at all.
+  const fit = kind === 'csv' || kind === 'prj' ? null : await currentFit();
+  if (!image) return;
+  if (!fit && kind !== 'csv' && kind !== 'prj') { refuse(W.fitGone); return; }
   const names = outputNames(image.about.name);
   let text, type = 'text/plain';
   if (kind === 'csv') { text = pointsCsv(work.points); type = 'text/csv'; }
-  else if (kind === 'world') text = worldFile(fitted);
+  else if (kind === 'world') text = worldFile(fit);
   else if (kind === 'prj') text = projectionFile();
-  else if (kind === 'corners') { text = cornerSnippet(fitted); type = 'application/json'; }
+  else if (kind === 'corners') { text = cornerSnippet(fit); type = 'application/json'; }
   else if (kind === 'record') {
-    // The image's licence, asked once for this map, before its record is first written.
-    if (!work.licence) { afterLicence = 'record'; askLicence(); return; }
-    text = JSON.stringify(georeferenceRecord(work.points, fitted, { image: { name: image.about.name, sha256: image.about.sha256 }, licence: work.licence.licence, attribution: work.licence.attribution ?? null, version: toolsVersion }), null, 2) + '\n';
+    text = JSON.stringify(georeferenceRecord(work.points, fit, { image: { name: image.about.name, sha256: image.about.sha256 }, licence: work.licence.licence, attribution: work.licence.attribution ?? null, version: toolsVersion }), null, 2) + '\n';
     type = 'application/json';
   } else return;
   if (await saveText(text, names[kind], type)) {
@@ -730,8 +770,9 @@ async function saveDataset() {
   err.hidden = true; said.textContent = W.dataset.checking; said.hidden = false; state.dataset = { phase: 'checking' };
   datasetBusy = true;
   try {
-    // The fit is said of each point only when it is the fit of exactly these points.
-    const fit = fitted && fitted.metres.length === work.points.length ? fitted : null;
+    // The fit is said of each point only when it is the fit of exactly these points as they are now (one being made is waited for).
+    const fit = await currentFit();
+    if (!image || !work.points.length) { said.hidden = true; state.dataset = { phase: 'idle' }; return; }
     let doc;
     try {
       doc = controlPointDataset(work.points, { image: { name: image.about.name, sha256: image.about.sha256, width: image.about.width, height: image.about.height }, licence: work.licence, fit,
@@ -860,7 +901,8 @@ function listen() {
     if (!v.every(Number.isFinite)) { said.textContent = W.numbersBad; said.hidden = false; return; }
     said.hidden = true;
     // Kept to the figures a click is kept to: a hundredth of a pixel, and seven places of a degree (about a centimetre).
-    if (add({ pixel: [round(v[0], 2), round(v[1], 2)], geo: [round(v[2], 7), round(v[3], 7)], origin: 'clicked' }, null, said)) for (const id of ['n-x', 'n-y', 'n-lon', 'n-lat']) $(id).value = '';
+    // Typed, not marked on the world map: recorded as entered.
+    if (add({ pixel: [round(v[0], 2), round(v[1], 2)], geo: [round(v[2], 7), round(v[3], 7)], origin: 'entered' }, null, said)) for (const id of ['n-x', 'n-y', 'n-lon', 'n-lat']) $(id).value = '';
   };
   root.addEventListener('change', (e) => {
     if (e.target.name === 'georef-fit' && e.target.checked && Object.hasOwn(FIT_CHOICES, e.target.value)) { work.fit = e.target.value; keep(); refit(); }
@@ -907,9 +949,11 @@ export function mountGeoref(rootEl, given = {}) {
     try { sessionStorage.setItem(RELOADING, '1'); } catch { /* storage refused: kept only if working data is */ }
   }, { loses: () => (shown && naming.open && naming.answer?.kind === 'found' ? W.name.reloadLoses : shown && (pending.pixel || pending.geo) ? W.reloadLoses : null) });
   permissions.onChange?.(() => { if (!permissions.keepWorkingData() && !image) store.forget(); if (naming.open) renderName(); });
-  let reloaded = false;
-  try { reloaded = sessionStorage.getItem(RELOADING) === '1'; sessionStorage.removeItem(RELOADING); } catch { /* storage refused */ }
+  // Whether this load follows a reload for a permission: the page read the flag as it started (src/lib/georef-kept.js), and says; with no page, it is read here.
+  const reloaded = typeof host.reloaded === 'boolean' ? host.reloaded : takeReloadFlag();
   const started = (async () => {
+    // What the page let go as it started (working data not kept) is gone before anything is read or kept here.
+    await Promise.resolve(host.forgotten).catch(() => {});
     // The user keeps no working data between visits: what was kept goes, unless this load is the reload a permission asked for.
     if (!permissions.keepWorkingData() && !reloaded) { await store.forget(); return; }
     const kept = await store.read().catch(() => null);

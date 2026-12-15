@@ -128,12 +128,19 @@ test('a candidate chosen makes the control point at the gazetteer\'s position: o
   assert.equal(namedPoint({ ...c, coords: null }, { pixel: [1, 1], label: 'x' }), null);
 });
 
-test('a candidate kept as the identity only: the position is the one clicked, the point is the user\'s (origin clicked), and the record is still named; this is the rule under the scale gate and for an area', () => {
+test('a candidate kept as the identity only: the position is the one marked, the point is the user\'s (origin clicked), and the record is still named; a position marked that is the gazetteer\'s own is recorded as the gazetteer\'s; this is the rule under the scale gate and for an area', () => {
   const c = { id: 'place:tgn:7008153', iri: 'https://w3id.org/whg/id/place:tgn:7008153', name: 'Hertfordshire', coords: [-0.25, 51.83], area: true };
   const p = namedPoint(c, { pixel: [10, 20], label: 'Hartfordshire', name: '', geo: [-0.1234567891, 51.7654321987] });
   assert.deepEqual(p, { pixel: [10, 20], geo: [-0.1234568, 51.7654322], origin: 'clicked', source: 'WHG', id: c.iri, label: 'Hartfordshire', name: 'Hertfordshire' });
   assert.notDeepEqual(p.geo, c.coords, 'not the gazetteer\'s point');
   assert.equal(namedPoint(c, { pixel: [10, 20], label: 'Hartfordshire' }).origin, 'named', 'the control: without a click it is the gazetteer\'s');
+  // The world map's centre marked where "Show it on the world map" had put it is the gazetteer's position, and is recorded as that:
+  // never as a place the user found. A hair away (the seventh place of a degree, about a centimetre) it is the user's.
+  assert.equal(namedPoint(c, { pixel: [10, 20], geo: [-0.25, 51.83] }).origin, 'named');
+  assert.equal(namedPoint(c, { pixel: [10, 20], geo: [-0.25000001, 51.83] }).origin, 'named', 'the same to seven places');
+  assert.equal(namedPoint(c, { pixel: [10, 20], geo: [-0.2500002, 51.83] }).origin, 'clicked');
+  assert.equal(namedPoint({ ...c, coords: null }, { pixel: [10, 20], geo: [-0.25, 51.83] }).origin, 'clicked', 'a record with no position of its own gave none');
+  assert.match(W.name.identityNext('Hertfordshire'), /Hertfordshire is kept as this point’s identity; its position is yours to give\..*The world map has not been moved to the gazetteer’s position\.$/);
   // The gate is author.js's: a map under about 20 km across; a county map is not gated.
   const box = (w, s, e, n) => [[w, n], [e, n], [e, s], [w, s]];
   assert.match(scaleWarning(box(-0.10, 51.75, 0.0, 51.80)), /covers only about/);
@@ -151,7 +158,9 @@ test('when to ask: three letters or more on a pause of about 400 ms, never per l
   assert.equal(problemKind(Object.assign(new Error('no'), { name: 'PermissionError' })), 'permission');
   assert.equal(problemKind(new Error('odd')), 'server');
   for (const k of ['permission', 'quota', 'auth', 'rate', 'network', 'server', 'unanswered']) assert.ok(W.name.problem[k], k);
-  assert.match(W.name.used(7, WHG_REQUESTS_A_DAY), /^Requests this tool has sent in this tab: 7\. The gazetteer allows 5,000 a day for your token, shared with every other lookup/);
+  // "At least": the lookup sends a request again when the gazetteer asks for a pause (up to five times), and the tool counts each asking once.
+  assert.match(W.name.used(7, WHG_REQUESTS_A_DAY), /^Requests this tool has sent in this tab: at least 7 \(one the gazetteer asked to be sent again after a pause is counted once\)\. The gazetteer allows 5,000 a day for your token, shared with every other lookup/);
+  assert.match(read('src/engine/gazetteer/index.js'), /if \(tries < maxRetries\) \{ await sleep\(backoff\(tries, 1000\), signal\); continue; \}/, 'the lookup does send again');
   const cache = createAnswerCache(2);
   cache.set('a', { kind: 'none' }); cache.set('b', { kind: 'none' }); cache.set('c', { kind: 'found', candidates: [] });
   assert.equal(cache.get('a'), null, 'the oldest let go'); assert.deepEqual(cache.get('c'), { kind: 'found', candidates: [] }); assert.equal(cache.size, 2);
@@ -159,10 +168,11 @@ test('when to ask: three letters or more on a pause of about 400 ms, never per l
 
 // ---- The page's rules that its source shows (the behaviour itself is checked in a browser: e2e/app_test.py, georef_checks) ----
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
-test('the page: it asks only through the page\'s one lookup, checks the Scope before the permission and the token, keeps nothing of an answer in storage, shows no score, and has no proposals yet', () => {
-  const page = read('src/georef/app.js'), pure = read('src/engine/georef/name-route.js');
+test('the page: it asks only through the page\'s one lookup, checks the Scope before the permission and the token, keeps nothing of an answer in storage, reads no score itself (the proposals\' module does, and passes none on), and puts the candidates in order with that module', () => {
+  const page = read('src/georef/app.js'), pure = read('src/engine/georef/name-route.js'), propose = read('src/engine/georef/propose.js');
   assert.match(page, /host\.lookup\(\)\.reconcile\(plan\.queries/);
   assert.doesNotMatch(page, /createLookup|\bfetch\(|XMLHttpRequest|sendBeacon/, 'no lookup or request of its own');
+  assert.match(read('src/app.js'), /createLookup\(/, 'the control: the search finds a lookup made where one is (the page\'s)'); assert.match(read('src/chora/basemaps.js'), /\bfetch\(/, 'and a request where one is');
   assert.match(read('src/app.js'), /lookup: \(\) => whgLookup\(\), onRefused: \(f\) => refusedToo\.add\(f\),\n\s+\/\/ Within the Scope in force/, 'the page gives it its one lookup');
   // The order of the refusals: the Scope first (nothing is sent with no Where, whatever else stands).
   const [scope, permission, token] = ["refuseName('scope')", "refuseName('permission')", "refuseName('token')"].map((t) => page.indexOf(`{ ${t}; return; }`));
@@ -170,24 +180,54 @@ test('the page: it asks only through the page\'s one lookup, checks the Scope be
   // What is written to storage is the count alone; the token is never read but to know there is one.
   assert.deepEqual([...page.matchAll(/sessionStorage\.setItem\(([A-Z_]+)/g)].map((m) => m[1]).sort(), ['RELOADING', 'REQUESTS']);
   assert.doesNotMatch(page, /localStorage/);
+  assert.match(read('src/lib/kept-file.js'), /localStorage/, 'the control: the search finds it where it is used'); assert.match(page, /sessionStorage/, 'and the page\'s own storage is the session\'s');
   assert.deepEqual([...page.matchAll(/permissions\.token\.get\(\)[^;,)]*/g)].map((m) => m[0].replace(/\s+/g, ' ')).filter((t) => !/(===|!==) null/.test(t)), [], 'the token is only ever compared with null');
   assert.doesNotMatch(page, /console\.(log|info|debug)/);
-  assert.doesNotMatch(page + pure, /\.score\b|confidence/, 'no score is read or shown');
+  assert.match(page, /console\.warn\(/, 'the control: the page\'s one warning is found by a search of that shape');
+  // No score is read by the page or by the pure name route. ONE module reads it, propose.js (nameScores and rerank, to put the
+  // candidates in order), and what it hands the page has none (test/georef-propose.test.js: no score is passed on).
+  assert.doesNotMatch(page + pure, /\.score\b|confidence/, 'no score is read or shown by the page or the name route');
+  assert.match(propose, /\.score\b/, 'the control: the search finds a score where it is read');
+  assert.doesNotMatch(propose, /confidence/);
+  assert.deepEqual([...propose.matchAll(/\.score\b/g)].length, [...propose.matchAll(/c\??\.score \?\? 0|typeof c\?\.score === 'number' && Number\.isFinite\(c\.score\) \? c\.score/g)].reduce((n, m) => n + m[0].split('.score').length - 1, 0), 'and only in nameScores and rerank');
   assert.match(pure, /typesOf\(c\)/, 'the control: the search finds what the module does read of a candidate');
   // The fit-seeded proposals are another module (propose.js), which the page uses: the answer is re-sorted where it is
   // shown, kept in propose.js's cache (in memory), and a point's origin is that module's to say. The pure name route
   // does not import it: its order is the gazetteer's.
-  assert.match(page, /import \{ seedFor, createProposalCache, nameScores, cacheParts, proposeOrder, originOf, seedSummary \} from '\.\.\/engine\/georef\/propose\.js';/);
+  assert.match(page, /import \{ seedFor, createProposalCache, nameScores, cacheParts, proposeOrder, shownOf, originOf, seedSummary \} from '\.\.\/engine\/georef\/propose\.js';/);
   assert.match(page, /const answers = createProposalCache\(\);/);
   assert.match(page, /ranked: proposeOrder\(found, marks, seed\)/);
-  assert.match(page, /origin: originOf\(c\)/);
+  assert.match(page, /origin: rankedForNow\(\) \? originOf\(c\) : 'named'/, 'proposed only from a list put in order for the pixel being placed');
   assert.equal([...page.matchAll(/host\.lookup\(\)\.reconcile\(/g)].length, 1, 'one place asks the gazetteer: putting the candidates in order asks nothing');
   assert.doesNotMatch(pure, /from '[^']*propose\.js'/);
   assert.match(pure, /from '\.\.\/krisis\/lookup\.js'/, 'the control: an import is found by that search');
   assert.match(pure, /reorder/);
   // Nothing of an answer is written to any storage: the cache is a Map in memory, and the page's only writes are the two flags above.
-  const propose = read('src/engine/georef/propose.js');
   assert.doesNotMatch(page + propose, /indexedDB|localStorage|getDirectory|caches\.open/);
+  assert.match(read('src/georef/store.js') + read('src/lib/georef-kept.js'), /getDirectory/, 'the control: the search finds the private storage where the tool does use it (for the image and the points)');
   assert.doesNotMatch(propose, /sessionStorage/);
+  assert.match(page, /sessionStorage\.setItem\(REQUESTS/, 'the control: found where the page writes its count');
   assert.match(propose, /const m = new Map\(\);/, 'the control: where the cache keeps what it keeps');
+});
+
+test('the page: keeping a candidate as the identity only does not move the world map to it or put the focus on "Mark the centre"; a list is put in order again for the pixel now clicked whatever the form was doing; a stale answer leaves a shown one alone', () => {
+  const page = read('src/georef/app.js');
+  const body = (name) => { const a = page.indexOf(`function ${name}(`); assert.ok(a > 0, name); return page.slice(a, page.indexOf('\n}\n', a)); };
+  const keep = body('keepIdentity');
+  assert.match(keep, /pending\.identity = \{ candidate: c,/);
+  assert.doesNotMatch(keep, /jumpTo|flyTo|easeTo|setCenter|map-centre/, 'the map stays where the user has it, and Enter marks nothing');
+  assert.match(keep, /\$\('next'\)\.focus\(/, 'the focus goes to the line that says what to do next');
+  assert.match(page, /mapApi\.map\.jumpTo\(\{ center: c\.coords/, 'the control: "Show it on the world map" does move the map, and is found by that search');
+  // Item: the list is always in the order of the CURRENT pixel.
+  const mark = body('markImage');
+  assert.match(mark, /if \(naming\.open && naming\.answer\?\.kind === 'found'\) showAnswer\(/);
+  assert.doesNotMatch(mark, /naming\.phase/, 'not only when the form is at rest with an answer');
+  assert.match(body('askName'), /if \(naming\.phase === 'asking' && naming\.asked === plan\.key\) \{ naming\.phase = 'idle'; naming\.asked = null; \}/);
+  assert.match(body('renderName'), /inSight\.map\(\(c\) => \{/, 'what is listed is what shownOf() puts in view');
+  // Files written from the fit wait for the fit of the points as they are.
+  assert.match(body('output'), /const fit = kind === 'csv' \|\| kind === 'prj' \? null : await currentFit\(\);/);
+  assert.match(body('saveDataset'), /const fit = await currentFit\(\);/);
+  assert.doesNotMatch(body('output') + body('saveDataset'), /worldFile\(fitted\)|cornerSnippet\(fitted\)|georeferenceRecord\(work\.points, fitted|fit: fitted/, 'never from whatever fit happens to be at hand');
+  assert.match(body('output'), /worldFile\(fit\)/, 'the control: the world file is written, from the fit waited for');
+  assert.match(page, /origin: 'entered' \}, null, said\)/, 'a point typed as numbers is recorded as entered');
 });

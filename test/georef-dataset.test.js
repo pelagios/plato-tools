@@ -7,7 +7,8 @@ import { res } from './engine.js';
 import { explainSchema } from '../src/engine/pipeline.js';
 import { STAND_IN_BASE, isStandIn, rewriteStandIn } from '../src/engine/agora/address.js';
 import { fromMercator } from '../src/engine/georef/index.js';
-import { TOOL_NAME, assess } from '../src/engine/georef/author.js';
+import { TOOL_NAME, assess, fitPoints } from '../src/engine/georef/author.js';
+import { DataError } from '../src/engine/input.js';
 import { pixelLocator, parsePixelLocator, imageSourceId, controlPointDataset, datasetProblems, datasetLpf, dropWords, PUBLIC_DOMAIN_MARK } from '../src/engine/georef/dataset.js';
 
 const W = 6000, H = 4000, TH = (20 * Math.PI) / 180, S = 10, OX = -20000, OY = 6700000;
@@ -100,7 +101,10 @@ test('a point with a gazetteer record links it, and one without does not; the na
   // Identity only: linked, but the position is the click, so the gazetteer is not cited for it.
   assert.equal(identity.identityRelations[0].object, WHG3);
   assert.equal(identity.attestations[0].citations.length, 1);
-  assert.ok(identity.attestations[0].notes.includes(`the gazetteer record ${WHG3} is its identity only`));
+  assert.ok(identity.attestations[0].notes.includes(`was marked on the world map by the person placing the image (origin: clicked); the gazetteer record ${WHG3} was chosen by name as its identity only, and the gazetteer’s own position for it was not used.`), identity.attestations[0].notes);
+  // The record HAS a position in the gazetteer (it was not used): the note does not say it gave none.
+  assert.equal(JSON.stringify(doc).includes('gave no position'), false);
+  assert.ok(JSON.stringify(doc).includes('position for it was not used'), 'the control: what it says instead is found by that search');
   // Unnamed, and labelled without a record: no link, no name it was not given, and no gazetteer cited.
   for (const e of [plain, labelled]) { assert.equal('identityRelations' in e, false); assert.equal(e.attestations[0].citations.length, 1); assert.equal(JSON.stringify(e).includes('w3id.org/whg'), false); }
   assert.equal('names' in plain.attestations[0], false); assert.equal(plain.label, 'Control point 1');
@@ -176,4 +180,30 @@ test('as Linked Places Format: the same points, the gazetteer links and the pixe
     'dropped source.authorityType', 'dropped source.citation', 'geometry-role', 'identity-certainty-or-basis', 'lpf-fclasses-missing']);
   const words = dropWords(drops);
   assert.equal(words.length, drops.length); assert.ok(words.every((w) => typeof w === 'string' && w.length > 20 && !/^[a-z-]+$/.test(w)), words.join(' | '));
+});
+
+test('a point typed in or read from a file is said to be entered, with or without a gazetteer record, and is never said to have been clicked or marked on the world map', async () => {
+  const pts = [{ ...POINTS[0], origin: 'entered' }, { ...POINTS[3], origin: 'entered' }, POINTS[4], { pixel: [4000, 1000], geo: truth(4000, 1000) }];
+  const doc = controlPointDataset(pts, { image: IMAGE, when: WHEN });
+  const notes = doc.spatialEntities.map((e) => e.attestations[0].notes);
+  assert.ok(notes[0].includes('Its position in the world was given as numbers, typed in or read from a file of control points, by the person placing the image; how those numbers were first found is not recorded (origin: entered).'), notes[0]);
+  assert.ok(notes[1].includes(`(origin: entered). The gazetteer record ${WHG3} is given as its identity.`), notes[1]);
+  assert.ok(notes[3].includes('(origin: entered)'), 'a point that does not say how it was made is not said to have been clicked');
+  for (const n of [notes[0], notes[1], notes[3]]) assert.doesNotMatch(n, /clicked|marked on the world map/);
+  assert.match(notes[2], /was marked on the world map by the person placing the image \(origin: clicked\)/, 'the control: a point that was clicked says so');
+  assert.equal(doc.spatialEntities[1].identityRelations[0].object, WHG3);
+  assert.equal(doc.spatialEntities[1].attestations[0].citations.length, 1, 'the gazetteer is not cited for a position it did not give');
+  assert.deepEqual(datasetProblems(doc, res.validators, explainSchema), []);
+});
+
+test('a fit of other points is refused: a dataset never gives each point the miss of a fit made before a point was moved', async () => {
+  const fit = await assess(POINTS, { width: W, height: H, fit: 'helmert' });
+  const moved = POINTS.map((p, i) => (i === 4 ? { ...p, pixel: [p.pixel[0] + 25, p.pixel[1]] } : p));
+  assert.throws(() => controlPointDataset(moved, { image: IMAGE, fit, when: WHEN }), (e) => e instanceof DataError && /not the fit of these control points/.test(e.message));
+  // The same count of points and of misses was all that was asked before: a fit with no account of its points is refused too.
+  assert.throws(() => controlPointDataset(moved, { image: IMAGE, fit: { fit: 'helmert', metres: fit.metres, loo: fit.loo }, when: WHEN }), /not the fit of these control points/);
+  // The controls: the points' own fit is written, and no fit at all is said as that.
+  const own = controlPointDataset(moved, { image: IMAGE, fit: await fitPoints(moved, { width: W, height: H }), when: WHEN });
+  assert.match(own.spatialEntities[4].attestations[0].notes, /This point misses the fit by \d+(\.\d)? m\./);
+  assert.match(controlPointDataset(moved, { image: IMAGE, when: WHEN }).spatialEntities[4].attestations[0].notes, /No fit had been made when this was saved/);
 });

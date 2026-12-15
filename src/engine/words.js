@@ -1915,11 +1915,13 @@ export const WIKIDATA_WORDS = {
 // ---- The map-image tool (src/georef/app.js): a map image placed on the world map --------------------
 // The tool's own name is TOOL_NAME in src/engine/georef/author.js, and is not written here.
 const georefCount = (n) => `${n} control point${n === 1 ? '' : 's'}`;
+/** Candidates kept in view after the first ones listed, because their names match best (propose.js, shownOf). */
+const georefPinned = (n) => (n > 0 ? ` and, after them, ${n === 1 ? 'one more whose name matches' : `${n} more whose names match`} as well as any` : '');
 export const GEOREF_WORDS = {
   loading: 'Loading the tool…',
   lede: 'Mark places you can find both on a scan or photograph of a map and on the world map, and the image is turned, scaled and moved to fit them. The image is read in your browser and is sent nowhere.',
   choose: ['Drop a map image here, or ', 'choose one', '.'],
-  chooseSmall: 'A PNG, JPEG or WebP file of up to about 100 megapixels. It is kept with your control points in this browser’s private storage, so that a reload loses nothing, until you choose “Forget this map”.',
+  chooseSmall: 'A PNG, JPEG or WebP file of up to about 100 megapixels. A photograph is used as its pixels are stored: a camera’s note to show it turned is not followed. It is kept with your control points in this browser’s private storage, so that a reload loses nothing, until you choose “Forget this map”.',
   whgNote: 'A point can also be placed by the name of its place, looked up in the World Historical Gazetteer (“Name it”, once you have clicked the place on the image). That needs this permission; allowing it reloads the page, and your map and its points are kept.',
   notImage: (name) => `${name} is not a PNG, JPEG or WebP image, so it cannot be used here. Save the map as one of those and choose it again.`,
   oneImage: 'Choose one map image at a time: only the first was taken.',
@@ -1930,6 +1932,9 @@ export const GEOREF_WORDS = {
   back: (name, n) => `${name} is back as you left it, with ${georefCount(n)}.`,
   notKept: (why) => ({ short: 'This browser has not room enough to keep the image, so a reload would lose it and its points.', failed: 'This browser would not keep the image, so a reload would lose it and its points.' })[why],
   imageLine: (a) => `${a.name}: ${a.width.toLocaleString('en-GB')} by ${a.height.toLocaleString('en-GB')} pixels${a.shown ? `, shown here at ${a.shown[0].toLocaleString('en-GB')} by ${a.shown[1].toLocaleString('en-GB')}` : ''}.`,
+  // A photograph whose file says "show me turned" (EXIF orientation 2 to 8). `how` is orientationWords()'s (src/georef/image.js).
+  turnedHow: { 2: 'flipped left to right', 3: 'turned upside down', 4: 'flipped top to bottom', 5: 'turned a quarter turn and flipped', 6: 'turned a quarter turn clockwise', 7: 'turned a quarter turn and flipped', 8: 'turned a quarter turn anticlockwise' },
+  turned: (how) => `This file carries a camera’s note that it should be shown ${how}. It is shown here as its pixels are stored, not turned or flipped, because that is the grid a GIS program reads and the one the control points, the world file and every other output are counted in. If it looks sideways, that is why; the georeference is right for the file as it is.`,
   forget: 'Forget this map',
   forgotten: 'The map and its control points are forgotten: nothing of them is kept in this browser.',
   imagePane: 'The map image',
@@ -1969,11 +1974,12 @@ export const GEOREF_WORDS = {
   outTip: {
     csv: 'The control points as a table, which this tool reads back.',
     record: 'A georeference record: the image’s name, size and fingerprint, its licence, the control points and the fit.',
-    world: 'Six numbers that place the image in Web Mercator, for a GIS; keep it beside the image, under the same name, with its projection file.',
-    prj: 'Says that the world file’s numbers are in Web Mercator (EPSG:3857).',
+    world: 'Six numbers that give the image’s corners in Web Mercator, for a GIS; keep it beside the image, under the same name. It does not say which projection its numbers are in: tell the program it is EPSG:3857 (QGIS asks; GDAL takes -a_srs EPSG:3857).',
+    prj: 'Says that the world file’s numbers are in Web Mercator (EPSG:3857), for the programs that read a .prj beside an image. Not all do (GDAL does not, beside a PNG): where it is not read, give the projection yourself, EPSG:3857.',
     corners: 'The image’s four corners, as MapLibre GL takes them for an image source.',
   },
   saved: (name) => `${name} was made; your browser has it.`,
+  fitGone: 'Nothing was written: the control points have changed and do not make a fit as they are now. See what the line under “How the image is fitted” says, and try again.',
   // The control points as a PLATO dataset, and that dataset as Linked Places Format (src/engine/georef/dataset.js). `tool` is the
   // tool's name, given by the caller: it is spelt in one place only (author.js).
   dataset: {
@@ -1991,8 +1997,10 @@ export const GEOREF_WORDS = {
     licenceStated: ({ licence, attribution }) => `Licence as stated by the person who placed the image: ${licence}.${attribution ? ` Credit: ${attribution}.` : ''}`,
     basis: ({ tool, source }) => `Chosen in PLATO tools (${tool}) as the place this control point marks${source ? `, from ${source === 'WHG' ? 'the World Historical Gazetteer' : source}` : ''}.`,
     origin: {
-      clicked: 'Its position in the world was clicked on the world map by the person placing the image (origin: clicked).',
-      clickedIdentity: (id) => `Its position in the world was clicked on the world map by the person placing the image (origin: clicked); the gazetteer record ${id} is its identity only, and gave no position.`,
+      clicked: 'Its position in the world was marked on the world map by the person placing the image (origin: clicked).',
+      clickedIdentity: (id) => `Its position in the world was marked on the world map by the person placing the image (origin: clicked); the gazetteer record ${id} was chosen by name as its identity only, and the gazetteer’s own position for it was not used.`,
+      entered: 'Its position in the world was given as numbers, typed in or read from a file of control points, by the person placing the image; how those numbers were first found is not recorded (origin: entered).',
+      enteredIdentity: (id) => `Its position in the world was given as numbers, typed in or read from a file of control points, by the person placing the image; how those numbers were first found is not recorded (origin: entered). The gazetteer record ${id} is given as its identity.`,
       named: (id) => `Its position in the world is the gazetteer’s representative point for the record ${id || 'chosen'}, which was chosen by name (origin: named); that is where the gazetteer puts the place, which may not be where the map draws it.`,
       proposed: (id) => `Its position in the world is the gazetteer’s representative point for the record ${id || 'chosen'}, which was chosen by name from a list that the fit so far had put in order, this record moved up by that fit (origin: proposed); that is where the gazetteer puts the place, which may not be where the map draws it.`,
     },
@@ -2041,8 +2049,8 @@ export const GEOREF_WORDS = {
     short: 'Type at least three letters, or press Enter.',
     asking: 'Asking the World Historical Gazetteer…',
     scopeChanged: 'The Scope has changed. Press Enter in a name to ask the gazetteer within it.',
-    used: (n, cap) => `Requests this tool has sent in this tab: ${n.toLocaleString('en-GB')}. The gazetteer allows ${cap.toLocaleString('en-GB')} a day for your token, shared with every other lookup you make with it.`,
-    found: (n, shown) => (n === 1 ? 'One place found. Is it the one the map draws?' : `${n.toLocaleString('en-GB')} places found${shown < n ? `, the first ${shown} shown` : ''}, the gazetteer’s best match by name first. The order is the gazetteer’s own and is no measure of how likely each is: choose the one the map draws, or none.`),
+    used: (n, cap) => `Requests this tool has sent in this tab: at least ${n.toLocaleString('en-GB')} (one the gazetteer asked to be sent again after a pause is counted once). The gazetteer allows ${cap.toLocaleString('en-GB')} a day for your token, shared with every other lookup you make with it.`,
+    found: (n, shown, pinned = 0) => (n === 1 ? 'One place found. Is it the one the map draws?' : `${n.toLocaleString('en-GB')} places found${shown < n ? `, the first ${shown - pinned} shown${georefPinned(pinned)}` : ''}, the gazetteer’s best match by name first. The order is the gazetteer’s own and is no measure of how likely each is: choose the one the map draws, or none.`),
     none: 'The gazetteer has no place of that name within your Scope, so no point was added. About a quarter of the names on an old map find none: try the other name, a looser spelling, or click the map yourself.',
     failedClosed: 'The gazetteer could not look within the place your Scope names, so it answered with nothing, and no point was added. Change the Scope (another containing place, countries, or an area drawn), or click the map yourself.',
     more: (n) => `Show ${n} more`,
@@ -2060,7 +2068,7 @@ export const GEOREF_WORDS = {
     show: 'Show it on the world map',
     showLabel: (name) => `Show where the gazetteer puts ${name} on the world map`,
     scaleGate: 'This map covers so little ground that a gazetteer’s point is not close enough to place it by. A place you choose here is kept as the name’s identity only: you then click where the map draws it on the world map.',
-    identityNext: (name) => `${name} is kept as this point’s identity. Now click where the map draws it on the world map.`,
+    identityNext: (name) => `${name} is kept as this point’s identity; its position is yours to give. Find where the map draws it on the world map and click there (or move the world map to it and use “Mark the centre”). The world map has not been moved to the gazetteer’s position.`,
     added: (n, name) => `Point ${n} added at the gazetteer’s position for ${name}. If the image now sits badly, that point is the first to doubt: place it again by clicking.`,
     problem: {
       permission: 'The World Historical Gazetteer is not allowed, so nothing was sent. Allow it in Permissions.',
@@ -2073,8 +2081,9 @@ export const GEOREF_WORDS = {
     },
     reloadLoses: 'The places the gazetteer found for the name you typed in the map tool: you would ask again.',
     // The fit-seeded proposals (src/engine/georef/propose.js; the sentence on each candidate is its proposalWords()).
-    foundRanked: (n, shown, points) => `${n.toLocaleString('en-GB')} places found${shown < n ? `, the first ${shown} shown` : ''}. With ${points} control points placed, those nearer to where the fit so far puts this point are listed higher; the gazetteer’s best match by name is marked wherever it falls. The order is a suggestion and no measure of how sure each is: choose the one the map draws, or none.`,
+    foundRanked: (n, shown, points, pinned = 0) => `${n.toLocaleString('en-GB')} places found${shown < n ? `, the first ${shown - pinned} shown${georefPinned(pinned)}` : ''}. With ${points} control points placed, those nearer to where the fit so far puts this point are listed higher; the gazetteer’s best match by name is marked wherever it falls. The order is a suggestion and no measure of how sure each is: choose the one the map draws, or none.`,
     bestName: 'best name match',
+    pinned: 'kept in view: its name matches as well as any',
     addedProposed: (n, name) => `Point ${n} added at the gazetteer’s position for ${name}, which the fit so far had moved up the list: it is recorded as proposed. If the image now sits badly, that point is the first to doubt: place it again by clicking.`,
   },
 };

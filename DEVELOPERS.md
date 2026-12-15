@@ -3095,8 +3095,11 @@ the page loads as it starts.
   Allmaps, misses and leave-one-out in metres, `assess()` and its plain-words flags, the text outputs)
   and `src/georef/image.js` (which images are taken, the 100-megapixel limit and what it says, the size
   of the copy shown, the view's pan and zoom, the files' names, the licence's form).
-- **The image** is a local PNG, JPEG or WebP. It is decoded once (`createImageBitmap`), which gives its
-  size; over the limit it is refused with a size that would be taken; a copy of at most 3,840 pixels on
+- **The image** is a local PNG, JPEG or WebP. It is decoded once (`createImageBitmap`, with
+  `imageOrientation: 'none'`: as stored, a camera's EXIF note to show it turned not followed, because the
+  file's own grid is what a GIS reads; the `<img>` has `image-orientation: none`, and a JPEG that carries
+  such a note is shown from a copy drawn from those pixels and says so, `exifOrientation` in `image.js`),
+  which gives its size; over the limit it is refused with a size that would be taken; a copy of at most 3,840 pixels on
   its long side is what is shown and what is drawn on the map. Positions are kept in the image's own
   pixels, measured from its top left corner (a click is measured from inside the view's border).
 - **What is kept** (`src/georef/store.js`): the image's bytes, its description and the work on it (the
@@ -3104,8 +3107,10 @@ the page loads as it starts.
   image is chosen and at every change, so that the reload a permission asks for loses nothing. One map
   at a time; "Forget this map" removes it. What is read back is checked (the description, each point
   as a new one is, the image's SHA-256 against its description). With "Keep my working data" off, what
-  was kept is removed when the tool is next opened, unless that load is the reload for a permission
-  (`sessionStorage` `plato-tools.georef.reloading`, set by the tool's `onBeforeReload`).
+  was kept is removed by the PAGE as it next starts, whether or not the tool is opened and without
+  loading it (`src/lib/georef-kept.js`, called from `src/app.js` as the kept file's `keptAtStart` is),
+  unless that load is the reload for a permission (`sessionStorage` `plato-tools.georef.reloading`, set
+  by the tool's `onBeforeReload`, read once by the page and passed to the tool as `reloaded`).
 - **The world map** is Chora's `createMap` on the site's own Natural Earth style, and nothing else: the
   tool asks nothing of any other site. The image is drawn as a MapLibre `image` source at the four
   corners `cornersOf()` gives, which is exact for the two fits offered (both are affine in Web Mercator).
@@ -3114,8 +3119,8 @@ the page loads as it starts.
 - **The gazetteer's permission** is shown on the choose-image step as a note (`permissions.needs`), and
   again as the one line in the name route's form.
 - **State for the checks**: `window.__georef` (phase, image, points, fit, result, pending, overlay, kept,
-  and `name`, the name route's: open, phase, refused, candidates (as listed, with `bestName`, `movedUp`,
-  `beyond`, `position`), `seed`, requests, gate, where, and the queries as last sent; `dataset`, the last
+  and `name`, the name route's: open, phase, refused, candidates (as listed, with `bestName`, `topName`, `movedUp`,
+  `beyond`, `position`), `shown` and `pinned` (those in view: `shownOf`), `seed`, requests, gate, where, and the queries as last sent; `dataset`, the last
   save of the PLATO dataset: phase, files, places, drops) and `window.__georef_map`. The browser checks are `georef_checks` in `e2e/app_test.py`,
   on a synthetic grid drawn there with a known Helmert; the gazetteer is a stand-in there
   (`ctx.route`), which the name route's checks count the requests to.

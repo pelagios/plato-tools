@@ -1,5 +1,6 @@
 // The control points of a map image as a PLATO dataset, and that dataset as Linked Places Format. Pure.
 //
+//   (the points' origins are author.js's ORIGINS: clicked, entered, named, proposed)
 //   import { pixelLocator, parsePixelLocator, imageSourceId, controlPointDataset, datasetProblems, datasetLpf, dropWords } from './dataset.js'
 //
 // Each control point is a place (a SpatialEntity) with one attestation: the name as the map writes it, the
@@ -25,7 +26,7 @@ import { gazetteerSource } from '../krisis/identity.js';
 import { recordToFeature, collectionHead } from '../../formats/lpf.js';
 import { LOSS_TEXT, droppedText, FORMAT_WORDS } from '../report.js';
 import { GEOREF_WORDS } from '../words.js';
-import { TOOL_NAME, FIT_CHOICES } from './author.js';
+import { TOOL_NAME, FIT_CHOICES, fitIsOf } from './author.js';
 
 const W = GEOREF_WORDS.dataset;
 const CITO = 'http://purl.org/spar/cito/';
@@ -79,13 +80,15 @@ function imageSource(image, licence) {
  * The control points as a PLATO place-centric document (a draft): one place for each point, in their order.
  * - points: the tool's control points ({ pixel, geo, label?, name?, id?, source?, origin });
  * - image: { name, sha256, width, height }; licence: { licence, attribution? } as the tool keeps it, or null;
- * - fit: what assess() gave ({ fit, metres, loo }), or null when the points are not fitted;
+ * - fit: what assess() gave ({ fit, metres, loo, of }) for exactly these points, or null when they are not fitted
+ *   (a fit of other points, one made before a point was moved, say, is refused: its misses are not these points');
  * - contributor: { name, orcid? } when one is known (it is not required, and not asked for);
  * - when: an ISO date-time; version: the tools' version; base: the base address (default: the stand-in).
- * A DataError, in plain words, for no points, an image with no fingerprint or a base that is not a web address.
+ * A DataError, in plain words, for no points, an image with no fingerprint, a base that is not a web address, or a fit that is not of these points.
  */
 export function controlPointDataset(points, { image, licence = null, fit = null, contributor = null, when = new Date().toISOString(), version = '', base = STAND_IN_BASE } = {}) {
   if (!Array.isArray(points) || !points.length) throw new DataError('There are no control points to save.');
+  if (fit && !fitIsOf(fit, points)) throw new DataError('The fit is not the fit of these control points: they have changed since it was made. Nothing was written; try again in a moment.');
   const b = normaliseBase(base);
   if (!b) throw new DataError('The base address is not a web address (it begins https://).');
   const size = { width: image?.width, height: image?.height };
@@ -100,7 +103,8 @@ export function controlPointDataset(points, { image, licence = null, fit = null,
     const id = mintPlaceId(b, label, taken); taken.add(id);
     const record = isWeb(p.id) ? p.id : null;
     const fromGazetteer = p.origin === 'named' || p.origin === 'proposed';
-    const origin = fromGazetteer ? W.origin[p.origin](record) : record ? W.origin.clickedIdentity(record) : W.origin.clicked;
+    const how = p.origin === 'clicked' ? 'clicked' : 'entered';   // a point that does not say is not said to have been clicked
+    const origin = fromGazetteer ? W.origin[p.origin](record) : record ? W.origin[`${how}Identity`](record) : W.origin[how];
     const fitted = fit && finite(fit.metres?.[i]) ? { name: FIT_CHOICES[fit.fit]?.words.split(' (')[0] ?? fit.fit, points: points.length, miss: metres(fit.metres[i]), loo: metres(fit.loo?.[i]) } : null;
     const citations = [{ source: { ...source }, locator: pixelLocator(p.pixel, size), citationFunction: `${CITO}citesAsEvidence` }];
     // A position that is the gazetteer's own cites the gazetteer for it too, by its record.

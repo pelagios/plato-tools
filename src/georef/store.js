@@ -13,8 +13,11 @@
 // overtaken by a write still in flight.
 import { controlPoint, FIT_CHOICES } from '../engine/georef/author.js';
 import { MAX_PIXELS, TYPES, licenceOf } from './image.js';
+import { FOLDER } from '../lib/georef-kept.js';
 
-export const FOLDER = 'georef-map', IMAGE = 'image', ABOUT = 'about.json', WORK = 'work.json';
+// The folder's name is the page's to know too (src/lib/georef-kept.js: it lets the folder go as it starts, when working data is not kept).
+export { FOLDER };
+export const IMAGE = 'image', ABOUT = 'about.json', WORK = 'work.json';
 export const MAX_POINTS = 2000;
 // A name the page can show as it is: no path, no control or invisible characters, at most 255.
 const NAME = /^[^/\\\u0000-\u001f\u007f​-‏‪-‮⁦-⁩﻿]{1,255}$/;

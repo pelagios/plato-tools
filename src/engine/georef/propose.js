@@ -4,18 +4,23 @@
 // 200): WHG itself is asked nothing about the guess (place#400: a soft seed there is not justified by
 // the measurements: a clean seed gains about 4-5 points of top-1, a wrong one costs up to about 3).
 //
-//   import { seedFor, rerank, createProposalCache, proposalWords, roundSeed, nameScores, cacheParts, proposeOrder, originOf, seedSummary } from './propose.js'
+//   import { seedFor, rerank, createProposalCache, proposalWords, roundSeed, nameScores, cacheParts, proposeOrder, shownOf, originOf, seedSummary } from './propose.js'
 //
-// Guards against the fit leading the user: the name match that WHG ranks best is always marked, and is
-// never dropped; a candidate far beyond what the fit can know is flagged, not hidden; nothing is
-// chosen for the user.
-import { fitPoints, fmtMetres } from './author.js';
+// Guards against the fit leading the user: the name match that WHG ranks best is always marked, is
+// never dropped, and is always among those shown (shownOf), with every other candidate whose name matches
+// as well as it does, up to TOP_SHOWN; a candidate far beyond what the fit can know is flagged, not hidden;
+// nothing is chosen for the user.
+import { fitPoints, leaveOneOut, fmtMetres } from './author.js';
 import { groundMetres } from './index.js';
 
 /** The weight of the seed against the relative name score (0-100). From the wrong-seed arms: B 10. */
 export const SEED_WEIGHT = 10;
 /** The scale of the guess, in km, kept within the band the arms measured (5 to 20 km). */
 export const SCALE_MIN_KM = 5, SCALE_MAX_KM = 20;
+/** The most candidates with the best name score kept in view, however the fit has ordered the list (shownOf). */
+export const TOP_SHOWN = 24;
+/** Up to this many points the seed works out its own leave-one-out figure, when it is not given one of its own fit. */
+const LOO_MAX_POINTS = 40;
 
 const median = (v) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 const inHull = (p, pts) => {
@@ -34,8 +39,11 @@ const inHull = (p, pts) => {
  * fewer control points than the fit needs. Helmert is used up to three points, affine from four.
  * sigma = max(1 km, 2 x the leave-one-out RMS) x (1 + distance to the nearest control point / the median
  * spacing of the points), doubled outside their hull; with two points, half the baseline between them.
+ * The leave-one-out figure is of THIS fit: `looRmsMetres` is used only when `looFit` says it was made with the
+ * same fit as the seed's (the page's fit may be Helmert where the seed's is affine); otherwise it is worked
+ * out here (up to LOO_MAX_POINTS points), and failing that the fit's own RMS stands in.
  */
-export async function seedFor(pixel, points, { width, height, looRmsMetres = null } = {}) {
+export async function seedFor(pixel, points, { width, height, looRmsMetres = null, looFit = null } = {}) {
   if (points.length < 2) return null;
   const fit = points.length >= 4 ? 'polynomial' : 'helmert';
   const f = await fitPoints(points, { width, height, fit });
@@ -48,7 +56,12 @@ export async function seedFor(pixel, points, { width, height, looRmsMetres = nul
   let sigmaKm;
   if (points.length === 2) sigmaKm = groundMetres(points[0].geo, points[1].geo) / 2000;
   else {
-    const rms = looRmsMetres ?? f.rmsMetres;
+    let rms = looFit === fit && typeof looRmsMetres === 'number' && Number.isFinite(looRmsMetres) ? looRmsMetres : null;
+    if (rms === null && points.length <= LOO_MAX_POINTS) {
+      const loo = (await leaveOneOut(points, { width, height, fit })).filter((v) => v !== null);
+      if (loo.length) rms = Math.sqrt(loo.reduce((s, v) => s + v * v, 0) / loo.length);
+    }
+    if (rms === null) rms = f.rmsMetres;
     sigmaKm = Math.max(1, (2 * rms) / 1000) * (1 + near / spacing);
     if (!inHull(pixel, px)) sigmaKm *= 2;
   }
@@ -62,7 +75,8 @@ export const roundSeed = ([lon, lat]) => [Math.round(lon * 1000) / 1000, Math.ro
  * Re-rank candidates ({ id, score (0-100, relative), repr_point: [lon, lat] | null, ... }) by the seed.
  * rank = score + B x exp(-d^2 / 2 scale^2), d the great-circle km from the seed to repr_point (no point:
  * weight 0); ties keep the order WHG returned. Returns new objects in rank order with `nameScore`,
- * `seedDistanceKm`, `seedWeight`, `bestName` (WHG's own first choice, marked wherever it falls), `beyond`
+ * `seedDistanceKm`, `seedWeight`, `bestName` (WHG's own first choice, marked wherever it falls), `topName`
+ * (its name score is the best in the answer: true of bestName and of every candidate that ties with it), `beyond`
  * (more than 3 sigma from the seed: said plainly, never hidden) and `position` (the returned order).
  * No seed returns the candidates in the order given, marked, with no distances.
  */
@@ -70,7 +84,7 @@ export function rerank(candidates, seed, { B = SEED_WEIGHT } = {}) {
   const list = candidates.map((c, position) => ({ ...c, position }));
   const top = list.length ? Math.max(...list.map((c) => c.score ?? 0)) : 0;
   const firstBest = list.findIndex((c) => (c.score ?? 0) === top);
-  const marked = list.map((c, i) => ({ ...c, nameScore: c.score ?? 0, bestName: i === firstBest }));
+  const marked = list.map((c, i) => ({ ...c, nameScore: c.score ?? 0, bestName: i === firstBest, topName: (c.score ?? 0) === top }));
   if (!seed) return marked.map((c) => ({ ...c, seedDistanceKm: null, seedWeight: 0, beyond: false }));
   const scale = Math.min(SCALE_MAX_KM, Math.max(SCALE_MIN_KM, seed.sigmaKm));
   return marked.map((c) => {
@@ -128,7 +142,7 @@ export function cacheParts(queries) {
 
 /**
  * The page's candidates (name-route.js candidatesOf: { id, coords, ... }, in the gazetteer's order) in the order
- * the fit so far suggests: rerank()'s, each candidate as it was with `bestName`, `seedDistanceKm`, `beyond`,
+ * the fit so far suggests: rerank()'s, each candidate as it was with `bestName`, `topName`, `seedDistanceKm`, `beyond`,
  * `position` (where the gazetteer had it, from 0), `movedUp` (the seed put it higher than its name score alone does) and
  * `words` (proposalWords). With no seed the order is the gazetteer's, nothing has moved and there are no words.
  * No candidate is dropped or added, none is chosen, and no score is passed on.
@@ -141,6 +155,22 @@ export function proposeOrder(candidates, scores, seed) {
   // lists were merged, was not moved by the seed.
   const alone = new Map((seed ? rerank(given, seed, { B: 0 }) : []).map((c, i) => [c.id, i]));
   return ranked.map(({ score, repr_point, nameScore, seedWeight, ...c }, i) => ({ ...c, movedUp: !!seed && i < alone.get(c.id), words: proposalWords(c, seed || null) }));
+}
+
+/**
+ * The candidates in view when `shown` of a list in proposeOrder()'s order are listed: the first `shown`, and
+ * after them, each marked `pinned`, those further down that must not be out of sight behind "show more": the
+ * gazetteer's best match by name (always), and the others whose name matches as well (topName), until TOP_SHOWN
+ * of those are in view in all. The fit's order can put a dozen nearer places above the best name; it cannot hide it.
+ */
+export function shownOf(ranked, shown, { cap = TOP_SHOWN } = {}) {
+  const list = ranked || [], first = list.slice(0, Math.max(0, shown));
+  let tops = first.filter((c) => c.topName).length;
+  const pinned = [];
+  for (const c of list.slice(first.length)) {
+    if (c.bestName || (c.topName && tops < cap)) { pinned.push({ ...c, pinned: true }); tops++; }
+  }
+  return [...first, ...pinned];
 }
 
 /** How a control point made from a listed candidate is recorded: 'proposed' only when the seed moved that candidate up, else 'named'. */

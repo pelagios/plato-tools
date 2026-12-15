@@ -1,12 +1,14 @@
 // Georeference a map, the pure part: control points, a fit, its errors, and the text outputs.
 //
-//   import { fitPoints, leaveOneOut, assess, worldFile, projectionFile, cornersOf, cornerSnippet,
-//            pointsCsv, readPointsCsv, georeferenceRecord, scaleWarning, FIT_CHOICES } from './author.js'
+//   import { fitPoints, leaveOneOut, assess, pointToDoubt, pointsKey, fitIsOf, worldFile, projectionFile, cornersOf, cornerSnippet,
+//            pointsCsv, readPointsCsv, georeferenceRecord, scaleWarning, FIT_CHOICES, ORIGINS } from './author.js'
 //
 // A control point is { pixel: [x, y], geo: [longitude, latitude], label?, name?, id?, source?, origin }
 // where pixel is in the image's own pixels measured from the top left CORNER of the image (the
 // convention of Allmaps and of this repository's georeference module) and origin says how the point
-// was made: 'clicked', 'named' or 'proposed' (named from a suggestion made by the fit so far).
+// was made: 'clicked' (marked on the world map by the person), 'entered' (its numbers typed, or read from a
+// file that does not say), 'named' (at a gazetteer's position, chosen by name) or 'proposed' (named, from a
+// candidate the fit so far had moved up). A point whose origin is not said is 'entered': nothing shows it was clicked.
 //
 // The fit itself is Allmaps' (src/engine/georef/index.js, transformerFor), loaded lazily, so a page
 // that never georeferences a map image never downloads it. Only Helmert (a rotation, one scale and a
@@ -14,7 +16,7 @@
 // a world file and four corners say exactly what the fit says. Everything here that reports is in
 // metres on the ground (great circle), not rounded.
 import { DataError } from '../input.js';
-import { transformerFor, residualsMetres, groundMetres, toMercator, fromMercator } from './index.js';
+import { transformerFor, residualsMetres, groundMetres, toMercator, fromMercator, checkAntimeridian } from './index.js';
 
 /** The name the tool is shown under. Suggested, not confirmed by the owner, so kept in one place. */
 export const TOOL_NAME = 'Georeference a map';
@@ -28,6 +30,9 @@ const choose = (name) => {
   if (!FIT_CHOICES[name]) throw new DataError(`The fit ${JSON.stringify(name)} is not one of: ${Object.keys(FIT_CHOICES).join(', ')}.`);
   return FIT_CHOICES[name];
 };
+
+/** How a control point may have been made (see the top of this file). One not said, or not one of these, is 'entered'. */
+export const ORIGINS = Object.freeze(['clicked', 'entered', 'named', 'proposed']);
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 /**
@@ -44,7 +49,7 @@ export function controlPoint(p, { width, height } = {}) {
   if (finite(width) && finite(height) && (px[0] < 0 || px[1] < 0 || px[0] > width || px[1] > height)) {
     throw new DataError(`The pixel ${px[0]}, ${px[1]} is outside the image (${width} by ${height}).`);
   }
-  const origin = ['clicked', 'named', 'proposed'].includes(p.origin) ? p.origin : 'clicked';
+  const origin = ORIGINS.includes(p.origin) ? p.origin : 'entered';
   const out = { pixel: [px[0], px[1]], geo: [geo[0], geo[1]], origin };
   for (const k of ['label', 'name', 'id', 'source']) if (typeof p[k] === 'string' && p[k].trim()) out[k] = p[k].trim();
   return out;
@@ -57,8 +62,32 @@ const toGeoref = (points, width, height) => ({
 });
 
 /**
- * Problems that stop a fit being trusted, in plain words: too few points, two at the same pixel,
- * every point on one line (which no affine fit can place).
+ * What the points are, as one text: the fit asked for and every pixel and position, in order. A fit carries
+ * the key of the points it was made from (`of`), so that nothing is written from a fit of other points.
+ */
+export const pointsKey = (points, fit = 'helmert') => `${fit}|${points.map((p) => `${p.pixel[0]},${p.pixel[1]},${p.geo[0]},${p.geo[1]}`).join(';')}`;
+/** Whether `f` (what fitPoints or assess gave) is the fit of exactly these points. */
+export const fitIsOf = (f, points) => !!f && Array.isArray(points) && Array.isArray(f.metres) && f.metres.length === points.length && f.of === pointsKey(points, f.fit);
+const notOfThese = () => new DataError('The fit is not the fit of these control points: they have changed since it was made. Nothing was written; try again in a moment.');
+
+/** Positions on the ground closer than this, in metres, are one place: no fit can tell them apart. */
+export const SAME_PLACE_METRES = 1;
+/** The first two points less than SAME_PLACE_METRES apart on the ground, as [i, k] (from 0), or null. Sorted by latitude, so not every pair is measured. */
+function samePlace(points) {
+  const order = points.map((_, i) => i).sort((x, y) => points[x].geo[1] - points[y].geo[1]);
+  for (let a = 0; a < order.length; a++) {
+    for (let b = a + 1; b < order.length && points[order[b]].geo[1] - points[order[a]].geo[1] < 1e-5; b++) {
+      if (groundMetres(points[order[a]].geo, points[order[b]].geo) < SAME_PLACE_METRES) return [order[a], order[b]].sort((x, y) => x - y);
+    }
+  }
+  return null;
+}
+
+/**
+ * Problems that stop a fit being made, in plain words: too few points, two at the same pixel, two at the same
+ * place in the world (under a metre apart: the image would be given no size), points on both sides of the 180°
+ * meridian, and, for an affine fit only, every point on one line. A Helmert fit (a turn, one scale and a
+ * move) is fixed by two points, so points on one line are enough for it (index.js, LINE_ONLY).
  */
 export function checkPoints(points, fit = 'helmert') {
   const { min } = choose(fit);
@@ -70,28 +99,44 @@ export function checkPoints(points, fit = 'helmert') {
     if (seen.has(k)) { problems.push(`Two control points are at the same pixel (${k}).`); break; }
     seen.add(k);
   }
-  if (points.length >= 3 && collinear(points.map((p) => p.pixel))) problems.push('Every control point lies on one straight line across the image, so the map cannot be turned or stretched the right way. Add one off that line.');
-  if (points.length >= 3 && collinear(points.map((p) => toMercator(p.geo)))) problems.push('Every control point lies on one straight line on the ground. Add one off that line.');
+  const same = samePlace(points);
+  if (same) problems.push(`Control points ${same[0] + 1} and ${same[1] + 1} are at the same place on the world map (less than a metre apart) but at different places on the image, so the image cannot be given a size. Place one of them again, or delete it.`);
+  if (points.length >= 2) {
+    try { checkAntimeridian(points, 'the map image'); } catch { problems.push('The control points lie on both sides of the 180° meridian, and a map that crosses it cannot be placed here yet.'); }
+  }
+  if (fit !== 'helmert' && points.length >= 3) {
+    if (collinear(points.map((p) => p.pixel))) problems.push('Every control point lies on one straight line across the image, so an affine fit cannot tell how to stretch the map away from that line. Add a point off the line, or choose Helmert.');
+    else if (collinear(points.map((p) => toMercator(p.geo)))) problems.push('Every control point lies on one straight line on the ground, so an affine fit cannot tell how to stretch the map away from that line. Add a point off the line, or choose Helmert.');
+  }
   return problems;
 }
+/** On one line: none further from the line through the first point and the one furthest from it than a ten-thousandth of that length (index.js, FLAT). */
 function collinear(ps) {
   const [a] = ps;
   const far = ps.reduce((best, p) => (Math.hypot(p[0] - a[0], p[1] - a[1]) > Math.hypot(best[0] - a[0], best[1] - a[1]) ? p : best), a);
   const len = Math.hypot(far[0] - a[0], far[1] - a[1]);
   if (!len) return true;
-  return ps.every((p) => Math.abs(((far[0] - a[0]) * (p[1] - a[1]) - (far[1] - a[1]) * (p[0] - a[0])) / len) <= 1e-6 * Math.max(1, len));
+  return ps.every((p) => Math.abs(((far[0] - a[0]) * (p[1] - a[1]) - (far[1] - a[1]) * (p[0] - a[0])) / len) <= 1e-4 * len);
 }
+
+/** Metres on the ground (in Web Mercator) to a pixel, from an affine [a, b, c, d, e, f]: the square root of its area factor; 0 for a fit that flattens the image. */
+export const affineScale = (affine) => { const det = affine[0] * affine[4] - affine[1] * affine[3]; return Number.isFinite(det) ? Math.sqrt(Math.abs(det)) : NaN; };
 
 /**
  * Fit the points. Returns { fit, width, height, forward(pixel) -> [lon, lat], affine, metres, rmsMetres,
- * maxMetres, worst } where affine is [a, b, c, d, e, f] with x = a*px + b*py + c and y = d*px + e*py + f
- * in EPSG:3857 metres, pixel measured from the image's top left corner, and metres[i] is the miss of
- * point i. A refusal (too few points, a degenerate set) is a DataError.
+ * maxMetres, worst, of } where affine is [a, b, c, d, e, f] with x = a*px + b*py + c and y = d*px + e*py + f
+ * in EPSG:3857 metres, pixel measured from the image's top left corner, metres[i] is the miss of
+ * point i, and `of` is pointsKey() of the points fitted. A refusal (too few points, a degenerate set, a fit
+ * that gives the image no size) is a DataError.
  */
 export async function fitPoints(points, { width, height, fit = 'helmert' } = {}) {
   if (!finite(width) || !finite(height) || width <= 0 || height <= 0) throw new DataError('The image size is needed to fit control points.');
   const problems = checkPoints(points, fit);
   if (problems.length) throw new DataError(problems[0]);
+  return fitChecked(points, { width, height, fit });
+}
+/** The fit of points already checked (checkPoints), or of a set left when one of them is taken out. */
+async function fitChecked(points, { width, height, fit }) {
   const g = toGeoref(points, width, height);
   const entry = await transformerFor(g, fit);
   const { t } = entry;
@@ -99,54 +144,92 @@ export async function fitPoints(points, { width, height, fit = 'helmert' } = {})
   const forward = (px) => fromMercator(merc(px));
   const o = merc([0, 0]), ex = merc([1, 0]), ey = merc([0, 1]);
   const affine = [ex[0] - o[0], ey[0] - o[0], o[0], ex[1] - o[1], ey[1] - o[1], o[1]];
+  // A scale that is not above zero places every pixel at one spot (or on one line): not a fit of a map.
+  if (!(affineScale(affine) > 1e-9)) throw new DataError('The fit gives the image no size on the ground, so it cannot be placed; check that the control points are at different places in the world.');
   const metres = residualsMetres(g, fit, t);
   if (!metres) throw new DataError('The fit gave a position that is not a number; check the control points.');
   const rms = Math.sqrt(metres.reduce((s, v) => s + v * v, 0) / metres.length);
   const worst = metres.indexOf(Math.max(...metres));
-  return { fit, width, height, forward, affine, metres, rmsMetres: rms, maxMetres: metres[worst], worst };
+  return { fit, width, height, forward, affine, metres, rmsMetres: rms, maxMetres: metres[worst], worst, of: pointsKey(points, fit) };
 }
 
 /**
- * How well each point agrees with the others: the point is left out, the rest are fitted, and the
- * miss at the left-out point is measured on the ground. null for a point when too few remain.
- * A point that fits well with itself but badly without itself is the one to doubt.
+ * Each point left out in turn: [{ miss, restRms } | null]. `miss` is how far the fit of the rest puts the point
+ * from where it was placed; `restRms` how well the rest agree among themselves without it (their own fit's
+ * root mean square miss). null when too few remain, or (an affine fit) those that remain are on one line.
  */
-export async function leaveOneOut(points, { width, height, fit = 'helmert' } = {}) {
+async function leftOut(points, { width, height, fit = 'helmert' } = {}) {
   const { min } = choose(fit);
   const out = [];
   for (let i = 0; i < points.length; i++) {
     const rest = points.filter((_, k) => k !== i);
-    if (rest.length < min || checkPoints(rest, fit).length) { out.push(null); continue; }
-    const f = await fitPoints(rest, { width, height, fit });
-    out.push(groundMetres(f.forward(points[i].pixel), points[i].geo));
+    // The whole set was checked; of what is left only the count and (affine) the line need asking again.
+    if (rest.length < min || (fit !== 'helmert' && (collinear(rest.map((p) => p.pixel)) || collinear(rest.map((p) => toMercator(p.geo)))))) { out.push(null); continue; }
+    try {
+      const f = await fitChecked(rest, { width, height, fit });
+      out.push({ miss: groundMetres(f.forward(points[i].pixel), points[i].geo), restRms: f.rmsMetres });
+    } catch { out.push(null); }
   }
   return out;
 }
 
 /**
- * The fit with its errors and what to say about them: { ...fit, loo, looRms, worstByLoo, flags }.
- * `flags` are plain-words warnings: the worst point, a poor fit, a scale too small for gazetteer points.
+ * How well each point agrees with the others: the point is left out, the rest are fitted, and the
+ * miss at the left-out point is measured on the ground. null for a point when too few remain.
+ */
+export async function leaveOneOut(points, opts = {}) {
+  return (await leftOut(points, opts)).map((v) => (v ? v.miss : null));
+}
+
+/**
+ * The point to doubt, from leftOut()'s figures: its index, or null when no point stands out.
+ *
+ * One badly placed point drags every fit it is part of, so each of the OTHER points also looks wrong when it is
+ * the one left out; the largest leave-one-out miss alone therefore names nothing with few points, or with an
+ * affine fit. What does single the bad point out is that the rest agree among themselves only when IT is the
+ * one left out. So: the point whose removal leaves the others agreeing best is the one to doubt, when
+ *   - the others then place it more than K times further away than they miss each other, and
+ *   - leaving out any other point instead leaves a misfit more than K times as large (a clear gap).
+ * K is larger the fewer points there are to spare, because a fit with almost nothing to spare agrees with
+ * itself by chance: 12 with one point more than the fit needs left, 6 with two, 4 with three or more
+ * (measured on thousands of sets scattered by 30 m with no bad point: one named wrongly in about 1 set in 300
+ * at the weakest, Helmert with four points or affine with five; under 1 in 1,000 with one point more; none seen
+ * beyond that). A set that fits exactly is never flagged: misfits are not counted below `floor` (a metre).
+ * With only one more point than the fit needs, leaving one out leaves an exact fit, which says nothing: no
+ * point is named.
+ */
+export function pointToDoubt(left, { min, floor = 1 } = {}) {
+  if (!Array.isArray(left) || left.some((v) => !v) || left.length < min + 2) return null;
+  const order = left.map((_, i) => i).sort((x, y) => left[x].restRms - left[y].restRms);
+  const best = order[0], spare = left.length - 1 - min, K = spare <= 1 ? 12 : spare === 2 ? 6 : 4;
+  const base = Math.max(left[best].restRms, floor);
+  return left[best].miss > K * base && left[order[1]].restRms > K * base ? best : null;
+}
+
+/**
+ * The fit with its errors and what to say about them: { ...fit, loo, looRms, worstByLoo, doubt, flags }.
+ * `doubt` is the index of the point to doubt (pointToDoubt), or null. `flags` are plain-words warnings: the
+ * point to doubt, too few points to show a wrong one, a scale too small for gazetteer points.
  */
 export async function assess(points, opts = {}) {
   const f = await fitPoints(points, opts);
-  const loo = await leaveOneOut(points, opts);
+  const left = await leftOut(points, opts);
+  const loo = left.map((v) => (v ? v.miss : null));
   const known = loo.filter((v) => v !== null);
   const looRms = known.length ? Math.sqrt(known.reduce((s, v) => s + v * v, 0) / known.length) : null;
   const worstByLoo = known.length ? loo.indexOf(Math.max(...known)) : null;
   const flags = [];
   const label = (i) => points[i].label || points[i].name || `point ${i + 1}`;
-  if (worstByLoo !== null && known.length >= 3) {
-    // the worst stands out when it misses, left out, by far more than the typical other point does
-    const others = known.filter((v, k) => k !== known.indexOf(loo[worstByLoo])).sort((x, y) => x - y);
-    const median = others[Math.floor(others.length / 2)];
-    if (loo[worstByLoo] > 3 * Math.max(median, 1)) {
-      flags.push(`${label(worstByLoo)} is the point to doubt: without it the rest place it ${fmtMetres(loo[worstByLoo])} away from where you put it.`);
-    }
+  const { min } = FIT_CHOICES[opts.fit ?? 'helmert'];
+  const doubt = pointToDoubt(left, { min });
+  if (doubt !== null) {
+    flags.push(`${label(doubt)} is the point to doubt: without it the rest place it ${fmtMetres(loo[doubt])} away from where you put it, and agree with each other to within ${fmtMetres(left[doubt].restRms)}.`);
   }
-  if (points.length === FIT_CHOICES[opts.fit ?? 'helmert'].min) flags.push('There are only as many control points as this fit needs, so it cannot show whether any one is wrong. Add more.');
+  if (points.length === min) flags.push('There are only as many control points as this fit needs, so it cannot show whether any one is wrong. Add more.');
+  else if (points.length === min + 1) flags.push('There is only one control point more than this fit needs, so it can show that the points disagree but not which of them is wrong. Add more.');
   const sw = scaleWarning(cornersOf(f));
   if (sw) flags.push(sw);
-  return { ...f, loo, looRms, worstByLoo, flags };
+  return { ...f, loo, looRms, worstByLoo, doubt, flags };
 }
 
 /** A distance in plain words: metres below 1 km, kilometres above. */
@@ -228,30 +311,40 @@ function csvRows(text) {
 /**
  * Control points from CSV: our own file, or one that has pixel x, pixel y, longitude and latitude
  * columns under common names (so that work begun elsewhere can go on). A DataError in plain words
- * for a file that has none of them.
+ * for a file that has none of them, and for a row with one of the four numbers missing (an empty cell is
+ * not 0). QGIS's mapX and mapY are positions in the world, not pixels, so they are not read as pixels.
+ * A row that does not say how its point was made (no origin column, or none of ORIGINS in it) is 'entered'.
  */
 export function readPointsCsv(text, size = {}) {
   const rows = csvRows(String(text).replace(/^﻿/, ''));
   if (rows.length < 2) throw new DataError('The control points file has no rows.');
   const head = rows[0].map((h) => h.trim().toLowerCase());
   const col = (...names) => head.findIndex((h) => names.includes(h));
-  const ix = col('pixel_x', 'pixelx', 'x', 'sourcex', 'source_x', 'mapx'), iy = col('pixel_y', 'pixely', 'y', 'sourcey', 'source_y', 'mapy');
+  const ix = col('pixel_x', 'pixelx', 'x', 'sourcex', 'source_x'), iy = col('pixel_y', 'pixely', 'y', 'sourcey', 'source_y');
   const ilon = col('longitude', 'lon', 'lng', 'long', 'targetx', 'target_x', 'x_geo'), ilat = col('latitude', 'lat', 'targety', 'target_y', 'y_geo');
   if ([ix, iy, ilon, ilat].some((i) => i < 0)) throw new DataError('The control points file needs columns for the pixel (pixel_x, pixel_y) and the position (longitude, latitude).');
   const opt = { label: col('label'), name: col('name'), id: col('identifier', 'id'), source: col('source'), origin: col('origin') };
+  const needed = [[ix, 'pixel across'], [iy, 'pixel down'], [ilon, 'longitude'], [ilat, 'latitude']];
   return rows.slice(1).map((r, n) => {
     const get = (i) => (i >= 0 ? (r[i] ?? '').trim() : '');
+    const row = `Row ${n + 2} of the control points file`;
+    const empty = needed.filter(([i]) => get(i) === '').map(([i, what]) => `${what} (column “${rows[0][i].trim()}”)`);
+    if (empty.length) throw new DataError(`${row}: it has no ${empty.join(' and no ')}. An empty cell is not read as 0; fill it in, or take the row out.`);
+    const notNumber = needed.filter(([i]) => !Number.isFinite(Number(get(i)))).map(([i, what]) => `${what} (“${get(i)}”)`);
+    if (notNumber.length) throw new DataError(`${row}: its ${notNumber.join(' and its ')} ${notNumber.length === 1 ? 'is' : 'are'} not a number.`);
     const o = { pixel: [Number(get(ix)), Number(get(iy))], geo: [Number(get(ilon)), Number(get(ilat))] };
     for (const k of Object.keys(opt)) { const v = get(opt[k]); if (v) o[k] = v; }
-    try { return controlPoint(o, size); } catch (e) { throw new DataError(`Row ${n + 2} of the control points file: ${e.message}`); }
+    try { return controlPoint(o, size); } catch (e) { throw new DataError(`${row}: ${e.message}`); }
   });
 }
 
 /**
  * The georeference record: our own JSON, not a Georeference Annotation (which an image that is not
- * on a IIIF server cannot honestly be). Plain data; nothing in it is a secret.
+ * on a IIIF server cannot honestly be). Plain data; nothing in it is a secret. `f` must be the fit of exactly
+ * these points (fitIsOf): a fit of others is refused with a DataError, and nothing is made.
  */
 export function georeferenceRecord(points, f, { image, licence, attribution, when = new Date().toISOString(), version = '' } = {}) {
+  if (!fitIsOf(f, points)) throw notOfThese();
   const corners = cornersOf(f);
   return {
     type: 'PlatoGeoreferenceRecord',
@@ -268,6 +361,13 @@ export function georeferenceRecord(points, f, { image, licence, attribution, whe
     })),
     affine: f.affine,
     corners,
+    // How to read the numbers above, so that nobody has to guess.
+    conventions: {
+      affine: 'affine is [a, b, c, d, e, f]: x = a*px + b*py + c and y = d*px + e*py + f, where x, y are EPSG:3857 metres and px, py a pixel position.',
+      pixels: 'Pixel positions are measured from the top left CORNER of the image (0, 0), px across and py down; the centre of the top left pixel is 0.5, 0.5.',
+      worldFile: 'A world file counts from pixel CENTRES: its six lines are a, d, b, e, then x and y at px = 0.5, py = 0.5 (c + a/2 + b/2 and f + d/2 + e/2).',
+      corners: 'corners are the image’s four corners as [longitude, latitude] (WGS84), clockwise from the top left.',
+    },
     rmsMetres: round1(f.rmsMetres),
     maxMetres: round1(f.maxMetres),
   };
