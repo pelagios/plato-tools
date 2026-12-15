@@ -11,10 +11,13 @@
 // candidate the fit so far had moved up). A point whose origin is not said is 'entered': nothing shows it was clicked.
 //
 // The fit itself is Allmaps' (src/engine/georef/index.js, transformerFor), loaded lazily, so a page
-// that never georeferences a map image never downloads it. Only Helmert (a rotation, one scale and a
-// shift) and polynomial order 1 (an affine map) are offered here: both are affine in Web Mercator, so
-// a world file and four corners say exactly what the fit says. Everything here that reports is in
-// metres on the ground (great circle), not rounded.
+// that never georeferences a map image never downloads it. Helmert (a rotation, one scale and a
+// shift) and polynomial order 1 (an affine map) are both affine in Web Mercator, so a world file and
+// four corners say exactly what the fit says. A thin plate spline (slice 2) bends the image to pass
+// through every control point: it has no affine, so no world file and no four corners (STRAIGHT says
+// which fits have them), its misses at its own points are nothing by construction, and the figure that
+// says anything of a point is the leave-one-out one. Everything here that reports is in metres on the
+// ground (great circle), not rounded.
 import { DataError } from '../input.js';
 import { transformerFor, residualsMetres, groundMetres, toMercator, fromMercator, checkAntimeridian } from './index.js';
 
@@ -25,7 +28,14 @@ export const TOOL_NAME = 'Georeference a map';
 export const FIT_CHOICES = Object.freeze({
   helmert: { min: 2, words: 'Helmert (turn, scale and move, keeping the shape)' },
   polynomial: { min: 3, words: 'Affine (also stretch and shear)' },
+  thinPlateSpline: { min: 3, words: 'Thin plate spline (bend the map to pass through every point)' },
 });
+/** The fits that are a straight (affine) map in Web Mercator: a world file and four corners say them exactly. The others bend, and can fold. */
+export const STRAIGHT = Object.freeze(['helmert', 'polynomial']);
+export const isStraight = (fit) => STRAIGHT.includes(fit);
+/** Below this many control points a thin plate spline is said to have too little to go on (it still fits from 3). */
+export const SPLINE_FEW = 6;
+const fitNoun = (fit) => (fit === 'thinPlateSpline' ? 'a thin plate spline' : 'an affine fit');
 const choose = (name) => {
   if (!FIT_CHOICES[name]) throw new DataError(`The fit ${JSON.stringify(name)} is not one of: ${Object.keys(FIT_CHOICES).join(', ')}.`);
   return FIT_CHOICES[name];
@@ -68,6 +78,7 @@ const toGeoref = (points, width, height) => ({
 export const pointsKey = (points, fit = 'helmert') => `${fit}|${points.map((p) => `${p.pixel[0]},${p.pixel[1]},${p.geo[0]},${p.geo[1]}`).join(';')}`;
 /** Whether `f` (what fitPoints or assess gave) is the fit of exactly these points. */
 export const fitIsOf = (f, points) => !!f && Array.isArray(points) && Array.isArray(f.metres) && f.metres.length === points.length && f.of === pointsKey(points, f.fit);
+const notStraight = (what) => new DataError(`${what} can say only a fit that keeps straight lines straight (Helmert or Affine), and this fit bends the map. Nothing was written.`);
 const notOfThese = () => new DataError('The fit is not the fit of these control points: they have changed since it was made. Nothing was written; try again in a moment.');
 
 /** Positions on the ground closer than this, in metres, are one place: no fit can tell them apart. */
@@ -105,8 +116,8 @@ export function checkPoints(points, fit = 'helmert') {
     try { checkAntimeridian(points, 'the map image'); } catch { problems.push('The control points lie on both sides of the 180° meridian, and a map that crosses it cannot be placed here yet.'); }
   }
   if (fit !== 'helmert' && points.length >= 3) {
-    if (collinear(points.map((p) => p.pixel))) problems.push('Every control point lies on one straight line across the image, so an affine fit cannot tell how to stretch the map away from that line. Add a point off the line, or choose Helmert.');
-    else if (collinear(points.map((p) => toMercator(p.geo)))) problems.push('Every control point lies on one straight line on the ground, so an affine fit cannot tell how to stretch the map away from that line. Add a point off the line, or choose Helmert.');
+    if (collinear(points.map((p) => p.pixel))) problems.push(`Every control point lies on one straight line across the image, so ${fitNoun(fit)} cannot tell how to stretch the map away from that line. Add a point off the line, or choose Helmert.`);
+    else if (collinear(points.map((p) => toMercator(p.geo)))) problems.push(`Every control point lies on one straight line on the ground, so ${fitNoun(fit)} cannot tell how to stretch the map away from that line. Add a point off the line, or choose Helmert.`);
   }
   return problems;
 }
@@ -123,10 +134,11 @@ function collinear(ps) {
 export const affineScale = (affine) => { const det = affine[0] * affine[4] - affine[1] * affine[3]; return Number.isFinite(det) ? Math.sqrt(Math.abs(det)) : NaN; };
 
 /**
- * Fit the points. Returns { fit, width, height, forward(pixel) -> [lon, lat], affine, metres, rmsMetres,
- * maxMetres, worst, of } where affine is [a, b, c, d, e, f] with x = a*px + b*py + c and y = d*px + e*py + f
- * in EPSG:3857 metres, pixel measured from the image's top left corner, metres[i] is the miss of
- * point i, and `of` is pointsKey() of the points fitted. A refusal (too few points, a degenerate set, a fit
+ * Fit the points. Returns { fit, width, height, forward(pixel) -> [lon, lat], mercator(pixel) -> [x, y], affine,
+ * metres, rmsMetres, maxMetres, worst, of } where affine is [a, b, c, d, e, f] with x = a*px + b*py + c and
+ * y = d*px + e*py + f in EPSG:3857 metres (null for a fit that is not straight: a thin plate spline has none),
+ * pixel measured from the image's top left corner, metres[i] is the miss of point i (for a thin plate spline,
+ * which passes through every point, nothing but rounding), and `of` is pointsKey() of the points fitted. A refusal (too few points, a degenerate set, a fit
  * that gives the image no size) is a DataError.
  */
 export async function fitPoints(points, { width, height, fit = 'helmert' } = {}) {
@@ -142,15 +154,20 @@ async function fitChecked(points, { width, height, fit }) {
   const { t } = entry;
   const merc = (px) => t.transformToGeo(px);
   const forward = (px) => fromMercator(merc(px));
-  const o = merc([0, 0]), ex = merc([1, 0]), ey = merc([0, 1]);
-  const affine = [ex[0] - o[0], ey[0] - o[0], o[0], ex[1] - o[1], ey[1] - o[1], o[1]];
+  const straight = isStraight(fit);
+  // The scale at the image's corner for a straight fit (which is the whole fit); at its middle for one that bends.
+  const at = straight ? [0, 0] : [width / 2, height / 2];
+  const o = merc(at), ex = merc([at[0] + 1, at[1]]), ey = merc([at[0], at[1] + 1]);
+  const local = [ex[0] - o[0], ey[0] - o[0], o[0], ex[1] - o[1], ey[1] - o[1], o[1]];
   // A scale that is not above zero places every pixel at one spot (or on one line): not a fit of a map.
-  if (!(affineScale(affine) > 1e-9)) throw new DataError('The fit gives the image no size on the ground, so it cannot be placed; check that the control points are at different places in the world.');
-  const metres = residualsMetres(g, fit, t);
-  if (!metres) throw new DataError('The fit gave a position that is not a number; check the control points.');
+  if (!(affineScale(local) > 1e-9)) throw new DataError('The fit gives the image no size on the ground, so it cannot be placed; check that the control points are at different places in the world.');
+  const affine = straight ? local : null;
+  // A fit that passes through every point (index.js gives it no residuals) is measured here all the same: what is left is rounding.
+  const metres = residualsMetres(g, fit, t) ?? (straight ? null : points.map((p) => groundMetres(forward(p.pixel), p.geo)));
+  if (!metres || !metres.every(Number.isFinite)) throw new DataError('The fit gave a position that is not a number; check the control points.');
   const rms = Math.sqrt(metres.reduce((s, v) => s + v * v, 0) / metres.length);
   const worst = metres.indexOf(Math.max(...metres));
-  return { fit, width, height, forward, affine, metres, rmsMetres: rms, maxMetres: metres[worst], worst, of: pointsKey(points, fit) };
+  return { fit, width, height, forward, mercator: merc, affine, metres, rmsMetres: rms, maxMetres: metres[worst], worst, of: pointsKey(points, fit) };
 }
 
 /**
@@ -221,6 +238,16 @@ export async function assess(points, opts = {}) {
   const flags = [];
   const label = (i) => points[i].label || points[i].name || `point ${i + 1}`;
   const { min } = FIT_CHOICES[opts.fit ?? 'helmert'];
+  if (!isStraight(f.fit)) {
+    // A thin plate spline: its misses are nothing, so no point is named to doubt by them (pointToDoubt's figures are all 0).
+    // What it does is said plainly; the leave-one-out figure is the one to read, and its largest is named.
+    flags.push('A thin plate spline bends the map so that it passes through every control point exactly. So “Missed by” is nothing for every point, right or wrong, and a point put in the wrong place is not shown up: the map is bent to it instead, and the bend is hidden. The figure to read is “Left out, the others miss it by”.');
+    if (worstByLoo !== null) flags.push(`${label(worstByLoo)} is the point the others agree with least: left out, they place it ${fmtMetres(loo[worstByLoo])} from where you put it. Look at it first if the map looks bent where it should not be.`);
+    if (points.length < SPLINE_FEW) flags.push(`With fewer than ${SPLINE_FEW} control points a thin plate spline has little to go on, and away from the points it is not to be trusted. Add more, spread over the whole map, or use Helmert or Affine until there are.`);
+    const sw = scaleWarning(cornersOf(f));
+    if (sw) flags.push(sw);
+    return { ...f, loo, looRms, worstByLoo, doubt: null, flags };
+  }
   const doubt = pointToDoubt(left, { min });
   if (doubt !== null) {
     flags.push(`${label(doubt)} is the point to doubt: without it the rest place it ${fmtMetres(loo[doubt])} away from where you put it, and agree with each other to within ${fmtMetres(left[doubt].restRms)}.`);
@@ -266,6 +293,7 @@ const num = (v) => {
  * image's own name with its extension changed (.pgw for a PNG, .jgw for a JPEG, or .wld).
  */
 export function worldFile(f) {
+  if (!f.affine) throw notStraight('A world file');
   const [a, b, , d, e] = f.affine;
   const [cx, cy] = [f.affine[0] * 0.5 + f.affine[1] * 0.5 + f.affine[2], f.affine[3] * 0.5 + f.affine[4] * 0.5 + f.affine[5]];
   return [a, d, b, e, cx, cy].map(num).join('\n') + '\n';
@@ -285,6 +313,7 @@ export function projectionFile() {
  * top right, bottom right, bottom left, each [longitude, latitude]. `url` is the image's address.
  */
 export function cornerSnippet(f, url = 'MAP-IMAGE-ADDRESS') {
+  if (!f.affine) throw notStraight('Four corners');
   return JSON.stringify({ type: 'image', url, coordinates: cornersOf(f).map((c) => c.map((v) => Number(v.toFixed(8)))) }, null, 2) + '\n';
 }
 
@@ -360,16 +389,47 @@ export function georeferenceRecord(points, f, { image, licence, attribution, whe
       residualMetres: round1(f.metres[i]),
     })),
     affine: f.affine,
+    looRmsMetres: round1(f.looRms ?? null),
     corners,
     // How to read the numbers above, so that nobody has to guess.
     conventions: {
-      affine: 'affine is [a, b, c, d, e, f]: x = a*px + b*py + c and y = d*px + e*py + f, where x, y are EPSG:3857 metres and px, py a pixel position.',
+      affine: 'affine is [a, b, c, d, e, f]: x = a*px + b*py + c and y = d*px + e*py + f, where x, y are EPSG:3857 metres and px, py a pixel position. It is null for a thin plate spline, which is not an affine map: that fit is said by its control points alone, and passes through each of them.',
       pixels: 'Pixel positions are measured from the top left CORNER of the image (0, 0), px across and py down; the centre of the top left pixel is 0.5, 0.5.',
       worldFile: 'A world file counts from pixel CENTRES: its six lines are a, d, b, e, then x and y at px = 0.5, py = 0.5 (c + a/2 + b/2 and f + d/2 + e/2).',
-      corners: 'corners are the image’s four corners as [longitude, latitude] (WGS84), clockwise from the top left.',
+      corners: 'corners are the image’s four corners as [longitude, latitude] (WGS84), clockwise from the top left. Under a thin plate spline the image’s edges between them are curved.',
+      residuals: 'residualMetres is how far the fit puts each control point from where it was placed. A thin plate spline passes through every point, so its residuals are 0 and say nothing; looRmsMetres (each point left out in turn, the root mean square of how far the others then miss it) is the figure to read, and is null when too few points remain to fit.',
     },
     rmsMetres: round1(f.rmsMetres),
     maxMetres: round1(f.maxMetres),
   };
 }
 const round1 = (v) => (v === null || v === undefined ? null : Math.round(v * 10) / 10);
+
+/**
+ * The metadata of the web map tiles (a PMTiles archive) made from this fit: PMTiles' own keys (name, description,
+ * attribution, type, version, format) and, under `georeference`, what the tiles are of. `f` must be the fit of
+ * exactly these points (fitIsOf), as for the record. Plain data: the licence and the credit are the ones the
+ * person gave for the image, and nothing else of the person is written.
+ */
+export function tilesMetadata(points, f, { image, licence, attribution, version = '', when = new Date().toISOString(), format = 'png', minZoom, maxZoom, mesh } = {}) {
+  if (!fitIsOf(f, points)) throw notOfThese();
+  const tool = `${TOOL_NAME}${version ? ` (PLATO Tools ${version})` : ''}`;
+  const credit = [attribution, licence].filter(Boolean).join(', ');
+  return {
+    name: image?.name ?? 'map',
+    description: `The map image “${image?.name ?? 'map'}” placed on the world map by ${points.length} control point${points.length === 1 ? '' : 's'} (${FIT_CHOICES[f.fit].words.split(' (')[0]}), as web map tiles in Web Mercator. Made in a browser with ${tool}.`,
+    attribution: credit,
+    type: 'overlay',
+    version: '1',
+    format,
+    georeference: {
+      tool, created: when, crs: 'EPSG:3857', tileSize: 256, minZoom, maxZoom,
+      image: { name: image?.name ?? null, sha256: image?.sha256 ?? null, width: f.width, height: f.height },
+      licence: licence ?? null, attribution: attribution ?? null,
+      transformation: f.fit, controlPoints: points.length,
+      rmsMetres: round1(f.rmsMetres), maxMetres: round1(f.maxMetres), looRmsMetres: round1(f.looRms ?? null),
+      mesh: mesh ?? null,
+      note: 'rmsMetres is the root mean square of how far the fit puts the control points from where they were placed; a thin plate spline passes through every point, so its figure is 0 and looRmsMetres (each point left out in turn) is the one to read. mesh is how many cells across and down the image was cut into to be drawn.',
+    },
+  };
+}

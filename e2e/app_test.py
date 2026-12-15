@@ -15428,6 +15428,375 @@ def georef_checks(pw, url, tmp):
     attempt('Georeference: with "Keep my working data between visits" off, the map and its points are let go by the page as it starts, without the tool being opened or loaded; they are left when working data is kept, and on the one load that follows the reload for a permission', honours_setting)
 
     ctx.close()
+    georef_warp_checks(pw, url, tmp)
+
+# ---- The map image as web map tiles (slice 2 of docs/plans/georeference-a-map.md, 13.3: src/georef/tiles-panel.js, the
+# worker src/georef/tiler.worker.js, src/engine/georef/warp.js) ----
+# The same synthetic map (a grid of 2000 by 1500 pixels with a red disc at twenty of its crossings). Its control points
+# are given by their numbers (read from a CSV, as a user may), at the discs' own centres, so that where each disc must
+# land in the world is known here without asking the page: under Helmert the map's true place; under a thin plate
+# spline, which passes through every control point, wherever each point was SAID to be (a bent map). The file the page
+# writes is read here by a PMTiles reader of this file's own (its header, its directories, a tile), and the discs are
+# looked for in its tiles' pixels. Every absence is asserted beside a presence in the same check.
+def pmtiles_archive(data):
+    """A PMTiles (version 3) archive read from its bytes: (header, tile(z, x, y) -> bytes or None, metadata)."""
+    import gzip
+    if data[:7] != b'PMTiles' or data[7] != 3: raise ValueError('not a PMTiles version 3 archive')
+    u64 = lambda o: int.from_bytes(data[o:o + 8], 'little'); i32 = lambda o: int.from_bytes(data[o:o + 4], 'little', signed=True)
+    h = {'root': (u64(8), u64(16)), 'meta': (u64(24), u64(32)), 'leaves': (u64(40), u64(48)), 'data': (u64(56), u64(64)), 'addressed': u64(72), 'entries': u64(80), 'contents': u64(88),
+         'clustered': data[96], 'internal': data[97], 'compression': data[98], 'type': data[99], 'min': data[100], 'max': data[101], 'bounds': [i32(102 + 4 * i) / 1e7 for i in range(4)],
+         'centre': [i32(119) / 1e7, i32(123) / 1e7, data[118]], 'size': len(data)}
+    def directory(raw):
+        b = gzip.decompress(raw); at = [0]
+        def vi():
+            v = 0; shift = 0
+            while True:
+                c = b[at[0]]; at[0] += 1; v |= (c & 127) << shift; shift += 7
+                if c < 128: return v
+        n = vi(); ids = []; last = 0
+        for _ in range(n): last += vi(); ids.append(last)
+        runs = [vi() for _ in range(n)]; lens = [vi() for _ in range(n)]; offs = []
+        for i in range(n):
+            v = vi(); offs.append(offs[i - 1] + lens[i - 1] if v == 0 and i > 0 else v - 1)
+        return list(zip(ids, runs, lens, offs))
+    def tile_id(z, x, y):
+        acc = sum(4 ** i for i in range(z)); d = 0; s = (1 << z) >> 1
+        while s > 0:
+            rx = 1 if x & s else 0; ry = 1 if y & s else 0
+            d += s * s * ((3 * rx) ^ ry)
+            if ry == 0:
+                if rx == 1: x, y = s - 1 - x, s - 1 - y
+                x, y = y, x
+            s >>= 1
+        return acc + d
+    root = directory(data[h['root'][0]:h['root'][0] + h['root'][1]])
+    def tile(z, x, y):
+        want = tile_id(z, x, y); entries = root
+        for _ in range(4):
+            hit = None
+            for e in entries:
+                if e[0] <= want: hit = e
+                else: break
+            if not hit: return None
+            if hit[1] == 0:                                                          # a leaf directory
+                o = h['leaves'][0] + hit[3]; entries = directory(data[o:o + hit[2]]); continue
+            if want >= hit[0] + hit[1]: return None
+            o = h['data'][0] + hit[3]
+            return data[o:o + hit[2]]
+        return None
+    meta = json.loads(gzip.decompress(data[h['meta'][0]:h['meta'][0] + h['meta'][1]]))
+    return h, tile, meta
+
+GEOREF_DISCS = [(x, y) for x in range(100, GEOREF_W, 400) for y in range(100, GEOREF_H, 400)]
+def georef_bent(x, y):
+    """Where the BENT map is said to have pixel (x, y): up to 40 pixels from where the straight one has it."""
+    return georef_truth(x + 40 * math.sin(math.pi * y / GEOREF_H), y + 30 * math.sin(math.pi * x / GEOREF_W))
+def world_pixel(lon, lat, z):
+    """A position in the pixels of the whole world at zoom z (256 to a tile), from its top left."""
+    n = 256 * 2 ** z; la = math.radians(lat)
+    return (lon + 180) / 360 * n, (1 - math.log(math.tan(la) + 1 / math.cos(la)) / math.pi) / 2 * n
+def discs_found(tile, z, expected, window=14):
+    """For each expected position (pixels of the world at zoom z) the red disc found near it in the archive's tiles: how far
+    its middle is from the position, in pixels, or None when no disc is there (or the place is see-through)."""
+    from PIL import Image
+    import io
+    cache = {}
+    def px(gx, gy):
+        k = (gx // 256, gy // 256)
+        if k not in cache:
+            b = tile(z, k[0], k[1]); cache[k] = Image.open(io.BytesIO(b)).convert('RGBA').load() if b else None
+        return cache[k][gx % 256, gy % 256] if cache[k] else (0, 0, 0, 0)
+    out = []
+    for ex, ey in expected:
+        sx = sy = n = 0
+        for gy in range(int(ey) - window, int(ey) + window + 1):
+            for gx in range(int(ex) - window, int(ex) + window + 1):
+                r, g, b, a = px(gx, gy)
+                if a > 200 and r > 125 and g < 85 and b < 85: sx += gx + 0.5; sy += gy + 0.5; n += 1
+        out.append(round(math.hypot(sx / n - ex, sy / n - ey), 2) if n >= 40 else None)
+    return out
+
+def georef_warp_checks(pw, url, tmp):
+    base = url.rstrip('/') + '/'
+    files = georef_image(tmp); png = files / 'grid.png'
+    # A larger sheet of the same kind, for the run that is cancelled (so that it lasts long enough to cancel).
+    from PIL import Image, ImageDraw
+    BIG_W, BIG_H = 3600, 2400
+    im = Image.new('RGB', (BIG_W, BIG_H), (247, 240, 222)); g = ImageDraw.Draw(im)
+    for x in range(0, BIG_W + 1, 100): g.line([(x, 0), (x, BIG_H)], fill=(120, 96, 70), width=1)
+    for y in range(0, BIG_H + 1, 100): g.line([(0, y), (BIG_W, y)], fill=(120, 96, 70), width=1)
+    im.save(files / 'big.png')
+    def points_csv(name, rows):
+        p = files / name
+        p.write_text('pixel_x,pixel_y,longitude,latitude\n' + ''.join(f'{x!r},{y!r},{lon!r},{lat!r}\n' for x, y, lon, lat in rows)); return p
+    # The discs' own middles: PIL draws a disc "at" (x, y) over the pixels x-6 to x+6, so its middle is (x + 0.5, y + 0.5) from the image's corner.
+    mid = [(x + 0.5, y + 0.5) for x, y in GEOREF_DISCS]
+    straight4 = points_csv('straight.csv', [(x, y, *georef_truth(x, y)) for x, y in (mid[0], mid[3], mid[16], mid[19])])
+    bent20 = points_csv('bent.csv', [(x, y, *georef_bent(x, y)) for x, y in mid])
+    # Four corners placed truly and the middle of the sheet said to be far beyond its lower right corner: a spline through them folds.
+    folded5 = points_csv('folded.csv', [(x, y, *georef_truth(x, y)) for x, y in ((100, 100), (1900, 100), (1900, 1400), (100, 1400))] + [(1000, 750, *georef_truth(2600, 1900))])
+    # The larger sheet at a scale just above a whole zoom, so that one zoom more than its nearest may be asked: four times the tiles.
+    S_BIG = 2 * math.pi * 6378137 / 256 / 2 ** 13.03
+    big4 = points_csv('big.csv', [(x, y, *georef_truth(x, y, S_BIG)) for x, y in ((100, 100), (3500, 200), (3400, 2300), (200, 2200))])
+    ctx = pw.chromium.launch_persistent_context(str(tmp / 'georef-warp-profile'), headless=True, accept_downloads=True, args=GL,
+                                                viewport={'width': 1500, 'height': 1000}, reduced_motion='reduce')
+    ctx.add_init_script('window.__plato_forceDownload = true;')
+    ctx.set_default_timeout(T(30) * 1000)
+    asked = []; ctx.on('request', lambda r: asked.append(r.url))
+    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+    errors = []; page.on('pageerror', lambda e: errors.append(str(e)[:200]))
+    gs = lambda: page.evaluate(GEOREF_STATE) or {}
+    PANEL = """() => { const $ = (id) => document.getElementById('georef-' + id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), t = (id) => (v($(id)) ? $(id).textContent : null);
+      const m = window.__georef_map, out = Object.fromEntries([...document.querySelectorAll('#georef-root button[data-out]')].map((b) => [b.dataset.out, !b.disabled]));
+      return { panel: v($('tiles')), heading: $('tiles-h')?.textContent ?? null, lede: $('tiles')?.querySelector('.note')?.textContent ?? null, estimate: t('tiles-estimate'), over: !!$('tiles-estimate')?.classList.contains('warn'),
+        start: v($('tiles-start')) && !$('tiles-start').disabled, cancel: v($('tiles-cancel')), said: t('tiles-said'), error: t('tiles-error'), fold: t('tiles-fold'), slow: v($('tiles-slow')), done: t('tiles-done'),
+        save: v($('tiles-save')), see: v($('tiles-see')) ? [$('tiles-see').textContent, $('tiles-see').getAttribute('aria-pressed')] : null, showing: t('tiles-showing'), code: $('tiles-code')?.textContent ?? null,
+        zooms: [...($('tiles-zoom')?.options || [])].map((o) => o.textContent), zoom: $('tiles-zoom')?.value ?? null, format: document.querySelector('input[name="georef-tiles-format"]:checked')?.value ?? null,
+        fits: [...document.querySelectorAll('input[name="georef-fit"]')].map((r) => r.value), fitLine: $('fit-line')?.textContent ?? null, flags: [...document.querySelectorAll('#georef-flags li')].map((li) => li.textContent),
+        rows: [...document.querySelectorAll('#georef-points tbody tr[data-point]')].map((tr) => [tr.cells[3].textContent.trim(), tr.cells[4].textContent.trim()]), out, notStraight: t('not-straight'),
+        foldMarks: [...document.querySelectorAll('#georef-image-marks .georef-mark.fold')].map((e) => e.textContent), licenceForm: v($('licence-form')),
+        layers: m ? ['georef-image', 'georef-tiles'].filter((l) => m.getLayer(l)) : null, source: m && m.getSource('georef-image') ? (typeof m.getSource('georef-image').getCanvas === 'function' ? 'canvas' : m.getSource('georef-image').type) : null,
+        titles: document.querySelectorAll('#georef [title]').length }; }"""
+    gp = lambda: page.evaluate(PANEL) or {}
+    OPFS = """async () => { try { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'); const out = {};
+      for await (const [name, h] of d.entries()) out[name] = (await h.getFile()).size; return out; } catch { return null; } }"""
+    st = {}
+    def opened(file=png):
+        page.goto('about:blank'); page.goto((NOTOOLS if PROVE else base) + ('' if PROVE else '#georef'))
+        until(page, '() => window.__georef && (window.__georef.phase === "empty" || window.__georef.phase === "ready")', 90)
+        if gs().get('image'): page.click('#georef-forget'); until(page, '() => window.__georef.phase === "empty"', 20)
+        page.set_input_files('#georef-file', str(file))
+        until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image', 60)
+        until(page, '() => window.__georef.mapReadyCount >= 1 && window.__georef_map.isStyleLoaded()', 60)
+    def points(csv_file, n, fit):
+        page.set_input_files('#georef-import', str(csv_file))
+        until(page, 'n => window.__georef.points.length === n && (!!window.__georef.result || !!window.__georef.problem)', 30, n)
+        page.check(f'input[name="georef-fit"][value="{fit}"]')
+        until(page, 'a => { const g = window.__georef; return g.fit === a[1] && g.points.length === a[0] && !!g.result && !!g.tiles && !!g.tiles.estimate && (a[1] !== "thinPlateSpline" || (!!g.overlay && g.overlay.kind === "warped")); }', 60, [n, fit])
+        return gs()
+    def make(timeout=180):
+        """Press "Make the tiles", give the licence if it is asked, and wait for the end: the state then."""
+        n = gs()['tiles']['ended']
+        page.click('#georef-tiles-start')
+        until(page, 'n => !document.getElementById("georef-licence-form").hidden || window.__georef.tiles.phase === "running" || window.__georef.tiles.ended > n', 20, n)
+        asked_licence = page.evaluate('() => !document.getElementById("georef-licence-form").hidden')
+        if asked_licence: page.click('#georef-licence-pd')
+        until(page, 'n => window.__georef.tiles.ended > n && window.__georef.tiles.phase !== "running"', timeout, n)
+        return gs(), asked_licence
+    def download():
+        with page.expect_download(timeout=T(60) * 1000) as dl: page.click('#georef-tiles-save')
+        d = dl.value; out = files / ('saved-' + str(len(list(files.glob('saved-*')))) + '-' + d.suggested_filename); d.save_as(out)
+        return d.suggested_filename, out.read_bytes()
+
+    def spline_offered():
+        opened()
+        h = points(bent20, 20, 'helmert'); hp = gp()
+        s = points(bent20, 20, 'thinPlateSpline'); sp = gp()
+        o = s['overlay']
+        want = [georef_bent(x, y) for x, y in mid]
+        lons = [c[0] for c in o['corners']]; lats = [c[1] for c in o['corners']]
+        inside = all(min(lons) <= lon <= max(lons) and min(lats) <= lat <= max(lats) for lon, lat in want)
+        st['spline'] = s
+        return (sp['fits'] == ['helmert', 'polynomial', 'thinPlateSpline'] and s['fit'] == 'thinPlateSpline' and s['result']['maxMetres'] < 0.01 and len(s['result']['loo']) == 20 and all(v and v > 0.5 for v in s['result']['loo'])
+                and 'Thin plate spline, from 20 control points: it passes through every one of them' in sp['fitLine'] and 'drawn on the world map bent as this fit bends it' in sp['fitLine']
+                and all(r[0] == '0 m' and re.fullmatch(r'\d+ m|\d+\.\d+ km', r[1]) for r in sp['rows']) and len(sp['rows']) == 20
+                and any('passes through every control point exactly' in f and 'The figure to read is “Left out, the others miss it by”' in f for f in sp['flags']) and any('is the point the others agree with least' in f for f in sp['flags'])
+                and o['kind'] == 'warped' and sp['source'] == 'canvas' and sp['layers'] == ['georef-image'] and max(o['size']) <= 4096 and min(o['size']) > 1000 and inside
+                and o['corners'][0][1] == o['corners'][1][1] and o['corners'][0][0] == o['corners'][3][0] and s['mesh']['n'] == 64 and s['fold'] is None and sp['foldMarks'] == []
+                and sp['out'] == {'csv': True, 'record': True, 'world': False, 'prj': False, 'corners': False} and 'can say only a fit that keeps straight lines straight' in (sp['notStraight'] or '')
+                # The control, on the same points: Helmert misses them, is drawn as the image at its four corners, and its world file is offered.
+                and h['fit'] == 'helmert' and h['result']['rmsMetres'] > 50 and h['overlay']['kind'] == 'image' and hp['source'] == 'image' and h['mesh']['n'] == 1 and hp['notStraight'] is None
+                and hp['out'] == {'csv': True, 'record': True, 'world': True, 'prj': True, 'corners': True} and any(r[0] != '0 m' for r in hp['rows']) and sp['titles'] == 0), {
+            'fits': sp.get('fits'), 'line': sp.get('fitLine'), 'flags': sp.get('flags'), 'rows': sp.get('rows', [])[:3], 'overlay': o, 'out': sp.get('out'), 'not straight': sp.get('notStraight'), 'source': sp.get('source'), 'layers': sp.get('layers'), 'mesh': s.get('mesh'), 'fold': s.get('fold'), 'least left out': min(s['result']['loo']), 'most missed': s['result']['maxMetres'], 'inside': inside,
+            'titles': sp.get('titles'), 'helmert': [h.get('overlay', {}).get('kind'), hp.get('source'), hp.get('out'), h['result']['rmsMetres'], h.get('mesh'), hp.get('notStraight'), hp.get('rows', [])[:2]]}
+    attempt('Georeference, web map tiles: a thin plate spline is offered beside Helmert and Affine; it passes through every point and says that this shows nothing of them, so the leave-one-out figure is the one to read; the world map shows the image bent through the fit (a picture of at most 4,096 pixels over the fit\'s whole footprint, not the image at four corners); a world file and four corners are not offered for it, and why is said; Helmert on the same points is as before', spline_offered)
+
+    def helmert_tiles():
+        opened()
+        s0 = points(straight4, 4, 'helmert'); p0 = gp(); before = page.evaluate(OPFS)
+        said = s0['tiles']
+        s, asked_licence = make(); p = gp(); r = s['tiles']['result'] or {}
+        kept = page.evaluate(OPFS)
+        name, data = download()
+        h, tile, meta = pmtiles_archive(data)
+        z = h['max']; first = tile(0, 0, 0); leaf = tile(z, *[int(v // 256) for v in world_pixel(*georef_truth(1000, 750), z)])
+        truth = [world_pixel(*georef_truth(x, y), z) for x, y in mid]
+        found = discs_found(tile, z, truth)
+        # The check can fail: looked for thirty pixels away from where they are, the same discs are not found.
+        elsewhere = discs_found(tile, z, [(x + 30, y + 30) for x, y in truth])
+        from PIL import Image
+        import io
+        # See-through outside the map, solid inside it: the tile that holds the map's top left corner has both.
+        cx, cy = world_pixel(*georef_truth(0, 0), z); corner = Image.open(io.BytesIO(tile(z, int(cx // 256), int(cy // 256)))).convert('RGBA')
+        alphas = sorted(set(a for _, _, _, a in corner.getdata()))
+        g = meta.get('georeference', {})
+        corners = [georef_truth(x, y) for x, y in ((0, 0), (GEOREF_W, 0), (GEOREF_W, GEOREF_H), (0, GEOREF_H))]
+        st['helmert'] = {'tiles': r.get('tiles'), 'size': len(data)}
+        return (p0['panel'] and p0['heading'] == 'Make web map tiles' and 'Tested in Chromium (Chrome, Edge) and Firefox' in p0['lede'] and 'Safari among them, have not been tested' in p0['lede'] and p0['format'] == 'png' and p0['start'] and not p0['cancel']
+                and said['zoom'] == 14 == said['choice']['nearest'] == said['choice']['max'] and p0['zooms'][0].startswith('Zoom 14: about ') and 'nearest the image’s own detail' in p0['zooms'][0] and len(p0['zooms']) == 6
+                and re.match(rf"^{said['estimate']['tiles']} tiles, from zoom 0 to zoom 14; roughly [\d.]+ MB and roughly \d+ seconds? on a desktop computer", p0['estimate'] or '') and said['estimate']['exact'] and not p0['over']
+                and before is not None and 'tiles.pmtiles' not in before and asked_licence
+                and s['tiles']['phase'] == 'done' and r['tiles'] == said['estimate']['tiles'] == r['checked'] == h['addressed'] and 60 < r['tiles'] < 200 and r['format'] == 'png' and [r['minZoom'], r['maxZoom']] == [0, 14]
+                and re.match(rf"^grid\.pmtiles is made: {r['tiles']} PNG tiles, zoom 0 to zoom 14, [\d.]+ (KB|MB), in \d+ seconds?\. Checked: every tile was read back from the file and is the tile that was drawn\.$", p['done'] or '')
+                and p['save'] and p['see'] == ['See the web map tiles on the world map', 'false'] and 'pmtiles://https://YOUR-SITE/grid.pmtiles' in p['code'] and p['error'] is None
+                and kept.get('tiles.pmtiles') == r['size'] == len(data) and 'tiles.spool' not in kept and name == 'grid.pmtiles'
+                # The file itself, read here: a PMTiles archive of PNG tiles, clustered, its zooms, bounds and centre those of the map.
+                and h['type'] == 2 and h['clustered'] == 1 and h['internal'] == 2 and h['compression'] == 1 and [h['min'], h['max']] == [0, 14] and h['data'][0] + h['data'][1] == h['size']
+                and all(h['bounds'][0] - 1e-6 <= lon <= h['bounds'][2] + 1e-6 and h['bounds'][1] - 1e-6 <= lat <= h['bounds'][3] + 1e-6 for lon, lat in corners)
+                and h['bounds'][2] - h['bounds'][0] < 0.5 and h['bounds'][0] < h['centre'][0] < h['bounds'][2] and h['bounds'][1] < h['centre'][1] < h['bounds'][3]
+                and first[:8] == b'\x89PNG\r\n\x1a\n' and leaf[:8] == b'\x89PNG\r\n\x1a\n' and tile(14, 0, 0) is None
+                and meta['name'] == 'grid.png' and meta['attribution'] == 'Public domain' and meta['type'] == 'overlay' and meta['format'] == 'png' and GEOREF_NAME in g['tool']
+                and g['transformation'] == 'helmert' and g['controlPoints'] == 4 and g['licence'] == 'Public domain' and g['image']['sha256'] == hashlib.sha256(png.read_bytes()).hexdigest() and g['rmsMetres'] < 1 and g['mesh'] == 1 and g['crs'] == 'EPSG:3857'
+                # Every disc of the map is in the tiles where the map truly is, to within a pixel; and not thirty pixels away.
+                and len(found) == 20 and all(d is not None and d < 1.0 for d in found) and all(d is None or d > 15 for d in elsewhere)
+                and alphas[0] == 0 and alphas[-1] == 255
+                and not any(u.startswith('http') and not u.startswith(base) for u in asked) and not errors), {
+            'said beforehand': said, 'panel': {k: p0.get(k) for k in ('heading', 'estimate', 'zooms', 'format', 'start')}, 'licence asked': asked_licence, 'result': r, 'done': p.get('done'), 'kept': kept,
+            'header': h, 'metadata': meta, 'discs out by (px)': found, 'looked for elsewhere': elsewhere, 'alphas': [alphas[0], alphas[-1]], 'errors': errors[:3]}
+    attempt('Georeference, web map tiles (Helmert): the panel says what was tested, offers PNG and the zoom nearest the image\'s own detail, and says the count of tiles, a size and a time before anything starts; the image\'s licence is asked first; the file made has exactly the tiles said, every one read back, and is saved as a PMTiles archive that this harness reads (its header, its directory, its metadata with the licence and the fit, a PNG tile); every disc of the map is in its tiles within a pixel of the map\'s true place, and is not found thirty pixels away; outside the map the tiles are see-through; no other site was asked', helmert_tiles)
+
+    def spline_tiles():
+        s0 = points(bent20, 20, 'thinPlateSpline')
+        stale = gp()                                       # the tiles made from the Helmert fit are no longer offered
+        s, asked_licence = make(); r = s['tiles']['result'] or {}; p = gp()
+        name, data = download()
+        h, tile, meta = pmtiles_archive(data); z = h['max']; g = meta.get('georeference', {})
+        said = [world_pixel(*georef_bent(x, y), z) for x, y in mid]
+        straight = [world_pixel(*georef_truth(x, y), z) for x, y in mid]
+        found = discs_found(tile, z, said)
+        # Had the image been drawn straight (or at its four corners), the discs would be where the straight map has them: most are not.
+        apart = [math.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(said, straight)]
+        at_straight = discs_found(tile, z, straight, window=6)
+        missing = sum(1 for d, far in zip(at_straight, apart) if far > 14 and d is None)
+        st['spline_tiles'] = r
+        return ('have changed since those tiles were made' in (stale['said'] or '') and stale['done'] is None and not stale['save']
+                and not asked_licence and s['tiles']['phase'] == 'done' and r['tiles'] == s0['tiles']['estimate']['tiles'] == r['checked'] == h['addressed'] and h['type'] == 2
+                and g['transformation'] == 'thinPlateSpline' and g['controlPoints'] == 20 and g['rmsMetres'] == 0 and g['looRmsMetres'] > 1 and g['mesh'] == 64
+                and len(found) == 20 and all(d is not None and d < 1.0 for d in found)
+                and sum(1 for far in apart if far > 14) >= 8 and missing == sum(1 for far in apart if far > 14)
+                and 'Thin plate spline' in meta['description'] and p['error'] is None and not errors), {
+            'stale': stale.get('said'), 'result': r, 'georeference': g, 'discs out by (px)': found, 'bent from straight by (px)': [round(a, 1) for a in apart], 'found at the straight places': at_straight, 'errors': errors[:3]}
+    attempt('Georeference, web map tiles (thin plate spline, a bent map): a change of fit withdraws the tiles made before, and says so; the new file\'s every tile is read back; each of the twenty discs is in its tiles within a pixel of where its control point was said to be, and those bent more than fourteen pixels are not where a straight map would have them; its metadata names the spline, its 64 mesh, and a miss of nothing with the leave-one-out figure beside it', spline_tiles)
+
+    def sees_tiles():
+        lon, lat = georef_bent(*mid[6])
+        def disc_on_screen():
+            """How far the red disc drawn on the world map is from where its control point was said to be, in screen pixels (None: no disc there)."""
+            from PIL import Image
+            import io
+            page.evaluate('([lon, lat]) => window.__georef_map.jumpTo({ center: [lon, lat], zoom: 14 })', [lon, lat])
+            until(page, '() => !window.__georef_map.isMoving() && window.__georef_map.loaded() && window.__georef_map.areTilesLoaded()', 30)
+            page.locator('#georef-map').scroll_into_view_if_needed(); time.sleep(0.4)
+            c = page.evaluate('([lon, lat]) => { const p = window.__georef_map.project([lon, lat]), r = document.getElementById("georef-map").getBoundingClientRect(); return [r.left + p.x, r.top + p.y]; }', [lon, lat])
+            shot = Image.open(io.BytesIO(page.screenshot(clip={'x': c[0] - 20, 'y': c[1] - 20, 'width': 40, 'height': 40}))).convert('RGB')
+            red = [(i % 40 + 0.5, i // 40 + 0.5) for i, (r, g, b) in enumerate(shot.getdata()) if r > 120 and g < 95 and b < 95]
+            return round(math.hypot(sum(x for x, _ in red) / len(red) - 20, sum(y for _, y in red) / len(red) - 20), 1) if len(red) >= 30 else None
+        page.evaluate('() => { const o = document.getElementById("georef-opacity"); o.value = "100"; o.dispatchEvent(new Event("input", { bubbles: true })); }')
+        image_first = gs()['overlay']; ip = gp(); as_image = disc_on_screen()
+        page.click('#georef-tiles-see')
+        until(page, '() => window.__georef.overlay && window.__georef.overlay.kind === "tiles" && !!window.__georef_map.getLayer("georef-tiles")', 30)
+        s = gs(); p = gp(); as_tiles = disc_on_screen()
+        tile_urls = page.evaluate('() => window.__georef_map.getSource("georef-tiles").tiles')
+        # With the tiles' layer hidden nothing of the map image is on the world map: the disc seen was the tiles' own.
+        page.evaluate('() => window.__georef_map.setLayoutProperty("georef-tiles", "visibility", "none")'); hidden = disc_on_screen()
+        page.evaluate('() => window.__georef_map.setLayoutProperty("georef-tiles", "visibility", "visible")')
+        page.click('#georef-tiles-see')
+        until(page, '() => window.__georef.overlay && window.__georef.overlay.kind === "warped"', 30)
+        back = gs(); bp = gp()
+        return (image_first['kind'] == 'warped' and ip['layers'] == ['georef-image'] and as_image is not None and as_image < 3
+                and s['overlay']['kind'] == 'tiles' and s['tiles']['viewing'] and p['layers'] == ['georef-tiles'] and tile_urls == ['plato-georef://{z}/{x}/{y}'] and s['overlay']['zooms'] == [0, 14]
+                and p['see'] == ['Show the image itself again', 'true'] and 'shows the web map tiles, read from the file just written, in place of the image itself' in (p['showing'] or '')
+                and as_tiles is not None and as_tiles < 3 and hidden is None
+                and back['overlay']['kind'] == 'warped' and not back['tiles']['viewing'] and bp['layers'] == ['georef-image'] and bp['see'] == ['See the web map tiles on the world map', 'false'] and 'shows the image itself again' in (bp['showing'] or '')
+                and not any('plato-georef' in u for u in asked) and not errors), {
+            'at first': image_first.get('kind'), 'the disc, image shown (px off)': as_image, 'the tiles': s.get('overlay'), 'layers': p.get('layers'), 'the disc, tiles shown': as_tiles, 'the disc, tiles hidden': hidden,
+            'showing': p.get('showing'), 'back': [back.get('overlay', {}).get('kind'), bp.get('layers'), bp.get('showing')], 'errors': errors[:3]}
+    attempt('Georeference, web map tiles: "See the web map tiles on the world map" draws the file just written, through the page\'s own protocol, in place of the image, and the page says which is shown; a disc of the map is then on the world map where its control point was said to be, and is gone when the tiles\' layer is hidden (so it was the tiles\'); the button puts the image back; the protocol asked nothing of the network', sees_tiles)
+
+    def folded_refused():
+        ok = points(bent20, 20, 'thinPlateSpline'); okp = gp()
+        page.set_input_files('#georef-import', str(folded5))
+        until(page, '() => window.__georef.points.length === 5 && !!window.__georef.result && window.__georef.fit === "thinPlateSpline" && !!window.__georef.fold', 30)
+        s = gs(); p = gp(); f = s['fold']; kept0 = page.evaluate(OPFS)
+        page.evaluate('() => document.getElementById("georef-tiles-start").click()')     # pressed all the same: nothing is made
+        time.sleep(0.8); s2 = gs(); kept1 = page.evaluate(OPFS)
+        page.check('input[name="georef-fit"][value="polynomial"]')
+        until(page, '() => window.__georef.fit === "polynomial" && !!window.__georef.result && !window.__georef.fold', 30)
+        a = gs(); ap = gp()
+        words = p['fold'] or ''
+        return (f and f['triangles'] > 100 and f['of'] == 8192 and 0 < f['pixel'][0] < GEOREF_W and 0 < f['pixel'][1] < GEOREF_H and f['nearest'] in (1, 2, 3, 4, 5)
+                and 'This fit folds the map over on itself in ' + f['part'] + ' of the image, around pixel ' in words and f'the nearest control point is point {f["nearest"]}' in words and 'web map tiles are not made from it' in words
+                and p['foldMarks'] == ['!'] and any('folds the map over on itself' in t for t in p['flags']) and not p['start'] and p['estimate']
+                and s2['tiles']['phase'] != 'running' and s2['tiles']['result'] is None and 'tiles.pmtiles' not in (kept1 or {}) and 'tiles.spool' not in (kept1 or {}) and kept1 is not None and 'image' in kept1
+                # The controls: the sound spline before it had no fold and could be made; the same folded points through Affine do not fold, and may be made.
+                and ok['fold'] is None and okp['start'] and okp['fold'] is None and okp['foldMarks'] == []
+                and a['fold'] is None and ap['start'] and ap['fold'] is None and ap['foldMarks'] == [] and not any('folds the map' in t for t in ap['flags'])), {
+            'fold': f, 'words': words, 'marks': p.get('foldMarks'), 'start offered': p.get('start'), 'after pressing': s2.get('tiles', {}).get('phase'), 'kept': kept1, 'affine': [a.get('fold'), ap.get('start')]}
+    attempt('Georeference, web map tiles: a thin plate spline that folds the map over on itself is refused: where is said in words (the part of the image, the pixel, the nearest control point) and marked "!" on the image, "Make the tiles" is not offered and nothing is written; the sound spline before it, and the same points through Affine, have no fold and may be made', folded_refused)
+
+    def cap_refused():
+        s0 = points(straight4, 4, 'helmert'); p0 = gp(); total = s0['tiles']['estimate']['tiles']
+        nudge = '() => { const z = document.getElementById("georef-tiles-zoom"); z.dispatchEvent(new Event("change", { bubbles: true })); }'
+        page.evaluate('() => { window.__georef_maxTiles = 60; }'); page.evaluate(nudge)
+        until(page, '() => window.__georef.tiles.cap === 60', 10)
+        s = gs(); p = gp(); kept0 = page.evaluate(OPFS)
+        page.evaluate('() => document.getElementById("georef-tiles-start").click()'); time.sleep(0.6); pressed = gs()
+        page.select_option('#georef-tiles-zoom', '12')
+        until(page, '() => window.__georef.tiles.zoom === 12', 10)
+        low = gs(); lp = gp()
+        page.evaluate('() => { window.__georef_maxTiles = 1e9; }'); page.evaluate(nudge)
+        until(page, '() => window.__georef.tiles.cap !== 60', 10)
+        raised = gs()['tiles']['cap']
+        page.evaluate('() => { delete window.__georef_maxTiles; }'); page.select_option('#georef-tiles-zoom', '14')
+        until(page, '() => window.__georef.tiles.zoom === 14 && !window.__georef.tiles.over', 10)
+        end = gp()
+        return (total > 60 and not s0['tiles']['over'] and p0['start'] and s0['tiles']['cap'] == 12000
+                and s['tiles']['over'] and p['over'] and not p['start'] and f'That is {total} tiles, and the most this tool makes in one file is 60' in (p['estimate'] or '')
+                and 'Choose a lower “Most detailed zoom”: each step down makes about a quarter as many' in p['estimate']
+                and pressed['tiles']['phase'] != 'running' and pressed['tiles']['result'] is None and 'tiles.pmtiles' not in (page.evaluate(OPFS) or {'tiles.pmtiles': 1})
+                and not low['tiles']['over'] and low['tiles']['estimate']['tiles'] <= 60 and lp['start'] and not lp['over'] and 'from zoom 0 to zoom 12' in lp['estimate']
+                and raised == 12000 and end['start'] and not end['over']), {
+            'tiles': total, 'under a cap of 60': [s.get('tiles', {}).get('over'), p.get('estimate'), p.get('start')], 'pressed': pressed.get('tiles', {}).get('phase'),
+            'at zoom 12': [low.get('tiles', {}).get('estimate'), lp.get('start')], 'cap asked to be raised': raised}
+    attempt('Georeference, web map tiles: more tiles than one file may have is refused before anything starts, in words that give the limit and the way out (a lower most-detailed zoom); nothing is written; two zooms lower the count is within it and the tiles may be made; the limit is 12,000 and cannot be raised from the page', cap_refused)
+
+    def cancelled():
+        opened(files / 'big.png')
+        s0 = points(big4, 4, 'helmert'); ch = s0['tiles']['choice']
+        page.select_option('#georef-tiles-zoom', str(ch['max'])); page.check('input[name="georef-tiles-format"][value="webp"]')
+        until(page, 'z => window.__georef.tiles.zoom === z && window.__georef.tiles.format === "webp"', 10, ch['max'])
+        planned = gs()['tiles']['estimate']['tiles']
+        # The page's own beat while the worker works: the longest gap between two frames, and a count of them.
+        page.evaluate('() => { const g = (window.__beat = { max: 0, n: 0, last: performance.now(), on: true }); const tick = (t) => { if (!g.on) return; g.max = Math.max(g.max, t - g.last); g.last = t; g.n++; requestAnimationFrame(tick); }; requestAnimationFrame(tick); }')
+        page.click('#georef-tiles-start')
+        until(page, '() => !document.getElementById("georef-licence-form").hidden || window.__georef.tiles.phase === "running"', 20)
+        if page.evaluate('() => !document.getElementById("georef-licence-form").hidden'): page.click('#georef-licence-pd')
+        until(page, '() => window.__georef.tiles.phase === "running" && window.__georef.tiles.progress && window.__georef.tiles.progress.stage === "draw" && window.__georef.tiles.progress.done >= 20', 120)
+        mid_run = gs(); mp = gp(); kept_mid = page.evaluate(OPFS)
+        view0 = mid_run['view']['s']; page.click('#georef-zoom-in'); view1 = gs()['view']['s']          # the page answers while the worker works
+        page.click('#georef-tiles-cancel')
+        until(page, '() => window.__georef.tiles.phase === "cancelled"', 20)
+        until(page, OPFS.replace('return out;', 'return !("tiles.pmtiles" in out) && !("tiles.spool" in out);').replace('return null;', 'return false;'), 20)
+        beat = page.evaluate('() => { const g = window.__beat; g.on = false; return { max: g.max, n: g.n }; }')
+        s = gs(); p = gp(); kept = page.evaluate(OPFS)
+        time.sleep(1.0); later = gs()                                                                 # nothing goes on after it
+        # And it can be made after a cancel: at the image's own zoom, as WebP, to the end.
+        page.select_option('#georef-tiles-zoom', str(ch['nearest']))
+        until(page, 'z => window.__georef.tiles.zoom === z', 10, ch['nearest'])
+        e, _ = make(); r = e['tiles']['result'] or {}
+        name, data = download(); h, tile, meta = pmtiles_archive(data); top = tile(0, 0, 0)
+        return (ch['max'] == ch['nearest'] + 1 and planned > 400 and mid_run['tiles']['phase'] == 'running' and 20 <= mid_run['tiles']['progress']['done'] < planned and mid_run['tiles']['progress']['total'] == planned
+                and re.match(r'^Drawing and writing the tiles: [\d,]+ of [\d,]+\.$', mp['said'] or '') and mp['cancel'] and not mp['start'] and 'tiles.spool' in (kept_mid or {})
+                and view1 > view0 and beat['n'] > 5 and beat['max'] < 1000
+                and s['tiles']['phase'] == 'cancelled' and s['tiles']['result'] is None and s['tiles']['progress'] is None and 'Cancelled: nothing of the tiles was kept.' == p['said'] and not p['cancel'] and p['start'] and p['done'] is None and not p['save']
+                and kept is not None and 'image' in kept and 'tiles.pmtiles' not in kept and 'tiles.spool' not in kept and later['tiles']['phase'] == 'cancelled'
+                and e['tiles']['phase'] == 'done' and r['format'] == 'webp' and r['tiles'] == r['checked'] == h['addressed'] and h['type'] == 4 and [h['min'], h['max']] == [0, ch['nearest']] and meta['format'] == 'webp'
+                and top[:4] == b'RIFF' and top[8:12] == b'WEBP' and name == 'big.pmtiles' and not errors), {
+            'choice': ch, 'planned': planned, 'mid run': mid_run.get('tiles', {}).get('progress'), 'kept mid run': kept_mid, 'said': mp.get('said'), 'view': [view0, view1], 'beat': beat,
+            'after': [s.get('tiles', {}).get('phase'), p.get('said'), kept], 'then made': r, 'header': h, 'errors': errors[:3]}
+    attempt('Georeference, web map tiles: a run in hand says how far it has got, in words, and can be cancelled; the page goes on answering while the worker works (a button pressed mid-run acts at once, and no frame is a second late); cancelled, nothing of the tiles is kept in the browser\'s storage and nothing is offered; the tiles can then be made to the end, as WebP, and the file says its tiles are WebP and they are', cancelled)
+
+    ctx.close()
 
 # The page as `npm run dev` serves it: each module on its own, as written, where the built page is one bundle. The
 # two differ in what a mistake costs. A `let` at the top of a module read before its line is reached (by a function

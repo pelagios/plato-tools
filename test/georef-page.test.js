@@ -54,7 +54,7 @@ test('the fingerprint is the SHA-256 of the bytes, as Node gives it', async () =
 
 test('the files written are named from the image; the world file takes its own name and the ending its kind asks', () => {
   assert.deepEqual(outputNames('Saxton Herts.png'), { csv: 'Saxton Herts-control-points.csv', record: 'Saxton Herts-georeference.json', world: 'Saxton Herts.pgw', worldExtension: '.pgw', prj: 'Saxton Herts.prj', corners: 'Saxton Herts-corners.json',
-    dataset: 'Saxton Herts-control-points.plato.json', lpf: 'Saxton Herts-control-points.lpf.geojson' });
+    dataset: 'Saxton Herts-control-points.plato.json', lpf: 'Saxton Herts-control-points.lpf.geojson', tiles: 'Saxton Herts.pmtiles' });
   assert.equal(outputNames('a.b.JPEG').world, 'a.b.jgw');
   assert.equal(outputNames('sheet.webp').world, 'sheet.wld');
   assert.equal(outputNames('').csv, 'map-control-points.csv');
@@ -140,7 +140,7 @@ test('what is read back is checked: a description or a point that is not one is 
   })) assert.equal(aboutOf(bad), null, what);
   // The work: for this image, each point checked as a new one is.
   const about = aboutOf(good);
-  const w = workOf({ kept: 1, sha256: ABOUT.sha256, fit: 'thinPlateSpline', opacity: 7, licence: { licence: '' },
+  const w = workOf({ kept: 1, sha256: ABOUT.sha256, fit: 'projective', opacity: 7, licence: { licence: '' },
     points: [POINTS[0], { pixel: [5000, 1], geo: [0, 0] }, { pixel: [1, 1], geo: [0, 95] }, 'x', { ...POINTS[1], origin: 'guessed', name: '<b>' }] }, about);
   assert.equal(w.fit, 'helmert', 'a fit not offered is not used'); assert.ok(Object.hasOwn(FIT_CHOICES, w.fit));
   assert.equal(w.opacity, 0.7); assert.equal(w.licence, null);
