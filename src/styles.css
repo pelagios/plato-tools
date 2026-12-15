@@ -1076,6 +1076,16 @@ section.georef { padding: .75rem .9rem .9rem; container-type: inline-size; }
 #georef-map { position: absolute; inset: 0; }
 #georef-map canvas { cursor: crosshair; }
 #georef-map .no-map-said { margin: 1.5rem; color: var(--muted); text-align: center; }
+/* The background map of the world map: which it is on and what is owed for it, always in sight; the choice, folded. */
+.georef-basemap { margin: .4rem 0; }
+.georef-basemap p { margin: .25rem 0; }
+.georef-basemap-line { font-size: .9rem; }
+#georef-basemaps summary { cursor: pointer; }
+#georef-basemap-options fieldset { border: 0; padding: 0; margin: .4rem 0; }
+#georef-basemap-options legend { font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+#georef-basemap-options label { display: block; }
+#georef-basemap-options label.disabled { color: var(--muted); }
+#georef-basemap-options small { display: block; color: var(--muted); }
 .georef-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .georef-mark { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; justify-content: center; min-width: 1.35rem; height: 1.35rem; padding: 0 .2rem;
   border-radius: 999px; border: 2px solid #ffffff; background: #1f45b8; color: #ffffff; font: 700 .75rem/1 var(--font-text); box-shadow: 0 1px 3px rgba(0, 0, 0, .5); }

@@ -223,6 +223,7 @@ test('the tool is loaded only when it is opened, makes no request of its own, an
   const page = read('src/georef/app.js');
   assert.match(page, /data-tip="\$\{esc\(W\.outTip\.csv\)\}"/, 'its tooltips are the site\'s own');
   assert.match(page, /createMap\(\$\('map'\)/); assert.match(page, /builtIn\(\)\.find\(\(b\) => b\.local\)/);
+  assert.doesNotMatch(page + read('src/georef/basemap-choice.js'), /https?:\/\//, 'no address of any site is written in the tool\'s page: a background map\'s is Chora\'s to know (test/georef-basemap.test.js)');
   assert.match(read('src/chora/basemaps.js'), /\bfetch\(/, 'the control: the search finds a request where there is one');
 });
 

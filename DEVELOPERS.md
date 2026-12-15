@@ -3111,11 +3111,36 @@ the page loads as it starts.
   loading it (`src/lib/georef-kept.js`, called from `src/app.js` as the kept file's `keptAtStart` is),
   unless that load is the reload for a permission (`sessionStorage` `plato-tools.georef.reloading`, set
   by the tool's `onBeforeReload`, read once by the page and passed to the tool as `reloaded`).
-- **The world map** is Chora's `createMap` on the site's own Natural Earth style, and nothing else: the
-  tool asks nothing of any other site. The image is drawn as a MapLibre `image` source at the four
+- **The world map** is Chora's `createMap`. The image is drawn as a MapLibre `image` source at the four
   corners `cornersOf()` gives, which is exact for the two fits offered (both are affine in Web Mercator).
   The marks on both panes are the page's own elements, placed by the view's transform and by
   `map.project`.
+- **The background map** is chosen as Chora's is, from Chora's basemaps (`src/chora/basemaps.js`:
+  Natural Earth from this site, OpenFreeMap, OpenStreetMap, CAWM, DARE, CARTO with its key, and those
+  pasted in Chora) and with Chora's kept choice (`localStorage` `chora-basemap`, shared: one background
+  map for the site's maps, and no key of the tool's own). Natural Earth is the default and asks nothing.
+  Any other is given to the map only when `basemaps.permitted()` says every site it asks is allowed and
+  in this load's policy, and the page's protection is shown to be enforced (`useBasemap` in
+  `src/georef/app.js`); until then the map stays on Natural Earth, the page says why
+  (`fallbackOf` in `src/georef/basemap-choice.js`, the pure part: `permission`, `never`, `disabled`,
+  `unprotected`, `click`), and the permissions' own "Needs permission" line is shown. Allowing reloads
+  the page, which keeps the image and its points as it does for the gazetteer. No new permission
+  category, and nothing new in the policy: the sites are those of `basemap:<provider>` in the REGISTRY.
+  The page always says which background map it is on, where its detail comes from, how far in that
+  detail goes (`detailZoom`, read from the sources as the map loaded them, so a TileJSON's `maxzoom` is
+  the provider's own figure and none is written here) and what is owed for it (`creditOf`, from each
+  entry's `export`); the provider's attribution is MapLibre's control on the map. The map's own zoom is
+  not limited (MapLibre's 22), since the image drawn on it is the detail at close range; "Show it on
+  the world map" goes to zoom 12 where the style's own detail reaches it (`showZoom`), else 10. On a
+  change of style the view is the map's own and is not touched, the image is put back by the
+  `onStyleLoad` hook, and `drawOverlay` moves its layer to the top if any layer the style came with is
+  above it (`aboveBasemap`; `window.__georef.overlay.aboveBasemap`). A style that cannot be loaded goes
+  back to Natural Earth, says so, and lets the choice go, as Chora does. A pasted basemap is listed and
+  can be chosen here (by a click in this load, as in Chora) but is added in Chora, where its address is
+  pasted. State for the checks: `basemap`, `basemapWanted`, `basemapFallback`, `basemapWaiting`,
+  `basemapDetailZoom`, `basemapError`. Unit tests: `test/georef-basemap.test.js`; browser checks: the
+  "background map" checks of `georef_checks`, where OpenFreeMap is a stand-in (`ctx.route`: its style,
+  the TileJSON it names and empty tiles, each counted).
 - **The gazetteer's permission** is shown on the choose-image step as a note (`permissions.needs`), and
   again as the one line in the name route's form.
 - **State for the checks**: `window.__georef` (phase, image, points, fit, result, pending, overlay, kept,

@@ -15220,6 +15220,138 @@ def georef_checks(pw, url, tmp):
             'files': [alone, both], 'state': d2, 'said': said, 'places': len(ents), 'links': links, 'locators': [m.group(0) if m else None for m in locs], 'rules asked': rules_asked, 'features': len(feats)}
     attempt('Georeference, as a dataset: "Save as a PLATO dataset" writes the nine control points as a place-centric PLATO draft, checked first against PLATO\'s own rules (asked of this site once), each place citing the image by its fingerprint at the whole pixel, with its position, its origin and its miss in the notes, the four with a gazetteer record linked to it and the five without not; with "and as Linked Places Format" ticked a second file holds the same nine points, links and pixel locators, and the page says what that format leaves out', dataset_saved)
 
+    # ---- The background map of the world map. Chora's basemaps and Chora's kept choice ('chora-basemap'); OpenFreeMap is a stand-in here
+    # (ctx.route: its style, the TileJSON the style names, and its tiles, each counted), so nothing reaches the real one.
+    OFM = 'https://tiles.openfreemap.org'
+    ofm_hits = {'style': 0, 'tilejson': 0, 'tile': 0, 'other': 0}
+    OFM_CREDIT = 'OpenFreeMap stand-in © OpenMapTiles Data from OpenStreetMap'
+    OFM_LAYERS = ['background', 'water', 'place_village']                         # ids of the stand-in's own, as a real style's would be: not Chora's, not the tool's
+    OFM_STYLE = {'version': 8, 'name': 'stand-in', 'sources': {'openmaptiles': {'type': 'vector', 'url': OFM + '/planet'}},
+                 'layers': [{'id': 'background', 'type': 'background', 'paint': {'background-color': '#f8f4f0'}},
+                            {'id': 'water', 'type': 'fill', 'source': 'openmaptiles', 'source-layer': 'water', 'paint': {'fill-color': '#9cc0f9'}},
+                            {'id': 'place_village', 'type': 'circle', 'source': 'openmaptiles', 'source-layer': 'place', 'paint': {'circle-radius': 3}}]}
+    def fake_ofm(route):
+        path = urlparse(route.request.url).path; cors = {'Access-Control-Allow-Origin': '*'}
+        if path == '/styles/liberty': ofm_hits['style'] += 1; route.fulfill(status=200, content_type='application/json', body=json.dumps(OFM_STYLE), headers=cors)
+        elif path == '/planet':
+            ofm_hits['tilejson'] += 1
+            route.fulfill(status=200, content_type='application/json', headers=cors, body=json.dumps({'tilejson': '3.0.0', 'tiles': [OFM + '/planet/stand-in/{z}/{x}/{y}.pbf'], 'minzoom': 0, 'maxzoom': 14, 'attribution': OFM_CREDIT}))
+        elif path.endswith('.pbf'): ofm_hits['tile'] += 1; route.fulfill(status=200, content_type='application/x-protobuf', body=b'', headers=cors)   # a tile with nothing in it
+        else: ofm_hits['other'] += 1; route.fulfill(status=404, body='', headers=cors)
+    ctx.route(OFM + '/**', fake_ofm)
+    to_ofm = lambda: [u for u in asked if u.startswith(OFM)]
+    BM = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), m = window.__georef_map, g = window.__georef || {};
+      let order = []; try { order = m.getStyle().layers.map((l) => l.id); } catch { order = []; }
+      return { line: v($('georef-basemap-line')) ? $('georef-basemap-line').textContent : null, credit: v($('georef-basemap-credit')) ? $('georef-basemap-credit').textContent : null,
+        fallback: v($('georef-basemap-fallback')) ? $('georef-basemap-fallback').textContent : null,
+        needs: [...document.querySelectorAll('#georef-basemap-needs [data-permission]')].filter(v).map((p) => [p.dataset.permission, p.textContent]),
+        offered: Object.fromEntries([...document.querySelectorAll('input[name="georef-basemap"]')].map((i) => [i.value, !i.disabled])), ticked: document.querySelector('input[name="georef-basemap"]:checked')?.value ?? null,
+        attribution: document.querySelector('#georef-map .maplibregl-ctrl-attrib')?.textContent.trim() ?? null, order, kept: localStorage.getItem('chora-basemap'),
+        view: m ? [m.getCenter().lng, m.getCenter().lat, m.getZoom()] : null, basemap: g.basemap ?? null, wanted: g.basemapWanted ?? null, why: g.basemapFallback ?? null, waiting: g.basemapWaiting ?? null,
+        zoom: g.basemapDetailZoom ?? null, overlay: g.overlay ?? null, layer: !!(m && m.getLayer('georef-image')), points: (g.points || []).length, policy: (window.__platoCsp || {}).origins || [], titles: document.querySelectorAll('#georef [title]').length }; }"""
+    bm = lambda: page.evaluate(BM) or {}
+    above = lambda b: b['layer'] and all(i in b['order'] and b['order'].index(i) < b['order'].index('georef-image') for i in OFM_LAYERS)
+    def pick_basemap(bid):
+        page.evaluate('() => { document.getElementById("georef-basemaps").open = true; }')
+        page.click(f'input[name="georef-basemap"][value="{bid}"]')
+    on_style = lambda bid, t=60: until(page, 'b => window.__georef && window.__georef.basemap === b && !!window.__georef_map && window.__georef_map.isStyleLoaded() && !!window.__georef_map.getLayer("georef-image")', t, bid)
+    ofm_probe = lambda: page.evaluate("u => fetch(u).then((r) => r.status, () => 'stopped')", OFM + '/plato-tools-e2e-control')
+
+    def basemap_default():
+        until(page, '() => window.__georef && window.__georef.phase === "ready" && !!window.__georef_map && window.__georef_map.isStyleLoaded()', 60)
+        b = bm(); own = urlparse(base).netloc
+        mine = [u for u in asked if urlparse(u).netloc == own and '/basemap/' in u]
+        return (b['basemap'] == 'natural-earth' and b['wanted'] == 'natural-earth' and b['why'] is None and b['kept'] is None
+                and 'Background map: Natural Earth (this site).' in (b['line'] or '') and 'Nothing is asked of any other site' in b['line'] and 'too coarse to find a village' in b['line']
+                and 'Natural Earth (public domain)' in (b['credit'] or '') and 'creativecommons.org/publicdomain/mark/1.0/' in b['credit'] and 'Natural Earth (public domain)' in (b['attribution'] or '')
+                and b['fallback'] is None and b['needs'] == [] and b['ticked'] == 'natural-earth'
+                and all(b['offered'].get(k) is True for k in ('natural-earth', 'ofm-liberty', 'ofm-bright', 'ofm-positron', 'osm', 'cawm', 'dare')) and b['offered'].get('carto-positron') is False
+                and len(mine) > 3 and to_ofm() == [] and sum(ofm_hits.values()) == 0 and b['layer'] and b['points'] == 9 and OFM not in b['policy'] and b['titles'] == 0), {
+            'basemap': b, 'this site\'s own asked': len(mine), 'the stand-in had': dict(ofm_hits)}
+    attempt('Georeference, background map: with nothing chosen the world map is on this site\'s own Natural Earth, and the page says so, with where its detail comes from, its credit and its licence; no permission is asked for, the finer ones are offered (CARTO, with no key, is not), and nothing has been asked of OpenFreeMap (its files from this site were)', basemap_default)
+
+    def basemap_waits():
+        before = gs()
+        pick_basemap('ofm-liberty')
+        until(page, '() => window.__georef.basemapWaiting === "ofm-liberty"', 15)
+        time.sleep(1.5)                                                            # longer than a style takes to be asked for
+        b = bm(); s = gs(); stopped = ofm_probe()                                   # a request made straight from the page is stopped by its policy before it leaves
+        st['bm_mark'] = len(asked)
+        return (b['basemap'] == 'natural-earth' and b['wanted'] == 'ofm-liberty' and b['why'] == 'permission' and b['kept'] == '"ofm-liberty"' and b['ticked'] == 'ofm-liberty'
+                and 'Background map: Natural Earth (this site).' in (b['line'] or '')
+                and 'OpenFreeMap Liberty is chosen but its site is not yet allowed, so the world map is on Natural Earth, from this site, and nothing has been asked of' in (b['fallback'] or '')
+                and 'allow it on the line below' in b['fallback'] and len(b['needs']) == 1 and b['needs'][0][0] == 'basemap:openfreemap' and 'Needs permission' in b['needs'][0][1] and 'OpenFreeMap' in b['needs'][0][1]
+                and OFM not in b['policy'] and stopped == 'stopped' and sum(ofm_hits.values()) == 0 and to_ofm() in ([], [OFM + '/plato-tools-e2e-control'])
+                and b['layer'] and s['points'] == before['points'] and not errors), {'basemap': b, 'a request from the page': stopped, 'the stand-in had': dict(ofm_hits), 'page errors': errors}
+    attempt('Georeference, background map: OpenFreeMap chosen before its site is allowed is kept as the choice, the world map stays on Natural Earth and says so plainly with the step that allows it ("Needs permission"), and nothing reaches OpenFreeMap: not its style, not a tile, and not a request made straight from the page', basemap_waits)
+
+    def basemap_allowed():
+        before = gs(); mark = st.get('bm_mark', len(asked)); early = [u for u in asked[:mark] if u.startswith(OFM)]
+        until(page, '() => window.__georef.workKept === true', 15)
+        page.click('#georef-basemap-needs [data-permission="basemap:openfreemap"] button')
+        until(page, '() => { const p = document.getElementById("permissions-panel"); return !!p && !p.hidden && !!p.querySelector(\'fieldset.perm[data-key="basemap:openfreemap"] input[value="allowed"]\'); }', 15)
+        page.check('#permissions-panel fieldset.perm[data-key="basemap:openfreemap"] input[value="allowed"]')
+        with page.expect_navigation(timeout=T(60) * 1000): page.click('#permissions-panel [data-reload]')
+        until(page, '() => window.__georef && window.__georef.phase === "ready" && window.__georef.points.length === 9 && !!window.__georef.result', 90)
+        on_style('ofm-liberty')
+        got = soon(page, '() => window.__georef.basemapDetailZoom === 14', 30)
+        for _ in range(40):
+            if ofm_hits['tile']: break
+            time.sleep(0.25)
+        b = bm(); s = gs(); reached = ofm_probe()                                   # the control for "stopped" above: the same request now reaches the stand-in
+        return (early == [] and b['basemap'] == 'ofm-liberty' and b['wanted'] == 'ofm-liberty' and b['why'] is None and b['kept'] == '"ofm-liberty"' and b['ticked'] == 'ofm-liberty'
+                and ofm_hits['style'] >= 1 and ofm_hits['tilejson'] >= 1 and ofm_hits['tile'] >= 1 and reached == 404 and OFM in b['policy']
+                and 'Background map: OpenFreeMap Liberty.' in (b['line'] or '') and 'Its detail comes from tiles.openfreemap.org' in b['line'] and 'Your map image is never sent' in b['line']
+                and got and b['zoom'] == 14 and 'as far as zoom 14, enough to tell a village from its neighbours' in b['line']
+                and '© OpenMapTiles © OpenStreetMap contributors' in (b['credit'] or '') and 'creativecommons.org/licenses/by/4.0/' in b['credit'] and 'opendatacommons.org/licenses/odbl/1-0/' in b['credit']
+                and OFM_CREDIT in (b['attribution'] or '') and 'Natural Earth' not in b['attribution']
+                and b['fallback'] is None and b['needs'] == [] and above(b) and (b['overlay'] or {}).get('aboveBasemap') is True
+                and s['points'] == before['points'] and s['image']['sha256'] == sha and abs(s['result']['rmsMetres'] - before['result']['rmsMetres']) < 1e-6 and not errors), {
+            'asked of OpenFreeMap before it was allowed': early, 'basemap': b, 'the stand-in had': dict(ofm_hits), 'the request from the page now': reached, 'points': len(s.get('points', [])), 'page errors': errors}
+    attempt('Georeference, background map: allowed from that line, the page reloads with the image, its nine points and the fit, and the world map is on OpenFreeMap: its style, the TileJSON it names and its tiles are fetched (none was before), the page says where the detail comes from and that it reaches village scale (zoom 14, read from the TileJSON), gives its credit and licences, the map shows the provider\'s own attribution, and the image is above every layer of the style', basemap_allowed)
+
+    def basemap_switch():
+        before = gs()
+        page.evaluate('() => window.__georef_map.jumpTo({ center: [-0.31, 51.92], zoom: 9.3 })')
+        until(page, '() => !window.__georef_map.isMoving()', 20)
+        v0 = bm()['view']; h0 = ofm_hits['style']
+        pick_basemap('natural-earth'); on_style('natural-earth')
+        ne = bm()
+        pick_basemap('ofm-liberty'); on_style('ofm-liberty')                    # allowed in this load's policy: used at once, with no reload
+        back = bm(); s = gs()
+        same = lambda v: bool(v) and all(abs(a - c) < 1e-6 for a, c in zip(v, v0))
+        ten = place(600, 600); placed = bm()                                       # a click on the image and one on the world map, on OpenFreeMap
+        page.click('#georef-points tr[data-point="10"] button[data-act="remove"]')
+        nine = fitted(9)
+        return (ne['basemap'] == 'natural-earth' and ne['kept'] == '"natural-earth"' and same(ne['view']) and ne['layer'] and ne['points'] == 9 and (ne['overlay'] or {}).get('aboveBasemap') is True
+                and 'Background map: Natural Earth (this site).' in (ne['line'] or '') and 'Natural Earth (public domain)' in (ne['attribution'] or '') and OFM_CREDIT not in ne['attribution']
+                and not any(i in ne['order'] for i in OFM_LAYERS[1:])
+                and back['basemap'] == 'ofm-liberty' and back['kept'] == '"ofm-liberty"' and same(back['view']) and above(back) and (back['overlay'] or {}).get('corners') == (before['overlay'] or {}).get('corners')
+                and ofm_hits['style'] > h0 and s['points'] == before['points']
+                and len(ten['points']) == 10 and ten['points'][9]['origin'] == 'clicked' and georef_metres(ten['points'][9]['geo'], georef_truth(600, 600)) < 150 and math.hypot(ten['points'][9]['pixel'][0] - 600, ten['points'][9]['pixel'][1] - 600) < 5
+                and placed['basemap'] == 'ofm-liberty' and above(placed) and nine['points'] == before['points'] and not errors), {
+            'view at first': v0, 'on Natural Earth': {k: ne.get(k) for k in ('basemap', 'view', 'layer', 'points', 'kept')}, 'back on OpenFreeMap': {k: back.get(k) for k in ('basemap', 'view', 'order', 'kept')},
+            'the tenth point': (ten.get('points') or [None] * 10)[9], 'page errors': errors}
+    attempt('Georeference, background map: changed to Natural Earth and back to OpenFreeMap (used at once, now that it is allowed), the view stays where it was, the points are the same, and the image is drawn again at the same corners, above the style\'s layers; a point is then placed by a click on the image and one on the world map, on OpenFreeMap, where it belongs', basemap_switch)
+
+    def basemap_persists():
+        before = gs(); h0 = dict(ofm_hits)
+        until(page, '() => window.__georef.workKept === true', 15)
+        page.reload()
+        until(page, '() => window.__georef && window.__georef.phase === "ready" && window.__georef.points.length === 9 && !!window.__georef.result', 90)
+        on_style('ofm-liberty')
+        b = bm(); s = gs()
+        own = urlparse(base).netloc
+        other = sorted({urlparse(u).netloc for u in asked if urlparse(u).scheme in ('http', 'https') and urlparse(u).netloc != own})
+        # Back to this site's own, as the profile was: what follows is as it was before these checks.
+        pick_basemap('natural-earth'); on_style('natural-earth')
+        end = bm()
+        return (b['basemap'] == 'ofm-liberty' and b['kept'] == '"ofm-liberty"' and b['ticked'] == 'ofm-liberty' and ofm_hits['style'] > h0['style'] and above(b) and OFM_CREDIT in (b['attribution'] or '')
+                and s['points'] == before['points'] and other == ['tiles.openfreemap.org', 'whgazetteer.org'] and ofm_hits['other'] <= 1 and b['titles'] == 0
+                and end['basemap'] == 'natural-earth' and end['kept'] == '"natural-earth"' and end['fallback'] is None and not errors), {
+            'after the reload': {k: b.get(k) for k in ('basemap', 'kept', 'ticked', 'order', 'attribution')}, 'other sites asked': other, 'the stand-in had': dict(ofm_hits), 'at the end': end.get('basemap'), 'page errors': errors}
+    attempt('Georeference, background map: the choice is kept: a reload comes back on OpenFreeMap with the image above it and the nine points; through all of it the only other sites asked were the gazetteer and OpenFreeMap, each a stand-in, no element has a title attribute, and Natural Earth chosen again asks nothing more', basemap_persists)
+
     def forgets_and_leaves():
         had = kept(); before = gs()
         page.click('#georef-forget')

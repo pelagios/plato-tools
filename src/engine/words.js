@@ -1944,6 +1944,31 @@ export const GEOREF_WORDS = {
   zoomIn: 'Zoom in', zoomOut: 'Zoom out', zoomFit: 'Whole image',
   atCentre: 'Mark the centre', atCentreImage: 'Mark the place at the centre of the image view', atCentreWorld: 'Mark the place at the centre of the world map',
   noMap: 'The world map cannot be shown in this browser window, so places cannot be clicked on it. Points can still be added by their numbers, below.',
+  // The background map of the world map (src/georef/app.js; the basemaps and the choice kept are Chora's, src/chora/basemaps.js).
+  basemap: {
+    on: (name) => `Background map: ${name}.`,
+    own: 'Its detail is Natural Earth’s, kept on this site: coasts, borders, rivers, lakes and the larger towns. Nothing is asked of any other site. It is too coarse to find a village on: for that, choose a finer background map below.',
+    from: (sites) => `Its detail comes from ${sites}, which is asked for the part of the world you look at, and so learns which part that is. Your map image is never sent.`,
+    detail: (zoom, village) => `Its own detail goes as far as zoom ${zoom}${village ? ', enough to tell a village from its neighbours' : ', which is not enough to tell a village from its neighbours'}; closer in than that, the same detail is drawn larger.`,
+    // `c`: creditOf()'s (src/georef/basemap-choice.js): the credit and the licence of what is drawn, as read on its provider's site.
+    credit: (c) => {
+      const parts = [c.credit ? `Credit: ${c.credit}` : '', c.licence ? `licence ${c.licence}` : '', c.data ? `its data, ${[c.data.credit, c.data.licence].filter(Boolean).join(', ')}` : ''].filter(Boolean);
+      const said = [parts.length ? `${parts.join('; ')}.` : '', c.terms ? `${c.terms[0].toUpperCase()}${c.terms.slice(1)}.` : '', c.known ? '' : 'This tool does not know the licence of a background map you pasted: see its own site.'].filter(Boolean);
+      return [...said, 'The credit its provider asks is also on the map itself, in its bottom right corner.'].join(' ');
+    },
+    change: 'Change the background map',
+    chooserNote: 'The choice is kept in this browser and is the same one Chora uses. A background map from another site is used only once you have allowed that site in Permissions; allowing it reloads the page, and your map image and its points are kept.',
+    pastedNote: 'A background map of your own is added in Chora (“Background map”, where its address is pasted); it is then offered here.',
+    fallback: {
+      permission: (name) => `${name} is chosen but its site is not yet allowed, so the world map is on Natural Earth, from this site, and nothing has been asked of ${name}’s site. To use it, allow it on the line below; the page then reloads, and your map image and its points are kept.`,
+      never: (name) => `${name} is chosen, but you have set its site to Never in Permissions, so the world map is on Natural Earth, from this site, and nothing is asked of ${name}’s site.`,
+      disabled: (name, why) => `${name} is chosen, but it is ${why}. The world map is on Natural Earth, from this site.`,
+      unprotected: (name) => `${name} cannot be used here: this browser did not show that it enforces the page’s protection, so the world map stays on Natural Earth, from this site, and no other site is asked.`,
+      click: (name) => `${name}, a background map you pasted, was your choice last time. It is used only once you choose it again here, so the world map is on Natural Earth, from this site.`,
+    },
+    useRemembered: 'Use it now',
+    failed: (name, site, why) => `${name} could not be loaded from ${site} (${why}), so the world map is back on Natural Earth, from this site.`,
+  },
   next: {
     none: 'Click a place on the map image, then the same place on the world map (or the other way round).',
     pixel: 'Now click the same place on the world map.',

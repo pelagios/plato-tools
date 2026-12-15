@@ -4,8 +4,16 @@
 // Loaded, with the map libraries, the first time the tool is opened (src/app.js, openGeoref), and mounted
 // once into #georef-root; shown and hidden after that. The pure part is src/engine/georef/author.js (the
 // fit, its errors in metres, the text outputs) and src/georef/image.js (sizes, the view, names); what is
-// kept is src/georef/store.js. The world map is Chora's (src/chora/map.js, createMap) on this site's own
-// Natural Earth basemap: nothing is asked of any other site, and the image never leaves the browser.
+// kept is src/georef/store.js. The world map is Chora's (src/chora/map.js, createMap), and the image never leaves
+// the browser.
+//
+// The background map is chosen as Chora's is, from the same basemaps and with the same choice kept (src/chora/
+// basemaps.js, which keeps it in this browser as 'chora-basemap'): this site's own Natural Earth unless another is chosen, and another
+// only once its site is allowed in Permissions (a "Needs permission" line; the reload that allowing asks for keeps
+// the image and its points). Until then the world map is on Natural Earth and says so, and nothing is asked of the
+// other site: every request the map makes goes through the permissions' guard (createMap's transformRequest), under
+// the page's own policy. The page says in words which background map it is on, where its detail comes from and
+// what is owed for it (src/georef/basemap-choice.js has the pure part).
 //
 // The image is decoded once, to learn its size and to make the copy shown (at most 3,840 pixels on its
 // long side); positions are kept in the pixels of the image itself, measured from its top left corner.
@@ -47,6 +55,7 @@ import { tokenFieldHtml, giveToken, rememberToken, forgetToken, noteInput } from
 import { version as toolsVersion } from '../../package.json';
 import { ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, fitView, zoomAt, panBy, toImage, toView, onImage, exifOrientation, orientationWords } from './image.js';
 import { georefStore } from './store.js';
+import { fallbackOf, detailZoom, showZoom, creditOf, aboveBasemap, VILLAGE_ZOOM } from './basemap-choice.js';
 import { RELOADING, takeReloadFlag } from '../lib/georef-kept.js';   // sessionStorage: this load follows a reload for a permission (read by the page as it starts, or here)
 
 const REQUESTS = 'plato-tools.georef.requests';     // sessionStorage: how many requests the name route has sent in this tab (a number, nothing else)
@@ -69,6 +78,10 @@ const outputsSaved = new Set();
 let view = { s: 1, tx: 0, ty: 0 }, viewFitted = false;
 let fitDone = Promise.resolve();   // the fit being made now, or the last made: what a file written from the fit waits for (currentFit)
 let fitted = null, problem = null, fitSeq = 0, taking = 0, overlayUrl = null, putBack = null, phase = 'empty', loaded = false;
+// The background map: the one shown; why another could not be; the pasted one chosen by a click in this load (the only
+// pasted one that may be used: src/chora/basemaps.js, automatic); those listed, by id; the ids of the layers the style came with.
+let shownBasemap = null, basemapError = null, chosenHere = null, listedBasemaps = new Map(), basemapSeq = 0, styleLayers = [], enforced = true;
+const styleSources = new Map();   // the sources of the style shown, as the map has read them: { type, maxzoom } by id
 const $ = (id) => root.querySelector(`#georef-${id}`);
 
 const html = () => `
@@ -110,6 +123,17 @@ const html = () => `
           <span class="georef-cross" aria-hidden="true"></span>
         </div>
         <p id="georef-world-help" class="note">${esc(W.worldHelp)}</p>
+        <div id="georef-basemap" class="georef-basemap">
+          <p id="georef-basemap-line" class="georef-basemap-line"></p>
+          <p id="georef-basemap-credit" class="note"></p>
+          <p id="georef-basemap-fallback" class="warn" role="status" hidden></p>
+          <div id="georef-basemap-needs"></div>
+          <details id="georef-basemaps"><summary>${esc(W.basemap.change)}</summary>
+            <p class="note">${esc(W.basemap.chooserNote)}</p>
+            <div id="georef-basemap-options"></div>
+            <p class="note">${esc(W.basemap.pastedNote)}</p>
+          </details>
+        </div>
       </div>
     </div>
     <section id="georef-name" class="georef-name" aria-labelledby="georef-name-h" hidden>
@@ -576,7 +600,7 @@ function listenName() {
       const c = candidateOf(b.dataset.show);
       if (!c?.coords || !mapApi || mapApi.none) return;
       naming.looking = c.id;
-      mapApi.map.jumpTo({ center: c.coords, zoom: Math.max(mapApi.map.getZoom(), 10) });
+      mapApi.map.jumpTo({ center: c.coords, zoom: Math.max(mapApi.map.getZoom(), showZoom(state.basemapDetailZoom)) });
       renderName(); publish();
     }
   });
@@ -633,7 +657,10 @@ function drawOverlay() {
       overlayUrl = image.url;
     }
     m.setPaintProperty(LAYER, 'raster-opacity', work.opacity);
-    state.overlay = { corners: c, opacity: work.opacity };
+    // Above every layer of the background map, whatever its style calls them: put on top if it is not.
+    const order = () => m.getStyle().layers.map((l) => l.id);
+    if (!aboveBasemap(order(), styleLayers, LAYER)) m.moveLayer(LAYER);
+    state.overlay = { corners: c, opacity: work.opacity, aboveBasemap: aboveBasemap(order(), styleLayers, LAYER) };
   } catch (e) { console.warn('The map image could not be drawn on the world map:', e?.message || e); state.overlay = null; }
 }
 function showWhole() {
@@ -644,19 +671,132 @@ function showWhole() {
 }
 function ensureMap() {
   if (mapApi) return;
-  mapApi = createMap($('map'), { state, onPlaceClick: () => {}, onNoMap: noWorldMap });
+  mapApi = createMap($('map'), { state, onPlaceClick: () => {}, onNoMap: noWorldMap, onStyleError: (why) => basemapFailed(why, shownBasemap) });
   if (mapApi.none) { noWorldMap(); return; }
   window.__georef_map = mapApi.map;
-  mapApi.onStyleLoad(() => { styleReady = true; overlayUrl = null; drawOverlay(); drawMapMarks(); });
+  mapApi.onStyleLoad((m) => {
+    // The layers the background map's style came with: all but Chora's own (added before this is called) and the image's.
+    styleLayers = m.getStyle().layers.map((l) => l.id).filter((id) => !id.startsWith('chora-') && id !== LAYER);
+    styleReady = true; overlayUrl = null; drawOverlay(); drawMapMarks();
+  });
   mapApi.map.on('click', (e) => markWorld(e.lngLat.lng, e.lngLat.lat));
   mapApi.map.on('move', drawMapMarks);
-  basemaps.styleFor(basemaps.builtIn().find((b) => b.local)).then((style) => mapApi.setStyle(style)).catch((e) => { state.mapError = String(e?.message || e); noWorldMap(); });
+  // How far in the style's own detail goes, as its sources say once they are read (a TileJSON's maxzoom comes with it).
+  mapApi.map.on('sourcedata', (e) => {
+    const id = e.sourceId;
+    if (!shownBasemap || shownBasemap.local || !id || id === LAYER || id.startsWith('chora-') || id.startsWith('td-')) return;
+    let s = null;
+    try { s = mapApi.map.getSource(id); } catch { /* the style is between two states: the next event has it */ }
+    if (!s) return;
+    styleSources.set(id, { type: s.type, maxzoom: s.maxzoom });
+    const z = detailZoom([...styleSources.values()]);
+    if (z !== (state.basemapDetailZoom ?? null)) { state.basemapDetailZoom = z; renderBasemaps(); }
+  });
+  // The one chosen last, if it may be used with no click in this load (its site allowed, and not a pasted one); else Natural Earth.
+  useBasemap(basemaps.current());
+}
+
+// ---- The background map ----------------------------------------------------------------------------
+const naturalEarth = () => basemaps.builtIn().find((b) => b.local);
+const hostsOf = (b) => basemaps.originsOf(b).map((o) => { try { return new URL(o).host; } catch { return o; } }).join(', ');
+/**
+ * Put the world map on basemap `b`: only if every site it asks is allowed and in this load's policy (else nothing is
+ * asked of it, and the map stays as it is), and only where the page's protection is shown to be enforced. The view,
+ * the points and the image drawn stay: the image is put back above the new style when it has loaded.
+ */
+async function useBasemap(b) {
+  const seq = ++basemapSeq;
+  if (!mapApi || mapApi.none) return;
+  if (!b.local) {
+    basemapError = state.basemapError = null;
+    // Where the page's policy was not shown to be enforced, no other site is asked (src/lib/csp.js), as in Chora.
+    enforced = !!(await permissions.enforced());
+    if (seq !== basemapSeq) return;
+    if (!enforced || !basemaps.permitted(b)) b = naturalEarth();
+  }
+  mapApi.use(basemaps.subjectsOf(b));
+  let style;
+  try { style = await basemaps.styleFor(b); } catch (e) {
+    if (seq !== basemapSeq) return;
+    if (b.local) { state.mapError = String(e?.message || e); noWorldMap(); return; }
+    basemapFailed(String(e?.message || e), b); return;
+  }
+  if (seq !== basemapSeq) return;
+  // A pasted style says which sites it asks only once it has been read: until each is allowed the map stays as it is.
+  if (b.group === 'Pasted' && b.kind === 'style') {
+    const origins = [...new Set([basemaps.originOf(b), ...basemaps.styleOrigins(style, b.url)])];
+    if (origins.join() !== basemaps.originsOf(b).join()) { b = { ...b, origins }; basemaps.addPasted(b); if (basemaps.sameBasemap(b, chosenHere)) chosenHere = b; }
+    if (!basemaps.permitted(b)) {
+      if (shownBasemap) { mapApi.use(basemaps.subjectsOf(shownBasemap)); renderBasemaps(); } else useBasemap(naturalEarth());
+      return;
+    }
+    mapApi.use(basemaps.subjectsOf(b));
+  }
+  shownBasemap = b; state.basemap = b.id; state.basemapDetailZoom = null;
+  styleReady = false; styleLayers = []; styleSources.clear();
+  mapApi.setStyle(style);
+  renderBasemaps();
+}
+/** A background map from another site that could not be loaded: said, and the world map goes back to this site's own (as Chora does, which also lets the choice go). */
+function basemapFailed(why, b) {
+  if (!b || b.local) { state.mapError = why; return; }
+  basemapError = state.basemapError = W.basemap.failed(b.name, basemaps.originOf(b), why);
+  basemaps.choose(naturalEarth());
+  useBasemap(naturalEarth());
+}
+/** A background map chosen by a click here: kept as the choice, and used if it may be. */
+function wantBasemap(b) {
+  basemaps.choose(b);
+  basemapError = state.basemapError = null;
+  // Chosen by a click in this load: this pasted basemap, at this address, may now be used; a built-in one chosen ends that.
+  chosenHere = basemaps.automatic(b) ? null : b;
+  if (basemaps.permitted(b)) useBasemap(b); else if (shownBasemap && !shownBasemap.local) useBasemap(naturalEarth()); else renderBasemaps();
+}
+/** A permission changed, here or in another tab: a background map no longer allowed gives way to Natural Earth at once; one wanted that may now be used is. */
+function basemapPermissionChanged() {
+  if (!mapApi || mapApi.none) { renderBasemaps(); return; }
+  if (shownBasemap && !shownBasemap.local && !basemaps.permitted(shownBasemap)) { useBasemap(naturalEarth()); return; }
+  const w = basemaps.wanted();
+  if (w && !w.disabled && w.id !== shownBasemap?.id && basemaps.permitted(w) && (basemaps.automatic(w) || basemaps.sameBasemap(w, chosenHere))) { useBasemap(basemaps.automatic(w) ? w : chosenHere); return; }
+  renderBasemaps();
+}
+/** Which background map the world map is on, where its detail comes from and what is owed for it; why the one chosen is not the one shown; and the choice. */
+function renderBasemaps() {
+  if (!root) return;
+  const shown = shownBasemap || naturalEarth(), want = basemaps.wanted() || shown;
+  const why = fallbackOf(want, shown.id, { permitted: basemaps.permitted(want), refused: basemaps.refused(want), automatic: basemaps.automatic(want), enforced, chosenHere: basemaps.sameBasemap(want, chosenHere) });
+  const z = shown.local ? null : state.basemapDetailZoom ?? null;
+  $('basemap-line').textContent = [W.basemap.on(shown.name), shown.local ? W.basemap.own : W.basemap.from(hostsOf(shown)), shown.note || '', z === null ? '' : W.basemap.detail(z, z >= VILLAGE_ZOOM)].filter(Boolean).join(' ');
+  $('basemap-credit').textContent = W.basemap.credit(creditOf(shown));
+  const said = $('basemap-fallback');
+  const text = basemapError || (why === 'disabled' ? W.basemap.fallback.disabled(want.name, want.disabled) : why ? W.basemap.fallback[why](want.name) : '');
+  said.textContent = text; said.hidden = !text;
+  if (why === 'click') { const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.id = 'georef-basemap-use'; b.textContent = W.basemap.useRemembered; said.append(' ', b); }
+  // One "Needs permission" line for each site the one wanted still needs (the permissions' own line, which opens the panel at it).
+  const needs = $('basemap-needs');
+  for (const p of [...needs.children]) permissions.unneed(p);
+  needs.replaceChildren();
+  if (why === 'permission') for (const [c, subj] of basemaps.subjectsOf(want)) {
+    if (permissions.allowed(c, subj)) continue;
+    const p = document.createElement('p');
+    needs.appendChild(p);
+    try { permissions.needs(p, c, subj, { added: want.group === 'Pasted' }); } catch { p.remove(); }
+  }
+  // The choice: every basemap on offer, by its group; one set to Never is not offered. The one wanted is the one ticked.
+  const all = basemaps.all(), groups = new Map();
+  listedBasemaps = new Map(all.map((b) => [b.id, b]));
+  for (const b of all) { if (basemaps.refused(b)) continue; if (!groups.has(b.group)) groups.set(b.group, []); groups.get(b.group).push(b); }
+  const ticked = (why && why !== 'never' ? want : shown).id;
+  $('basemap-options').innerHTML = [...groups].map(([g, bs]) => `<fieldset><legend>${esc(g)}</legend>${bs.map((b) => `<label${b.disabled ? ' class="disabled"' : ''}>
+    <input type="radio" name="georef-basemap" value="${esc(b.id)}"${b.id === ticked ? ' checked' : ''}${b.disabled ? ' disabled' : ''}> ${esc(b.name)}${b.disabled ? ` <small>(${esc(b.disabled)})</small>` : ''}${b.note ? ` <small class="basemap-note">${esc(b.note)}</small>` : ''}</label>`).join('')}</fieldset>`).join('');
+  Object.assign(state, { basemap: shown.id, basemapWanted: want.id, basemapFallback: why, basemapWaiting: why === 'permission' ? want.id : null, basemapError });
 }
 function noWorldMap() {
   state.noMap = true;
   const box = $('map');
   if (box && !box.querySelector('.no-map-said')) { const p = document.createElement('p'); p.className = 'no-map-said'; p.textContent = W.noMap; box.replaceChildren(p); }
   for (const id of ['map-centre', 'map-fit', 'opacity']) $(id).disabled = true;
+  $('basemap').hidden = true;   // no world map: no background map to speak of
 }
 
 // ---- What is shown ---------------------------------------------------------------------------------
@@ -893,6 +1033,9 @@ function listen() {
   $('map-fit').onclick = showWhole;
   $('opacity').oninput = (e) => { work.opacity = Number(e.target.value) / 100; drawOverlay(); publish(); };
   $('opacity').onchange = keep;
+  // The background map: what is chosen is what was listed, not what storage holds by then.
+  $('basemap').addEventListener('change', (e) => { const b = e.target.name === 'georef-basemap' ? listedBasemaps.get(e.target.value) : null; if (b && !b.disabled) wantBasemap(b); });
+  $('basemap').addEventListener('click', (e) => { if (e.target.id === 'georef-basemap-use') { const w = basemaps.wanted(); if (w && listedBasemaps.has(w.id)) wantBasemap(w); } });
 
   $('numbers-form').onsubmit = (e) => {
     e.preventDefault();
@@ -948,7 +1091,7 @@ export function mountGeoref(rootEl, given = {}) {
     await store.settled();
     try { sessionStorage.setItem(RELOADING, '1'); } catch { /* storage refused: kept only if working data is */ }
   }, { loses: () => (shown && naming.open && naming.answer?.kind === 'found' ? W.name.reloadLoses : shown && (pending.pixel || pending.geo) ? W.reloadLoses : null) });
-  permissions.onChange?.(() => { if (!permissions.keepWorkingData() && !image) store.forget(); if (naming.open) renderName(); });
+  permissions.onChange?.(() => { if (!permissions.keepWorkingData() && !image) store.forget(); if (naming.open) renderName(); basemapPermissionChanged(); });
   // Whether this load follows a reload for a permission: the page read the flag as it started (src/lib/georef-kept.js), and says; with no page, it is read here.
   const reloaded = typeof host.reloaded === 'boolean' ? host.reloaded : takeReloadFlag();
   const started = (async () => {
