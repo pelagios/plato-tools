@@ -14147,7 +14147,7 @@ def open_map_historical_checks(pw, url, tmp):
         s2 = es(); page_text = page.input_value('#chora-export-page')
         return (not s['licence']['ok'] and any('not clear' in r['why'] and 'say what they are' in r['why'] for r in s['licence']['refused']) and not disabled and chosen == ''
                 and 'names no licence' in hist and 'A Synthetic Historical Map Collection' in hist
-                and s2['licence']['ok'] and '{{PD-old-100}}' in s2['licence']['templates'] and 'are stated by Ada Mapmaker' in page_text and '|warp status = warped' in page_text
+                and s2['licence']['ok'] and '{{PD-old-100}}' in s2['licence']['templates'] and 'are stated by Ada Mapmaker' in page_text and '|warp status = external' in page_text
                 and f"|warp url = {a['id']}" in page_text), {'before': s['licence'], 'words': words, 'hist': hist[:200], 'disabled': disabled, 'chosen': chosen, 'after': s2.get('licence'), 'page': page_text[-400:]}
     attempt('Make an open map: a historical map whose manifest names no licence is shown with its own words, and refused until its rights are stated; stated (out of copyright), the map may go, the statement recorded as the user\'s, the warp named', rights_stated)
 

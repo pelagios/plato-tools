@@ -329,6 +329,16 @@ const PAGE_MAP = {
   scaleWords: 'scale bar, true at latitude 38° N', sources: ['Made with PLATO tools, https://plato.pelagios.org/tools/', 'Places: Pleiades, https://pleiades.stoa.org/places/579885'],
   residuals: [], warp: null, licence: composeLicence({ parts: [NE, RELIEF] }), format: 'svg', rasterInSvg: false, otherVersions: ['Attica in antiquity.png'],
 };
+test('the Commons page: a georeference made outside Wikimaps Warper is `external`, at its address, never `warped` (which sends the reader to a Warper page with no data for the file)', () => {
+  const url = 'https://annotations.allmaps.org/maps/0123456789abcdef';
+  const page = filePage({ ...PAGE_MAP, warp: { url } });
+  assert.match(page, / \|warp status = external\n \|warp url = https:\/\/annotations\.allmaps\.org\/maps\/0123456789abcdef\n/);
+  assert.doesNotMatch(page, /warped/);
+  // the control: with no georeference both fields are empty, as before
+  const none = filePage(PAGE_MAP);
+  assert.match(none, / \|warp status =\n \|warp url =\n/);
+  assert.doesNotMatch(none, /external/);
+});
 test('the Commons page: the {{Map}} template filled, the author by name and ORCID iD, never an email address; held to its words', () => {
   const page = filePage(PAGE_MAP);
   assert.equal(page, `{{Map

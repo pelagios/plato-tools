@@ -62,7 +62,10 @@ export function filePage(map) {
     ['latitude', ((s + n) / 2).toFixed(4)],
     ['longitude', ((w + e) / 2).toFixed(4)],
     ['source', [...(map.sources || []), ...(L.placeCredits?.length ? [`The places' sources: ${L.placeCredits.join('; ')}`] : [])].map(param).join('; ')],
-    ['warp status', map.warp ? 'warped' : ''],
+    // `external`: the map is georeferenced by something other than Wikimaps Warper, at this address. `warped` would mean
+    // "in Wikimaps Warper": the template then shows a Warper button for the file (which has no data there), ignores `warp url`
+    // and puts the file in Category:Georeferenced maps in Wikimaps Warper (Module:Map, checked 15 December 2026).
+    ['warp status', map.warp ? 'external' : ''],
     ['warp url', map.warp?.url || ''],
     ['permission', param(permission)],
     ['other versions', (map.otherVersions || []).map((f) => `[[:File:${f}]]`).join(' ')],

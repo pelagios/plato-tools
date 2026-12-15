@@ -3018,7 +3018,7 @@ part is `export-ui.js`, `export-raster.js` (pictures), `export-fonts.js` (the fo
 - **The Commons page** (`commons.js` `filePage`): `{{Map}}` (title, description and legend in the file's
   language, author, date, map date, projection, scale, latitude and longitude (the map's centre, in decimal
   degrees: the template's own documentation is not on Commons, so its centre; the bounds in the description in
-  words), source (with the places' sources credited), warp status and url, permission, other versions), then the
+  words), source (with the places' sources credited), warp status (`external`, when the map has a georeference made outside Wikimaps Warper) and url, permission, other versions), then the
   licence (`{{self|cc-by-4.0}}` for a map wholly the user's own or in the public domain, else the plain
   `{{cc-by-4.0}}` and its kin, with the parts credited in the source) and the
   templates of what it is made of (`{{Natural Earth}}`, `{{ODbL OpenStreetMap}}`, `{{PD-USGov-NASA-SRTM}}`,
