@@ -1,0 +1,2992 @@
+[
+ {
+  "label": "chromium-100-helmert-png-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "100",
+  "fit": "helmert",
+  "tile_fmt": "png",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 28.2,
+  "peak_rss_mb": 1344,
+  "idle_rss_mb": 403,
+  "rss_cancel": {},
+  "z": 15,
+  "tiles": 2329,
+  "leaf_tiles": 1691,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 58,
+   "decode_ms": 1264,
+   "mesh_ms": 13,
+   "render_total_ms": 24854,
+   "render_ms": 1974,
+   "pyramid_ms": 877,
+   "encode_ms": 5065,
+   "tiff_prep_ms": 16925,
+   "pmtiles_build_ms": 249,
+   "pmtiles_write_ms": 800,
+   "tiff_write_ms": 643,
+   "total_ms": 28079
+  },
+  "pmtiles_bytes": 215430212,
+  "tif_bytes": 97769250,
+  "tif_dims": [
+   11264,
+   11008
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 1692,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.06,
+   "p90": 0.09,
+   "max": 0.11
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 126.38,
+   "p90": 220.04,
+   "max": 262.5
+  },
+  "holes": {
+   "leaf_tiles": 1691,
+   "footprint_px_checked": 104711824,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 2329,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 2329
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "chromium-100-helmert-webp-m64-jpg",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "100",
+  "fit": "helmert",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "jpg",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 34.3,
+  "peak_rss_mb": 1102,
+  "idle_rss_mb": 408,
+  "rss_cancel": {},
+  "z": 15,
+  "tiles": 2329,
+  "leaf_tiles": 1691,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 61,
+   "decode_ms": 558,
+   "mesh_ms": 13,
+   "render_total_ms": 31965,
+   "render_ms": 2118,
+   "pyramid_ms": 841,
+   "encode_ms": 14080,
+   "tiff_prep_ms": 14915,
+   "pmtiles_build_ms": 41,
+   "pmtiles_write_ms": 386,
+   "tiff_write_ms": 1029,
+   "total_ms": 34120
+  },
+  "pmtiles_bytes": 20445410,
+  "tif_bytes": 144040164,
+  "tif_dims": [
+   11264,
+   11008
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 2054,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17.100000023841858,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.13,
+   "p90": 0.24,
+   "max": 0.32
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 126.38,
+   "p90": 220.04,
+   "max": 262.5
+  },
+  "holes": {
+   "leaf_tiles": 1691,
+   "footprint_px_checked": 104711824,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 2329,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 2329
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   25,
+   23,
+   21
+  ]
+ },
+ {
+  "label": "chromium-100-helmert-webp-m64-png-z16",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "100",
+  "fit": "helmert",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {
+   "z": 16
+  },
+  "outcome": "ok",
+  "wall_s": 136.5,
+  "peak_rss_mb": 1461,
+  "idle_rss_mb": 405,
+  "rss_cancel": {},
+  "z": 16,
+  "tiles": 8915,
+  "leaf_tiles": 6589,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 154,
+   "decode_ms": 1273,
+   "mesh_ms": 21,
+   "render_ms": 5235,
+   "encode_ms": 50440,
+   "tiff_prep_ms": 71235,
+   "leaves_done": 6589,
+   "render_total_ms": 130087,
+   "pyramid_ms": 3137,
+   "pmtiles_build_ms": 125,
+   "pmtiles_write_ms": 1424,
+   "tiff_write_ms": 2718,
+   "total_ms": 135995
+  },
+  "pmtiles_bytes": 58913885,
+  "tif_bytes": 338644116,
+  "tif_dims": [
+   22016,
+   22016
+  ],
+  "sink": "opfs",
+  "frame_gaps_ms": {
+   "n": 8189,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 37.5,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.05,
+   "p90": 0.09,
+   "max": 0.12
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 252.75,
+   "p90": 440.08,
+   "max": 524.99
+  },
+  "holes": {
+   "leaf_tiles": 6589,
+   "footprint_px_checked": 419175327,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 8915,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 8915
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   33
+  ]
+ },
+ {
+  "label": "chromium-100-helmert-webp-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "100",
+  "fit": "helmert",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 37.5,
+  "peak_rss_mb": 1129,
+  "idle_rss_mb": 407,
+  "rss_cancel": {},
+  "z": 15,
+  "tiles": 2329,
+  "leaf_tiles": 1691,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 122,
+   "decode_ms": 1276,
+   "mesh_ms": 14,
+   "render_total_ms": 34050,
+   "render_ms": 2122,
+   "pyramid_ms": 862,
+   "encode_ms": 13981,
+   "tiff_prep_ms": 17075,
+   "pmtiles_build_ms": 41,
+   "pmtiles_write_ms": 569,
+   "tiff_write_ms": 990,
+   "total_ms": 37129
+  },
+  "pmtiles_bytes": 20152021,
+  "tif_bytes": 97769250,
+  "tif_dims": [
+   11264,
+   11008
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 2247,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17.100000023841858,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.06,
+   "p90": 0.12,
+   "max": 0.15
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 126.38,
+   "p90": 220.04,
+   "max": 262.5
+  },
+  "holes": {
+   "leaf_tiles": 1691,
+   "footprint_px_checked": 104711824,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 2329,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 2329
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   47,
+   51,
+   45
+  ]
+ },
+ {
+  "label": "chromium-100-tps-png-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "100",
+  "fit": "tps",
+  "tile_fmt": "png",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 29.0,
+  "peak_rss_mb": 1353,
+  "idle_rss_mb": 407,
+  "rss_cancel": {},
+  "z": 15,
+  "tiles": 2327,
+  "leaf_tiles": 1693,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 61,
+   "decode_ms": 1267,
+   "mesh_ms": 14,
+   "render_total_ms": 25201,
+   "render_ms": 2202,
+   "pyramid_ms": 877,
+   "encode_ms": 5052,
+   "tiff_prep_ms": 17060,
+   "pmtiles_build_ms": 249,
+   "pmtiles_write_ms": 818,
+   "tiff_write_ms": 756,
+   "total_ms": 28551
+  },
+  "pmtiles_bytes": 214778943,
+  "tif_bytes": 97380002,
+  "tif_dims": [
+   11520,
+   11264
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 1739,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 19.300000071525574,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.07,
+   "p90": 0.17,
+   "max": 0.26
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 62.16,
+   "p90": 83.39,
+   "max": 89.03
+  },
+  "holes": {
+   "leaf_tiles": 1693,
+   "footprint_px_checked": 104386000,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 2327,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 2327
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "chromium-100-tps-webp-m64-png-cancel",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "100",
+  "fit": "tps",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "cancelled",
+  "wall_s": 20.1,
+  "peak_rss_mb": null,
+  "idle_rss_mb": 406,
+  "rss_cancel": {
+   "cancel_at_s": 12.1,
+   "cancel_progress": {
+    "stage": "render",
+    "done": 525,
+    "total": 1693
+   },
+   "rss_before_cancel_mb": 1028,
+   "peak_before_cancel_mb": 1047,
+   "rss_after_cancel_mb_series_0.5s": [
+    454,
+    454,
+    454,
+    454,
+    454,
+    454,
+    454,
+    454,
+    454,
+    454,
+    454,
+    454,
+    454,
+    454,
+    454,
+    454
+   ]
+  },
+  "z": null,
+  "tiles": null,
+  "leaf_tiles": null,
+  "foldovers": null,
+  "triangles": null,
+  "timings_ms": {},
+  "pmtiles_bytes": null,
+  "tif_bytes": null,
+  "tif_dims": null,
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 1203,
+   "median": 16.699999928474426,
+   "p95": 16.899999976158142,
+   "max": 17.100000023841858,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {},
+  "fit_vs_truth_px": null,
+  "holes": null,
+  "sha_compare": null,
+  "go_verify_rc": null,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": []
+ },
+ {
+  "label": "chromium-100-tps-webp-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "100",
+  "fit": "tps",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 36.7,
+  "peak_rss_mb": 1149,
+  "idle_rss_mb": 408,
+  "rss_cancel": {},
+  "z": 15,
+  "tiles": 2327,
+  "leaf_tiles": 1693,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 63,
+   "decode_ms": 1274,
+   "mesh_ms": 15,
+   "render_total_ms": 33886,
+   "render_ms": 2114,
+   "pyramid_ms": 850,
+   "encode_ms": 13958,
+   "tiff_prep_ms": 16950,
+   "pmtiles_build_ms": 42,
+   "pmtiles_write_ms": 458,
+   "tiff_write_ms": 648,
+   "total_ms": 36454
+  },
+  "pmtiles_bytes": 20161135,
+  "tif_bytes": 97380002,
+  "tif_dims": [
+   11520,
+   11264
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 2198,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 20.100000023841858,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.08,
+   "p90": 0.17,
+   "max": 0.24
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 62.16,
+   "p90": 83.39,
+   "max": 89.03
+  },
+  "holes": {
+   "leaf_tiles": 1693,
+   "footprint_px_checked": 104386000,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 2327,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 2327
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   48,
+   50,
+   47
+  ]
+ },
+ {
+  "label": "chromium-150-helmert-webp-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "150",
+  "fit": "helmert",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 37.0,
+  "peak_rss_mb": 1410,
+  "idle_rss_mb": 407,
+  "rss_cancel": {},
+  "z": 15,
+  "tiles": 2329,
+  "leaf_tiles": 1691,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 217,
+   "decode_ms": 1911,
+   "mesh_ms": 14,
+   "render_ms": 1783,
+   "encode_ms": 14159,
+   "tiff_prep_ms": 16722,
+   "leaves_done": 1691,
+   "render_total_ms": 33532,
+   "pyramid_ms": 857,
+   "pmtiles_build_ms": 44,
+   "pmtiles_write_ms": 493,
+   "tiff_write_ms": 631,
+   "total_ms": 36918
+  },
+  "pmtiles_bytes": 21361959,
+  "tif_bytes": 99332042,
+  "tif_dims": [
+   11264,
+   11008
+  ],
+  "sink": "opfs",
+  "frame_gaps_ms": {
+   "n": 2221,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 22.5,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.1,
+   "p90": 0.17,
+   "max": 0.23
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 124.78,
+   "p90": 215.91,
+   "max": 259.91
+  },
+  "holes": {
+   "leaf_tiles": 1691,
+   "footprint_px_checked": 104711824,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 2329,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 2329
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   62,
+   53,
+   50
+  ]
+ },
+ {
+  "label": "chromium-200-helmert-webp-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "200",
+  "fit": "helmert",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 38.3,
+  "peak_rss_mb": 1661,
+  "idle_rss_mb": 409,
+  "rss_cancel": {},
+  "z": 15,
+  "tiles": 2329,
+  "leaf_tiles": 1691,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 277,
+   "decode_ms": 2539,
+   "mesh_ms": 14,
+   "render_ms": 1830,
+   "encode_ms": 14386,
+   "tiff_prep_ms": 16589,
+   "leaves_done": 1691,
+   "render_total_ms": 33674,
+   "pyramid_ms": 857,
+   "pmtiles_build_ms": 44,
+   "pmtiles_write_ms": 434,
+   "tiff_write_ms": 791,
+   "total_ms": 37857
+  },
+  "pmtiles_bytes": 22748911,
+  "tif_bytes": 100465870,
+  "tif_dims": [
+   11264,
+   11008
+  ],
+  "sink": "opfs",
+  "frame_gaps_ms": {
+   "n": 2295,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17.5,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.12,
+   "p90": 0.22,
+   "max": 0.28
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 129.4,
+   "p90": 216.37,
+   "max": 259.82
+  },
+  "holes": {
+   "leaf_tiles": 1691,
+   "footprint_px_checked": 104711824,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 2329,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 2329
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   53,
+   51,
+   48
+  ]
+ },
+ {
+  "label": "chromium-25-helmert-png-m1-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "25",
+  "fit": "helmert",
+  "tile_fmt": "png",
+  "mesh": 1,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 7.7,
+  "peak_rss_mb": 674,
+  "idle_rss_mb": 408,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 722,
+  "leaf_tiles": 506,
+  "foldovers": 0,
+  "triangles": 2,
+  "timings_ms": {
+   "fetch_ms": 24,
+   "decode_ms": 335,
+   "mesh_ms": 4,
+   "render_total_ms": 6456,
+   "render_ms": 296,
+   "pyramid_ms": 286,
+   "encode_ms": 1401,
+   "tiff_prep_ms": 4469,
+   "pmtiles_build_ms": 69,
+   "pmtiles_write_ms": 315,
+   "tiff_write_ms": 256,
+   "total_ms": 7513
+  },
+  "pmtiles_bytes": 55134498,
+  "tif_bytes": 24895110,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 458,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 47,
+   "median": 0.05,
+   "p90": 0.1,
+   "max": 0.18
+  },
+  "fit_vs_truth_px": {
+   "n": 47,
+   "median": 63.6,
+   "p90": 117.04,
+   "max": 140.38
+  },
+  "holes": {
+   "leaf_tiles": 506,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 722,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 722
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "chromium-25-helmert-png-m64-png-grow0",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "25",
+  "fit": "helmert",
+  "tile_fmt": "png",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {
+   "grow": 0.0
+  },
+  "outcome": "ok",
+  "wall_s": 8.1,
+  "peak_rss_mb": 677,
+  "idle_rss_mb": 405,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 638,
+  "leaf_tiles": 446,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 57,
+   "decode_ms": 324,
+   "mesh_ms": 11,
+   "render_total_ms": 6622,
+   "render_ms": 612,
+   "pyramid_ms": 263,
+   "encode_ms": 1384,
+   "tiff_prep_ms": 4360,
+   "pmtiles_build_ms": 67,
+   "pmtiles_write_ms": 283,
+   "tiff_write_ms": 236,
+   "total_ms": 7654
+  },
+  "pmtiles_bytes": 55086423,
+  "tif_bytes": 24869922,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 484,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17.899999976158142,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 47,
+   "median": 0.05,
+   "p90": 0.1,
+   "max": 0.18
+  },
+  "fit_vs_truth_px": {
+   "n": 47,
+   "median": 63.6,
+   "p90": 117.04,
+   "max": 140.38
+  },
+  "holes": {
+   "leaf_tiles": 446,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 12,
+   "tiles_affected": 11,
+   "worst_tile": "14/8176/5433",
+   "worst_px": 2
+  },
+  "sha_compare": {
+   "tiles": 638,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 638
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "chromium-25-helmert-png-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "25",
+  "fit": "helmert",
+  "tile_fmt": "png",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 7.7,
+  "peak_rss_mb": 675,
+  "idle_rss_mb": 403,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 638,
+  "leaf_tiles": 446,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 31,
+   "decode_ms": 336,
+   "mesh_ms": 11,
+   "render_total_ms": 6562,
+   "render_ms": 577,
+   "pyramid_ms": 261,
+   "encode_ms": 1368,
+   "tiff_prep_ms": 4353,
+   "pmtiles_build_ms": 67,
+   "pmtiles_write_ms": 309,
+   "tiff_write_ms": 158,
+   "total_ms": 7526
+  },
+  "pmtiles_bytes": 55141117,
+  "tif_bytes": 24897036,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 459,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17.100000023841858,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 47,
+   "median": 0.05,
+   "p90": 0.1,
+   "max": 0.18
+  },
+  "fit_vs_truth_px": {
+   "n": 47,
+   "median": 63.6,
+   "p90": 117.04,
+   "max": 140.38
+  },
+  "holes": {
+   "leaf_tiles": 446,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 638,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 638
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "chromium-25-helmert-webp-m64-jpg",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "25",
+  "fit": "helmert",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "jpg",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 9.3,
+  "peak_rss_mb": 625,
+  "idle_rss_mb": 406,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 638,
+  "leaf_tiles": 446,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 20,
+   "decode_ms": 158,
+   "mesh_ms": 11,
+   "render_total_ms": 8548,
+   "render_ms": 626,
+   "pyramid_ms": 250,
+   "encode_ms": 3869,
+   "tiff_prep_ms": 3798,
+   "pmtiles_build_ms": 14,
+   "pmtiles_write_ms": 89,
+   "tiff_write_ms": 220,
+   "total_ms": 9084
+  },
+  "pmtiles_bytes": 5499617,
+  "tif_bytes": 37152266,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 555,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 47,
+   "median": 0.13,
+   "p90": 0.22,
+   "max": 0.27
+  },
+  "fit_vs_truth_px": {
+   "n": 47,
+   "median": 63.6,
+   "p90": 117.04,
+   "max": 140.38
+  },
+  "holes": {
+   "leaf_tiles": 446,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 638,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 638
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   27,
+   28,
+   26,
+   24
+  ]
+ },
+ {
+  "label": "chromium-25-helmert-webp-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "25",
+  "fit": "helmert",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 10.1,
+  "peak_rss_mb": 639,
+  "idle_rss_mb": 408,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 638,
+  "leaf_tiles": 446,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 36,
+   "decode_ms": 318,
+   "mesh_ms": 11,
+   "render_total_ms": 9089,
+   "render_ms": 641,
+   "pyramid_ms": 254,
+   "encode_ms": 3830,
+   "tiff_prep_ms": 4359,
+   "pmtiles_build_ms": 14,
+   "pmtiles_write_ms": 101,
+   "tiff_write_ms": 274,
+   "total_ms": 9866
+  },
+  "pmtiles_bytes": 5434550,
+  "tif_bytes": 24897036,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 603,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 16.90000009536743,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 47,
+   "median": 0.06,
+   "p90": 0.1,
+   "max": 0.13
+  },
+  "fit_vs_truth_px": {
+   "n": 47,
+   "median": 63.6,
+   "p90": 117.04,
+   "max": 140.38
+  },
+  "holes": {
+   "leaf_tiles": 446,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 638,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 638
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   50,
+   52,
+   49,
+   47
+  ]
+ },
+ {
+  "label": "chromium-25-tps-png-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "25",
+  "fit": "tps",
+  "tile_fmt": "png",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 7.7,
+  "peak_rss_mb": 676,
+  "idle_rss_mb": 407,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 634,
+  "leaf_tiles": 444,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 28,
+   "decode_ms": 320,
+   "mesh_ms": 12,
+   "render_total_ms": 6566,
+   "render_ms": 582,
+   "pyramid_ms": 258,
+   "encode_ms": 1365,
+   "tiff_prep_ms": 4358,
+   "pmtiles_build_ms": 67,
+   "pmtiles_write_ms": 253,
+   "tiff_write_ms": 199,
+   "total_ms": 7499
+  },
+  "pmtiles_bytes": 54956421,
+  "tif_bytes": 24801472,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 459,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 47,
+   "median": 0.08,
+   "p90": 0.19,
+   "max": 0.34
+  },
+  "fit_vs_truth_px": {
+   "n": 47,
+   "median": 34.05,
+   "p90": 41.75,
+   "max": 57.65
+  },
+  "holes": {
+   "leaf_tiles": 444,
+   "footprint_px_checked": 26055140,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 634,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 634
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "chromium-25-tps-webp-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "25",
+  "fit": "tps",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 10.1,
+  "peak_rss_mb": 619,
+  "idle_rss_mb": 406,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 634,
+  "leaf_tiles": 444,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 28,
+   "decode_ms": 317,
+   "mesh_ms": 12,
+   "render_total_ms": 9110,
+   "render_ms": 586,
+   "pyramid_ms": 253,
+   "encode_ms": 3891,
+   "tiff_prep_ms": 4374,
+   "pmtiles_build_ms": 15,
+   "pmtiles_write_ms": 179,
+   "tiff_write_ms": 273,
+   "total_ms": 9956
+  },
+  "pmtiles_bytes": 5441844,
+  "tif_bytes": 24801472,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 603,
+   "median": 16.699999928474426,
+   "p95": 16.899999976158142,
+   "max": 17,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 47,
+   "median": 0.09,
+   "p90": 0.16,
+   "max": 0.21
+  },
+  "fit_vs_truth_px": {
+   "n": 47,
+   "median": 34.05,
+   "p90": 41.75,
+   "max": 57.65
+  },
+  "holes": {
+   "leaf_tiles": 444,
+   "footprint_px_checked": 26055140,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 634,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 634
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   53,
+   48,
+   52,
+   45
+  ]
+ },
+ {
+  "label": "chromium-50-helmert-png-m1-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "helmert",
+  "tile_fmt": "png",
+  "mesh": 1,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 8.1,
+  "peak_rss_mb": 813,
+  "idle_rss_mb": 405,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 722,
+  "leaf_tiles": 506,
+  "foldovers": 0,
+  "triangles": 2,
+  "timings_ms": {
+   "fetch_ms": 41,
+   "decode_ms": 637,
+   "mesh_ms": 4,
+   "render_total_ms": 6455,
+   "render_ms": 315,
+   "pyramid_ms": 294,
+   "encode_ms": 1421,
+   "tiff_prep_ms": 4421,
+   "pmtiles_build_ms": 70,
+   "pmtiles_write_ms": 206,
+   "tiff_write_ms": 187,
+   "total_ms": 7660
+  },
+  "pmtiles_bytes": 56818051,
+  "tif_bytes": 25380120,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 483,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.13,
+   "p90": 0.18,
+   "max": 0.2
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 64.71,
+   "p90": 108.19,
+   "max": 129.92
+  },
+  "holes": {
+   "leaf_tiles": 506,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 722,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 722
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "chromium-50-helmert-png-m64-png-high",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "helmert",
+  "tile_fmt": "png",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {
+   "smooth": "high"
+  },
+  "outcome": "ok",
+  "wall_s": 8.1,
+  "peak_rss_mb": 812,
+  "idle_rss_mb": 407,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 638,
+  "leaf_tiles": 446,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 37,
+   "decode_ms": 637,
+   "mesh_ms": 11,
+   "render_total_ms": 6586,
+   "render_ms": 694,
+   "pyramid_ms": 255,
+   "encode_ms": 1375,
+   "tiff_prep_ms": 4258,
+   "pmtiles_build_ms": 69,
+   "pmtiles_write_ms": 206,
+   "tiff_write_ms": 174,
+   "total_ms": 7779
+  },
+  "pmtiles_bytes": 56824645,
+  "tif_bytes": 25381648,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 483,
+   "median": 16.699999928474426,
+   "p95": 16.899999976158142,
+   "max": 17,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.13,
+   "p90": 0.18,
+   "max": 0.2
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 64.71,
+   "p90": 108.19,
+   "max": 129.92
+  },
+  "holes": {
+   "leaf_tiles": 446,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 638,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 638
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "chromium-50-helmert-png-m64-png-low",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "helmert",
+  "tile_fmt": "png",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {
+   "smooth": "low"
+  },
+  "outcome": "ok",
+  "wall_s": 8.1,
+  "peak_rss_mb": 806,
+  "idle_rss_mb": 404,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 638,
+  "leaf_tiles": 446,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 44,
+   "decode_ms": 637,
+   "mesh_ms": 11,
+   "render_total_ms": 6481,
+   "render_ms": 554,
+   "pyramid_ms": 261,
+   "encode_ms": 1373,
+   "tiff_prep_ms": 4288,
+   "pmtiles_build_ms": 71,
+   "pmtiles_write_ms": 185,
+   "tiff_write_ms": 168,
+   "total_ms": 7654
+  },
+  "pmtiles_bytes": 56830266,
+  "tif_bytes": 25379874,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 483,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17.100000023841858,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.13,
+   "p90": 0.18,
+   "max": 0.2
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 64.71,
+   "p90": 108.19,
+   "max": 129.92
+  },
+  "holes": {
+   "leaf_tiles": 446,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 638,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 638
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "chromium-50-helmert-png-m64-png-tz1",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "helmert",
+  "tile_fmt": "png",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {
+   "tiffLevel": 1.0
+  },
+  "outcome": "ok",
+  "wall_s": 5.7,
+  "peak_rss_mb": 805,
+  "idle_rss_mb": 407,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 638,
+  "leaf_tiles": 446,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 34,
+   "decode_ms": 632,
+   "mesh_ms": 12,
+   "render_total_ms": 4285,
+   "render_ms": 689,
+   "pyramid_ms": 253,
+   "encode_ms": 1346,
+   "tiff_prep_ms": 1994,
+   "pmtiles_build_ms": 70,
+   "pmtiles_write_ms": 251,
+   "tiff_write_ms": 186,
+   "total_ms": 5525
+  },
+  "pmtiles_bytes": 56824645,
+  "tif_bytes": 29692680,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 338,
+   "median": 16.699999928474426,
+   "p95": 16.899999976158142,
+   "max": 17,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.13,
+   "p90": 0.18,
+   "max": 0.2
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 64.71,
+   "p90": 108.19,
+   "max": 129.92
+  },
+  "holes": {
+   "leaf_tiles": 446,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 638,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 638
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "chromium-50-helmert-png-m64-png-z15",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "helmert",
+  "tile_fmt": "png",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {
+   "z": 15
+  },
+  "outcome": "ok",
+  "wall_s": 28.2,
+  "peak_rss_mb": 1134,
+  "idle_rss_mb": 407,
+  "rss_cancel": {},
+  "z": 15,
+  "tiles": 2329,
+  "leaf_tiles": 1691,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 107,
+   "decode_ms": 652,
+   "mesh_ms": 13,
+   "render_total_ms": 25078,
+   "render_ms": 1800,
+   "pyramid_ms": 876,
+   "encode_ms": 4983,
+   "tiff_prep_ms": 17408,
+   "pmtiles_build_ms": 240,
+   "pmtiles_write_ms": 859,
+   "tiff_write_ms": 721,
+   "total_ms": 27843
+  },
+  "pmtiles_bytes": 205491156,
+  "tif_bytes": 92957922,
+  "tif_dims": [
+   11264,
+   11008
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 1693,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 27,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.06,
+   "p90": 0.16,
+   "max": 0.19
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 129.42,
+   "p90": 216.39,
+   "max": 259.84
+  },
+  "holes": {
+   "leaf_tiles": 1691,
+   "footprint_px_checked": 104711824,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 2329,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 2329
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "chromium-50-helmert-png-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "helmert",
+  "tile_fmt": "png",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 8.1,
+  "peak_rss_mb": 803,
+  "idle_rss_mb": 404,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 638,
+  "leaf_tiles": 446,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 34,
+   "decode_ms": 632,
+   "mesh_ms": 13,
+   "render_total_ms": 6641,
+   "render_ms": 706,
+   "pyramid_ms": 259,
+   "encode_ms": 1385,
+   "tiff_prep_ms": 4287,
+   "pmtiles_build_ms": 70,
+   "pmtiles_write_ms": 183,
+   "tiff_write_ms": 244,
+   "total_ms": 7875
+  },
+  "pmtiles_bytes": 56824645,
+  "tif_bytes": 25381648,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 483,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.13,
+   "p90": 0.18,
+   "max": 0.2
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 64.71,
+   "p90": 108.19,
+   "max": 129.92
+  },
+  "holes": {
+   "leaf_tiles": 446,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 638,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 638
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "chromium-50-helmert-webp-m64-jpg",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "helmert",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "jpg",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 9.7,
+  "peak_rss_mb": 728,
+  "idle_rss_mb": 406,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 638,
+  "leaf_tiles": 446,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 32,
+   "decode_ms": 292,
+   "mesh_ms": 11,
+   "render_total_ms": 8629,
+   "render_ms": 678,
+   "pyramid_ms": 250,
+   "encode_ms": 3938,
+   "tiff_prep_ms": 3760,
+   "pmtiles_build_ms": 15,
+   "pmtiles_write_ms": 95,
+   "tiff_write_ms": 278,
+   "total_ms": 9380
+  },
+  "pmtiles_bytes": 5996279,
+  "tif_bytes": 37445306,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 579,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.13,
+   "p90": 0.23,
+   "max": 0.35
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 64.71,
+   "p90": 108.19,
+   "max": 129.92
+  },
+  "holes": {
+   "leaf_tiles": 446,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 638,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 638
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   26,
+   28,
+   32,
+   26
+  ]
+ },
+ {
+  "label": "chromium-50-helmert-webp-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "helmert",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 10.5,
+  "peak_rss_mb": 756,
+  "idle_rss_mb": 407,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 638,
+  "leaf_tiles": 446,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 33,
+   "decode_ms": 656,
+   "mesh_ms": 12,
+   "render_total_ms": 9149,
+   "render_ms": 687,
+   "pyramid_ms": 263,
+   "encode_ms": 3932,
+   "tiff_prep_ms": 4262,
+   "pmtiles_build_ms": 16,
+   "pmtiles_write_ms": 90,
+   "tiff_write_ms": 167,
+   "total_ms": 10150
+  },
+  "pmtiles_bytes": 5924257,
+  "tif_bytes": 25381648,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 628,
+   "median": 16.699999928474426,
+   "p95": 16.899999976158142,
+   "max": 17.100000023841858,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.12,
+   "p90": 0.2,
+   "max": 0.27
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 64.71,
+   "p90": 108.19,
+   "max": 129.92
+  },
+  "holes": {
+   "leaf_tiles": 446,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 638,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 638
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   57,
+   51,
+   50,
+   58
+  ]
+ },
+ {
+  "label": "chromium-50-tps-png-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "tps",
+  "tile_fmt": "png",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 8.1,
+  "peak_rss_mb": 808,
+  "idle_rss_mb": 408,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 634,
+  "leaf_tiles": 444,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 41,
+   "decode_ms": 633,
+   "mesh_ms": 12,
+   "render_total_ms": 6540,
+   "render_ms": 623,
+   "pyramid_ms": 255,
+   "encode_ms": 1377,
+   "tiff_prep_ms": 4282,
+   "pmtiles_build_ms": 68,
+   "pmtiles_write_ms": 193,
+   "tiff_write_ms": 142,
+   "total_ms": 7691
+  },
+  "pmtiles_bytes": 56552122,
+  "tif_bytes": 25294194,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 483,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.11,
+   "p90": 0.17,
+   "max": 0.2
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 30.42,
+   "p90": 40.9,
+   "max": 43.88
+  },
+  "holes": {
+   "leaf_tiles": 444,
+   "footprint_px_checked": 26055140,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 634,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 634
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "chromium-50-tps-webp-m128-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "tps",
+  "tile_fmt": "webp",
+  "mesh": 128,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 10.5,
+  "peak_rss_mb": 781,
+  "idle_rss_mb": 404,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 634,
+  "leaf_tiles": 444,
+  "foldovers": 0,
+  "triangles": 32768,
+  "timings_ms": {
+   "fetch_ms": 37,
+   "decode_ms": 634,
+   "mesh_ms": 26,
+   "render_total_ms": 9296,
+   "render_ms": 908,
+   "pyramid_ms": 249,
+   "encode_ms": 3928,
+   "tiff_prep_ms": 4207,
+   "pmtiles_build_ms": 14,
+   "pmtiles_write_ms": 106,
+   "tiff_write_ms": 160,
+   "total_ms": 10302
+  },
+  "pmtiles_bytes": 5936496,
+  "tif_bytes": 25292812,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 628,
+   "median": 16.699999928474426,
+   "p95": 16.899999976158142,
+   "max": 17.100000023841858,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.12,
+   "p90": 0.2,
+   "max": 0.26
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 30.42,
+   "p90": 40.9,
+   "max": 43.88
+  },
+  "holes": {
+   "leaf_tiles": 444,
+   "footprint_px_checked": 26055140,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 634,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 634
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   57,
+   51,
+   106,
+   52
+  ]
+ },
+ {
+  "label": "chromium-50-tps-webp-m16-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "tps",
+  "tile_fmt": "webp",
+  "mesh": 16,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 10.1,
+  "peak_rss_mb": 763,
+  "idle_rss_mb": 408,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 641,
+  "leaf_tiles": 448,
+  "foldovers": 0,
+  "triangles": 512,
+  "timings_ms": {
+   "fetch_ms": 45,
+   "decode_ms": 638,
+   "mesh_ms": 6,
+   "render_ms": 368,
+   "encode_ms": 4004,
+   "tiff_prep_ms": 4254,
+   "leaves_done": 448,
+   "render_total_ms": 8882,
+   "pyramid_ms": 252,
+   "pmtiles_build_ms": 15,
+   "pmtiles_write_ms": 125,
+   "tiff_write_ms": 248,
+   "total_ms": 9988
+  },
+  "pmtiles_bytes": 5929412,
+  "tif_bytes": 25290320,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": "opfs",
+  "frame_gaps_ms": {
+   "n": 603,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 19,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.42,
+   "p90": 0.93,
+   "max": 1.14
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 30.42,
+   "p90": 40.9,
+   "max": 43.88
+  },
+  "holes": {
+   "leaf_tiles": 448,
+   "footprint_px_checked": 26055140,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 641,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 641
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   52,
+   53,
+   102,
+   51
+  ]
+ },
+ {
+  "label": "chromium-50-tps-webp-m32-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "tps",
+  "tile_fmt": "webp",
+  "mesh": 32,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 10.5,
+  "peak_rss_mb": 776,
+  "idle_rss_mb": 407,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 639,
+  "leaf_tiles": 447,
+  "foldovers": 0,
+  "triangles": 2048,
+  "timings_ms": {
+   "fetch_ms": 48,
+   "decode_ms": 632,
+   "mesh_ms": 7,
+   "render_total_ms": 9072,
+   "render_ms": 546,
+   "pyramid_ms": 260,
+   "encode_ms": 3997,
+   "tiff_prep_ms": 4264,
+   "pmtiles_build_ms": 15,
+   "pmtiles_write_ms": 149,
+   "tiff_write_ms": 206,
+   "total_ms": 10156
+  },
+  "pmtiles_bytes": 5927446,
+  "tif_bytes": 25292116,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 628,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.15,
+   "p90": 0.33,
+   "max": 0.47
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 30.42,
+   "p90": 40.9,
+   "max": 43.88
+  },
+  "holes": {
+   "leaf_tiles": 447,
+   "footprint_px_checked": 26055140,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 639,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 639
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   62,
+   51,
+   112,
+   51
+  ]
+ },
+ {
+  "label": "chromium-50-tps-webp-m64-png-z15",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "tps",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {
+   "z": 15
+  },
+  "outcome": "ok",
+  "wall_s": 36.3,
+  "peak_rss_mb": 879,
+  "idle_rss_mb": 406,
+  "rss_cancel": {},
+  "z": 15,
+  "tiles": 2327,
+  "leaf_tiles": 1693,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 45,
+   "decode_ms": 634,
+   "mesh_ms": 14,
+   "render_total_ms": 34054,
+   "render_ms": 2014,
+   "pyramid_ms": 848,
+   "encode_ms": 13662,
+   "tiff_prep_ms": 17519,
+   "pmtiles_build_ms": 39,
+   "pmtiles_write_ms": 373,
+   "tiff_write_ms": 730,
+   "total_ms": 35949
+  },
+  "pmtiles_bytes": 17924995,
+  "tif_bytes": 92667790,
+  "tif_dims": [
+   11520,
+   11264
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 2176,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 21.200000047683716,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.07,
+   "p90": 0.19,
+   "max": 0.28
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 60.85,
+   "p90": 81.8,
+   "max": 87.76
+  },
+  "holes": {
+   "leaf_tiles": 1693,
+   "footprint_px_checked": 104386000,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 2327,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 2327
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   41,
+   37,
+   37
+  ]
+ },
+ {
+  "label": "chromium-50-tps-webp-m64-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "tps",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 10.1,
+  "peak_rss_mb": 770,
+  "idle_rss_mb": 408,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 634,
+  "leaf_tiles": 444,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 42,
+   "decode_ms": 641,
+   "mesh_ms": 13,
+   "render_total_ms": 9042,
+   "render_ms": 608,
+   "pyramid_ms": 248,
+   "encode_ms": 3929,
+   "tiff_prep_ms": 4253,
+   "pmtiles_build_ms": 15,
+   "pmtiles_write_ms": 85,
+   "tiff_write_ms": 147,
+   "total_ms": 10010
+  },
+  "pmtiles_bytes": 5933184,
+  "tif_bytes": 25294194,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 604,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 17.200000047683716,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.13,
+   "p90": 0.23,
+   "max": 0.32
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 30.42,
+   "p90": 40.9,
+   "max": 43.88
+  },
+  "holes": {
+   "leaf_tiles": 444,
+   "footprint_px_checked": 26055140,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 634,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 634
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   51,
+   53,
+   106,
+   60
+  ]
+ },
+ {
+  "label": "chromium-50-tps-webp-m8-png",
+  "browser": "chromium",
+  "browser_version": "158.0.8127.18",
+  "size_mp": "50",
+  "fit": "tps",
+  "tile_fmt": "webp",
+  "mesh": 8,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 10.1,
+  "peak_rss_mb": 766,
+  "idle_rss_mb": 408,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 642,
+  "leaf_tiles": 449,
+  "foldovers": 0,
+  "triangles": 128,
+  "timings_ms": {
+   "fetch_ms": 38,
+   "decode_ms": 653,
+   "mesh_ms": 5,
+   "render_ms": 318,
+   "encode_ms": 4008,
+   "tiff_prep_ms": 4279,
+   "leaves_done": 449,
+   "render_total_ms": 8865,
+   "pyramid_ms": 256,
+   "pmtiles_build_ms": 16,
+   "pmtiles_write_ms": 140,
+   "tiff_write_ms": 147,
+   "total_ms": 9894
+  },
+  "pmtiles_bytes": 5928941,
+  "tif_bytes": 25298430,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": "opfs",
+  "frame_gaps_ms": {
+   "n": 604,
+   "median": 16.699999928474426,
+   "p95": 16.800000071525574,
+   "max": 19.40000009536743,
+   "over100": 0,
+   "over50": 0
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 1.23,
+   "p90": 3.4,
+   "max": 4.6
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 30.42,
+   "p90": 40.9,
+   "max": 43.88
+  },
+  "holes": {
+   "leaf_tiles": 449,
+   "footprint_px_checked": 26055140,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 642,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 642
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   52,
+   53,
+   102,
+   52
+  ]
+ },
+ {
+  "label": "firefox-50-helmert-png-m64-png",
+  "browser": "firefox",
+  "browser_version": "159.0",
+  "size_mp": "50",
+  "fit": "helmert",
+  "tile_fmt": "png",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 10.5,
+  "peak_rss_mb": 1351,
+  "idle_rss_mb": 721,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 638,
+  "leaf_tiles": 446,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 69,
+   "decode_ms": 651,
+   "mesh_ms": 10,
+   "render_total_ms": 8821,
+   "render_ms": 907,
+   "pyramid_ms": 261,
+   "encode_ms": 1614,
+   "tiff_prep_ms": 6023,
+   "pmtiles_build_ms": 235,
+   "pmtiles_write_ms": 123,
+   "tiff_write_ms": 87,
+   "total_ms": 10152
+  },
+  "pmtiles_bytes": 47602373,
+  "tif_bytes": 25396924,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 594,
+   "median": 17,
+   "p95": 18,
+   "max": 614,
+   "over100": 1,
+   "over50": 1
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.13,
+   "p90": 0.18,
+   "max": 0.2
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 64.71,
+   "p90": 108.19,
+   "max": 129.92
+  },
+  "holes": {
+   "leaf_tiles": 446,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 638,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 638
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   1,
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "label": "firefox-50-helmert-webp-m64-png",
+  "browser": "firefox",
+  "browser_version": "159.0",
+  "size_mp": "50",
+  "fit": "helmert",
+  "tile_fmt": "webp",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 13.3,
+  "peak_rss_mb": 1273,
+  "idle_rss_mb": 723,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 638,
+  "leaf_tiles": 446,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 72,
+   "decode_ms": 657,
+   "mesh_ms": 11,
+   "render_total_ms": 12055,
+   "render_ms": 913,
+   "pyramid_ms": 271,
+   "encode_ms": 5005,
+   "tiff_prep_ms": 5846,
+   "pmtiles_build_ms": 35,
+   "pmtiles_write_ms": 81,
+   "tiff_write_ms": 105,
+   "total_ms": 13139
+  },
+  "pmtiles_bytes": 5826890,
+  "tif_bytes": 25396924,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": null,
+  "frame_gaps_ms": {
+   "n": 764,
+   "median": 17,
+   "p95": 18,
+   "max": 621,
+   "over100": 1,
+   "over50": 1
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.12,
+   "p90": 0.2,
+   "max": 0.29
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 64.71,
+   "p90": 108.19,
+   "max": 129.92
+  },
+  "holes": {
+   "leaf_tiles": 446,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 638,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 638
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   56,
+   50,
+   55,
+   58
+  ]
+ },
+ {
+  "label": "webkit-50-helmert-png-m1-png",
+  "browser": "webkit",
+  "browser_version": "27.2",
+  "size_mp": "50",
+  "fit": "helmert",
+  "tile_fmt": "png",
+  "mesh": 1,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 94.0,
+  "peak_rss_mb": 1211,
+  "idle_rss_mb": 318,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 722,
+  "leaf_tiles": 506,
+  "foldovers": 0,
+  "triangles": 2,
+  "timings_ms": {
+   "fetch_ms": 682,
+   "decode_ms": 1067,
+   "mesh_ms": 4,
+   "render_ms": 77646,
+   "encode_ms": 9093,
+   "tiff_prep_ms": 4390,
+   "leaves_done": 506,
+   "render_total_ms": 91791,
+   "pyramid_ms": 653,
+   "pmtiles_build_ms": 71,
+   "pmtiles_write_ms": 129,
+   "tiff_write_ms": 38,
+   "total_ms": 93943
+  },
+  "pmtiles_bytes": 47611624,
+  "tif_bytes": 25387592,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": "memory (OPFS unavailable: UnknownError: The operation failed for an unknown transient reason (e.g. o)",
+  "frame_gaps_ms": {
+   "n": 5789,
+   "median": 16,
+   "p95": 17,
+   "max": 520,
+   "over100": 2,
+   "over50": 3
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.13,
+   "p90": 0.18,
+   "max": 0.2
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 64.71,
+   "p90": 108.19,
+   "max": 129.92
+  },
+  "holes": {
+   "leaf_tiles": 506,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 722,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 722
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "webkit-50-helmert-png-m64-png",
+  "browser": "webkit",
+  "browser_version": "27.2",
+  "size_mp": "50",
+  "fit": "helmert",
+  "tile_fmt": "png",
+  "mesh": 64,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 1199.0,
+  "peak_rss_mb": 1259,
+  "idle_rss_mb": 318,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 638,
+  "leaf_tiles": 446,
+  "foldovers": 0,
+  "triangles": 8192,
+  "timings_ms": {
+   "fetch_ms": 684,
+   "decode_ms": 1069,
+   "mesh_ms": 11,
+   "render_ms": 1182616,
+   "encode_ms": 9137,
+   "tiff_prep_ms": 4288,
+   "leaves_done": 446,
+   "render_total_ms": 1196619,
+   "pyramid_ms": 569,
+   "pmtiles_build_ms": 74,
+   "pmtiles_write_ms": 139,
+   "tiff_write_ms": 39,
+   "total_ms": 1198818
+  },
+  "pmtiles_bytes": 49747284,
+  "tif_bytes": 26516822,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": "memory (OPFS unavailable: UnknownError: The operation failed for an unknown transient reason (e.g. o)",
+  "frame_gaps_ms": {
+   "n": 74331,
+   "median": 16,
+   "p95": 17,
+   "max": 514,
+   "over100": 2,
+   "over50": 3
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.13,
+   "p90": 0.18,
+   "max": 0.2
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 64.71,
+   "p90": 108.19,
+   "max": 129.92
+  },
+  "holes": {
+   "leaf_tiles": 446,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 638,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 638
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "label": "webkit-50-helmert-webp-m1-png",
+  "browser": "webkit",
+  "browser_version": "27.2",
+  "size_mp": "50",
+  "fit": "helmert",
+  "tile_fmt": "webp",
+  "mesh": 1,
+  "source": "png",
+  "params_extra": {},
+  "outcome": "ok",
+  "wall_s": 89.5,
+  "peak_rss_mb": 1163,
+  "idle_rss_mb": 318,
+  "rss_cancel": {},
+  "z": 14,
+  "tiles": 722,
+  "leaf_tiles": 506,
+  "foldovers": 0,
+  "triangles": 2,
+  "timings_ms": {
+   "fetch_ms": 557,
+   "decode_ms": 1071,
+   "mesh_ms": 3,
+   "render_ms": 77563,
+   "encode_ms": 4698,
+   "tiff_prep_ms": 4401,
+   "leaves_done": 506,
+   "render_total_ms": 87295,
+   "pyramid_ms": 628,
+   "pmtiles_build_ms": 20,
+   "pmtiles_write_ms": 19,
+   "tiff_write_ms": 60,
+   "total_ms": 89161
+  },
+  "pmtiles_bytes": 6124703,
+  "tif_bytes": 25387592,
+  "tif_dims": [
+   5888,
+   5632
+  ],
+  "sink": "memory (OPFS unavailable: UnknownError: The operation failed for an unknown transient reason (e.g. o)",
+  "frame_gaps_ms": {
+   "n": 5519,
+   "median": 16,
+   "p95": 17,
+   "max": 390,
+   "over100": 2,
+   "over50": 2
+  },
+  "geometry_vs_fit_px": {
+   "n": 46,
+   "median": 0.12,
+   "p90": 0.21,
+   "max": 0.28
+  },
+  "fit_vs_truth_px": {
+   "n": 46,
+   "median": 64.71,
+   "p90": 108.19,
+   "max": 129.92
+  },
+  "holes": {
+   "leaf_tiles": 506,
+   "footprint_px_checked": 26136877,
+   "transparent_px_inside": 0,
+   "tiles_affected": 0,
+   "worst_tile": null,
+   "worst_px": 0
+  },
+  "sha_compare": {
+   "tiles": 722,
+   "mismatch": 0,
+   "missing": 0,
+   "header_addressed": 722
+  },
+  "go_verify_rc": 0,
+  "tiff_vs_pmtiles_leaf_max_abs_diff": [
+   0,
+   0,
+   56,
+   51,
+   53,
+   59
+  ]
+ }
+]

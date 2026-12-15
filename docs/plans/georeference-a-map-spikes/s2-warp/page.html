@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><title>s2w</title><script>
+window.gaps = []; let last = performance.now();
+(function loop() { requestAnimationFrame(t => { const n = performance.now(); window.gaps.push(n - last); last = n; loop(); }); })();
+window.W = null;
+window.startJob = (params) => new Promise((res) => {
+  window.gaps = []; window.progress = null; window.result = null;
+  window.W = new Worker('worker.js');
+  window.memFiles = window.memFiles || {};
+  window.W.onmessage = (e) => { if (e.data.file) { window.memFiles[e.data.file] = e.data.blob; return; } if (e.data.progress) window.progress = e.data.progress; else { window.result = e.data; res(true); } };
+  window.W.onerror = (e) => { window.result = { error: 'worker onerror: ' + e.message }; res(false); };
+  window.W.postMessage({ cmd: 'run', params });
+});
+window.state = () => ({ progress: window.progress, result: window.result });
+window.cancel = () => { window.W.terminate(); window.W = null; return true; };
+window.gapStats = () => { const g = window.gaps.slice(1).sort((a, b) => a - b); return { n: g.length, median: g[g.length >> 1], p95: g[Math.floor(g.length * .95)], max: g[g.length - 1], over100: g.filter(x => x > 100).length, over50: g.filter(x => x > 50).length }; };
+window.fileInfo = async (name) => { if (window.memFiles && window.memFiles[name]) return window.memFiles[name].size; const r = await navigator.storage.getDirectory(); const f = await (await r.getFileHandle(name)).getFile(); return f.size; };
+window.readChunk = async (name, off, len) => { let f; if (window.memFiles && window.memFiles[name]) f = window.memFiles[name]; else { const r = await navigator.storage.getDirectory(); f = await (await r.getFileHandle(name)).getFile(); } const b = new Uint8Array(await f.slice(off, off + len).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); };
+window.clean = async () => { window.memFiles = {}; try { const r = await navigator.storage.getDirectory(); for await (const [n] of r.entries()) await r.removeEntry(n); } catch (e) {} };
+</script>
