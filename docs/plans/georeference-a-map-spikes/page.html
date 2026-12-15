@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><title>spike</title><script src="/lib.js"></script>
+<script>
+var W=null, seq=0, pend={};
+function startWorker(){ W=new Worker('/lib.js'); W.onmessage=e=>{const p=pend[e.data.id]; delete pend[e.data.id]; e.data.err?p[1](new Error(e.data.err)):p[0](e.data.v)}; W.onerror=e=>{console.log('werr',e.message)}; }
+function call(ctx, fn, ...args){ if(ctx==='main') return T[fn](...args); return new Promise((res,rej)=>{const id=++seq; pend[id]=[res,rej]; W.postMessage({id,fn,args});}); }
+</script>
