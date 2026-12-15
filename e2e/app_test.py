@@ -14757,7 +14757,7 @@ def georef_checks(pw, url, tmp):
     reconciles, whg_seen = [], []
     whg_scale = {'s': 10}                       # where the stand-in puts places: on the map as it truly is, or as the wider map read from a file below
     cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, content-type, accept, user-agent'}
-    NAMED = {'hertford': (700, 500), 'ware': (1500, 900), 'wrong': (500, 900)}
+    NAMED = {'hertford': (700, 500), 'ware': (1500, 900), 'wrong': (500, 900), 'stanstead': (1200, 400)}
     def east(pos, km): return [pos[0] + km / 111.32 / math.cos(math.radians(pos[1])), pos[1]]
     def whg_answers(name):
         t = lambda x, y: georef_truth(x, y, whg_scale['s'])
@@ -14769,6 +14769,8 @@ def georef_checks(pw, url, tmp):
         if name == 'Ware': return ([c('place:gn:2634723', 'Ware', east(t(*NAMED['ware']), 0.1)), c('place:tgn:7008153', 'Ware (district)', t(1400, 800), has_geom=True)]
                                    + [c(f'place:osm:n{5000 + i}', f'Ware {i}', t(100 + 100 * i, 300), score=60 - i) for i in range(12)])
         if name == 'Wrongham': return [c('place:gn:9990001', 'Wrongham', east(t(*NAMED['wrong']), 20))]
+        # The fit-seeded proposals: the gazetteer's best match by name is 60 km away; the place the map draws, its name a little worse, is second.
+        if name == 'Stanstead': return [c('place:gn:9990003', 'Stanstead', east(t(*NAMED['stanstead']), 60)), c('place:gn:9990002', 'Stanstead Abbots', east(t(*NAMED['stanstead']), 0.2), score=95)]
         return []
     def fake_whg(route):
         req = route.request
@@ -14784,6 +14786,7 @@ def georef_checks(pw, url, tmp):
     nm = lambda: (gs().get('name') or {})
     NAME_PAGE = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), t = (id) => (v($(id)) ? $(id).textContent.trim() : null);
       const items = [...document.querySelectorAll('#georef-name-found > li')].map((li) => ({ id: li.dataset.id, text: li.textContent.replace(/\\s+/g, ' ').trim(), use: !!li.querySelector('button[data-use]'), identity: !!li.querySelector('button[data-identity]'),
+        best: li.hasAttribute('data-best') && !!li.querySelector('.georef-cand-best'), moved: li.hasAttribute('data-moved-up'), beyond: li.hasAttribute('data-beyond'), proposal: li.querySelector('.georef-cand-proposal')?.textContent ?? null,
         area: !!li.querySelector('.georef-cand-area'), looking: li.hasAttribute('data-looking') }));
       return { form: v($('georef-name')), open: v($('georef-name-open')), refused: t('georef-name-refused'), said: t('georef-name-said'), scope: t('georef-name-scope'), permission: t('georef-name-permission'),
         gate: t('georef-name-gate'), warning: t('georef-name-warning'), used: t('georef-name-used'), more: t('georef-name-more'), items, token: v($('georef-token')), tokenValue: $('georef-token') ? $('georef-token').value.length : null,
@@ -14998,6 +15001,121 @@ def georef_checks(pw, url, tmp):
             'points': len(s.get('points', [])), 'requests counted': s.get('name', {}).get('requests'), 'requests the stand-in had': len(reconciles), 'other sites asked': other, 'page errors': errors}
     attempt('Georeference, by name: a reload keeps the named points with the rest and the count of requests (five, as many as the stand-in was sent); through all of it the only other site asked was the gazetteer, every request to it answered by the stand-in, and no error was thrown', name_survives)
 
+    # ---- The proposals from the fit so far (docs/plans/georeference-a-map.md, 14.4; src/engine/georef/propose.js) ----
+    def give_token_if_asked():
+        if page.evaluate('() => { const f = document.getElementById("georef-token-forget"); return !f || f.hidden; }'):
+            page.type('#georef-token', LOOKUP_TOKEN); page.press('#georef-token', 'Enter')
+            until(page, '() => document.getElementById("georef-token").value === "" && !document.getElementById("georef-token-forget").hidden', 10)
+    def name_proposed():
+        before = gs(); at = len(reconciles); n0 = before['name']['requests']
+        open_name(*NAMED['stanstead']); give_token_if_asked()
+        names('Stanstead')
+        until(page, '() => window.__georef.name.phase === "answered" && window.__georef.name.kind === "found"', 20)
+        s, p = nm(), np(); sent = len(reconciles) - at
+        ids = [i['id'] for i in p['items']]
+        page.click('#georef-name-found > li:first-child button[data-use]')
+        nine = fitted(9); new = nine['points'][8]; said = gp()['status']
+        out, name = saved('csv', 'grid-control-points.csv')
+        rows = list(csv.reader(open(out, newline=''))) if out else []
+        st['nine'] = nine; st['nine csv'] = out
+        near = east(georef_truth(*NAMED['stanstead'], 40), 0.2)
+        return (len(before['points']) == 8 and sent == 1 and s['requests'] == n0 + 1 and (s['seed'] or {}).get('points') == 8
+                and ids == ['place:gn:9990002', 'place:gn:9990003'] and [c['id'] for c in s['candidates']] == ids and [c['position'] for c in s['candidates']] == [1, 0]
+                and [i['best'] for i in p['items']] == [False, True] and 'best name match' in p['items'][1]['text'] and 'best name match' not in p['items'][0]['text']
+                and [i['moved'] for i in p['items']] == [True, False]
+                and (p['items'][0]['proposal'] or '').startswith('Suggested by the fit so far (8 points): ') and 'The fit is rough beyond your points.' in p['items'][0]['proposal']
+                and 'Suggested by the fit so far (8 points): about ' in (p['items'][1]['proposal'] or '')
+                and 'those nearer to where the fit so far puts this point are listed higher' in (p['said'] or '') and p['chosen'] == 0 and all(i['use'] and i['identity'] for i in p['items'])
+                and not re.search(r'score|%|probab|confiden', ' '.join(i['text'] for i in p['items']), re.I)
+                and 'Requests this tool has sent in this tab: %d.' % (n0 + 1) in (p['used'] or '')
+                and new['origin'] == 'proposed' and new['id'] == 'https://w3id.org/whg/id/place:gn:9990002' and new['source'] == 'WHG' and new['label'] == 'Stanstead' and georef_metres(new['geo'], near) < 1
+                and 'it is recorded as proposed' in (said or '')
+                and bool(out) and len(rows) == 10 and rows[9][4:] == ['Stanstead', 'Stanstead Abbots', 'https://w3id.org/whg/id/place:gn:9990002', 'WHG', 'proposed']
+                and [r[8] for r in rows[1:]].count('named') == 3 and [r[8] for r in rows[1:]].count('proposed') == 1), {
+            'sent': sent, 'seed': s.get('seed'), 'ids': ids, 'items': p.get('items'), 'said': p.get('said'), 'status': said, 'point': new, 'rows': rows[9:]}
+    attempt('Georeference, proposals: with eight points placed, a name whose best match the gazetteer puts 60 km away and whose second, a little worse by name, it puts where the map draws the place, lists the nearer one first (one request, none more for the order); the best name match is still listed and marked, each says how far it is from where the fit puts the point, none is chosen and no score is shown; the one chosen, moved up by the fit, is recorded as proposed, in the page and in the CSV', name_proposed)
+
+    def name_not_proposed():
+        # The presence control: the same name, the same answer (kept in memory: no request), with ONE point placed. Nothing is re-ordered.
+        nine = st.get('nine') or gs(); at = len(reconciles)
+        for _ in range(8):
+            n = len(gs()['points'])
+            page.locator('#georef-points tr[data-point="%d"] button[data-act="remove"]' % n).click()
+            until(page, 'n => window.__georef.points.length === n', 10, n - 1)
+        one = gs()
+        open_name(*NAMED['stanstead']); give_token_if_asked()
+        names('Stanstead')
+        until(page, '() => window.__georef.name.phase === "answered" && window.__georef.name.kind === "found"', 20)
+        s, p = nm(), np(); sent = len(reconciles) - at
+        ids = [i['id'] for i in p['items']]
+        page.click('#georef-name-found > li:first-child button[data-use]')
+        two = fitted(2); new = two['points'][1]
+        # Back to the nine points, from the file saved with them.
+        page.set_input_files('#georef-import', str(st['nine csv']))
+        until(page, 'r => window.__georef.points.length === 9 && !!window.__georef.result && Math.abs(window.__georef.result.rmsMetres - r) < 1e-6', 20, nine['result']['rmsMetres'])
+        back = gs()
+        return (len(nine['points']) == 9 and len(one['points']) == 1 and sent == 0 and s['requests'] == nine['name']['requests'] and s['seed'] is None
+                and ids == ['place:gn:9990003', 'place:gn:9990002'] and [c['position'] for c in s['candidates']] == [0, 1]
+                and [i['best'] for i in p['items']] == [False, False] and [i['moved'] for i in p['items']] == [False, False] and [i['proposal'] for i in p['items']] == [None, None]
+                and 'the gazetteer’s best match by name first' in (p['said'] or '') and p['chosen'] == 0
+                and new['origin'] == 'named' and new['id'] == 'https://w3id.org/whg/id/place:gn:9990003'
+                and back['points'] == nine['points'] and [pt['origin'] for pt in back['points']].count('proposed') == 1), {
+            'points': [len(nine.get('points', [])), len(one.get('points', []))], 'sent': sent, 'seed': s.get('seed'), 'ids': ids, 'items': p.get('items'), 'said': p.get('said'), 'point': new}
+    attempt('Georeference, proposals: with one point placed (no fit to suggest anything) the same name is answered from what was kept, with no request, in the gazetteer\'s own order, with no mark and no suggestion, and the candidate chosen is recorded as named; the nine points come back from their CSV, the proposed one still proposed', name_not_proposed)
+
+    # ---- The control points as a PLATO dataset, and as Linked Places Format (src/engine/georef/dataset.js) ----
+    def dataset_saved():
+        s0 = gs(); got = []
+        rules = lambda: len([u for u in asked if '/plato/plato.schema.json' in u])
+        rules0 = rules()
+        take = lambda d: got.append(d)
+        page.on('download', take)
+        try:
+            page.click('#georef-dataset-save')
+            until(page, '() => ["saved", "refused"].includes((window.__georef.dataset || {}).phase)', 60)
+            time.sleep(0.5)
+            alone = [d.suggested_filename for d in got]; d1 = gs()['dataset']
+            f1 = tmp / 'georef-files' / 'saved-dataset.json'; got[0].save_as(f1) if got else None
+            doc = json.loads(f1.read_text()) if got else {}
+            got.clear()
+            page.check('#georef-dataset-lpf'); page.click('#georef-dataset-save')
+            until(page, '() => { const d = window.__georef.dataset || {}; return d.phase === "refused" || (d.phase === "saved" && (d.files || []).length === 2); }', 60)
+            for _ in range(40):
+                if len(got) >= 2: break
+                time.sleep(0.25)
+            both = [d.suggested_filename for d in got]; d2 = gs()['dataset']
+            f2 = tmp / 'georef-files' / 'saved-dataset.geojson'
+            lpf_d = next((d for d in got if d.suggested_filename.endswith('.geojson')), None)
+            if lpf_d: lpf_d.save_as(f2)
+            lpf = json.loads(f2.read_text()) if lpf_d else {}
+        finally: page.remove_listener('download', take)
+        said = page.evaluate('() => { const e = document.getElementById("georef-dataset-said"); return e.hidden ? null : e.textContent; }')
+        refused = page.evaluate('() => !document.getElementById("georef-dataset-error").hidden')
+        pts = s0['points']; ents = doc.get('spatialEntities') or []
+        locs = [re.fullmatch(r'xywh=pixel:(\d+),(\d+),1,1', (e['attestations'][0]['citations'][0].get('locator') or '')) for e in ents]
+        links = [[r['object'] for r in e.get('identityRelations', [])] for e in ents]
+        rules_asked = rules() - rules0
+        feats = lpf.get('features') or []
+        return (len(pts) == 9 and alone == ['grid-control-points.plato.json'] and d1.get('phase') == 'saved' and d1.get('places') == 9 and d2.get('phase') == 'saved' and both == ['grid-control-points.plato.json', 'grid-control-points.lpf.geojson']
+                and doc.get('profile') == 'place-centric' and doc['gazetteer']['status'] == 'draft' and doc['gazetteer']['uriSpace'] == 'https://temporary.invalid/my-dataset/' and len(ents) == 9
+                and all(m and [int(m.group(1)), int(m.group(2))] == [min(int(pt['pixel'][0]), GEOREF_W - 1), min(int(pt['pixel'][1]), GEOREF_H - 1)] for m, pt in zip(locs, pts))
+                and all(e['attestations'][0]['citations'][0]['source']['@id'] == 'urn:sha256:' + sha and e['attestations'][0]['citations'][0]['source']['title'] == 'grid.png'
+                        and e['attestations'][0]['citations'][0]['citationFunction'] == 'http://purl.org/spar/cito/citesAsEvidence'
+                        and e['attestations'][0]['citations'][0]['source'].get('licence') == 'https://creativecommons.org/publicdomain/mark/1.0/'
+                        and e['attestations'][0]['geometries'][0]['geojson'] == {'type': 'Point', 'coordinates': pt['geo']}
+                        and '(origin: %s)' % pt['origin'] in e['attestations'][0]['notes'] and 'This point misses the fit by ' in e['attestations'][0]['notes'] for e, pt in zip(ents, pts))
+                and links == [[pt['id']] if pt.get('id') else [] for pt in pts] and sum(1 for l in links if l) == 4 and sum(1 for l in links if not l) == 5
+                and ents[8]['attestations'][0]['names'] == [{'toponym': 'Stanstead'}] and ents[8]['label'] == 'Stanstead Abbots' and 'names' not in ents[0]['attestations'][0]
+                and rules_asked == 1 and not refused
+                and lpf.get('type') == 'FeatureCollection' and len(feats) == 9 and [f['geometry']['coordinates'] for f in feats] == [pt['geo'] for pt in pts]
+                and [[l['identifier'] for l in f.get('links', [])] for f in feats] == links
+                and all(re.search(r'^grid\.png, xywh=pixel:\d+,\d+,1,1$', f['geometry']['citations'][0]['label']) for f in feats)
+                and 'origin:' not in json.dumps(lpf) and 'origin:' in json.dumps(doc)
+                and len(d2.get('drops') or []) >= 5 and 'Linked Places Format has no place for' in (said or '') and 'grid-control-points.lpf.geojson was made' in said
+                and gs()['points'] == pts), {
+            'files': [alone, both], 'state': d2, 'said': said, 'places': len(ents), 'links': links, 'locators': [m.group(0) if m else None for m in locs], 'rules asked': rules_asked, 'features': len(feats)}
+    attempt('Georeference, as a dataset: "Save as a PLATO dataset" writes the nine control points as a place-centric PLATO draft, checked first against PLATO\'s own rules (asked of this site once), each place citing the image by its fingerprint at the whole pixel, with its position, its origin and its miss in the notes, the four with a gazetteer record linked to it and the five without not; with "and as Linked Places Format" ticked a second file holds the same nine points, links and pixel locators, and the page says what that format leaves out', dataset_saved)
+
     def forgets_and_leaves():
         had = kept(); before = gs()
         page.click('#georef-forget')
@@ -15009,7 +15127,7 @@ def georef_checks(pw, url, tmp):
         page.click('#georef-leave')
         until(page, '() => document.getElementById("georef").hidden', 10)
         left = gp()
-        return (bool(had) and had.get('image') == png.stat().st_size and had.get('work.json', 0) > 0 and len(before['points']) == 8
+        return (bool(had) and had.get('image') == png.stat().st_size and had.get('work.json', 0) > 0 and len(before['points']) == 9
                 and gone is None and not p['work'] and p['drop'] and not p['layer'] and 'forgotten' in (p['status'] or '')
                 and after['image'] is None and after['points'] == [] and ap['section'] and not ap['work']
                 and not left['section'] and not left['body'] and left['toolbox'] and left['files'] and left['hash'] == '' and left['current'] is None), {'kept before': had, 'kept after': gone, 'after reload': after, 'left': left}

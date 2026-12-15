@@ -174,8 +174,20 @@ test('the page: it asks only through the page\'s one lookup, checks the Scope be
   assert.doesNotMatch(page, /console\.(log|info|debug)/);
   assert.doesNotMatch(page + pure, /\.score\b|confidence/, 'no score is read or shown');
   assert.match(pure, /typesOf\(c\)/, 'the control: the search finds what the module does read of a candidate');
-  // The fit-seeded proposals are another module, not used here yet: the seam is named, and nothing imports it.
-  assert.doesNotMatch(page + pure, /from '[^']*propose\.js'/);
-  assert.match(page, /from '\.\.\/engine\/georef\/name-route\.js'/, 'the control: an import is found by that search');
+  // The fit-seeded proposals are another module (propose.js), which the page uses: the answer is re-sorted where it is
+  // shown, kept in propose.js's cache (in memory), and a point's origin is that module's to say. The pure name route
+  // does not import it: its order is the gazetteer's.
+  assert.match(page, /import \{ seedFor, createProposalCache, nameScores, cacheParts, proposeOrder, originOf, seedSummary \} from '\.\.\/engine\/georef\/propose\.js';/);
+  assert.match(page, /const answers = createProposalCache\(\);/);
+  assert.match(page, /ranked: proposeOrder\(found, marks, seed\)/);
+  assert.match(page, /origin: originOf\(c\)/);
+  assert.equal([...page.matchAll(/host\.lookup\(\)\.reconcile\(/g)].length, 1, 'one place asks the gazetteer: putting the candidates in order asks nothing');
+  assert.doesNotMatch(pure, /from '[^']*propose\.js'/);
+  assert.match(pure, /from '\.\.\/krisis\/lookup\.js'/, 'the control: an import is found by that search');
   assert.match(pure, /reorder/);
+  // Nothing of an answer is written to any storage: the cache is a Map in memory, and the page's only writes are the two flags above.
+  const propose = read('src/engine/georef/propose.js');
+  assert.doesNotMatch(page + propose, /indexedDB|localStorage|getDirectory|caches\.open/);
+  assert.doesNotMatch(propose, /sessionStorage/);
+  assert.match(propose, /const m = new Map\(\);/, 'the control: where the cache keeps what it keeps');
 });

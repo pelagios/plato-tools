@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromMercator } from '../src/engine/georef/index.js';
-import { seedFor, rerank, roundSeed, proposalWords, createProposalCache, SEED_WEIGHT } from '../src/engine/georef/propose.js';
+import { seedFor, rerank, roundSeed, proposalWords, createProposalCache, SEED_WEIGHT, nameScores, cacheParts, proposeOrder, originOf, seedSummary } from '../src/engine/georef/propose.js';
+import { candidatesOf, nameQueries, namedPoint } from '../src/engine/georef/name-route.js';
 
 const W = 2000, H = 1500, TH = (20 * Math.PI) / 180, S = 10, OX = -20000, OY = 6700000;
 const truth = (x, y) => [OX + S * (Math.cos(TH) * x + Math.sin(TH) * y), OY + S * (Math.sin(TH) * x - Math.cos(TH) * y)];
@@ -80,4 +81,90 @@ test('the cache is keyed on text, Scope and limit, not the seed, and forgets on 
   assert.equal(c.get('sithney', 'scope2', 200), undefined);
   assert.equal(c.get('sithney', 'scope1', 20), undefined);
   assert.equal(c.size, 1); c.clear(); assert.equal(c.size, 0);
+});
+
+// ---- The wiring's pure parts: what the page (src/georef/app.js) does with an answer ---------------------------------
+
+// A lookup's answer as the page has it: two lists (the modern name's, then the label's), candidates as createLookup gives them.
+const cand = (id, name, score, coords) => ({ id, name, score, coords, namespace: 'gn', hasGeom: false });
+const HERE = at(1400, 500).geo;
+const LISTS = [
+  [cand('far', 'Stanstead', 100, near(HERE, 40)), cand('near', 'Stanstead Abbots', 95, near(HERE, 1)), cand('poor', 'Stansted', 60, near(HERE, 0.5))],
+  [cand('near', 'Stanstead Abbots', 100, near(HERE, 1)), cand('nowhere', 'Stanstead St Margarets', 90, null)],
+];
+const listed = () => candidatesOf(LISTS, ['name', 'label']);
+
+test('the name scores are read once, by id, the highest of the lists a candidate is in; a candidate with none counts as 0', () => {
+  const s = nameScores(LISTS);
+  assert.deepEqual([...s], [['far', 100], ['near', 100], ['poor', 60], ['nowhere', 90]]);
+  assert.deepEqual([...nameScores([[{ id: 'x' }, { id: 'y', score: 'high' }], null])], [['x', 0], ['y', 0]]);
+  assert.equal(nameScores(null).size, 0);
+});
+
+test('with two points or more the nearer candidate is listed first, marked as moved up, and a point made from it is proposed; with one point nothing moves and it is named', async () => {
+  const marks = nameScores([LISTS[0]]), list = candidatesOf([LISTS[0]], ['name']);
+  assert.deepEqual(list.map((c) => c.id), ['far', 'near', 'poor'], 'the gazetteer\'s own order');
+  // One point: no seed, the gazetteer's order, nothing moved, no words, and a point made from any of them is named.
+  const none = await seedFor([1400, 500], PTS.slice(0, 1), OPTS);
+  const plain = proposeOrder(list, marks, none);
+  assert.equal(none, null);
+  assert.deepEqual(plain.map((c) => c.id), ['far', 'near', 'poor']);
+  assert.deepEqual(plain.map((c) => [c.movedUp, c.words, c.beyond, c.seedDistanceKm]), [[false, '', false, null], [false, '', false, null], [false, '', false, null]]);
+  assert.deepEqual(plain.map(originOf), ['named', 'named', 'named']);
+  // Two points and five: the nearer one, its name a little worse, comes first; the best name match is still there, marked.
+  for (const n of [2, 5]) {
+    const seed = await seedFor([1400, 500], PTS.slice(0, n), OPTS);
+    const r = proposeOrder(list, marks, seed);
+    assert.deepEqual(r.map((c) => c.id), ['near', 'far', 'poor'], `${n} points`);
+    assert.deepEqual(r.map((c) => c.bestName), [false, true, false]);
+    assert.deepEqual(r.map((c) => c.movedUp), [true, false, false]);
+    assert.deepEqual(r.map(originOf), ['proposed', 'named', 'named'], 'proposed only for the one the seed moved up');
+    assert.deepEqual(r.map((c) => c.position), [1, 0, 2]);
+    assert.match(r[0].words, new RegExp(`^Suggested by the fit so far \\(${n} points\\): (about 1 km|less than 1 km) from where this point should fall`));
+    assert.equal(r.length, list.length, 'none dropped');
+    assert.deepEqual(seedSummary(seed).points, n);
+  }
+  // Beyond three sigma: flagged in its words, still listed.
+  const five = await seedFor([1400, 500], PTS, OPTS), r5 = proposeOrder(list, marks, five);
+  assert.equal(r5.find((c) => c.id === 'far').beyond, true); assert.match(r5.find((c) => c.id === 'far').words, /much further than the fit expects; check it/);
+  assert.equal(r5.find((c) => c.id === 'near').beyond, false);
+  // The page's candidate is passed on as it was, and no score with it.
+  const { bestName, seedDistanceKm, beyond, position, movedUp, words, ...rest } = r5[0];
+  assert.deepEqual(rest, list[1]);
+  assert.equal(JSON.stringify(r5).includes('score'), false); assert.equal(JSON.stringify(r5).includes('repr_point'), false);
+  assert.ok(JSON.stringify(rerank([{ id: 'a', score: 1, repr_point: null }], five)).includes('nameScore'), 'the control: rerank itself has them');
+  assert.equal(seedSummary(null), null);
+  assert.deepEqual(seedSummary({ lonLat: [-0.123456, 51.987654], sigmaKm: 2.3456, points: 3, fit: 'helmert' }), { lonLat: [-0.123, 51.988], sigmaKm: 2.35, points: 3, fit: 'helmert' });
+});
+
+test('candidates of two queries: the first with the best name score is the one marked; one with no position is not moved up, and says so; nothing is chosen', async () => {
+  const seed = await seedFor([1400, 500], PTS, OPTS);
+  const r = proposeOrder(listed(), nameScores(LISTS), seed);
+  assert.deepEqual(r.map((c) => c.id), ['near', 'far', 'nowhere', 'poor']);
+  assert.deepEqual(r.filter((c) => c.bestName).map((c) => c.id), ['far'], 'one mark, on the gazetteer\'s own first');
+  const nowhere = r.find((c) => c.id === 'nowhere');
+  assert.equal(nowhere.movedUp, false, 'it stands above a poorer name by its name alone: the seed, which knows nothing of it, did not move it');
+  assert.ok(r.indexOf(nowhere) < nowhere.position, 'though it is listed higher than the merged lists had it');
+  assert.deepEqual(r.map((c) => c.movedUp), [true, false, false, false], 'the control: the one the seed did move');
+  assert.match(nowhere.words, /has no position for this one/);
+  assert.equal(namedPoint(nowhere, { pixel: [1, 2] }), null, 'and no point can be made at a position it does not have');
+  assert.ok(r.every((c) => !('chosen' in c) && !('selected' in c)));
+  // The point a chosen candidate makes: the name route's, with the origin this module gives.
+  const p = { ...namedPoint(r[0], { pixel: [1400, 500], label: 'Stansted Abbatis' }), origin: originOf(r[0]) };
+  assert.equal(p.origin, 'proposed'); assert.equal(p.source, 'WHG'); assert.deepEqual(p.geo.map((v) => Math.round(v * 1e3)), near(HERE, 1).map((v) => Math.round(v * 1e3)));
+  assert.equal({ ...namedPoint(r[1], { pixel: [1400, 500] }), origin: originOf(r[1]) }.origin, 'named');
+});
+
+test('an answer is kept under the names, the Scope as sent and the limit: the same request is found again, another Scope or limit is not, and the seed is no part of it', () => {
+  const uk = { where: { mode: 'countries', countries: ['GB'] } }, fr = { where: { mode: 'countries', countries: ['FR'] } };
+  const a = nameQueries({ label: 'Hartford', name: 'Hertford', scope: uk }), b = nameQueries({ label: 'Hartford', name: 'Hertford', scope: fr });
+  const c = nameQueries({ label: 'Hartford', name: 'Hertford', scope: uk, limit: 20 }), d = nameQueries({ label: 'hartford ', name: ' HERTFORD', scope: uk });
+  const cache = createProposalCache();
+  cache.set(...cacheParts(a.queries), 'kept');
+  assert.equal(cache.get(...cacheParts(a.queries)), 'kept');
+  assert.equal(cache.get(...cacheParts(d.queries)), 'kept', 'the same names in other capitals');
+  assert.equal(cache.get(...cacheParts(b.queries)), undefined);
+  assert.equal(cache.get(...cacheParts(c.queries)), undefined);
+  assert.equal(cacheParts(a.queries).length, 3); assert.equal(cacheParts(a.queries)[2], 200);
+  assert.equal(JSON.stringify(cacheParts(a.queries)).includes('GB'), true);
 });

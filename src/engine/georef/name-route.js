@@ -12,8 +12,10 @@
 // place first for under half, a median thousands of kilometres out when wrong); the modern name, when given,
 // is asked first; and about a quarter of labels find nothing, which is said and adds nothing.
 //
-// NOT here: the fit-seeded proposals (14.4), which are src/engine/georef/propose.js. The one seam left for
-// them is `order` in candidatesOf(): given nothing, the gazetteer's own order stands.
+// NOT here: the fit-seeded proposals (14.4), which are src/engine/georef/propose.js. The page re-sorts an answer
+// where it shows it (src/georef/app.js, showAnswer: proposeOrder), so that what is kept is the gazetteer's own
+// order and a new control point only re-sorts; `reorder` in candidatesOf() is a seam for a caller that wants
+// the order made here instead, and the page does not use it. Given nothing, the gazetteer's own order stands.
 import { planQueries, typesOf, failedClosed } from '../krisis/lookup.js';
 import { normaliseScope } from '../krisis/scope.js';
 import { bundledAatLabel, typeWord } from '../krisis/kinds.js';

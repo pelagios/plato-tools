@@ -3114,8 +3114,9 @@ the page loads as it starts.
 - **The gazetteer's permission** is shown on the choose-image step as a note (`permissions.needs`), and
   again as the one line in the name route's form.
 - **State for the checks**: `window.__georef` (phase, image, points, fit, result, pending, overlay, kept,
-  and `name`, the name route's: open, phase, refused, candidates, requests, gate, where, and the queries
-  as last sent) and `window.__georef_map`. The browser checks are `georef_checks` in `e2e/app_test.py`,
+  and `name`, the name route's: open, phase, refused, candidates (as listed, with `bestName`, `movedUp`,
+  `beyond`, `position`), `seed`, requests, gate, where, and the queries as last sent; `dataset`, the last
+  save of the PLATO dataset: phase, files, places, drops) and `window.__georef_map`. The browser checks are `georef_checks` in `e2e/app_test.py`,
   on a synthetic grid drawn there with a known Helmert; the gazetteer is a stand-in there
   (`ctx.route`), which the name route's checks count the requests to.
 
@@ -3156,10 +3157,86 @@ part is `src/engine/georef/name-route.js` (`test/georef-name-route.test.js`); th
   identity still recorded). That is offered always, and put first for a record that has an outline (its
   point is only a representative one, and the form says so); it is the only choice when the fitted map is
   under about 20 km across (`scaleWarning` in `author.js`, the plan's gate) or the record has no position.
-- **Not in it yet**: the fit-seeded proposals of the plan's 14.2 to 14.4 (`src/engine/georef/propose.js`
-  is their pure module; `candidatesOf`'s `reorder` and the comment in `showAnswer` mark where they join),
-  a second search when the Scoped one is empty, and a record's own geometry (only its representative
-  point is used).
+- **Not in it yet**: a second search when the Scoped one is empty (unscoped, then a disc around the fit's
+  guess: the plan's 14.4 "fall back"), and a record's own geometry (only its representative point is used).
+
+**The proposals from the fit so far** (the plan's 14.4; `src/engine/georef/propose.js`, the lead's, and
+`test/georef-propose.test.js`). Once two control points or more are placed, an answer's candidates are
+listed in the order `rerank()` gives: the relative name score plus `SEED_WEIGHT` times a weight that falls
+with the distance from where the fit puts the clicked pixel (`seedFor`: Helmert up to three points, affine
+from four, whatever fit is chosen for the output; the point being placed again is left out of it).
+
+- **It is a re-sort in the page, and asks nothing.** `showAnswer` (`src/georef/app.js`) calls
+  `proposeOrder(candidates, scores, seed)` on the answer as the gazetteer gave it; the one call of
+  `reconcile` is still the name route's, and `test/georef-name-route.test.js` holds the page to one. What is
+  kept is the answer in the gazetteer's own order with its name scores (`nameScores`, the one place a score
+  is read; none is shown or published), in `createProposalCache`, a `Map` in memory keyed on the names, the
+  Scope as it was sent and the limit (`cacheParts`), never on the seed: so a new point, or another place
+  clicked while the list is open, only re-sorts. Nothing of an answer is written to any storage.
+  `candidatesOf`'s `reorder` is left as a seam and is not used by the page.
+- **What is shown.** With a seed, `W.name.foundRanked` says the order is a suggestion; the gazetteer's own
+  first by name is marked "best name match" wherever it falls (`li[data-best]`), each candidate has its
+  `proposalWords()` (`.georef-cand-proposal`), and one beyond three sigma is flagged (`li[data-beyond]`), not
+  hidden. Nothing is pre-selected, and the count of requests is shown as before. With fewer than two points,
+  or points that cannot be fitted, the list is exactly the name route's.
+- **The origin.** `originOf(candidate)` is `'proposed'` only when the seed moved that candidate up
+  (`movedUp`: it stands higher than the same sort puts it with the seed given no weight, so a candidate that
+  rose because another fell, or because two queries' lists were merged, is not "proposed"); otherwise
+  `'named'`. A candidate kept as the identity only is still `'clicked'`.
+- **Known and left**: with two names asked, the lists are merged by score once there is a seed (the label's
+  best match, 100 in its own list, stands with the modern name's), where the name route alone lists the
+  modern name's first. The seed is published for the checks rounded (`seedSummary`).
+
+**The control points as a PLATO dataset** (`src/engine/georef/dataset.js`, `test/georef-dataset.test.js`;
+"Save as a PLATO dataset" and "and as Linked Places Format" under the other outputs).
+
+- **The shape.** A place-centric draft: one SpatialEntity for each control point, with one attestation: the
+  name as the map writes it (`names`, when a label was given; the modern name is only the place's `label`,
+  since the map does not attest it), the position as a WGS84 Point (`geojson` and `reprPoint`, role
+  RepresentativePoint, `approximate`), and a citation of the image as the evidence (`cito:citesAsEvidence`,
+  PLATO's pattern for a geometry taken from a map: `ontology.ttl`, `plato:Geometry`). No Web Annotation or
+  IIIF JSON is embedded, and the vendored schema is not changed.
+- **The image** is a local file: its Source's `@id` is `urn:sha256:<the SHA-256 of its bytes>`
+  (`imageSourceId`), its title the file's name. The licence the user gave in the tool is the Source's
+  `licence` when it is a web address, the Public Domain Mark's address for "public domain", and in either
+  case is kept in words, with the credit, in the Source's `citation` (PLATO's licence is an address only).
+- **The pixel** has no field in PLATO, so it is in the citation's `locator`, in ONE form written by
+  `pixelLocator()` and read by `parsePixelLocator()` and by nothing else (a test searches the tool's other
+  files for it): `xywh=pixel:X,Y,1,1`, X and Y the whole pixel the point falls in, counted from 0 at the top
+  left (a point on the right or bottom edge is given the last pixel). The exact position (to the hundredth
+  of a pixel the tool keeps), the image's size, the fit and that it is worked in EPSG:3857, the point's miss
+  and leave-one-out figure in metres (to 0.1 m) and its origin (`(origin: clicked|named|proposed)`) are in
+  the attestation's `notes` (`GEOREF_WORDS.dataset.note`). A structured field may replace the locator later:
+  change the two functions.
+- **The gazetteer record** chosen for a point (its `id`, when it is a web address) is an `identityRelations`
+  entry of the place (`exactMatch`, with a `basis` saying it was chosen in the tool); a point with none has
+  none. When the position is the gazetteer's own (`named`, `proposed`, source WHG) the gazetteer is cited
+  too, by that record (`cito:citesAsDataSource`, `gazetteerSource(WHG_SERVICE)` as Krisis and Chora cite it).
+- **The addresses** are minted as Chora mints a traced place's (`mintPlaceId`: `place/<the label as letters,
+  digits and hyphens>`, numbered when taken; `control-point-N` for a point with no name) under the stand-in
+  base (`STAND_IN_BASE`, `agora/address.js`), which is also the header's `@id` and `uriSpace`: nothing is
+  asked here, the base is asked at publishing as for any dataset under the stand-in, and Agora refuses to
+  publish while it is there. The attestations have no `@id` (Agora mints them). The contributor is written
+  only when this browser remembers one (`src/chora/contributor.js`, `load()`); it is not asked for.
+- **Checked before it is written.** `datasetProblems(doc, validators, explain)` checks the header and every
+  place with the repository's own validators (`prepare()`, `explainSchema`), and the page writes nothing when
+  it returns anything (`W.dataset.refused`), or when the rules could not be loaded (`W.dataset.noRules`). In
+  the page the check runs in a worker of the tool's own (`src/georef/rules.js` and `rules.worker.js`),
+  started at the first save: the schemas are compiled into functions, which the page's Content Security
+  Policy rightly refuses in the page itself (as the engine's own worker is where every other check is made).
+  The worker asks this site alone, for the files under `plato/`.
+- **As Linked Places Format** (`datasetLpf`): the repository's own writer (`recordToFeature`,
+  `collectionHead` in `src/formats/lpf.js`, v1.1 context, as the pipeline's `lpf` target), with what it
+  reports it could not hold (`dropWords`, in `report.js`'s words). Kept: every point (`@id`, title, Point),
+  the name as written, the identity links (`links`, exactMatch), and each citation as a label, which is
+  the Source's title and the locator ("grid.png, xywh=pixel:…", so the whole pixel survives and
+  `parsePixelLocator` reads it from the label's end) with the Source's `@id`. Dropped, each said on the
+  page: the notes (so the exact pixel, the fit, the misses and the origin), `created`, the citation
+  function, the Source's `citation` and `licence`, the geometry's role and `spatialPrecision`, `uriSpace`,
+  the gazetteer Source's `authorityType`, the identity's `basis`, the contributor; that names and geometry
+  came from one attestation; and LPF's feature classes are missing (none can be derived).
+- **Off the other outputs' path**: its own button (no `data-out`), no fit needed, the licence asked as the
+  record asks it (`afterLicence`), and the engine loaded only in that worker.
 
 **The workflow** (`src/engine/methodos/recipes/georeference-a-map.js`; `test/methodos-georeference.test.js`)
 is the interview's "A map image" with the want "Place a map image on the world map". It begins from no

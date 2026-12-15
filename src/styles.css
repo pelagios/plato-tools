@@ -1122,5 +1122,8 @@ section.georef { padding: .75rem .9rem .9rem; container-type: inline-size; }
 .georef-outputs { border-top: 1px solid var(--line); margin-top: .6rem; padding-top: .2rem; }
 .georef-outputs h3 { margin: .5rem 0 .2rem; font-size: 1rem; }
 .georef-out-buttons { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0; }
+.georef-dataset { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin: .4rem 0; }
+.georef-cand-best { border: 1px solid var(--line); border-radius: 4px; padding: 0 .35rem; font-size: .85em; white-space: nowrap; }
+.georef-cand-proposal { margin: .15rem 0; }
 .georef-licence { border: 1px solid var(--line); border-radius: 6px; padding: .2rem .7rem .4rem; margin: .5rem 0; }
 .georef-import input[type="file"] { font-size: .85rem; max-width: 16rem; }

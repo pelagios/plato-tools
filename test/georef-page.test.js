@@ -52,7 +52,8 @@ test('the fingerprint is the SHA-256 of the bytes, as Node gives it', async () =
 });
 
 test('the files written are named from the image; the world file takes its own name and the ending its kind asks', () => {
-  assert.deepEqual(outputNames('Saxton Herts.png'), { csv: 'Saxton Herts-control-points.csv', record: 'Saxton Herts-georeference.json', world: 'Saxton Herts.pgw', worldExtension: '.pgw', prj: 'Saxton Herts.prj', corners: 'Saxton Herts-corners.json' });
+  assert.deepEqual(outputNames('Saxton Herts.png'), { csv: 'Saxton Herts-control-points.csv', record: 'Saxton Herts-georeference.json', world: 'Saxton Herts.pgw', worldExtension: '.pgw', prj: 'Saxton Herts.prj', corners: 'Saxton Herts-corners.json',
+    dataset: 'Saxton Herts-control-points.plato.json', lpf: 'Saxton Herts-control-points.lpf.geojson' });
   assert.equal(outputNames('a.b.JPEG').world, 'a.b.jgw');
   assert.equal(outputNames('sheet.webp').world, 'sheet.wld');
   assert.equal(outputNames('').csv, 'map-control-points.csv');
@@ -208,6 +209,16 @@ test('the tool is loaded only when it is opened, makes no request of its own, an
     assert.deepEqual([...src.matchAll(/<[a-z][^>]*\stitle=/gi)].map((m) => m[0]), [], f);
     assert.doesNotMatch(src, /\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon/, `${f} asks nothing of any site`);
   }
+  // The dataset's check is made in a worker of the tool's own, started only when a dataset is saved: the worker, and
+  // nothing else of the tool, asks for anything, and only this site, for PLATO's own files beside the page.
+  const rules = read('src/georef/rules.js'), checker = read('src/georef/rules.worker.js');
+  assert.doesNotMatch(rules, /\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|<[a-z][^>]*\stitle=/, 'rules.js asks nothing of any site');
+  assert.match(rules, /new Worker\(new URL\('\.\/rules\.worker\.js', import\.meta\.url\), \{ type: 'module' \}\)/);
+  assert.deepEqual([...checker.matchAll(/\bfetch\(([^)]*)\)/g)].map((m) => m[1]), ['new URL(f, base'], 'its one request is for a file under the base');
+  assert.match(checker, /const base = new URL\('plato\/', data\.base\);/);
+  assert.doesNotMatch(checker + rules, /https?:\/\/|XMLHttpRequest|WebSocket|sendBeacon/, 'no address of any other site');
+  assert.doesNotMatch(read('src/georef/app.js'), /from '\.\.\/engine\/(pipeline|resources)\.js'|new Worker\(/, 'the engine is not loaded with the tool, and the page module starts no worker itself');
+  assert.match(checker, /from '\.\.\/engine\/pipeline\.js'/, 'the control: it is loaded, later, by the checker');
   const page = read('src/georef/app.js');
   assert.match(page, /data-tip="\$\{esc\(W\.outTip\.csv\)\}"/, 'its tooltips are the site\'s own');
   assert.match(page, /createMap\(\$\('map'\)/); assert.match(page, /builtIn\(\)\.find\(\(b\) => b\.local\)/);

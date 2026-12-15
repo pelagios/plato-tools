@@ -4,7 +4,7 @@
 // 200): WHG itself is asked nothing about the guess (place#400: a soft seed there is not justified by
 // the measurements: a clean seed gains about 4-5 points of top-1, a wrong one costs up to about 3).
 //
-//   import { seedFor, rerank, createProposalCache, proposalWords, roundSeed } from './propose.js'
+//   import { seedFor, rerank, createProposalCache, proposalWords, roundSeed, nameScores, cacheParts, proposeOrder, originOf, seedSummary } from './propose.js'
 //
 // Guards against the fit leading the user: the name match that WHG ranks best is always marked, and is
 // never dropped; a candidate far beyond what the fit can know is flagged, not hidden; nothing is
@@ -104,5 +104,49 @@ export function createProposalCache() {
     clear: () => m.clear(),
   };
 }
+
+// ---- The wiring's pure parts (src/georef/app.js) ---------------------------------------------------
+
+/**
+ * The relative name score of each candidate in a lookup's lists (one list for each query of one request), by its
+ * id: the highest of the lists it is in. The one place the page's name route reads a score; it is never shown.
+ */
+export function nameScores(lists) {
+  const out = new Map();
+  for (const list of lists || []) for (const c of list || []) {
+    const v = typeof c?.score === 'number' && Number.isFinite(c.score) ? c.score : 0;
+    if (c && c.id !== undefined && (!out.has(c.id) || v > out.get(c.id))) out.set(c.id, v);
+  }
+  return out;
+}
+
+/** What a request's answer is kept under (createProposalCache): the names asked, the Scope as it was sent, and the limit. Not the seed. */
+export function cacheParts(queries) {
+  const q = queries || [];
+  return [q.map((x) => x.query).join('\n'), JSON.stringify(q.map((x) => x.params ?? null)), q[0]?.limit ?? null];
+}
+
+/**
+ * The page's candidates (name-route.js candidatesOf: { id, coords, ... }, in the gazetteer's order) in the order
+ * the fit so far suggests: rerank()'s, each candidate as it was with `bestName`, `seedDistanceKm`, `beyond`,
+ * `position` (where the gazetteer had it, from 0), `movedUp` (the seed put it higher than its name score alone does) and
+ * `words` (proposalWords). With no seed the order is the gazetteer's, nothing has moved and there are no words.
+ * No candidate is dropped or added, none is chosen, and no score is passed on.
+ */
+export function proposeOrder(candidates, scores, seed) {
+  const given = (candidates || []).map((c) => ({ ...c, score: scores?.get(c.id) ?? 0, repr_point: c.coords ?? null }));
+  const ranked = rerank(given, seed || null);
+  // Moved up BY THE SEED: higher than the same sort puts it with the seed given no weight (by name score alone, the
+  // gazetteer's order between equals). A candidate that only rose because another fell, or because two queries'
+  // lists were merged, was not moved by the seed.
+  const alone = new Map((seed ? rerank(given, seed, { B: 0 }) : []).map((c, i) => [c.id, i]));
+  return ranked.map(({ score, repr_point, nameScore, seedWeight, ...c }, i) => ({ ...c, movedUp: !!seed && i < alone.get(c.id), words: proposalWords(c, seed || null) }));
+}
+
+/** How a control point made from a listed candidate is recorded: 'proposed' only when the seed moved that candidate up, else 'named'. */
+export const originOf = (entry) => (entry?.movedUp === true ? 'proposed' : 'named');
+
+/** The seed as the page publishes it for its checks: rounded (roundSeed), with its sigma and how many points made it; null for none. */
+export const seedSummary = (seed) => (seed ? { lonLat: roundSeed(seed.lonLat), sigmaKm: Math.round(seed.sigmaKm * 100) / 100, points: seed.points, fit: seed.fit } : null);
 
 export { fmtMetres };

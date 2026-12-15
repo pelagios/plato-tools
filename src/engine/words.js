@@ -1974,6 +1974,37 @@ export const GEOREF_WORDS = {
     corners: 'The image’s four corners, as MapLibre GL takes them for an image source.',
   },
   saved: (name) => `${name} was made; your browser has it.`,
+  // The control points as a PLATO dataset, and that dataset as Linked Places Format (src/engine/georef/dataset.js). `tool` is the
+  // tool's name, given by the caller: it is spelt in one place only (author.js).
+  dataset: {
+    save: 'Save as a PLATO dataset',
+    saveTip: 'Every control point as a place in a PLATO dataset: where it is on the image, where it is in the world, its name as the map writes it, and the gazetteer record you chose for it.',
+    alsoLpf: 'and as Linked Places Format',
+    alsoLpfTip: 'A second file, made from the PLATO dataset: the same places as Linked Places Format, which holds less. What it leaves out is said when it is saved.',
+    checking: 'Checking the dataset against PLATO’s rules…',
+    refused: (why) => `The dataset was not written, because it would not be valid PLATO: ${why}`,
+    noRules: (why) => `The dataset was not written, because PLATO’s rules could not be loaded to check it (${why}). Reload the page and try again.`,
+    lpfDrops: (kinds) => (kinds.length ? `Linked Places Format holds less than the PLATO dataset, and its writer left this out: ${kinds.join(' ')}` : ''),
+    title: (image) => `Control points of ${image}`,
+    description: ({ image, n, tool }) => `The ${n === 1 ? 'one control point' : `${n} control points`} by which the image “${image}” was placed on the world map in PLATO tools (${tool}): each a place marked on the image and in the world. The image is cited by the SHA-256 of its bytes; each citation’s locator is the whole pixel the point falls in, and the notes give its exact position. The addresses are temporary until a base address is given at publishing.`,
+    label: (n) => `Control point ${n}`,
+    licenceStated: ({ licence, attribution }) => `Licence as stated by the person who placed the image: ${licence}.${attribution ? ` Credit: ${attribution}.` : ''}`,
+    basis: ({ tool, source }) => `Chosen in PLATO tools (${tool}) as the place this control point marks${source ? `, from ${source === 'WHG' ? 'the World Historical Gazetteer' : source}` : ''}.`,
+    origin: {
+      clicked: 'Its position in the world was clicked on the world map by the person placing the image (origin: clicked).',
+      clickedIdentity: (id) => `Its position in the world was clicked on the world map by the person placing the image (origin: clicked); the gazetteer record ${id} is its identity only, and gave no position.`,
+      named: (id) => `Its position in the world is the gazetteer’s representative point for the record ${id || 'chosen'}, which was chosen by name (origin: named); that is where the gazetteer puts the place, which may not be where the map draws it.`,
+      proposed: (id) => `Its position in the world is the gazetteer’s representative point for the record ${id || 'chosen'}, which was chosen by name from a list that the fit so far had put in order, this record moved up by that fit (origin: proposed); that is where the gazetteer puts the place, which may not be where the map draws it.`,
+    },
+    note: ({ n, total, image, tool, version, pixel, width, height, origin, fit }) => [
+      `Control point ${n} of ${total} for placing the image “${image}” on the world map, made in PLATO tools (${tool}${version ? ` ${version}` : ''}).`,
+      `Its exact position on the image is pixel ${pixel[0]}, ${pixel[1]}, measured from the top left corner of an image ${width} by ${height} pixels; the citation’s locator names the whole pixel it falls in.`,
+      origin,
+      'The position is given as WGS84 longitude and latitude.',
+      !fit ? 'No fit had been made when this was saved: there were too few control points, or they could not be fitted.'
+        : `The fit is ${fit.name} through ${fit.points} control points, worked in Web Mercator (EPSG:3857). This point misses the fit by ${fit.miss} m.${fit.loo === null ? ' With it left out too few points remain to fit, so it has no leave-one-out figure.' : ` Left out, the other points place it ${fit.loo} m from here.`}`,
+    ].join(' '),
+  },
   importCsv: 'Read control points from a CSV file',
   imported: (n, name, had) => `Read ${georefCount(n)} from ${name}${had ? `, in place of the ${had} that ${had === 1 ? 'was' : 'were'} here` : ''}.`,
   putBack: 'Put those back',
@@ -2041,5 +2072,9 @@ export const GEOREF_WORDS = {
       unanswered: 'The gazetteer did not answer this name. Press Enter to ask again; this is not “no place found”.',
     },
     reloadLoses: 'The places the gazetteer found for the name you typed in the map tool: you would ask again.',
+    // The fit-seeded proposals (src/engine/georef/propose.js; the sentence on each candidate is its proposalWords()).
+    foundRanked: (n, shown, points) => `${n.toLocaleString('en-GB')} places found${shown < n ? `, the first ${shown} shown` : ''}. With ${points} control points placed, those nearer to where the fit so far puts this point are listed higher; the gazetteer’s best match by name is marked wherever it falls. The order is a suggestion and no measure of how sure each is: choose the one the map draws, or none.`,
+    bestName: 'best name match',
+    addedProposed: (n, name) => `Point ${n} added at the gazetteer’s position for ${name}, which the fit so far had moved up the list: it is recorded as proposed. If the image now sits badly, that point is the first to doubt: place it again by clicking.`,
   },
 };
