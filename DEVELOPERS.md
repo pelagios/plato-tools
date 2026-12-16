@@ -3827,22 +3827,32 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   disc round `seedFor`'s position (rounded to 3 places, about 100 m, which is also the cache key):
   `fclasses: ["P"]` (in practice GeoNames only), and `namespaces: NEAR_HISTORICAL` (the bundled sources
   less the large modern ones) or the Scope's sources if it names some. Radius `clamp(3 × sigma, 2, 12)`
-  km, and never more than the map remembers (`nearCeil`, below). The query string is empty; `planQueries` is not used, as it drops nameless places. No Scope is
+  km. The query string is empty; `planQueries` is not used, as it drops nameless places. No Scope is
   needed and none is sent: `inScope` applies a Scope's countries or drawn area to the answer (a
   containing place cannot be applied in the page, and is not). `groupNear` joins records that share a
   folded name or alternative name within `max(1 km, sigma)`, never more than `NEAR_SAME_MAX_KM` (3),
   by union-find, lists places in the order below (a card says how far the record it shows is), and
   puts historical gazetteers' records first within a place. `window.__georef.near` has the phase, what
   was sent and the places.
-- **What was measured against WHG** (16 December 2026, one request; earlier probes in the plan): the
-  public `/reconcile` accepts an empty `query` with `lat`, `lng`, `radius` (km); results have score 0,
-  are not ordered by distance and carry `repr_point`; `limit` is at most 500 and a longer answer is cut
-  off silently. The public answer carried **no `total`**, and `offset` was refused ("supported only
-  with mode familysearch"), so there is no paging and no count: `truncated()` uses `total` if one ever
-  appears (`readResult` in `src/engine/gazetteer/index.js` keeps it) and otherwise a list as long as its
-  limit. A cut-off list may lack the nearest place, so it is asked once more at half the radius, and if
-  that is cut off too nothing is listed (`W.name.near.capped`); it is never called "nearest".
-  Every kind of place, cut off, leaves the list it was asked from (below).
+- **What was measured against WHG** (December 2026; earlier probes in the plan): the public
+  `/reconcile` accepts an empty `query` with `lat`, `lng`, `radius` (km); results have score 0, carry
+  `repr_point` and no distance; `limit` is at most 500 and a longer answer is cut off silently. The
+  public answer carried **no `total`**, and `offset` was refused ("supported only with mode
+  familysearch"), so there is no paging and no count: `truncated()` uses `total` if one ever appears
+  (`readResult` in `src/engine/gazetteer/index.js` keeps it) and otherwise a list as long as its limit.
+  Measured later: the results are **nearest first by `repr_point`** (500 records near Winchester,
+  monotonic, all within 0.83 km); a probe earlier the same month had found them in no order.
+- **A cut-off list** (`nearAnswer`, `reachKm` in `nearby.js`). The order is checked from the data, never
+  assumed: from the point as sent, no record may be more than `NEAR_ORDER_SLACK_M` (50 m) nearer than
+  the furthest before it, and records with no point only at the end. A list in order is complete out to
+  its furthest record; R is the least such reach of the cut lists, rounded down to 10 m and never more
+  than the radius asked for, and records of every list beyond R (or with no point) are dropped. The
+  answer is then `{ kind: 'found' | 'none', radiusKm: R, cut: true }`; `near.radiusKm` is R, so the
+  count line, the margin in the order line and `nearNote` all say R. The disc filter matches an area
+  that only overlaps it, and the order is by that area's one point, which may be far outside: it comes
+  late, can only lengthen the reach past the radius (which caps R), and if the gazetteer ever ordered
+  such an area otherwise the check would fail, not claim too much. A list not in order (`kind: 'capped'`)
+  lists nothing (`W.name.near.capped`). Nothing is asked again: one click is one request.
 - **When it is asked.** Only with the gazetteer allowed, a token, and the remembered answer "yes"
   (`nearReady`, and the first line of `askNear`). The first click that could ask shows one question
   (`#georef-near-ask`) and sends nothing; the answer is remembered, and `#georef-near-on` in the name
@@ -3852,7 +3862,7 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   it as it does a name's. Requests are counted with the name route's. The question is also said in the
   status line (`W.name.near.askSaid`), and takes no focus. With a name already kept for the point
   (`pending.identity`) a click on the image asks nothing. "Show every kind of place" sends one request
-  at half the radius of the list shown, and is not halved again.
+  within the radius asked for the list shown, under the same rule for a cut-off list.
 - **What a point made from it says.** "Use the gazetteer's position" gives `origin: 'proposed'` and
   `nearNote()` as the note (CSV, record, dataset); kept as an identity only, with the position clicked,
   the note says the position was marked by hand. The card's first button is the identity one, the
@@ -3868,14 +3878,9 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   hand; before those, an open question about another image is answered (kept) and the licence form
   closed. "Place again" with only the world map shown is a visit to the image, ended by the click there.
   `georefCardKept` in `src/app.js` writes the card's line from `georef.summary()` on leaving.
-- **One request a click, as a rule** (December 2026, from the live site: with a fit of 1.3 km RMS six
-  clicks of six asked within 25 km, were cut off, and asked again within 12.5). `NEAR_MAX_KM` is 12
-  (one request of 118 and 162 records at Winchester, 16 December). A list cut off at radius R sets
-  `nearCeil` to R/2 (`nearCeilAfter` in `name-route.js`; in memory, for the image in hand, and it only
-  comes down), and `nearRadiusKm(seed, nearCeil)` holds later clicks to it, which the notes say
-  (`W.name.near.ceiled`). "Show every kind of place" does not change it. The question and the tick box
-  say one request, or two where a list is cut off.
-- **Every kind of place that cannot be listed** (cut off, or not answered): `askNear` keeps the list it
+- **The radius.** `NEAR_MAX_KM` is 12, set when a cut-off list could not be used (with 25, six
+  clicks of six on the live site were cut off).
+- **Every kind of place that cannot be listed** (cut off out of order, or not answered): `askNear` keeps the list it
   was asked from (`near.back`) and puts it back with `near.everyFailed` (`{ kind, km }`), which
   `#georef-near-told` says; the button is then hidden. `stopNear` puts the list back too.
 - **Where the list is.** `#georef-near` is the first thing in `#georef-name`: the heading, how many

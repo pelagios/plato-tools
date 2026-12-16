@@ -4,8 +4,8 @@
 // a control beside it in the same test that succeeds or is present.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nearQueries, nearRadiusKm, nearCeilAfter, NEAR_LIMIT, NEAR_HISTORICAL, NEAR_MIN_KM, NEAR_MAX_KM, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, kindWord, sourceName, candidatesOf, namedPoint } from '../src/engine/georef/name-route.js';
-import { NEAR_SHOWN, NEAR_SAME_MAX_KM, NEAR_ALIAS_KM, NEAR_LIKELY_MIN_KM, nearMarginKm, standingOf, truncated, foldName, nearAnswer, inScope, groupNear, filterNear, nearNote, createNearCache } from '../src/engine/georef/nearby.js';
+import { nearQueries, nearRadiusKm, NEAR_LIMIT, NEAR_HISTORICAL, NEAR_MIN_KM, NEAR_MAX_KM, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, kindWord, sourceName, candidatesOf, namedPoint } from '../src/engine/georef/name-route.js';
+import { NEAR_SHOWN, NEAR_SAME_MAX_KM, NEAR_ALIAS_KM, NEAR_LIKELY_MIN_KM, nearMarginKm, standingOf, truncated, foldName, nearAnswer, reachKm, NEAR_ORDER_SLACK_M, inScope, groupNear, filterNear, nearNote, createNearCache } from '../src/engine/georef/nearby.js';
 import { controlPoint, pointsCsv, readPointsCsv } from '../src/engine/georef/author.js';
 import { createLookup, memoryLedger, WHG_ENDPOINT } from '../src/engine/gazetteer/index.js';
 import { georefPrefs, prefsOf, PREFS, SHOW_CHOICES } from '../src/georef/store.js';
@@ -75,21 +75,60 @@ test('sent as planned through the lookup, and read back: an empty query string i
   assert.ok(a.records.every((r) => !('score' in r) && !('foundBy' in r)), 'no score is kept (every one is 0), nor which list found it');
 });
 
-test('a list as long as its limit was cut off, and nothing is listed from it: the nearest may be what was left out; a total, where the gazetteer gives one, decides instead', () => {
-  const list = (n, more = {}) => Object.assign(Array.from({ length: n }, (_, i) => ({ id: `place:gn:${i}`, name: `P${i}`, coords: [0, 0], namespace: 'gn', altNames: [], ccodes: null, raw: {} })), more);
+test('a list as long as its limit was cut off; a total, where the gazetteer gives one, decides instead; cut off and not in order of distance, nothing is listed from it', () => {
+  const list = (n, more = {}) => Object.assign(Array.from({ length: n }, (_, i) => ({ id: `place:gn:${i}`, name: `P${i}`, coords: east(0.001 * (i + 1)), namespace: 'gn', altNames: [], ccodes: null, raw: {} })), more);
   assert.equal(truncated(list(500), 500), true);
   assert.equal(truncated(list(499), 500), false, 'the control: one short of the limit is whole');
   assert.equal(truncated(list(120, { total: 900 }), 500), true, 'the gazetteer says there are more than it sent');
   assert.equal(truncated(list(500, { total: 500 }), 500), false, 'and a list of exactly its total is whole, though as long as the limit');
   const plan = nearQueries({ point: SEED.lonLat, radiusKm: 5 });
-  assert.deepEqual(nearAnswer([list(3), list(500)], plan), { kind: 'capped' }, 'one list of the two cut off: nothing is listed');
+  const shuffled = list(500); [shuffled[10], shuffled[400]] = [shuffled[400], shuffled[10]];
+  assert.deepEqual(nearAnswer([list(3), shuffled], plan), { kind: 'capped' }, 'one list of the two cut off and out of order: nothing is listed');
+  assert.equal(nearAnswer([list(3), list(500)], plan).kind, 'found', 'the control: the same list in order');
+  assert.equal(nearAnswer([list(3), shuffled.slice(0, 499)], plan).kind, 'found', 'order matters only for a list that was cut off');
   assert.equal(nearAnswer([list(3), list(4)], plan).kind, 'found', 'the control');
-  assert.deepEqual(nearAnswer([list(0), list(0)], plan), { kind: 'none' });
+  assert.deepEqual(nearAnswer([list(0), list(0)], plan), { kind: 'none', radiusKm: 5, cut: false });
   // A list refused or not searched is not "nothing here".
   assert.deepEqual(nearAnswer([list(3), Object.assign([], { unanswered: true })], plan), { kind: 'unanswered' });
   assert.deepEqual(nearAnswer([], plan), { kind: 'unanswered' });
   assert.match(W.name.near.capped(5), /too many places here to list the nearest.*what it left out may be nearer.*Type the name instead/);
-  assert.doesNotMatch(W.name.near.capped(5), /nearest \d|the nearest first/, 'a cut-off answer is never called the nearest');
+  assert.doesNotMatch(W.name.near.capped(5), /nearest \d|the nearest first/, 'a list out of order is never called the nearest');
+});
+
+test('a cut-off list in order of distance is complete out to its furthest record: that is kept, other lists are held to it, and the radius covered is what is said', () => {
+  const at = [-1.308, 51.063], e = (km) => [at[0] + km / (111.32 * Math.cos((at[1] * Math.PI) / 180)), at[1]];
+  const rc = (id, km) => ({ id, name: id, coords: km === null ? null : e(km), namespace: id.split(':')[1], altNames: [], ccodes: null, raw: {} });
+  const full = (ns, far, n = 500) => Array.from({ length: n }, (_, i) => rc(`place:${ns}:${i}`, (far * (i + 1)) / n));
+  const plan = nearQueries({ point: at, radiusKm: 12 });
+  assert.equal(NEAR_ORDER_SLACK_M, 50);
+  assert.ok(Math.abs(reachKm(full('gn', 0.83), at) - 0.83) < 0.01);
+  const a = nearAnswer([full('gn', 0.83), [rc('place:iv:near', 0.5), rc('place:iv:far', 3), rc('place:iv:nowhere', null)]], plan);
+  assert.equal(a.kind, 'found'); assert.equal(a.cut, true); assert.ok(a.radiusKm >= 0.81 && a.radiusKm <= 0.83, String(a.radiusKm));
+  assert.ok(a.records.some((r) => r.id === 'place:iv:near'));
+  assert.ok(!a.records.some((r) => r.id === 'place:iv:far' || r.id === 'place:iv:nowhere'), 'beyond the reach, or with no point: the merged list is complete within it');
+  assert.ok(a.records.filter((r) => r.source === 'gn').length >= 490);
+  // Two lists cut off: the shorter reach.
+  assert.ok(nearAnswer([full('gn', 4), full('iv', 2)], plan).radiusKm <= 2);
+  // The control: nothing cut off, the radius asked for, and every record kept.
+  const whole = nearAnswer([[rc('place:gn:1', 1)], [rc('place:iv:far', 30), rc('place:iv:nowhere', null)]], plan);
+  assert.deepEqual([whole.radiusKm, whole.cut, whole.records.length], [12, false, 3]);
+  // A large area overlapping the disc arrives late, by its repr_point, far outside it: the order holds, and no more is claimed than was asked for.
+  const county = full('gn', 2); county[499] = rc('place:gn:county', 40);
+  const c = nearAnswer([county, []], plan);
+  assert.deepEqual([c.kind, c.radiusKm], ['found', 12]);
+  assert.ok(!c.records.some((r) => r.id === 'place:gn:county'), 'beyond the radius claimed');
+  // The same area put first (as if ordered by its outline, not its point): the check fails, and nothing is claimed.
+  assert.deepEqual(nearAnswer([[county[499], ...county.slice(0, 499)], []], plan), { kind: 'capped' });
+  // Within the tolerance a record may be a little nearer than the one before it; beyond it, not.
+  const wobble = (m) => { const l = full('gn', 2); l[200] = rc('place:gn:200', (2 * 200) / 500 - m / 1000); return reachKm(l, at); };
+  assert.ok(wobble(40) > 1.9); assert.equal(wobble(70), null);
+  // Records with no point only at the end; and a list with none at all cannot be told.
+  assert.ok(reachKm([rc('place:gn:1', 1), rc('place:gn:2', null)], at) > 0.9);
+  assert.equal(reachKm([rc('place:gn:2', null), rc('place:gn:1', 1)], at), null);
+  assert.equal(reachKm([rc('place:gn:2', null)], at), null);
+  assert.match(W.name.near.found(14, 8, 0.83, false, true), /^14 places within about 0\.83 km, 8 shown\.$/);
+  assert.match(W.name.near.found(14, 8, 12, false, false), /^14 places within 12 km/);
+  assert.match(nearNote({ point: at, radiusKm: a.radiusKm, points: 4 }), new RegExp(`within ${a.radiusKm} km of -1\\.308, 51\\.063`));
 });
 
 test('records are one place when they have the same name, or share an alternative name, within max(1 km, sigma); places are listed nearest first, the historical gazetteers’ records before the modern ones', () => {
@@ -161,25 +200,11 @@ test('a point made from a place found near the click says so in its note, throug
   assert.match(W.name.near.selfShort, /confirms the fit with itself, and is no check on it/);
 });
 
-test('a radius that was cut off is remembered for the map, so that the usual click is one request: the next asks within half of it from the start', () => {
-  // Nothing remembered: the fit's own radius. As measured on the live site (a fit of 1.3 km RMS): 12 km at most, where 25 was cut off at every click.
-  assert.equal(nearCeilAfter(null, 12, false), null, 'an answer that was not cut off remembers nothing');
-  assert.equal(nearRadiusKm({ sigmaKm: 8 }, null), 12);
-  // Cut off at 12 km: half of it is asked for next (the second request of that click), and by every later click on the map (one request each).
-  const ceil = nearCeilAfter(null, 12, true);
-  assert.equal(ceil, 6);
-  assert.equal(nearRadiusKm({ sigmaKm: 8 }, ceil), 6);
-  assert.equal(nearCeilAfter(ceil, 6, false), 6, 'the halved answer, not cut off, leaves it there');
-  // A fit sure enough to ask for less is not asked for more; and what is remembered only ever comes down.
-  assert.equal(nearRadiusKm({ sigmaKm: 1 }, ceil), 3);
-  assert.equal(nearCeilAfter(ceil, 6, true), 3);
-  assert.equal(nearCeilAfter(3, 12, true), 3, 'a wider radius cut off later does not raise it');
-  assert.equal(nearCeilAfter(3, 3, true), 1.5);
-  assert.equal(nearRadiusKm({ sigmaKm: 0.1 }, 1.5), 1.5, 'below the usual least radius, where the map has shown that even that is cut off');
-  for (const none of [null, undefined, 0, NaN]) assert.equal(nearRadiusKm({ sigmaKm: 8 }, none), 12);
-  // What the page says a click costs is true of this: one request, or two where a list is cut off; never "one" alone.
-  assert.match(W.name.near.ask(5000), /or two where the gazetteer holds more places than it sends in one answer.*later clicks on this map ask closer in from the start/);
-  assert.match(W.name.near.switch, /each click spends one request, now and then two/);
+test('a click is one request, and the page says so', () => {
+  assert.match(W.name.near.ask(5000), /Each click spends one of the 5,000 requests/);
+  assert.doesNotMatch(W.name.near.ask(5000), /or two|closer in/);
+  assert.match(W.name.near.switch, /each click spends one request and sends/);
+  assert.match(W.name.near.cut(0.83), /sends the nearest first, so this list reaches about 0\.83 km/);
   assert.match(W.name.near.everyCapped(3), /could not be listed.*within 3 km.*what it left out may be nearer.*The list is as it was/);
   assert.doesNotMatch(W.name.near.everyCapped(3), /nearest/);
 });

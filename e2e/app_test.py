@@ -16358,7 +16358,7 @@ def georef_layout_checks(pw, url, tmp):
 
     # The stand-in gazetteer: for an empty name within a disc, the places it "holds" round the disc's centre (settlements of GeoNames,
     # records of historical gazetteers, and, with no filter, a church from Wikidata); `near['cap']` makes a list as long as the limit.
-    sent = []; near = {'cap': 0}                                                    # (see fake_whg for `cap`)
+    sent = []; near = {'cap': 0, 'jumbled': False}                                  # (see fake_whg for `cap`)
     cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, content-type, accept, user-agent'}
     def off(pos, km, north=0): return [round(pos[0] + km / 111.32 / math.cos(math.radians(pos[1])), 6), round(pos[1] + north / 110.57, 6)]
     def near_answers(q):
@@ -16366,7 +16366,9 @@ def georef_layout_checks(pw, url, tmp):
         mk = lambda id_, nm, pos, types, **m: {'id': id_, 'name': nm, 'score': 0, 'match': False, 'description': 'Country: GB', 'ccodes': ['GB'], 'repr_point': pos, 'namespace': id_.split(':')[1],
                                                'alt_names': [nm.lower()], 'has_geom': False, 'place_types': types, **m}
         P = [{'identifier': 'PPL', 'label': 'P'}]
-        if near['cap'] > 0: return [mk(f'place:gn:{9000 + i}', f'Crowd {i}', off(c, 0.001 * i), P) for i in range(q.get('limit', 500))]
+        if near['cap'] > 0:   # as many as the limit, nearest first and 1.5 m apart (as WHG orders them), or, `jumbled`, out of that order
+            crowd = [mk(f"place:{'iv' if q.get('namespaces') else 'gn'}:{9000 + i}", f'Crowd {i}', off(c, 0.0015 * i), [{'identifier': 'aat:300008375', 'label': 'tgn'}] if i == 3 else P) for i in range(q.get('limit', 500))]
+            return crowd[::-1] if near['jumbled'] else crowd
         gn = ([mk('place:gn:1', 'Kings Worthy', off(c, 0.6), P), mk('place:gn:2', 'Headbourne Worthy', off(c, -0.9, 0.5), P), mk('place:gn:3', 'Abbots Barton', off(c, 0.2, -1.2), [{'identifier': 'PPLX', 'label': 'P'}]),
                mk('place:gn:4', 'Overseas', off(c, 0.1, 0.1), P, ccodes=['US'])] + [mk(f'place:gn:{10 + i}', f'Hamlet {i}', off(c, 0.3 + 0.15 * i, 0.2 * i), P) for i in range(9)])
         hist = [mk('place:iv:IV1', 'Kingsworthy', off(c, 0.7, 0.1), [{'identifier': 'settlement', 'label': 'indexvillaris'}], alt_names=['Kings Worthy']),
@@ -16472,7 +16474,7 @@ def georef_layout_checks(pw, url, tmp):
                 and 'a question about that is under the next-step line' in first['status'] and 'Nothing has been sent' in first['status'] and not (f_ask or '').startswith('georef-near')
                 and esc['ask'] is None and 'a question about that is under the next-step line' not in esc['status'] and 'closed without an answer, and nothing was sent' in esc['status'] and esc_s['near']['phase'] == 'idle' and esc_s['near']['pref'] is None
                 and esc_s['pending']['pixel'] is not None and sent_esc == 0 and esc['offer'] and again_ask == [True, 'georef-near-yes', 0]
-                and 'or two where the gazetteer holds more places than it sends in one answer' in first['ask']
+                and 'or two' not in first['ask'] and 'closer in' not in first['ask']
                 and no['ask'] is None and p_no == {'show': 'both', 'nearby': 'no'} and sent_no == 0 and 'Places near a click will not be offered' in no['status'] and f_no == 'georef-next'
                 and quiet['ask'] is None and not quiet['offer'] and not quiet['form'] and sent_quiet == 0
                 and off_['on'] is False and off_['hint'] is None and not off_['box']
@@ -16560,41 +16562,43 @@ def georef_layout_checks(pw, url, tmp):
         settled(); a = npg(); s = gs(); f = focus(); first = len(sent) - n0
         # The same place clicked again: answered from what was kept in memory, with no second request.
         cancel(); click_image(600, 900); settled(); cached = len(sent) - n0; again = npg()
-        # A list as long as the gazetteer's limit was cut off: asked once more at half the radius, and said.
+        # A list as long as the gazetteer's limit, nearest first: ONE request, listed as far out as it reaches (some 0.75 km), and said.
         cancel(); near['cap'] = 1
-        click_image(900, 400); settled(); halved = npg(); hs = gs()['near']; req_h = sent[n0 + first:]; r = req_h[0][0]['radius'] if req_h else None
-        # "Show every kind of place" after a halved answer: the ONE request its note promised, at half the radius of the list shown.
+        click_image(900, 400); settled(); time.sleep(0.2); cut = npg(); hs = gs()['near']; req_h = sent[n0 + first:]; r = req_h[0][0]['radius'] if req_h else None
+        reach = hs['radiusKm']
+        # "Show every kind of place" after it: the ONE request its note promised, at the radius asked for; not cut off, it is complete out to that.
         m2 = len(sent); page.click('#georef-near-every')
-        until(page, '() => window.__georef.near.every === true && ["found", "none", "capped", "problem"].includes(window.__georef.near.phase)', 20); req_e = sent[m2:]
-        # The map remembers the radius that was cut off: the next click, elsewhere, asks within half of it from the start, in ONE request, and its notes say why.
-        cancel(); m3 = len(sent); click_image(930, 430); settled(); kept = npg(); ks = gs()['near']; req_k = sent[m3:]
-        # "Show every kind of place", cut off: the list shown stands (it was emptied, with no way back), the page says every kind could not be listed, and the
-        # button, which could only send the same again, is gone. One request, and nothing of it is called the nearest.
-        near['cap'] = 1; m4 = len(sent); page.click('#georef-near-every')
+        until(page, '() => window.__georef.near.every === true && ["found", "none", "capped", "problem"].includes(window.__georef.near.phase)', 20); req_e = sent[m2:]; es = gs()['near']
+        # A point made from a place of a cut-off list: its note says the radius covered, not the radius asked for.
+        cancel(); near['cap'] = 1; click_image(930, 430); settled(); time.sleep(0.2); kr = gs()['near']
+        page.click('#georef-near-found > li:first-child > .georef-cand-acts button[data-use]')
+        until(page, '() => !window.__georef.pending.pixel', 10)
+        note = gs()['points'][-1].get('note') or ''
+        page.click(f"#georef-points tr[data-point=\"{len(gs()['points'])}\"] button[data-act=\"remove\"]"); time.sleep(0.3)
+        # "Show every kind of place", cut off and NOT in order: the list shown stands, the page says every kind could not be listed, and the button is gone.
+        cancel(); click_image(870, 370); settled(); kept = npg()
+        near['cap'] = 1; near['jumbled'] = True; m4 = len(sent); page.click('#georef-near-every')
         until(page, '() => !!window.__georef.near.everyFailed && window.__georef.near.phase === "found"', 20); time.sleep(0.2)
         stood = npg(); ss_ = gs()['near']; req_f = sent[m4:]; near['cap'] = 0
-        # Still cut off at half: nothing is listed, and the page says to type the name.
-        cancel(); near['cap'] = 2
-        m = len(sent); click_image(870, 370); settled(); capped = npg(); cs = gs()['near']; req_c = sent[m:]; rc = req_c[0][0]['radius'] if req_c else None
-        near['cap'] = 0; cancel()
-        # What the map remembered is in memory, for the image in hand: another load of the page begins again.
-        ceil_end = gs()['near'].get('ceil'); open_tool(); fresh = fitted(len(s['points']), 60)['near'].get('ceil')
+        # Cut off and NOT in order at a click: nothing is listed, the page says to type the name, and nothing more is asked.
+        cancel(); near['cap'] = 1
+        m = len(sent); click_image(830, 340); settled(); time.sleep(0.5); capped = npg(); cs = gs()['near']; req_c = sent[m:]
+        near['cap'] = 0; near['jumbled'] = False; cancel()
         return (at_once == [0, 'waiting'] and first == 1 and s['near']['phase'] == 'found' and a['form'] and a['box'] and len(a['items']) == 8 and f != 'georef-name-label' and not f.startswith('georef-token')
-                and s['near']['ceil'] is None and s['near']['ceiled'] is False and s['near']['radiusKm'] <= 12
+                and s['near']['cut'] is False and 'about' not in a['said'] and s['near']['radiusKm'] <= 12
                 and cached == 1 and len(again['items']) == 8
-                and [q[0]['radius'] for q in req_h] == [r, r / 2] and hs['phase'] == 'found' and hs['was'] == r and hs['radiusKm'] == r / 2 and 'it was asked again within' in (halved['note'] or '') and len(halved['items']) >= 1
-                and f'within {r / 4:g} km: one more request' in (halved['note'] or '') and len(req_e) == 1 and len(req_e[0]) == 1 and req_e[0][0]['radius'] == r / 4
-                and hs['ceil'] == r / 2 and [q[0]['radius'] for q in req_k] == [r / 2] and ks['phase'] == 'found' and ks['was'] is None and ks['ceiled'] is True and len(kept['items']) >= 1
-                and f'Asked within {r / 2:g} km, no further' in (kept['note'] or '') and 'within' in kept['said']
-                and len(req_f) == 1 and len(req_f[0]) == 1 and req_f[0][0]['radius'] == r / 4 and ss_['every'] is False and ss_['everyFailed'] == {'kind': 'capped', 'km': r / 4} and ss_['radiusKm'] == r / 2
+                and len(req_h) == 1 and hs['phase'] == 'found' and hs['cut'] is True and 0.7 < reach < 0.76 and reach < r and f'within about {reach:g} km' in cut['said']
+                and f'reaches about {reach:g} km and no further' in (cut['note'] or '') and len(cut['items']) == 8 and hs['marginKm'] > reach and f'within {reach:g} km, which is how far out the fit may be' in (cut['orderLine'] or '')
+                and 'one more request' in (cut['note'] or '') and len(req_e) == 1 and len(req_e[0]) == 1 and req_e[0][0]['radius'] == r and es['cut'] is False and es['radiusKm'] == r
+                and kr['cut'] is True and kr['radiusKm'] < 1 and f"within {kr['radiusKm']:g} km of " in note
+                and len(req_f) == 1 and len(req_f[0]) == 1 and ss_['every'] is False and ss_['everyFailed']['kind'] == 'capped'
                 and [i['id'] for i in stood['items']] == [i['id'] for i in kept['items']] and len(stood['items']) >= 1 and stood['said'] == kept['said'] and not stood['every']
-                and 'Every kind of place could not be listed' in (stood['told'] or '') and 'The list is as it was' in stood['told'] and 'nearest' not in stood['told'] and 'one more request' not in (stood['note'] or '') and ss_['ceil'] == r / 2
-                and [q[0]['radius'] for q in req_c] == [rc, rc / 2] and rc == r / 2 and cs['phase'] == 'capped' and capped['items'] == [] and 'too many places here to list the nearest' in capped['said'] and 'Type the name instead' in capped['said'] and capped['warning'] is None
-                and ceil_end == r / 8 and fresh is None), {
-            'at the click': at_once, 'requests': first, 'focus': f, 'requests after the same click again': cached, 'halved': [[q[0]['radius'] for q in req_h], hs.get('phase'), halved.get('note')], 'every kind after it': [[q['radius'] for q in x] for x in req_e],
-            'the next click': [[q[0]['radius'] for q in req_k], ks.get('ceil'), ks.get('ceiled'), kept.get('note')], 'every kind, cut off': [[q['radius'] for q in x] for x in req_f] + [ss_.get('everyFailed'), ss_.get('phase'), len(stood.get('items', [])), stood.get('told'), stood.get('every')],
-            'capped': [[q[0]['radius'] for q in req_c], cs.get('phase'), capped.get('said')], 'remembered': [ceil_end, fresh]}
-    attempt('Georeference, places near a click: with "yes" remembered and three control points or more, they are asked for a moment after the click (not at it), the form opening without taking the focus; the same place clicked again is answered from memory with no second request; a list cut off at the gazetteer\'s limit is asked once more at half the radius, which the page says, and "Show every kind of place" then sends the one request its note promises, at half the radius of the list shown; the map remembers the radius that was cut off, so the next click is ONE request within half of it; every kind of place, cut off, leaves the list shown as it was and says so; cut off again at a click, nothing is listed and the page says to type the name', near_automatic)
+                and 'Every kind of place could not be listed' in (stood['told'] or '') and 'The list is as it was' in stood['told'] and 'nearest' not in stood['told'] and 'one more request' not in (stood['note'] or '')
+                and len(req_c) == 1 and cs['phase'] == 'capped' and capped['items'] == [] and 'too many places here to list the nearest' in capped['said'] and 'Type the name instead' in capped['said'] and capped['warning'] is None), {
+            'at the click': at_once, 'requests': first, 'focus': f, 'requests after the same click again': cached, 'cut': [[q[0]['radius'] for q in req_h], hs.get('phase'), reach, cut.get('said'), cut.get('note'), cut.get('orderLine')],
+            'every kind after it': [[q['radius'] for q in x] for x in req_e] + [es.get('radiusKm'), es.get('cut')], 'the note': [kr.get('radiusKm'), note], 'every kind, out of order': [ss_.get('everyFailed'), ss_.get('phase'), len(stood.get('items', [])), stood.get('told'), stood.get('every')],
+            'out of order at a click': [len(req_c), cs.get('phase'), capped.get('said')]}
+    attempt('Georeference, places near a click: with "yes" remembered and three control points or more, they are asked for a moment after the click (not at it), the form opening without taking the focus; the same place clicked again is answered from memory with no second request; a list cut off at the gazetteer\'s limit but in order of distance is listed, from ONE request, as far out as it reaches, which the count line and a note say; "Show every kind of place" then sends one request at the radius asked for; a point made from a cut-off list has that reach in its note; cut off and out of order, "every kind" leaves the list shown as it was and says so, and at a click nothing is listed, the page says to type the name, and nothing more is asked', near_automatic)
 
     def near_token_after():
         # The token is kept for the tab only, so in every session it is typed after the first click: with "yes" remembered the places near that click are asked for then.
@@ -16626,12 +16630,12 @@ def georef_layout_checks(pw, url, tmp):
         m = len(sent); click_image(650, 950); settled(); sc = npg(); ss = gs()['near']; qs = sent[m:]
         cancel()
         page.evaluate("() => sessionStorage.removeItem('plato-tools.scope')")
-        return (s0['dropped'] == 0 and any('place:gn:4' in x['members'] for x in s0['places']) and len(q) == 1 and len(q[0]) == 1 and q[0][0]['radius'] == s0['radiusKm'] / 2
+        return (s0['dropped'] == 0 and any('place:gn:4' in x['members'] for x in s0['places']) and len(q) == 1 and len(q[0]) == 1 and q[0][0]['radius'] == s0['radiusKm']
                 and not any(k in q[0][0] for k in ('fclasses', 'namespaces')) and any(i['name'] == 'St Mary’s Church' for i in e['items']) and not e['every'] and 'Every kind of place the gazetteer holds' in (e['note'] or '')
                 and ss['applied'] == 'countries' and ss['dropped'] == 1 and not any('place:gn:4' in x['members'] for x in ss['places']) and len(ss['places']) == 13
                 and len(qs) == 1 and not any(k in x for x in qs[0] for k in ('countries', 'bounds', 'contained_in')) and 'outside' in (sc['note'] or '')), {
             'every sent': q, 'every note': e.get('note'), 'scope': [ss.get('applied'), ss.get('dropped'), sc.get('note')], 'scope sent': qs}
-    attempt('Georeference, places near a click: "Show every kind of place" asks again with no filter at half the radius (one request of one list), and then lists what the default leaves out; a Scope of countries is applied to the answer in the page and is not sent: the record of another country is left out, and the page says one was', near_every_and_scope)
+    attempt('Georeference, places near a click: "Show every kind of place" asks again with no filter within the same radius (one request of one list), and then lists what the default leaves out; a Scope of countries is applied to the answer in the page and is not sent: the record of another country is left out, and the page says one was', near_every_and_scope)
 
     def near_kept_and_other_tab():
         n = len(gs()['points'])

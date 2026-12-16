@@ -5,11 +5,12 @@
 //
 //   import { truncated, nearAnswer, inScope, groupNear, nearMarginKm, standingOf, filterNear, nearNote, nearKey, createNearCache, NEAR_SHOWN } from './nearby.js'
 //
-// What the measurements said (WHG, December 2026) is built in. The answer to an empty query is in no order of
-// distance and every score is 0, so the order is made here, from each record's own point. An answer is cut off at
-// the limit with nothing to say so (the public answer has no `total`; if it gains one it is read), so a list as
-// long as its limit is treated as cut off: what was left out may be nearer than anything in it, and a cut-off
-// answer is never shown as "the nearest". Nothing is chosen for the user, and a place chosen from this list was
+// What the measurements said (WHG, December 2026) is built in. An empty query with a disc is answered nearest first, by
+// each record's own point (repr_point), with every score 0 and no distance, so the distances are worked out here. An
+// answer is cut off at the limit with nothing to say so (the public answer has no `total`; if it gains one it is read), so
+// a list as long as its limit is treated as cut off. A cut-off list that IS in order of distance (checked from its own
+// points, never assumed) is complete out to its furthest record, and is listed that far; one that is not in order may lack
+// the nearest, and nothing is listed from it. Nothing is chosen for the user, and a place chosen from this list was
 // found BY the fit: its position agrees with the fit by construction, which the point's note says (nearNote).
 import { groundMetres } from './index.js';
 import { candidatesOf, isModernSource, sourceName } from './name-route.js';
@@ -27,23 +28,53 @@ export const truncated = (list, limit) => (Number.isFinite(list?.total) ? list.t
 /** A name folded for comparing: lower case, no accents, anything but letters and digits a space. */
 export const foldName = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
+/** How far a record may be nearer than one before it and the list still be taken to be in order of distance, in metres (the gazetteer's sum of a distance is not quite ours). */
+export const NEAR_ORDER_SLACK_M = 50;
+/**
+ * How far out a list reaches, in km from `point` (the position as sent): the distance of its furthest record, when the list
+ * is in order of distance (no record more than NEAR_ORDER_SLACK_M nearer than one before it; records with no point only at
+ * the end). null when it is not, or that cannot be told. A record's point is its repr_point, one point even for a large
+ * area: an area that only overlaps the disc is measured, and ordered, by that point, which may lie far outside the disc.
+ */
+export function reachKm(list, point) {
+  if (!Array.isArray(point)) return null;
+  let far = -1, pointless = false;
+  for (const c of list || []) {
+    if (!Array.isArray(c.coords)) { pointless = true; continue; }
+    const m = groundMetres(point, c.coords);
+    if (pointless || m < far - NEAR_ORDER_SLACK_M) return null;
+    far = Math.max(far, m);
+  }
+  return far < 0 ? null : far / 1000;
+}
+
 /**
  * What an answer to nearQueries() is: { kind: 'unanswered' } (a list refused or not searched: not "nothing here");
- * { kind: 'capped' } (a list cut off: the nearest may be missing, so nothing is listed from it);
- * { kind: 'found', records } (every record once, as candidatesOf() gives them, with `altNames`, `ccodes` and `modern`:
- * from one of the large modern sources); { kind: 'none' }.
+ * { kind: 'capped' } (a list cut off and not in order of distance: the nearest may be missing, so nothing is listed);
+ * { kind: 'found', records, radiusKm, cut } (every record once, as candidatesOf() gives them, with `altNames`, `ccodes`
+ * and `modern`: from one of the large modern sources); { kind: 'none', radiusKm, cut }. `radiusKm` is how far out the
+ * answer is complete: the radius asked for, or, where a list was cut off (`cut`), the reach of the shortest such list
+ * (reachKm; never more than the radius asked for), and then no record of any list beyond it is kept.
  */
 export function nearAnswer(lists, plan) {
   const all = Array.from(lists || []);
   if (!all.length || all.some((l) => !l || l.unanswered || l.error != null)) return { kind: 'unanswered' };
-  if (all.some((l, i) => truncated(l, plan?.queries?.[i]?.limit ?? Infinity))) return { kind: 'capped' };
+  const short = all.filter((l, i) => truncated(l, plan?.queries?.[i]?.limit ?? Infinity));
+  const cut = short.length > 0;
+  let radiusKm = plan?.radiusKm ?? null;
+  if (cut) {
+    const reaches = short.map((l) => reachKm(l, plan?.point));
+    // Rounded down to 10 m, so that what is said is never more than was covered.
+    radiusKm = reaches.includes(null) ? 0 : Math.min(radiusKm ?? Infinity, Math.floor(Math.min(...reaches) * 100) / 100);
+    if (!(radiusKm > 0)) return { kind: 'capped' };
+  }
   const raw = new Map();
   for (const l of all) for (const c of l) if (!raw.has(c.id)) raw.set(c.id, c);
-  const records = candidatesOf(all).map(({ foundBy, ...c }) => {
+  const records = candidatesOf(all).filter((c) => !cut || (c.coords && groundMetres(plan.point, c.coords) <= radiusKm * 1000)).map(({ foundBy, ...c }) => {
     const r = raw.get(c.id);
     return { ...c, altNames: [...new Set((r?.altNames || []).filter((n) => typeof n === 'string' && n.trim()))], ccodes: Array.isArray(r?.ccodes) ? r.ccodes.map((x) => String(x).toUpperCase()) : null, modern: isModernSource(c.source) };
   });
-  return records.length ? { kind: 'found', records } : { kind: 'none' };
+  return records.length ? { kind: 'found', records, radiusKm, cut } : { kind: 'none', radiusKm, cut };
 }
 
 const inRing = (p, ring) => {
