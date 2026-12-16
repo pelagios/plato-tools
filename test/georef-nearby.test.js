@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nearQueries, nearRadiusKm, nearCeilAfter, NEAR_LIMIT, NEAR_HISTORICAL, NEAR_MIN_KM, NEAR_MAX_KM, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, kindWord, sourceName, candidatesOf, namedPoint } from '../src/engine/georef/name-route.js';
-import { NEAR_SHOWN, NEAR_SAME_MAX_KM, truncated, foldName, nearAnswer, inScope, groupNear, filterNear, nearNote, createNearCache } from '../src/engine/georef/nearby.js';
+import { NEAR_SHOWN, NEAR_SAME_MAX_KM, NEAR_LIKELY_MIN_KM, nearMarginKm, standingOf, truncated, foldName, nearAnswer, inScope, groupNear, filterNear, nearNote, createNearCache } from '../src/engine/georef/nearby.js';
 import { controlPoint, pointsCsv, readPointsCsv } from '../src/engine/georef/author.js';
 import { createLookup, memoryLedger, WHG_ENDPOINT } from '../src/engine/gazetteer/index.js';
 import { georefPrefs, prefsOf, PREFS, SHOW_CHOICES } from '../src/georef/store.js';
@@ -110,12 +110,15 @@ test('records are one place when they have the same name, or share an alternativ
   assert.deepEqual(places.map((p) => [p.name, p.members.map((m) => m.id), p.km === null ? null : Math.round(p.km * 10) / 10]), [
     ['Crawley', ['place:gn:12'], 0.5],
     ['Venta', ['place:pl:4'], 1],
-    ['Kingsworthy', ['place:iv:1', 'place:tgn:2', 'place:gn:10'], 3],
+    ['Kings Worthy', ['place:iv:1', 'place:tgn:2', 'place:gn:10'], 3],   // headed by the modern name (GeoNames'); the record the card uses is still the historical gazetteer's
     ['Crawley', ['place:iv:3', 'place:gn:11'], 6],
     ['Kings Worthy', ['place:iv:5'], 9],
     ['Nowhere', ['place:gn:13'], null],
   ]);
   assert.deepEqual(places[2].sources, ['Index Villaris', 'Getty TGN', 'GeoNames'], 'the historical gazetteers first, each source once');
+  assert.deepEqual([places[2].id, places[2].nameFrom, places[2].spellings], ['place:iv:1', 'gn', [{ name: 'Kingsworthy', source: 'Index Villaris' }]], 'what the historical gazetteers write, where it differs, beside the modern name');
+  assert.deepEqual([places[1].name, places[1].nameFrom, places[1].spellings], ['Venta', null, []], 'no modern record: the historical name');
+  assert.ok(places.every((p) => p.likely === null), 'all of them beyond the margin (2 km here) or of one source with no standing: distance alone');
   assert.equal(places.reduce((n, p) => n + p.members.length, 0), a.records.length, 'every record is a member of exactly one place: nothing is dropped');
   // With a tighter fit (sigma under 1 km, so 1 km), the record 1.2 km off is joined only through the one between them; with that one gone it stands alone.
   const tight = groupNear(a.records.filter((r) => r.id !== 'place:iv:1'), { ...SEED, sigmaKm: 0.3 });
@@ -239,4 +242,49 @@ test('however unsure the fit, records of one name more than a few km apart are n
   assert.equal(NEAR_SAME_MAX_KM, 3);
   assert.deepEqual(groupNear([r('place:gn:1', 0), r('place:iv:2', 10)], loose).map((p) => p.members.map((m) => m.id)), [['place:gn:1'], ['place:iv:2']], '10 km apart: two places, though the fit is unsure by 40 km');
   assert.deepEqual(groupNear([r('place:gn:1', 0), r('place:iv:2', 2.5)], loose).map((p) => p.members.map((m) => m.id)), [['place:iv:2', 'place:gn:1']], 'the control: 2.5 km apart, within the limit, they are one');
+});
+
+test('the likely places come first within the fit’s margin of error: towns, villages, places in two sources or more, each by distance; then the rest, and all beyond the margin, by distance', () => {
+  const T = (...ids) => ({ place_types: ids.map((i) => ({ identifier: i, label: i.startsWith('aat:') ? 'tgn' : 'x' })) });
+  const lists = [[
+    rec('place:gn:1', 'Newtown Estate', east(0.4), { place_types: [{ identifier: 'PPLX', label: 'P' }] }),   // a suburb, nearest of all
+    rec('place:gn:2', 'Odiham', east(2.2), { place_types: [{ identifier: 'PPL', label: 'P' }] }),
+    rec('place:gn:3', 'Long Sutton', east(1.3), { place_types: [{ identifier: 'PPL', label: 'P' }] }),
+    rec('place:gn:4', 'Hook', east(2.9), { place_types: [{ identifier: 'PPL', label: 'P' }] }),
+    rec('place:gn:5', 'Farton', east(7.0), { place_types: [{ identifier: 'PPL', label: 'P' }] }),
+  ], [
+    rec('place:iv:1', 'Eashapt', east(2.0), { place_types: [{ identifier: 'settlement', label: 'indexvillaris' }] }),   // a 1680 spelling, of one source
+    rec('place:tgn:2', 'Odiham', east(2.1), T('aat:300008347', 'aat:300008375')),                                       // towns
+    rec('place:iv:2', 'ODIHAM', east(2.3), { alt_names: ['Odiham'], place_types: [{ identifier: 'settlement', label: 'indexvillaris' }] }),
+    rec('place:tgn:3', 'Long Sutton', east(1.4), T('aat:300008347', 'aat:300008372')),                                  // villages
+    rec('place:iv:4', 'Hook', east(3.0), { place_types: [{ identifier: 'settlement', label: 'indexvillaris' }] }),      // two sources, no standing said
+    rec('place:tgn:5', 'Farton', east(7.1), T('aat:300008347', 'aat:300008375')),                                       // a town, beyond the margin
+  ]].map((l) => l.map((c) => ({ ...c, altNames: c.alt_names, coords: c.repr_point, raw: c })));
+  const a = nearAnswer(lists, { queries: [{ limit: 500 }, { limit: 500 }] });
+  const by = (id) => a.records.find((r) => r.id === id);
+  assert.deepEqual(['place:tgn:2', 'place:tgn:3', 'place:gn:2', 'place:gn:1', 'place:iv:1'].map((id) => standingOf(by(id))), ['town', 'village', null, null, null],
+    'GeoNames says "populated place" of a town and of a suburb alike, and Index Villaris "settlement": neither tells a town');
+  assert.equal(standingOf({ kinds: [], kindCodes: ['market-town'] }), 'town'); assert.equal(standingOf({ kinds: ['farm village'], kindCodes: [] }), null); assert.equal(standingOf({ kinds: ['chief town of a fourth-order division'] }), null);
+  // The margin: the fit's sigma, and never less than 2 km.
+  assert.deepEqual([NEAR_LIKELY_MIN_KM, nearMarginKm({ sigmaKm: 0.4 }), nearMarginKm({ sigmaKm: 4.23 }), nearMarginKm(null)], [2, 2, 4.2, 2]);
+  const seed = { ...SEED, sigmaKm: 4.2 };
+  const places = groupNear(a.records, seed);
+  assert.deepEqual(places.map((p) => [p.name, p.likely, Math.round(p.km * 10) / 10]), [
+    ['Odiham', 'town', 2.1],            // fourth by distance, first here
+    ['Long Sutton', 'village', 1.3],
+    ['Hook', 'several', 2.9],
+    ['Newtown Estate', null, 0.4],      // then the rest by distance
+    ['Eashapt', null, 2],
+    ['Farton', null, 7],                // a town, but beyond the margin: by distance
+  ]);
+  // The control: by distance alone, as it was, the town is fourth; and with a fit sure to 2 km only what is within 2 km is put first.
+  assert.deepEqual([...places].sort((x, y) => x.km - y.km).map((p) => p.name), ['Newtown Estate', 'Long Sutton', 'Eashapt', 'Odiham', 'Hook', 'Farton']);
+  assert.deepEqual(groupNear(a.records, { ...SEED, sigmaKm: 0.5 }).map((p) => [p.name, p.likely]), [['Long Sutton', 'village'], ['Newtown Estate', null], ['Eashapt', null], ['Odiham', null], ['Hook', null], ['Farton', null]]);
+  // The card: headed by the modern name, with what the historical gazetteers write beside it; its record (id, distance, position) is still the first member's.
+  const odiham = places[0];
+  assert.deepEqual([odiham.name, odiham.nameFrom, odiham.id, odiham.members.map((m) => m.id), odiham.spellings], ['Odiham', 'gn', 'place:tgn:2', ['place:tgn:2', 'place:iv:2', 'place:gn:2'], [{ name: 'ODIHAM', source: 'Index Villaris' }]]);
+  assert.equal(places.reduce((n, p) => n + p.members.length, 0), a.records.length, 'nothing is dropped');
+  assert.match(W.name.near.ordered(4.2, true), /Towns, villages and places in two sources or more come first where they are within 4\.2 km.*then the rest by distance/);
+  assert.equal(W.name.near.ordered(4.2, false), 'In order of distance.');
+  assert.doesNotMatch(W.name.near.found(169, 8, 12, false), /nearest/, 'a list in this order is not called the nearest');
 });

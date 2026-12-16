@@ -55,7 +55,7 @@ import { GEOREF_WORDS as W, SCOPE_WORDS as SW } from '../engine/words.js';
 import { auxXml, vrtWithGcps, inspectJpeg, bandsOf, geotiffParts } from '../engine/georef/geotiff.js';
 import { TOOL_NAME, FIT_CHOICES, isStraight, controlPoint, checkPoints, assess, fitIsOf, fmtMetres, cornersOf, scaleWarning, worldFile, projectionFile, cornerSnippet, pointsCsv, readPointsCsv, georeferenceRecord } from '../engine/georef/author.js';
 import { NAME_LIMIT, SHOWN_AT_ONCE, PAUSE_MS, hasWhere, enoughTyped, nameQueries, answerOf, namedPoint, problemKind, widenOf, widenNote, discRadiusKm, nearQueries, nearRadiusKm, nearCeilAfter, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, sourceName } from '../engine/georef/name-route.js';
-import { NEAR_SHOWN, nearAnswer, inScope, groupNear, filterNear, nearNote, createNearCache } from '../engine/georef/nearby.js';
+import { NEAR_SHOWN, nearAnswer, inScope, groupNear, nearMarginKm, filterNear, nearNote, createNearCache } from '../engine/georef/nearby.js';
 import { seedFor, createProposalCache, nameScores, cacheParts, proposeOrder, shownOf, originOf, seedSummary } from '../engine/georef/propose.js';
 import { controlPointDataset, datasetLpf, dropWords } from '../engine/georef/dataset.js';
 import { load as rememberedContributor } from '../chora/contributor.js';
@@ -197,11 +197,13 @@ const html = () => `
       <div id="georef-near" class="georef-near" hidden>
         <h4 id="georef-near-h" tabindex="-1" aria-describedby="georef-near-said">${esc(W.name.near.heading)}</h4>
         <p id="georef-near-said" class="georef-name-said" role="status" aria-live="polite"></p>
+        <p id="georef-near-order" class="note georef-near-order" hidden></p>
         <p id="georef-near-told" class="note" hidden></p>
         <p id="georef-near-warning" class="warn georef-near-warning" hidden>${esc(W.name.near.selfShort)}</p>
         <details id="georef-near-about" class="georef-near-about" hidden><summary>${esc(W.name.near.about)}</summary>
-          <p id="georef-near-order" class="note">${esc(W.name.near.order)}</p>
+          <p id="georef-near-about-order" class="note">${esc(W.name.near.order)}</p>
           <p id="georef-near-note" class="note"></p>
+          <p id="georef-near-on-map" class="note">${esc(W.name.near.onMap)}</p>
           <p id="georef-near-self" class="note">${esc(W.name.near.selfConfirm)}</p>
         </details>
         <ol id="georef-near-found" class="georef-name-found" aria-labelledby="georef-near-h"></ol>
@@ -319,9 +321,9 @@ function publish() {
       requests, cached: answers.size, gate: scaleGate(), limit: NAME_LIMIT, where: hasWhere(scopeNow()) },
     result: fitted ? { rmsMetres: fitted.rmsMetres, maxMetres: fitted.maxMetres, worst: fitted.worst, worstByLoo: fitted.worstByLoo, doubt: fitted.doubt, metres: [...fitted.metres], loo: [...fitted.loo], flags: [...fitted.flags], corners: cornersOf(fitted) } : null,
     show: { view: viewNow(), choice: showing.choice, wide: showing.wide, visit: showing.visit ? { ...showing.visit } : null },
-    near: { phase: near.phase, pref: prefs?.read().nearby ?? null, visible: nearVisible(), radiusKm: near.radiusKm, was: near.was, every: near.every, everyFailed: near.everyFailed ? { ...near.everyFailed } : null, ceil: nearCeil, ceiled: near.ceiled, dropped: near.dropped, applied: near.applied, shown: near.shown, cached: nearAnswers.size,
+    near: { phase: near.phase, pref: prefs?.read().nearby ?? null, visible: nearVisible(), radiusKm: near.radiusKm, marginKm: near.seed ? nearMarginKm(near.seed) : null, was: near.was, every: near.every, everyFailed: near.everyFailed ? { ...near.everyFailed } : null, ceil: nearCeil, ceiled: near.ceiled, dropped: near.dropped, applied: near.applied, shown: near.shown, cached: nearAnswers.size,
       sent: near.plan ? near.plan.queries.map((q) => ({ ...q.params, query: q.query, limit: q.limit })) : null, point: near.plan?.point ?? null,
-      places: near.places.map((x) => ({ id: x.id, name: x.name, km: x.km === null ? null : Math.round(x.km * 100) / 100, sources: [...x.sources], members: x.members.map((m) => m.id) })) },
+      places: near.places.map((x) => ({ id: x.id, name: x.name, nameFrom: x.nameFrom, likely: x.likely, spellings: x.spellings.map((s) => s.name), at: x.members[0].coords, km: x.km === null ? null : Math.round(x.km * 100) / 100, sources: [...x.sources], members: x.members.map((m) => m.id) })) },
     undo: putBack?.deleted ?? null,
     problem, view: { ...view }, fold: fold ? { ...fold, pixel: [...fold.pixel], box: [...fold.box] } : null,
     mesh: mesh ? { n: mesh.n, of: mesh.of, cells: mesh.cells, triangles: mesh.tris.length / 3, depth: mesh.depth, worst: mesh.worst, short: mesh.short ? { ...mesh.short } : null } : null,
@@ -546,9 +548,13 @@ function drawMapMarks() {
   if (pending.geo) items.push([pending.geo, '+', 'new']);
   // The candidate being looked at ("Show it on the world map"): where the gazetteer puts it, not a point of the fit.
   const seen = naming.open && naming.looking ? candidateOf(naming.looking) : null;
-  if (seen?.coords) items.push([seen.coords, '?', 'cand']);
-  on.replaceChildren(...items.map(([geo, n, cls]) => {
+  // The places near the click that are listed now (those shown, of those what is typed leaves), by the numbers of their cards, each where the record its card uses is put: square marks,
+  // not the round ones of control points, and gone with the list. They are for the eye; what they are is in the list (the marks are hidden from a screen reader, as all are).
+  nearInSight().forEach((place, i) => { const c = place.members[0]; if (c.coords) items.push([c.coords, String(i + 1), `near${place.members.some((m) => m.id === seen?.id) ? ' looking' : ''}`, 200 - i]); });   // (where they overlap, the first card's is on top)
+  if (seen?.coords && !seen.near) items.push([seen.coords, '?', 'cand']);   // (one of the places near the click is marked by its own number, above)
+  on.replaceChildren(...items.map(([geo, n, cls, z]) => {
     const el = mark(n, cls), at = m.project(geo);
+    if (z) el.style.zIndex = String(z);
     el.style.left = `${at.x}px`; el.style.top = `${at.y}px`; return el;
   }));
 }
@@ -726,6 +732,8 @@ function countRequest() {
 const nearReady = () => whgAllowed() && permissions.token.get() !== null;
 /** Whether what is known of the places near the click is shown in the form: for the pixel in hand, and until a name's own search has the form. */
 const nearVisible = () => naming.open && near.phase !== 'idle' && near.phase !== 'ask' && !!near.pixel && near.pixel === pending.pixel && !naming.answer && naming.phase !== 'asking' && naming.phase !== 'problem';
+/** The places near the click that have a card now: those found, of those what is typed leaves, as many as are shown; none while they are not in the form. */
+const nearInSight = () => (root && nearVisible() && near.phase === 'found' ? filterNear(near.places, $('name-label').value, $('name-modern').value).slice(0, near.shown) : []);
 /** A request still waiting or in flight is given up; what has been found stays. */
 function stopNear() {
   clearTimeout(nearTimer); nearFlight?.ctl.abort(); nearFlight = null; nearSeq++;
@@ -938,7 +946,7 @@ function renderName() {
   const came = nearVisible() && ['found', 'none', 'capped', 'problem'].includes(near.phase), go = $('near-go');
   go.hidden = !came;
   go.textContent = !came ? '' : near.phase === 'found' && near.places.length ? W.name.near.go(filterNear(near.places, $('name-label').value, $('name-modern').value).length || near.places.length) : W.name.near.goOther;
-  if (!naming.open) return;
+  if (!naming.open) { drawMapMarks(); return; }   // the marks of the places that were listed go with the form
   const scope = scopeNow(), where = hasWhere(scope);
   $('name-scope').textContent = where ? W.name.scopeLine(SW.line(scope)) : '';
   $('scope-edit').textContent = where ? W.name.scopeEdit : W.name.scopeSet;
@@ -1003,17 +1011,24 @@ function renderName() {
     const notes = [near.was && !busy ? N.halved(near.was, km) : '', near.ceiled && !near.was && !busy ? N.ceiled(km) : '', settled && near.dropped ? N.outside(near.dropped, near.applied) : '',
       settled ? (near.every ? N.everyShown(km) : near.everyFailed ? '' : N.everyNote(Math.round((km / 2) * 100) / 100)) : ''].filter(Boolean).join(' ');
     $('near-note').textContent = notes; $('near-note').hidden = !notes;
-    $('near-order').hidden = near.phase !== 'found'; $('near-self').hidden = !places.length;
+    // How the list is ordered, in one line, in sight.
+    $('near-order').textContent = places.length ? N.ordered(nearMarginKm(near.seed), places.some((p) => p.likely)) : ''; $('near-order').hidden = !places.length;
+    $('near-about-order').hidden = near.phase !== 'found'; $('near-self').hidden = !places.length; $('near-on-map').hidden = !places.length || !mapApi || mapApi.none;
     $('near-about').hidden = busy || !(notes || near.phase === 'found');
     $('near-found').replaceChildren(...inSightNear.map((place) => {
       const li = el('li'), c = place.members[0]; li.dataset.id = place.id; li.dataset.near = '';
       if (place.members.some((m) => m.id === naming.looking)) li.dataset.looking = '';
-      // A card in few lines: the name and how far the record shown is; its kind and sources; where the gazetteer puts it; the buttons.
+      // A card in few lines: the name (the modern one, where a modern source has the place) and how far the record the card uses is; what the historical gazetteers
+      // write; its kind and sources; whose record that is, and where it is put; the buttons, which use that record and are named by its own name.
+      if (place.likely) li.dataset.likely = place.likely;
+      const several = place.members.length > 1, kinds = [...new Set(place.members.flatMap((m) => m.kinds))];
       const head = el('p', undefined, 'georef-cand-head'); head.append(el('strong', place.name), ' ', el('span', N.away(c.km), 'muted georef-near-away'));
-      li.append(head, el('p', [W.name.kind(c.kinds, c.kindCodes), N.sources(place.sources)].join(' · '), 'georef-cand-facts'));
-      if (c.coords) li.append(el('p', `${N.where(c.coords)}.`, 'georef-cand-where'));
+      li.append(head);
+      if (place.spellings.length) li.append(el('p', `${N.spelt(place.spellings)}.`, 'georef-cand-facts georef-near-spelt'));
+      li.append(el('p', [W.name.kind(several ? kinds : c.kinds, several && kinds.length ? [] : c.kindCodes), N.sources(place.sources)].join(' · '), 'georef-cand-facts'));
+      if (c.coords) li.append(el('p', `${several ? N.whereOf(sourceName(c.source) || W.name.source(null, '').split(' · ')[0], c.name !== place.name ? c.name : null, c.coords) : N.where(c.coords)}.`, 'georef-cand-where'));
       if (c.area) li.append(el('p', W.name.area, 'note georef-cand-area'));
-      li.append(actsOf({ ...c, name: place.name }, 'identity', N));
+      li.append(actsOf(c, 'identity', N));
       // The other records of the same place (the same name, close by), each with its own source, position and buttons.
       if (place.members.length > 1) {
         const more = el('details', undefined, 'georef-near-others'), ul = el('ul');

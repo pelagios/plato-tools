@@ -3760,7 +3760,7 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   needed and none is sent: `inScope` applies a Scope's countries or drawn area to the answer (a
   containing place cannot be applied in the page, and is not). `groupNear` joins records that share a
   folded name or alternative name within `max(1 km, sigma)`, never more than `NEAR_SAME_MAX_KM` (3),
-  by union-find, lists places by distance (a card says how far the record it shows is), and
+  by union-find, lists places in the order below (a card says how far the record it shows is), and
   puts historical gazetteers' records first within a place. `window.__georef.near` has the phase, what
   was sent and the places.
 - **What was measured against WHG** (16 December 2026, one request; earlier probes in the plan): the
@@ -3825,6 +3825,31 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   `sizeChanged`, which `applyView` came before, so the new size was taken for the old one and the
   image was not fitted again). A choice of pane says what is shown (`W.show.chosen`), and Escape on
   the one question says that it was closed (`unsayAsk`).
+- **The order** (the owner's decision, 16 December 2026; `groupNear`, `nearMarginKm`, `standingOf` in
+  `nearby.js`). Within `nearMarginKm(seed)` (`max(2 km, sigma)`, to a tenth) a place is `likely`:
+  `'town'`, `'village'` (any member's `standingOf`) or `'several'` (two namespaces or more); the list is
+  towns, villages, several, each by distance, then every other place by distance, with all beyond the
+  margin (their `likely` is null). `#georef-near-order` says it in one line (`W.name.near.ordered`).
+  Measured on two live answers at 12 km (the audit's clicks near Odiham and Basingstoke): each town is
+  first, at a sigma of 2.5, 4.2 and 8.4 km; by distance they were 4th and 10th. **What the records
+  carry**: `place_types` only. TGN gives AAT concepts (300008375 towns, 300008372 villages, 300008389
+  cities), OpenHistoricalMap `town`/`village`, Index Villaris `settlement` or `market-town`; GeoNames
+  gives a feature code, and PPL covers towns, villages and many suburbs alike (PPLX marks some
+  suburbs); there is no population, and `wikipedia` was empty in every record seen. `standingOf` reads
+  the words and codes a record keeps (`kinds`, `kindCodes`); "chief town" of a third-order division or
+  lower is not a town (in England it is any parish). The grouping is unchanged, and a loose fit still
+  joins neighbours that share an alternative name (Greywell with Odiham at sigma 4.2).
+- **A card's name** (`place.name`, `nameFrom`, `spellings`): the nearest GeoNames member's name, else
+  Wikidata's, else OpenStreetMap's, else the first member's; `spellings` are the historical members'
+  names that differ from it. `place.id`, the card's distance, its position and its buttons are still
+  `members[0]`'s (historical gazetteers first), which the card names (`W.name.near.whereOf`); the
+  buttons' labels and the point made use that record's own name, so a group that joins two places
+  (headed "Hook", used record "Hill-Side") says which record it uses.
+- **On the world map** (`drawMapMarks`, `nearInSight`): the cards shown (after the typed filter, up to
+  `near.shown`) are `.georef-mark.near` in `#georef-map-marks`, numbered as the cards, at
+  `members[0].coords`; the one being looked at has `.looking` in place of the "?" mark. The marks are
+  `aria-hidden`, as all are; `renderName` draws them again, also when the form closes. The map is not
+  moved to them.
 - **The checks**: `test/georef-nearby.test.js`; `georef_layout_checks` in `e2e/app_test.py` (a stand-in
   gazetteer; nothing reaches WHG).
 

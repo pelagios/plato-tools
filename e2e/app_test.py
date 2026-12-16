@@ -16370,7 +16370,7 @@ def georef_layout_checks(pw, url, tmp):
         gn = ([mk('place:gn:1', 'Kings Worthy', off(c, 0.6), P), mk('place:gn:2', 'Headbourne Worthy', off(c, -0.9, 0.5), P), mk('place:gn:3', 'Abbots Barton', off(c, 0.2, -1.2), [{'identifier': 'PPLX', 'label': 'P'}]),
                mk('place:gn:4', 'Overseas', off(c, 0.1, 0.1), P, ccodes=['US'])] + [mk(f'place:gn:{10 + i}', f'Hamlet {i}', off(c, 0.3 + 0.15 * i, 0.2 * i), P) for i in range(9)])
         hist = [mk('place:iv:IV1', 'Kingsworthy', off(c, 0.7, 0.1), [{'identifier': 'settlement', 'label': 'indexvillaris'}], alt_names=['Kings Worthy']),
-                mk('place:tgn:7', 'Kings Worthy', off(c, 0.5), [{'identifier': 'aat:300008347', 'label': 'tgn'}]), mk('place:pl:9', 'Venta Belgarum', off(c, -1.5), [{'identifier': 'settlement', 'label': 'pleiades'}]),
+                mk('place:tgn:7', 'Kings Worthy', off(c, 0.5), [{'identifier': 'aat:300008347', 'label': 'tgn'}, {'identifier': 'aat:300008375', 'label': 'tgn'}]), mk('place:pl:9', 'Venta Belgarum', off(c, -1.5), [{'identifier': 'settlement', 'label': 'pleiades'}]),
                 mk('place:iv:IV3', 'Abbots Barton', off(c, 0.2, -1.9), [{'identifier': 'settlement', 'label': 'indexvillaris'}])]   # 0.7 km from GeoNames' record of the name, and further from the click
         every = gn + hist + [mk('place:wd:Q1', 'St Mary’s Church', off(c, 0.05), [{'identifier': 'Q16970', 'label': 'wikidata'}])]
         got = gn if q.get('fclasses') else hist if q.get('namespaces') else every
@@ -16391,7 +16391,10 @@ def georef_layout_checks(pw, url, tmp):
       const form = $('georef-name'), first = document.querySelector('#georef-near-found > li'), cards = [...document.querySelectorAll('#georef-near-found > li')].map((li) => li.getBoundingClientRect());
       return { form: v($('georef-name')), box: v($('georef-near')), ask: t('georef-near-ask'), said: t('georef-near-said'), note: any('georef-near-note'), warning: t('georef-near-warning'), hint: t('georef-near-hint'), items,
         // What is under "About this list" (read whether or not it is open), what is said in sight beside it, and where the first card is.
-        told: t('georef-near-told'), about: v($('georef-near-about')) ? [$('georef-near-about').open, $('georef-near-about').querySelector('summary').textContent] : null, order: any('georef-near-order'), self: any('georef-near-self'),
+        told: t('georef-near-told'), about: v($('georef-near-about')) ? [$('georef-near-about').open, $('georef-near-about').querySelector('summary').textContent] : null, order: any('georef-near-about-order'), orderLine: t('georef-near-order'), self: any('georef-near-self'), onMap: any('georef-near-on-map'),
+        // The marks of the listed places on the world map (their numbers, their shape), beside those of the control points.
+        marks: [...document.querySelectorAll('#georef-map-marks .georef-mark.near')].map((m) => m.textContent), markAt: [...document.querySelectorAll('#georef-map-marks .georef-mark.near')].slice(0, 1).map((m) => { const r = m.getBoundingClientRect(), b = document.getElementById('georef-map').getBoundingClientRect(); return [r.left + r.width / 2 - b.left, r.top + r.height / 2 - b.top]; })[0] ?? null,
+        radii: [...new Set([...document.querySelectorAll('#georef-map-marks .georef-mark')].map((m) => (m.classList.contains('near') ? 'near:' : 'point:') + getComputedStyle(m).borderTopLeftRadius + ':' + getComputedStyle(m).borderTopStyle))].sort(), hiddenMarks: document.getElementById('georef-map-marks').getAttribute('aria-hidden'),
         go: v($('georef-near-go')) ? $('georef-near-go').textContent : null, refused: t('georef-name-refused'), top: [top(form), top($('georef-near')), top(first), top($('georef-name-label')), innerHeight],
         heights: cards.map((r) => Math.round(r.height)), inForm: v(form) ? cards.filter((r) => r.bottom <= form.getBoundingClientRect().top + form.clientHeight + 1).length : 0,
         labels: first ? [...first.querySelectorAll(':scope > .georef-cand-acts button')].map((b) => [b.textContent, b.getAttribute('aria-label')]) : [], titles: document.querySelectorAll('#georef-root [title]').length,
@@ -16482,6 +16485,7 @@ def georef_layout_checks(pw, url, tmp):
 
     def near_listed():
         p = npg(); s = gs(); places = s['near']['places']; kms = [x['km'] for x in places]
+        first_at = page.evaluate('(c) => { const q = window.__georef_map.project(c); return [q.x, q.y]; }', places[0]['at']) if places and not PROVE else None
         kings = next((x for x in places if 'place:tgn:7' in x['members']), {})
         card = next((i for i in p['items'] if i['id'] == kings.get('id')), {})
         n_points = len(s['points'])
@@ -16499,16 +16503,27 @@ def georef_layout_checks(pw, url, tmp):
         return (abbots.get('members') == ['place:iv:IV3', 'place:gn:3'] and 1.1 < abbots['km'] < 1.3 and 'about 2 km away' in abbots_card.get('text', '') and 'latitude' in abbots_card.get('text', '')
                 # The list comes first in the form: its first card is near the top (some 600 px of prose stood before it), above the name fields; several cards are in sight at once;
                 # one line of warning stays in sight, and the rest is under "About this list", closed. Beside the panes, no button to the list is needed.
-                and p['top'][2] - p['top'][0] < 260 and p['top'][2] < p['top'][3] and p['inForm'] >= 5 and min(p['heights']) < 120 and max(p['heights']) < 170 and p['about'] == [False, 'About this list'] and p['go'] is None
-                and 'none is chosen for you' in (p['order'] or '') and 'confirms the fit with itself and is no check on it' in (p['self'] or '') and 'Better to keep the name' in (p['self'] or '')
+                and p['top'][2] - p['top'][0] < 260 and p['top'][2] < p['top'][3] and p['inForm'] >= 4 and min(p['heights']) < 120 and max(p['heights']) < 200 and p['about'] == [False, 'About this list'] and p['go'] is None
+                and 'None is chosen for you' in (p['order'] or '') and 'no measure of how likely each is' in p['order'] and 'confirms the fit with itself and is no check on it' in (p['self'] or '') and 'Better to keep the name' in (p['self'] or '')
                 and [x[0] for x in p['labels']] == ['Keep the name', 'Use its position', 'Show on map'] and p['labels'][0][1].startswith('Keep the name ') and 'click its position on the world map myself' in p['labels'][0][1] and p['titles'] == 0
                 # With no Scope: what is typed narrows the list, which is said as a note; no refusal at the pause, and none of the words of one.
                 and ps['name']['where'] is False and 'narrows this list' in (typed['told'] or '') and paused['refused'] is None and ps['name']['refused'] is None and len(paused['items']) == 2 and sent_paused == 0
                 and 'Nothing was sent: a name is looked up only within a Scope' in (entered['refused'] or '') and es['name']['refused'] == 'scope' and sent_entered == 0 and len(entered['items']) == 2
-                and s['near']['dropped'] == 0 and len(places) == 14 and kms == sorted(kms) and [i['id'] for i in p['items']] == [x['id'] for x in places[:8]]
+                and s['near']['dropped'] == 0 and len(places) == 14 and [i['id'] for i in p['items']] == [x['id'] for x in places[:8]]
+                # The order: within the fit's margin (2 km here) the town first, then the place two sources hold, then the rest by distance (the town is third by distance, the other eighth).
+                and s['near']['marginKm'] == 2 and [(x['name'], x['likely']) for x in places[:3]] == [('Kings Worthy', 'town'), ('Abbots Barton', 'several'), ('Overseas', None)] and kms[2:] == sorted(kms[2:]) and kms[0] > kms[2] and kms[1] > kms[7]
+                and sorted(kms).index(kms[0]) == 2 and all(x['likely'] is None for x in places[2:])
+                and 'Towns, villages and places in two sources or more come first where they are within 2 km' in (p['orderLine'] or '') and 'then the rest by distance' in p['orderLine'] and 'nearest' not in p['said']
+                # The card: headed by the modern name (GeoNames'), with what the historical gazetteer writes beside it; its distance, position and buttons are those of the record it names.
+                and kings.get('nameFrom') == 'gn' and kings.get('spellings') == ['Kingsworthy'] and kings.get('id') == 'place:tgn:7' and card.get('name') == 'Kings Worthy' and 'Written Kingsworthy (Index Villaris)' in card.get('text', '') and 'From Getty TGN: longitude' in card.get('text', '')
+                and p['labels'][0][1] == 'Keep the name Kings Worthy, and click its position on the world map myself'
+                # On the world map: the cards shown, by their numbers, in marks that are not those of control points; where the record used is put; fewer when typing narrows the list, more with "Show more".
+                and p['marks'] == [str(i) for i in range(1, 9)] and typed['marks'] == ['1', '2'] and more['marks'] == [str(i) for i in range(1, 15)] and p['hiddenMarks'] == 'true'
+                and math.hypot(p['markAt'][0] - first_at[0], p['markAt'][1] - first_at[1]) < 2 and len(p['radii']) == 2 and p['radii'][0].startswith('near:2px:dashed') and p['radii'][1].startswith('point:') and '2px' not in p['radii'][1]
+                and 'marked on the world map by their numbers' in (p['onMap'] or '')
                 and sorted(kings.get('members', [])) == ['place:gn:1', 'place:iv:IV1', 'place:tgn:7'] and kings['members'][-1] == 'place:gn:1' and kings['sources'][-1] == 'GeoNames' and set(kings['sources']) == {'Getty TGN', 'Index Villaris', 'GeoNames'}
                 and card.get('others') == '2 other records of this place' and 'km away' in card.get('text', '')
-                and '14 places within' in p['said'] and 'the nearest 8 shown' in p['said'] and len(p['said']) < 60 and p['more'] == 'Show 6 more'
+                and '14 places within' in p['said'] and '8 shown' in p['said'] and len(p['said']) < 60 and p['more'] == 'Show 6 more'
                 and 'confirms the fit with itself, and is no check on it' in (p['warning'] or '') and all(i['primary'] == 'Keep the name' and i['use'] for i in p['items'])
                 and p['chosen'] == 0 and len(s['points']) == n_points and s['pending']['geo'] is None
                 # Kinds in plain words, never a code.
@@ -16516,14 +16531,14 @@ def georef_layout_checks(pw, url, tmp):
                 and [i['name'] for i in typed['items']] and all('worthy' in i['text'].lower() for i in typed['items']) and len(typed['items']) == 2 and 'with that in its name' in typed['said'] and sent_typing == 0
                 and len(cleared['items']) == 8 and len(more['items']) == 14 and more['more'] is None), {
             'places': [(x['name'], x['km'], x['sources']) for x in places], 'said': p.get('said'), 'warning': p.get('warning'), 'card': card, 'typed': [i['name'] for i in typed['items']], 'a card whose first record is not the nearest': [abbots, abbots_card.get('text')], 'sent while typing': sent_typing, 'codes': p.get('codes'),
-            'where the list is': [p.get('top'), p.get('inForm'), p.get('heights'), p.get('about'), p.get('go')], 'buttons': p.get('labels'), 'typed with no Scope': [typed.get('told'), paused.get('refused'), ps['name'].get('refused'), sent_paused], 'Enter with no Scope': [entered.get('refused'), sent_entered]}
-    attempt('Georeference, places near a click: records of one place (the same name, or a shared alternative name, close by) are one card that lists its sources, the historical gazetteers first, the others to be opened; the cards are in order of distance, 8 shown, each saying how far the record it shows is from where the fit puts the click; kinds are in plain words ("populated place"), never a code; the page warns that such a position confirms the fit with itself; nothing is chosen or added; typing filters the list with nothing sent; the list is first in the form, its cards short, one line of warning in sight and the rest under "About this list"; with no Scope, what is typed narrows the list and no refusal is shown at the pause, and Enter is told that a name needs a Scope', near_listed)
+            'where the list is': [p.get('top'), p.get('inForm'), p.get('heights'), p.get('about'), p.get('go')], 'buttons': p.get('labels'), 'order': [[(x['name'], x['likely'], x['km']) for x in places[:4]], p.get('orderLine'), s['near'].get('marginKm')], 'marks': [p.get('marks'), typed.get('marks'), len(more.get('marks', [])), p.get('markAt'), first_at, p.get('radii')], 'typed with no Scope': [typed.get('told'), paused.get('refused'), ps['name'].get('refused'), sent_paused], 'Enter with no Scope': [entered.get('refused'), sent_entered]}
+    attempt('Georeference, places near a click: records of one place (the same name, or a shared alternative name, close by) are one card that lists its sources, the historical gazetteers first, the others to be opened; 8 cards are shown, each saying how far the record it shows is from where the fit puts the click; kinds are in plain words ("populated place"), never a code; the page warns that such a position confirms the fit with itself; nothing is chosen or added; typing filters the list with nothing sent; within the fit\'s margin of error the town and the place two sources hold come before nearer places, which one line says; a card of several records is headed by the modern name with the historical spelling beside it, and names the record its buttons use; the cards shown are numbered square marks on the world map, fewer as typing narrows the list; the list is first in the form, its cards short, one line of warning in sight and the rest under "About this list"; with no Scope, what is typed narrows the list and no refusal is shown at the pause, and Enter is told that a name needs a Scope', near_listed)
 
     def near_used():
         before = gs(); n = len(before['points']); pixel = before['pending']['pixel']
         heads0 = page.evaluate('() => [...document.querySelectorAll("#georef-points thead th")].map((t) => t.textContent.trim())')
         page.click('#georef-near-found > li[data-id="place:tgn:7"] > .georef-cand-acts button[data-use]') if shown('#georef-near-found > li[data-id="place:tgn:7"]') else page.click('#georef-near-found li[data-id="place:tgn:7"] button[data-use]')
-        s = fitted(n + 1); new = s['points'][-1]; status = text('#georef-status')
+        s = fitted(n + 1); new = s['points'][-1]; status = text('#georef-status'); time.sleep(0.2); gone = npg()
         heads = page.evaluate('() => [...document.querySelectorAll("#georef-points thead th")].map((t) => t.textContent.trim())')
         row = page.evaluate('n => [...document.querySelector(`#georef-points tr[data-point="${n}"]`).cells].map((c) => c.textContent.trim())', n + 1)
         row1 = page.evaluate('() => [...document.querySelector(`#georef-points tr[data-point="1"]`).cells].map((c) => c.textContent.trim())')
@@ -16533,8 +16548,10 @@ def georef_layout_checks(pw, url, tmp):
                 and new['note'].startswith('Found by position, not by a search for its name: it was among the places the gazetteer holds within') and new['note'].endswith('so it does not test the fit.')
                 and f'Point {n + 1} added at the gazetteer’s position for Kings Worthy' in status and 'found near where the fit put your click' in status
                 and 'Name' not in heads0 and heads[1] == 'Name' and row[1] == 'Kings Worthy' and row1[1] == '' and len(row) == len(row1) == 7
-                and 'Found by position, not by a search for its name' in csv_text and 'Kings Worthy' in csv_text and s['near']['phase'] == 'idle'), {'point': new, 'status': status, 'heads': [heads0, heads], 'row': row}
-    attempt('Georeference, places near a click: a place chosen from them makes the point at the gazetteer\'s position, recorded as proposed, with a note (in the state and in the CSV) that it was found by position, where the fit put it, and does not test the fit; and a point placed by name shows that name in the control points table, in a column that is there only when a point has a name', near_used)
+                and 'Found by position, not by a search for its name' in csv_text and 'Kings Worthy' in csv_text and s['near']['phase'] == 'idle'
+                # The list is gone, and its marks on the world map with it; the control points' marks stay.
+                and gone['marks'] == [] and gone['radii'] and all(r.startswith('point:') for r in gone['radii'])), {'point': new, 'status': status, 'heads': [heads0, heads], 'row': row, 'marks after': [gone.get('marks'), gone.get('radii')]}
+    attempt('Georeference, places near a click: a place chosen from them makes the point at the gazetteer\'s position, recorded as proposed, with a note (in the state and in the CSV) that it was found by position, where the fit put it, and does not test the fit; and a point placed by name shows that name in the control points table, in a column that is there only when a point has a name; the marks of the listed places leave the world map with the list', near_used)
 
     def near_automatic():
         # With "yes" remembered and three points or more: asked without a question, a moment after the click, and the form opens without taking the focus.
@@ -16568,7 +16585,7 @@ def georef_layout_checks(pw, url, tmp):
                 and [q[0]['radius'] for q in req_h] == [r, r / 2] and hs['phase'] == 'found' and hs['was'] == r and hs['radiusKm'] == r / 2 and 'it was asked again within' in (halved['note'] or '') and len(halved['items']) >= 1
                 and f'within {r / 4:g} km: one more request' in (halved['note'] or '') and len(req_e) == 1 and len(req_e[0]) == 1 and req_e[0][0]['radius'] == r / 4
                 and hs['ceil'] == r / 2 and [q[0]['radius'] for q in req_k] == [r / 2] and ks['phase'] == 'found' and ks['was'] is None and ks['ceiled'] is True and len(kept['items']) >= 1
-                and f'Asked within {r / 2:g} km, no further' in (kept['note'] or '') and 'nearest' in kept['said']
+                and f'Asked within {r / 2:g} km, no further' in (kept['note'] or '') and 'within' in kept['said']
                 and len(req_f) == 1 and len(req_f[0]) == 1 and req_f[0][0]['radius'] == r / 4 and ss_['every'] is False and ss_['everyFailed'] == {'kind': 'capped', 'km': r / 4} and ss_['radiusKm'] == r / 2
                 and [i['id'] for i in stood['items']] == [i['id'] for i in kept['items']] and len(stood['items']) >= 1 and stood['said'] == kept['said'] and not stood['every']
                 and 'Every kind of place could not be listed' in (stood['told'] or '') and 'The list is as it was' in stood['told'] and 'nearest' not in stood['told'] and 'one more request' not in (stood['note'] or '') and ss_['ceil'] == r / 2

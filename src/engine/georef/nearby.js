@@ -3,7 +3,7 @@
 // into places, put in order by distance, and offered before any name is typed. Nothing here sends anything, reads
 // storage or knows the page (src/georef/app.js asks, through the page's one lookup).
 //
-//   import { truncated, nearAnswer, inScope, groupNear, filterNear, nearNote, nearKey, createNearCache, NEAR_SHOWN } from './nearby.js'
+//   import { truncated, nearAnswer, inScope, groupNear, nearMarginKm, standingOf, filterNear, nearNote, nearKey, createNearCache, NEAR_SHOWN } from './nearby.js'
 //
 // What the measurements said (WHG, December 2026) is built in. The answer to an empty query is in no order of
 // distance and every score is 0, so the order is made here, from each record's own point. An answer is cut off at
@@ -71,17 +71,49 @@ export function inScope(records, scope) {
   return { records: kept, applied, dropped: all.length - kept.length };
 }
 
+/**
+ * How far out the fit may well be for a seed ({ sigmaKm }), in km: its sigma, and never less than NEAR_LIKELY_MIN_KM (a gazetteer's
+ * own point is a few hundred metres from where a map draws the place, however good the fit). Within it, distance says little about
+ * which place was clicked, and the list puts the likely places first (groupNear); beyond it, distance alone orders the list.
+ */
+export const NEAR_LIKELY_MIN_KM = 2;
+export const nearMarginKm = (seed) => Math.round(Math.max(NEAR_LIKELY_MIN_KM, Number(seed?.sigmaKm) || 0) * 10) / 10;
+
+/**
+ * What a record's kinds say of its standing, where they say anything: 'town' (a town or city: Getty TGN's "towns" and "cities",
+ * OpenHistoricalMap's "town" and "city", Index Villaris's "market-town", GeoNames' capitals and chief towns of first- and second-order
+ * divisions), 'village' (TGN's and OpenHistoricalMap's "village"), or null. Most records say nothing: GeoNames calls a town, a village
+ * and many a suburb alike "populated place" (PPL) and gives no population here, and Index Villaris calls all but its market towns
+ * "settlement"; so a town is known for one only where one of those sources says so. Read from the words and the codes alike.
+ */
+export function standingOf(record) {
+  const said = [...(record?.kinds || []), ...(record?.kindCodes || [])].map((k) => String(k).toLowerCase());
+  // (A "chief town" of a third-order division or lower is, in England, any parish's village: only the first two orders count.)
+  if (said.some((k) => /chief town of a (first|second)-order/.test(k) || (!/chief town of a/.test(k) && /(^|[^a-z])(towns?|cit(y|ies)|market[- ]town|capital city|seat of government)([^a-z]|$)/.test(k)))) return 'town';
+  if (said.some((k) => /(^|[^a-z])villages?([^a-z]|$)/.test(k) && !/farm village/.test(k))) return 'village';
+  return null;
+}
+const MODERN_ORDER = ['gn', 'wd', 'osm', 'osm_misc'];   // whose name heads a card: GeoNames first, then the other modern sources
+
 /** However unsure the fit, records further apart than this are not taken for one place (a loose fit's sigma can be tens of km, and joining runs on from record to record). */
 export const NEAR_SAME_MAX_KM = 3;
 
 /**
  * The records as places, nearest first: records are one place when they lie within max(1 km, sigma), and never more than NEAR_SAME_MAX_KM, of each other
  * and have the same name, folded, or share a name among their alternative names. Each place is
- * { id, name, km, members, sources, names }: `members` its records, those of the historical gazetteers first and
- * then the large modern sources, each group nearest first, every one with its own `km` from the seed (null with no
- * point); `id` and `name` are the first member's; `km` the nearest member's; `sources` the members' sources, named,
- * each once, in the members' order; `names` every name, folded, for filterNear(). A record with no point is a place
- * by itself, after the rest. Nothing is dropped: every record is a member of exactly one place.
+ * { id, name, nameFrom, spellings, km, members, sources, names, likely }: `members` its records, those of the historical
+ * gazetteers first and then the large modern sources, each group nearest first, every one with its own `km` from the seed
+ * (null with no point); `id` is the first member's, the record a card shows and its buttons use; `name` the modern name where
+ * a modern source has the place (GeoNames first, then the others; `nameFrom` that source's namespace), else the first member's;
+ * `spellings` what the historical gazetteers write where it differs from `name`, each once ({ name, source }); `km` the nearest
+ * member's; `sources` the members' sources, named, each once, in the members' order; `names` every name, folded, for filterNear().
+ *
+ * The order (the owner's decision, December 2026, after the live site put Odiham 4th of 169 behind three 1680 spellings of
+ * villages nearer the fit's guess): within nearMarginKm(seed) of the seed, distance says little, so the likely places come
+ * first: towns, then villages (standingOf, of any member), then places that two sources or more hold (`likely`: 'town' |
+ * 'village' | 'several'), each by distance; then every other place by distance, as do all those beyond the margin (`likely`
+ * null there, whatever they are). A record with no point is a place by itself, after the rest. Nothing is dropped: every
+ * record is a member of exactly one place.
  */
 export function groupNear(records, seed) {
   const within = Math.min(NEAR_SAME_MAX_KM, Math.max(1, Number(seed?.sigmaKm) || 0)) * 1000, at = seed?.lonLat;
@@ -103,18 +135,26 @@ export function groupNear(records, seed) {
   }
   const groups = new Map();
   list.forEach((r, i) => { const g = find(i); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
-  const far = (v) => (v === null ? Infinity : v);
+  const far = (v) => (v === null ? Infinity : v), margin = nearMarginKm(seed);
+  const modernRank = (m) => { const i = MODERN_ORDER.indexOf(m.source); return i < 0 ? MODERN_ORDER.length : i; };
   const places = [...groups.values()].map((rs) => {
     const members = rs.sort((a, b) => Number(a.modern) - Number(b.modern) || far(a.km) - far(b.km) || String(a.id).localeCompare(String(b.id)));
     const names = new Set(); for (const m of members) for (const n of m.folded) names.add(n);
     const km = Math.min(...members.map((m) => far(m.km)));
+    // The name that heads the card: the modern one, where a modern source has the place; what the historical gazetteers write beside it.
+    const head = members.filter((m) => m.modern).sort((a, b) => modernRank(a) - modernRank(b) || far(a.km) - far(b.km) || String(a.id).localeCompare(String(b.id)))[0] ?? members[0];
+    const spellings = [], seen = new Set([head.name]);
+    for (const m of members) if (!m.modern && !seen.has(m.name)) { seen.add(m.name); spellings.push({ name: m.name, source: sourceName(m.source) || 'the gazetteer’s own records' }); }
+    const standing = members.some((m) => standingOf(m) === 'town') ? 'town' : members.some((m) => standingOf(m) === 'village') ? 'village' : new Set(members.map((m) => m.source ?? '')).size > 1 ? 'several' : null;
     return {
-      id: members[0].id, name: members[0].name, km: Number.isFinite(km) ? km : null, names: [...names],
+      id: members[0].id, name: head.name, nameFrom: head.modern ? head.source : null, spellings, km: Number.isFinite(km) ? km : null, names: [...names],
       sources: [...new Set(members.map((m) => sourceName(m.source) || 'the gazetteer’s own records'))],
+      likely: Number.isFinite(km) && km <= margin ? standing : null,
       members: members.map(({ folded, ...m }) => m),
     };
   });
-  return places.sort((a, b) => far(a.km) - far(b.km) || a.name.localeCompare(b.name) || String(a.id).localeCompare(String(b.id)));
+  const tier = (p) => ['town', 'village', 'several'].indexOf(p.likely) + 1 || 4;
+  return places.sort((a, b) => tier(a) - tier(b) || far(a.km) - far(b.km) || a.name.localeCompare(b.name) || String(a.id).localeCompare(String(b.id)));
 }
 
 /** The places whose names (any member's, or an alternative name) contain what is typed, folded; all of them when nothing is typed. */

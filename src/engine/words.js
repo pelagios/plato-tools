@@ -2342,10 +2342,16 @@ export const GEOREF_WORDS = {
       needs: 'Places near a click are offered once the World Historical Gazetteer is allowed and has your token.',
       heading: 'Places near where the fit puts your click',
       waiting: 'Looking for places near where the fit puts your click…',
-      found: (n, shown, km, typed) => `${n === 1 ? 'One place' : `${n.toLocaleString('en-GB')} places`}${typed ? ' with that in its name' : ''} within ${km} km${shown < n ? `, the nearest ${shown} shown` : ', the nearest first'}.`,
+      found: (n, shown, km, typed) => `${n === 1 ? 'One place' : `${n.toLocaleString('en-GB')} places`}${typed ? ' with that in its name' : ''} within ${km} km${shown < n ? `, ${shown} shown` : ''}.`,
+      // How the list is ordered, in one line (nearby.js, groupNear): `km` how far out the fit may be (nearMarginKm), `likely` whether any place listed was put first for what it is.
+      ordered: (km, likely) => (likely ? `Towns, villages and places in two sources or more come first where they are within ${km} km, which is how far out the fit may be; then the rest by distance.` : 'In order of distance.'),
+      // On a card of several records: what the historical gazetteers write, and whose record the card's distance, position and buttons are.
+      spelt: (spellings) => `Written ${spellings.map((s) => `${s.name} (${s.source})`).join(', ')}`,
+      whereOf: (source, name, c) => `From ${source}${name ? ` (“${name}”)` : ''}: longitude ${c[0]}, latitude ${c[1]}`,
+      onMap: 'The places shown are marked on the world map by their numbers, in square marks with a broken edge, where the map shows that part of the world; the round marks are your control points.',
       // What stands under "About this list": the list's order, the notes of how it was asked for, and the warning in full.
       about: 'About this list',
-      order: 'These are the places the gazetteer holds round where the fit so far puts your click. They are listed by distance alone, which is no measure of how likely each is, and none is chosen for you: choose the one the map draws, or none.',
+      order: 'These are the places the gazetteer holds round where the fit so far puts your click. The order is a rule of thumb, no measure of how likely each is: a town is known for one only where Getty TGN, OpenHistoricalMap or Index Villaris says so (GeoNames calls a town, a village and many a suburb alike a populated place). A card is headed by the modern name, where a modern source has the place; its distance, its position and its buttons are those of the one record it names (“From …”), and its other records are under it. None is chosen for you: choose the one the map draws, or none.',
       selfShort: 'A position taken from this list confirms the fit with itself, and is no check on it.',
       // On a card, where the words above it have said what they do; each button's full name is its label for a screen reader (name.useLabel and the others).
       use: 'Use its position', keep: 'Keep the name', show: 'Show on map',

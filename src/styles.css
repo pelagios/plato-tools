@@ -1128,6 +1128,7 @@ section.georef input:where(:not([type]), [type="text"], [type="password"], [type
 .georef-near .georef-name-said { margin: .15rem 0; min-height: 0; }
 .georef-near > p.note, .georef-near > p.warn { margin: .15rem 0; font-size: .9rem; }
 .georef-near-about { margin: .15rem 0 .3rem; font-size: .9rem; }
+.georef-near > p.georef-near-order { font-size: .85rem; }
 .georef-near-about summary { cursor: pointer; }
 .georef-near-about p { margin: .25rem 0; }
 .georef-near .georef-name-found { gap: .3rem; padding-left: 1.3rem; }
@@ -1179,6 +1180,9 @@ section.georef input:where(:not([type]), [type="text"], [type="password"], [type
 .georef-mark.doubt { background: #a1261b; border-style: dashed; }
 /* A candidate of the name route being looked at: where the gazetteer puts it, which is not a control point. */
 .georef-mark.cand { background: #ffffff; color: #6a2a8a; border-color: #6a2a8a; border-style: dotted; }
+/* A place near the click that is listed, by the number of its card: square and pale with a broken edge, where a control point is round and filled. */
+.georef-mark.near { background: #fffbe8; color: #5a3d00; border: 1.5px dashed #5a3d00; border-radius: 2px; min-width: 1.15rem; height: 1.15rem; font-size: .72rem; font-weight: 600; box-shadow: none; }
+.georef-mark.near.looking { border-style: solid; outline: 2px solid #6a2a8a; }
 /* The centre of a view, marked while the keyboard is in it: where "Mark the centre" (or Enter) puts the point. */
 .georef-cross { position: absolute; left: 50%; top: 50%; width: 1.5rem; height: 1.5rem; margin: -.75rem 0 0 -.75rem; pointer-events: none; display: none;
   background: linear-gradient(#101a3a, #101a3a) center / 2px 100% no-repeat, linear-gradient(#101a3a, #101a3a) center / 100% 2px no-repeat; filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #ffffff); }
