@@ -2016,8 +2016,8 @@ export const GEOREF_WORDS = {
   // Why the files for GDAL are not all offered, said under the buttons (src/georef/app.js).
   gis: {
     checking: 'Checking whether this JPEG can go into a GeoTIFF as it is…',
-    notJpeg: (what) => `A GeoTIFF of the image as it is can be made only from a JPEG file, whose bytes it holds unchanged. This ${what} gets the sidecar files only (the .aux.xml for a straight fit, the .vrt for any); a GeoTIFF from it would mean re-encoding the picture, which is not offered yet.`,
-    refused: (why) => `No GeoTIFF of the image as it is: ${why}`,
+    notJpeg: (what) => `The button above wraps a JPEG file’s bytes unchanged, and this is a ${what}. Its sidecar files are the .aux.xml (a straight fit) and the .vrt (any fit); for a GeoTIFF, “Make a GeoTIFF” below writes the picture out again.`,
+    refused: (why) => `No GeoTIFF of the image as it is: ${why} “Make a GeoTIFF” below writes the picture out again instead.`,
     vrtNoBands: 'The .vrt is not offered for this image, because its colour bands are not known (a palette or 16-bit PNG, a CMYK JPEG, a WebP).',
     vrtFew: 'The .vrt needs at least three control points: GDAL cannot warp from fewer.',
     vrtNote: 'The .vrt only lists the control points. GDAL does the warping when asked, and for a thin plate spline it uses its own, which approximates this one. For the bent map as this tool draws it, save the web map tiles.',
@@ -2313,6 +2313,61 @@ export const GEOREF_WORDS = {
       plan: 'There are too many tiles to make at this zoom. Choose a lower “Most detailed zoom”.',
       failed: (why) => `The tiles could not be made (${why}). Nothing was kept of them.`,
       fitGone: 'The tiles were not made: the control points have changed and do not make a fit as they are now.',
+      save: (why) => `The file could not be saved (${why}). It is still in this browser’s storage, as it was made: try again.`,
+    },
+  },
+
+  // The GeoTIFF maker (src/georef/geotiff-panel.js): a GeoTIFF written out again from the picture's pixels, for the images that cannot be
+  // wrapped as they are and for the thin plate spline. The tool's own name is spelt in author.js only.
+  geotiff: {
+    heading: 'Make a GeoTIFF (written again from the pixels)',
+    lede: 'A GeoTIFF is the picture and where it lies on the earth, in one file that a GIS opens (QGIS, ArcGIS, GDAL). The button “GeoTIFF of the image as it is” above puts a JPEG’s own bytes inside one. This makes a GeoTIFF by writing the picture out again, in small tiles with Deflate compression (lossless), for a PNG, a WebP, a JPEG that cannot be wrapped, and for a thin plate spline. It is made in this browser, from the image as you gave it, and nothing is sent anywhere. Tested in Chromium (Chrome, Edge) and Firefox; other browsers have not been tested.',
+    needFit: 'Offered once the image is fitted.',
+    kind: 'Which GeoTIFF',
+    flat: 'The image as it is, written again: every pixel kept, placed by the fit (turned or sheared as the fit is)',
+    flatNote: 'Helmert or Affine only. Its pixels are the image’s own, exactly, in the image’s own grid, and it is placed by the fit’s six numbers, so a program that cannot read a turned GeoTIFF will place it wrongly. A picture with see-through parts gets a see-through band too (a PNG with see-through pixels loses the colour hidden under the fully see-through ones, as the browser does).',
+    flatBent: 'The image as it is cannot be written for a thin plate spline: a spline has no single transform that a GeoTIFF could hold.',
+    warped: 'North up: the image drawn where the fit puts it (Web Mercator, EPSG:3857), see-through outside the map',
+    warpedNote: 'Any fit, the thin plate spline too. Because a thin plate spline has no single transform for a GeoTIFF to hold, this is the way to take a bent map into a GIS. The image is drawn onto a north-up grid at one zoom, so it is resampled, and the file can be larger than the image.',
+    zoom: 'Zoom (the size of a pixel)',
+    zoomNote: 'The zoom nearest the image’s own detail is offered first; a higher one makes a larger file and adds no detail.',
+    estimate: ({ kind, width, height, bytes, seconds, tiles, exact }) => kind === 'flat'
+      ? `A file of ${width.toLocaleString('en-GB')} by ${height.toLocaleString('en-GB')} pixels, roughly ${fmtBytes(bytes)} and roughly ${georefTime(seconds)} on a desktop computer. The size is a guess from one scan: a clean drawing makes a much smaller file, noisy paper a larger one.`
+      : `${exact ? '' : 'About '}${tiles.toLocaleString('en-GB')} tiles of 256 by 256 pixels with the map in them, roughly ${fmtBytes(bytes)} and roughly ${georefTime(seconds)} on a desktop computer (a guess from one scan; the file is the size of the sheet’s rectangle in tiles, and the corners outside the map cost almost nothing).`,
+    over: ({ tiles, cap }) => `That is ${tiles.toLocaleString('en-GB')} tiles with the map in them, and the most this tool makes in one file is ${cap.toLocaleString('en-GB')}: more than that takes too long in a browser. Choose a lower zoom: each step down makes about a quarter as many.`,
+    tooBig: ({ what, gib, zoom }) => `${what} could take up to ${gib} GiB in the worst case, and a GeoTIFF of the plain kind holds at most 4 GiB (its offsets are 32 bits and would wrap silently into a file other programs cannot read), so it is not made. ${zoom === null ? 'No zoom of this image fits; use the web map tiles instead.' : `Choose zoom ${zoom}, the highest that is certain to fit.`} The larger BigTIFF kind is not written.`,
+    flatTooBig: ({ gib }) => `Written again, this picture could take up to ${gib} GiB in the worst case, and a GeoTIFF of the plain kind holds at most 4 GiB (its offsets are 32 bits and would wrap silently into a file other programs cannot read), so it is not made. Use the web map tiles, or the sidecar files beside the image (the .aux.xml for a straight fit, the .vrt for any), which leave the image as it is. The larger BigTIFF kind is not written.`,
+    start: 'Make the GeoTIFF', cancel: 'Cancel',
+    licenceFirst: 'The image’s licence is written into the file, so it is asked first.',
+    progress: {
+      start: 'Starting…',
+      decode: 'Reading the image…',
+      scan: (done, total) => `Looking for see-through parts of the picture: ${done.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')} tiles.`,
+      draw: (done, total) => `Writing the tiles: ${done.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')}.`,
+      check: 'Checking the file: it is opened again and every tile is read back…',
+    },
+    slow: 'This browser is slow at this: its first tiles took many times longer than in the browsers the tool was tested in (Chromium and Firefox). It may still finish. You can cancel, and use one of those.',
+    cancelled: 'Cancelled: nothing of the GeoTIFF was kept.',
+    cancelledLeft: 'Cancelled. What had been written could not be removed from this browser’s storage just now; it is removed the next time this tool is opened.',
+    gone: 'The file is no longer in this browser’s storage as it was made (this map may have been changed or forgotten in another tab), so it is not offered. Make the GeoTIFF again.',
+    stale: 'The control points or the fit have changed since that GeoTIFF was made, so it is no longer offered. Make it again.',
+    staleLicence: 'The image’s licence has changed since that GeoTIFF was made, and it is written inside the file, so it is no longer offered. Make it again.',
+    done: ({ name, width, height, samples, size, seconds }) => `${name} is made: ${width.toLocaleString('en-GB')} by ${height.toLocaleString('en-GB')} pixels, ${samples === 4 ? 'red, green, blue and see-through' : 'red, green and blue'}, ${fmtBytes(size)}, in ${georefTime(seconds)}. Checked: the file was opened again and every tile was read back from it and is the tile that was written.`,
+    where: ({ kind, geo, z }) => kind === 'flat'
+      ? `Projection EPSG:3857 (Web Mercator, metres). Placed by the fit’s six numbers (ModelTransformation): x = ${geo.matrix[0]} px + ${geo.matrix[1]} py + ${geo.matrix[3]}; y = ${geo.matrix[4]} px + ${geo.matrix[5]} py + ${geo.matrix[7]}, a pixel measured from the image’s top left corner. The image is not resampled.`
+      : `Projection EPSG:3857 (Web Mercator, metres), north up. The top left corner of the file is at x = ${geo.origin[0]}, y = ${geo.origin[1]}; each pixel is ${geo.pixel[0]} m square (zoom ${z}).`,
+    download: 'Save the GeoTIFF',
+    own: 'The file is your own copy. It is on this computer only: in this browser’s private storage until you save it, and it goes from there when you forget this map, make it again, or change the fit.',
+    problem: {
+      'no-storage': 'This browser would not give the tool a file in its private storage to write the GeoTIFF to (a private window often will not), so it was not made.',
+      'no-room': 'This browser has no room left for the GeoTIFF, so nothing was kept of it: free some of the storage it allows this site, or choose a lower zoom.',
+      decode: 'This browser could not read the whole image to write it; it may be too large for this computer’s memory. Nothing was written.',
+      room: ({ need, free }) => `The GeoTIFF was not started: it may need about ${fmtBytes(need)} of this browser’s storage while it is made, and it says it has about ${fmtBytes(free)} left for this site. Choose a lower zoom, or free some of this site’s storage.`,
+      verify: (n) => `The file was written, opened again and read back, and ${n === 1 ? 'one thing' : `${n.toLocaleString('en-GB')} things`} in it were not as written. It has been removed and is not offered: a file that is wrong in part is worse than none. Try again; if it happens again, this browser’s storage is at fault.`,
+      plan: 'There are too many tiles to make at this zoom. Choose a lower zoom.',
+      failed: (why) => `The GeoTIFF could not be made (${why}). Nothing was kept of it.`,
+      fitGone: 'The GeoTIFF was not made: the control points have changed and do not make a fit as they are now.',
+      straightOnly: 'The image as it is can be written only for a fit that keeps straight lines straight (Helmert or Affine). Choose the north-up GeoTIFF for this fit.',
       save: (why) => `The file could not be saved (${why}). It is still in this browser’s storage, as it was made: try again.`,
     },
   },

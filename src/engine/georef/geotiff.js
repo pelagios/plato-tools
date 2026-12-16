@@ -159,6 +159,17 @@ function describe({ fit, licence, attribution, version }) {
     licence ? `Licence of the image: ${licence}.` : null, attribution ? `Credit: ${attribution}.` : null].filter(Boolean).join(' ');
 }
 
+/**
+ * The ImageDescription of a GeoTIFF written again from the pixels (src/georef/geotiff.worker.js): what the file is, how it was
+ * placed, the licence and credit, in plain words. kind: 'flat' (the image as it is) or 'warped' (north up, drawn at zoom `z`).
+ */
+export function tiffDescription(kind, { fit, licence, attribution, version, z = null }) {
+  const how = fit.fit === 'helmert' ? 'a Helmert (similarity) fit' : fit.fit === 'thinPlateSpline' ? 'a thin plate spline fit' : 'an affine fit';
+  const what = kind === 'warped' ? `The map image drawn north up where ${how} of its control points puts it, in EPSG:3857 (Web Mercator), at zoom ${z}, see-through outside the map,`
+    : `The original map image, its pixels written again and not resampled, placed on the world in EPSG:3857 (Web Mercator) by ${how} of its control points,`;
+  return [`${what} made with ${TOOL_NAME}${version ? ` ${version}` : ''}.`, licence ? `Licence of the image: ${licence}.` : null, attribution ? `Credit: ${attribution}.` : null].filter(Boolean).join(' ');
+}
+
 function tooBig(total, n) {
   if (total > MAX_TIFF_BYTES) throw new DataError(`This image file is ${gib(n)}. A GeoTIFF of the plain kind holds at most 4 GiB, offsets included, and the tool would write a file that other programs cannot read, so it is not made. Use the sidecar files (.aux.xml, .vrt) beside the image instead.`);
 }

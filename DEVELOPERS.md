@@ -3611,7 +3611,7 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
   back, saved and read by the harness; Playwright's builds of both). In Playwright's WebKit build the sync access handle is refused and the tool says so in words
   (`no-storage`); the spike measured WebKit's drawing at about 100 times slower. Real Safari and iOS
   have not been tried: the page says "Tested in Chromium and Firefox" and claims nothing else. There is
-  no in-memory fallback for a browser without OPFS. (A GeoTIFF of the image as it is, from a JPEG, is below; the warped GeoTIFF is not made.)
+  no in-memory fallback for a browser without OPFS. (A GeoTIFF of the image as it is, from a JPEG, and the GeoTIFFs written again from the pixels, the north-up warped one included, are below.)
 - **At real size, measured once** (16 December 2026; Chromium, Playwright's headless build, this desktop;
   a Helmert fit of five control points placed by rule, not read from the map; the zoom nearest the
   image's own detail; the whole run from "Make the tiles" to the file offered, read-back included;
@@ -3651,7 +3651,7 @@ is, with no resampling (the plan, 14.10). Words: `GEOREF_WORDS.out`, `.outTip` a
   passed through). `inspectJpeg` reads markers only, as far as the frame header: only baseline or extended
   sequential, 8-bit, Huffman, one or three components is wrapped; progressive, arithmetic, lossless, 12-bit and
   CMYK are refused in words, and so is a JPEG whose frame size is not the tool's. PNG and WebP are NOT wrapped:
-  they get the sidecars, and a re-encoded (tiled deflate) GeoTIFF is a later slice. EXIF orientation is left
+  they get the sidecars and the re-encoded GeoTIFF (next section). EXIF orientation is left
   alone: the pixels are as stored, as everywhere in this tool, and libtiff and GDAL ignore the orientation of a
   JPEG strip.
 - **The 4 GiB guard.** A classic TIFF's offsets are 32 bits and wrap silently past 4 GiB (a corrupt file and no
@@ -3684,6 +3684,77 @@ is, with no resampling (the plan, 14.10). Words: `GEOREF_WORDS.out`, `.outTip` a
   bytes, ModelTransformation at four corners against the fit, the keys), the size guard, each refusal, and the
   sidecars. `georef_geotiff_checks` in `e2e/app_test.py` makes a JPEG in the check's own folder, downloads the
   GeoTIFF and both sidecars from the page and reads them with a reader written there.
+
+### A GeoTIFF written again from the pixels: the image as it is, and the north-up raster
+
+`src/engine/georef/tiff-tiles.js` (pure), `src/georef/geotiff.worker.js`, `src/georef/geotiff-panel.js`
+("Make a GeoTIFF (written again from the pixels)", under the web map tiles; words in `GEOREF_WORDS.geotiff`).
+For what cannot be wrapped (a PNG, a WebP, a JPEG the wrapper refuses) and for the thin plate spline, which has no
+single affine for a GeoTIFF to hold. Two kinds, one file format:
+
+- **The file.** Classic little-endian TIFF, one directory, TILES of 256 by 256 (a web map tile is a TIFF tile),
+  Compression 8 (a zlib stream from the browser's own `CompressionStream('deflate')`: no new dependency; works in
+  Chromium and Firefox, checked), Predictor 2, 8 bits, RGB or RGBA (alpha is ExtraSamples 2, unassociated),
+  EPSG:3857, PixelIsArea, the licence and credit in ImageDescription. Written a tile at a time straight into the
+  tool's folder of the browser's private storage through the sync access handle; the header is the last thing
+  written, at offset 0, and nothing is held but the decoded image and one tile.
+- **`flat`: the image as it is.** Its own pixels as STORED (`decodeStored`, never turned: the EXIF-rotated file is
+  written in the grid the control points are in, which is also what the wrapped JPEG's bytes are, since libtiff
+  and GDAL ignore a JPEG strip's orientation), not resampled; placed by the fit's affine as a ModelTransformation,
+  exactly as the wrapped file is. RGB, or RGBA when there is see-through: a JPEG has none; any other file is looked at
+  once, a tile at a time, before the first is written. Straight fits only. The canvas holds a see-through pixel
+  premultiplied, so the colour under a PARTLY see-through pixel is rounded (1 in a test with half see-through) and under a
+  fully see-through one is lost (as the browser decodes it); opaque pixels are exact (tested pixel for pixel).
+- **`warped`: north up.** The image drawn through the SAME forward mesh and `drawMesh` as the web map tiles, at ONE
+  zoom (the page offers the nearest to the image's own detail first), onto the tile grid of that zoom: the smallest
+  rectangle of whole tiles that holds the map (`warpedGrid`), RGBA, a tiepoint and a pixel scale (the corner of the
+  grid in metres and the metres to a pixel, `resolutionAt(z)`). A place outside the map is ONE compressed transparent
+  tile that every such position points at (the offsets repeat), so a turned sheet's empty corners cost almost
+  nothing. Any fit, the thin plate spline too: the page says this is the way for a GIS user to take a bent map. The
+  cap on tiles is the web map tiles' (`MAX_TILES`, and `window.__georef_maxTiles` lowers it) counted on the tiles
+  with pixels; the grid may have 16 times that many.
+- **The 4 GiB guard.** Offsets are 32 bits and wrap silently, so the most the file can take is bounded BEFORE the
+  work, in the worst case (`tiffBudget`: every tile at deflate's own bound `zlibWorst`, the head, 8 bytes a tile of
+  offsets and counts), and refused in words with the zoom that would fit (`largestFittingZoom`, warped) or the
+  sidecars (flat); the writer checks again as it goes (`room`). That bound is generous (it ignores that a tile
+  compresses): about 16,000 RGBA tiles, 1 gigapixel, and the 12,000-tile cap is under it, so the guard is reached by
+  a flat picture of about 1 gigapixel (beyond the tool's own 100 MP limit) and is tested with fake sizes. **BigTIFF
+  (64-bit offsets) is NOT written**: skipped on purpose, as not worth a second directory layout and reader when the
+  tool's limits keep a file under 4 GiB; the page and this note say so.
+- **Gate and files.** After the write the handle is closed and the file opened again read only; `verifyTiff` reads
+  the header and the directory as a reader would, holds every tag, the tile offsets and counts and the tiepoint or
+  matrix to what was meant, and reads every DISTINCT tile back and holds it to its SHA-256; a file that fails is
+  removed. Per-run name `tiles-<id>.tif` (`geotiffFile`; `RUN_FILE` knows `.tif`, so the sweep of earlier visits
+  removes a stale one), the Web Lock of the web map tiles' name held by the tab, cancel = `worker.terminate()` then the
+  removal, the same estimate-before / room check (1.5 times the size guessed, the file being written once, not
+  twice), and a change of the fit or the licence withdraws a file. `offered()` before a save re-reads the header and
+  the directory (their SHA-256, `check`) and the length. `window.__georef.geotiff`: phase, kind, effective, zoom,
+  cap, choice, estimate, refusal, progress, slow, result (kind, name, size, width, height, samples, gridTiles,
+  dataTiles, distinct, ifdAt, check, ms, geo, z, file), problem, said, ended, files.
+- **Where it is said.** The result line gives the pixel size and the CRS (EPSG:3857) and the tie-down: the six
+  numbers for `flat`, the corner and the metres to a pixel for `warped` (`GEOREF_WORDS.geotiff.where`); the same
+  is in the ImageDescription.
+- **Measured** (16 December 2026; Chromium, Playwright's headless build, this desktop; the 33.1 MP county map of 6,544 by
+  5,054 px, a 58.6 MB PNG, a Helmert fit of four control points turned 20 degrees at 8 m a pixel; wall time from "Make
+  the GeoTIFF" to the file offered, read-back included; memory is the browser's resident memory at its peak, all
+  processes, and in brackets the largest). `flat`: 6.1 s, 50.3 MB, 1.82 GB (0.92), 520 tiles, RGB. `warped`:
+  zoom 14, 6.1 s, 42.3 MB, 1.78 GB (0.87), a raster of 6,912 by 6,144 px of 648 tiles, 405 of them with the map in
+  them, RGBA. The sizes guessed beforehand (`MEASURED_TIFF`, set from these) are a guide from one scan. Not measured:
+  a larger scan, a phone, Firefox at this size.
+- **GDAL evidence** (GDAL 3.8.4 command line and rasterio 1.4.4 with GDAL 3.10.3 in a scratch venv; NOT QGIS or ArcGIS).
+  All four files (the 33 MP flat and warped; the 2000 by 1500 test sheet flat, and its bent version warped) open with
+  no warning: CRS EPSG:3857, driver GTiff, block 256 by 256, Deflate; the flat files' geotransform is the fit's own
+  (`gdalinfo` corner coordinates) and their pixels equal the PNG exactly (maximum difference 0, 33 MP included); the
+  warped files have an alpha band (the corners 0), a north-up geotransform (pixel `2 pi 6378137 / 256 / 2^z`), and
+  reading each of the bent sheet's twenty control positions gives the red disc (160, 30, 30, 255) every time.
+- **Tests.** `test/georef-tiff-tiles.test.js`: a reader written in the test (IFD walk, tile offsets and counts, tiles
+  inflated with node's zlib, the predictor undone) holds both kinds pixel for pixel to the source, edge tiles
+  included; the shared transparent tile; the tags; the guard with fake sizes and a control at the edge;
+  `verifyTiff` caught a changed tile byte, a changed tag, a short file, a changed header (and passes the file as
+  written); the grid and `largestFittingZoom`. `georef_gt_checks` in `e2e/app_test.py` (the georef group): a PNG as
+  it is (equal to the source), a PNG with see-through (alpha equal, colour equal where opaque), a thin plate spline's
+  raster (every tile equal to the PMTiles tile of the same fit and zoom; the discs within 2 px), the cap refusal and
+  the forced start, a cancelled run (the file there while it ran, gone after), and the first two in Firefox.
 
 ### The shaded relief
 

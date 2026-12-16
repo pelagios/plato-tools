@@ -15862,6 +15862,7 @@ def georef_checks(pw, url, tmp):
     ctx.close()
     georef_geotiff_checks(pw, url, tmp)
     georef_warp_checks(pw, url, tmp)
+    georef_gt_checks(pw, url, tmp)
 
 # ---- The map image's own JPEG as a GeoTIFF, and the sidecars for GDAL (src/engine/georef/geotiff.js) ----
 # A JPEG made here (never a file of the repository), taken in a profile of its own so that the checks above are undisturbed. The
@@ -15973,6 +15974,271 @@ def georef_geotiff_checks(pw, url, tmp):
                 and ok['out']['geotiff'] is True and ok['gis'] is None), {'progressive': g, 'baseline': ok}
     attempt('Georeference, GeoTIFF: a progressive JPEG gets no GeoTIFF, and says why in words, while its sidecars are offered; the same fit on the baseline JPEG offers it', refused)
     ctx.close()
+
+# ---- The GeoTIFF written again from the pixels (slice B: src/georef/geotiff-panel.js, the worker src/georef/geotiff.worker.js,
+# src/engine/georef/tiff-tiles.js) ----
+# Two files, each downloaded and read here by a reader of this file's own (the header, the directory, each tile inflated with zlib,
+# the predictor undone with a running sum): the image as it is, which must equal the PNG that went in, pixel for pixel; and the
+# north-up raster of a thin plate spline, whose tiles must be the tiles of the PMTiles file made from the same fit at the same
+# zoom, and whose discs must lie where the control points said. Each absence is asserted beside a presence.
+def tiled_tiff(b):
+    """An independent reader of a tiled, Deflate, Predictor 2, 8-bit TIFF: (tags, pixels as a numpy array of height, width, samples, distinct tiles)."""
+    import struct, zlib
+    import numpy as np
+    assert b[:2] == b'II' and struct.unpack('<H', b[2:4])[0] == 42
+    at = struct.unpack('<I', b[4:8])[0]; n = struct.unpack('<H', b[at:at + 2])[0]; tags = {}
+    fmt = {1: 'B', 2: 'B', 3: 'H', 4: 'I', 12: 'd'}
+    for k in range(n):
+        o = at + 2 + 12 * k; tag, typ, cnt = struct.unpack('<HHI', b[o:o + 8]); size = struct.calcsize(fmt[typ]) * cnt
+        where = o + 8 if size <= 4 else struct.unpack('<I', b[o + 8:o + 12])[0]
+        vals = struct.unpack('<' + str(cnt) + fmt[typ], b[where:where + size]); tags[tag] = bytes(vals).decode('utf-8', 'replace').rstrip('\0') if typ == 2 else list(vals)
+    assert struct.unpack('<I', b[at + 2 + 12 * n:at + 6 + 12 * n])[0] == 0
+    w, h, spp = tags[256][0], tags[257][0], tags[277][0]
+    assert tags[259] == [8] and tags[317] == [2] and tags[322] == [256] and tags[323] == [256] and tags[258] == [8] * spp and tags[262] == [2]
+    nx, ny = -(-w // 256), -(-h // 256)
+    assert len(tags[324]) == nx * ny == len(tags[325])
+    img = np.zeros((ny * 256, nx * 256, spp), np.uint8); cache = {}
+    for i, (off, cnt) in enumerate(zip(tags[324], tags[325])):
+        if off not in cache:
+            raw = np.frombuffer(zlib.decompress(b[off:off + cnt]), np.uint8).reshape(256, 256, spp)
+            cache[off] = np.cumsum(raw, axis=1, dtype=np.uint8)                       # the predictor undone: a running sum along each row, per sample, modulo 256
+        ty, tx = divmod(i, nx); img[ty * 256:(ty + 1) * 256, tx * 256:(tx + 1) * 256] = cache[off]
+    return tags, img[:h, :w], len(cache)
+
+def georef_gt_checks(pw, url, tmp):
+    base = url.rstrip('/') + '/'
+    files = georef_image(tmp); png = files / 'grid.png'
+    from PIL import Image
+    import io
+    import numpy as np
+    def csv(name, rows):
+        p = files / name
+        p.write_text('pixel_x,pixel_y,longitude,latitude\n' + ''.join(f'{x!r},{y!r},{lon!r},{lat!r}\n' for x, y, lon, lat in rows)); return p
+    four = csv('gt-four.csv', [(x, y, *georef_truth(x, y)) for x, y in ((100.0, 100.0), (1900.0, 100.0), (1900.0, 1400.0), (100.0, 1400.0))])
+    mid = [(x + 0.5, y + 0.5) for x, y in GEOREF_DISCS]
+    bent20 = csv('gt-bent.csv', [(x, y, *georef_bent(x, y)) for x, y in mid])
+    # A small picture with see-through parts: opaque colour on the left, a fully see-through block, a half see-through column.
+    SW, SH = 300, 200
+    arr = np.zeros((SH, SW, 4), np.uint8)
+    yy, xx = np.mgrid[0:SH, 0:SW]
+    arr[..., 0] = (xx * 255 // SW); arr[..., 1] = (yy * 255 // SH); arr[..., 2] = ((xx * 7 + yy * 3) & 255); arr[..., 3] = 255
+    arr[40:120, 150:230, 3] = 0; arr[:, 250:270, 3] = 128
+    alpha_png = files / 'gt-alpha.png'; Image.fromarray(arr, 'RGBA').save(alpha_png)
+    small = csv('gt-small.csv', [(x, y, *georef_truth(x * 5, y * 5)) for x, y in ((10.0, 10.0), (290.0, 10.0), (290.0, 190.0), (10.0, 190.0))])
+    # A noisy picture, large enough that its GeoTIFF takes some seconds, for the run that is cancelled.
+    NW, NH = 4000, 3000
+    noise = np.random.default_rng(5).integers(0, 256, (NH, NW, 3), dtype=np.uint8)
+    noise_png = files / 'gt-noise.png'; Image.fromarray(noise, 'RGB').save(noise_png, compress_level=1)
+    noise4 = csv('gt-noise4.csv', [(x, y, *georef_truth(x / 2, y / 2)) for x, y in ((100.0, 100.0), (3900.0, 100.0), (3900.0, 2900.0), (100.0, 2900.0))])
+    ctx = pw.chromium.launch_persistent_context(str(tmp / 'georef-gt-profile'), headless=True, accept_downloads=True, args=GL,
+                                                viewport={'width': 1500, 'height': 1000}, reduced_motion='reduce')
+    ctx.add_init_script('window.__plato_forceDownload = true;')
+    ctx.set_default_timeout(T(30) * 1000)
+    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+    errors = []; page.on('pageerror', lambda e: errors.append(str(e)[:200]))
+    gs = lambda: page.evaluate(GEOREF_STATE) or {}
+    PANEL = """() => { const $ = (id) => document.getElementById('georef-' + id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), t = (id) => (v($(id)) ? $(id).textContent : null);
+      return { panel: v($('gt')), heading: $('gt-h')?.textContent ?? null, need: t('gt-need'), kind: document.querySelector('input[name="georef-gt-kind"]:checked')?.value ?? null,
+        flatOff: document.querySelector('input[name="georef-gt-kind"][value="flat"]')?.disabled ?? null, kindNote: t('gt-kind-note'), zoombox: v($('gt-zoombox')),
+        zooms: [...($('gt-zoom')?.options || [])].map((o) => o.value), estimate: t('gt-estimate'), over: !!$('gt-estimate')?.classList.contains('warn'),
+        start: v($('gt-start')) && !$('gt-start').disabled, cancel: v($('gt-cancel')), said: t('gt-said'), error: t('gt-error'), done: t('gt-done'), where: t('gt-where'), save: v($('gt-save')),
+        wrap: !document.querySelector('#georef-root button[data-out="geotiff"]').disabled, licenceForm: v($('licence-form')), titles: document.querySelectorAll('#georef [title]').length }; }"""
+    gp = lambda: page.evaluate(PANEL) or {}
+    OPFS = """async () => { try { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'); const out = {};
+      for await (const [name, h] of d.entries()) out[name] = (await h.getFile()).size; return out; } catch { return null; } }"""
+    def tifs(): return sorted(n for n in (page.evaluate(OPFS) or {}) if n.endswith('.tif'))
+    def merc(c): return [6378137.0 * math.radians(c[0]), 6378137.0 * math.log(math.tan(math.pi / 4 + math.radians(c[1]) / 2))]
+    def opened(file, csv_file, fit='helmert'):
+        page.goto('about:blank'); page.goto((NOTOOLS if PROVE else base) + ('' if PROVE else '#georef'))
+        until(page, '() => window.__georef && (window.__georef.phase === "empty" || window.__georef.phase === "ready")', 90)
+        if gs().get('image'): page.click('#georef-forget'); until(page, '() => window.__georef.phase === "empty"', 20)
+        page.set_input_files('#georef-file', str(file))
+        until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image', 60)
+        until(page, '() => window.__georef.mapReadyCount >= 1 && window.__georef_map.isStyleLoaded()', 60)
+        page.set_input_files('#georef-import', str(csv_file))
+        until(page, '() => window.__georef.points.length >= 3 && !!window.__georef.result && !window.__georef.pending.pixel', 30)
+        if fit != 'helmert':
+            page.check(f'input[name="georef-fit"][value="{fit}"]')
+            until(page, 'a => window.__georef.fit === a && !!window.__georef.result', 60, fit)
+        until(page, '() => !!window.__georef.geotiff && !!window.__georef.geotiff.estimate', 30)
+    def make(button='#georef-gt-start', key='geotiff', timeout=240):
+        """Press the button, give the licence if it is asked, wait for the end: (state, whether the licence was asked)."""
+        n = gs()[key]['ended']
+        page.click(button)
+        until(page, 'a => !document.getElementById("georef-licence-form").hidden || window.__georef[a[0]].phase === "running" || window.__georef[a[0]].ended > a[1]', 20, [key, n])
+        asked = page.evaluate('() => !document.getElementById("georef-licence-form").hidden')
+        if asked: page.click('#georef-licence-pd')
+        until(page, 'a => window.__georef[a[0]].ended > a[1] && window.__georef[a[0]].phase !== "running"', timeout, [key, n])
+        return gs(), asked
+    def download(button='#georef-gt-save'):
+        with page.expect_download(timeout=T(60) * 1000) as dl: page.click(button)
+        d = dl.value; out = files / ('saved-gt-' + str(len(list(files.glob('saved-gt-*')))) + '-' + d.suggested_filename); d.save_as(out)
+        return d.suggested_filename, out.read_bytes()
+    def keys_of(t): return {t[34735][4 + 4 * i]: t[34735][7 + 4 * i] for i in range(t[34735][3])}
+    st = {}
+
+    def flat_png():
+        opened(png, four)
+        before = gp(); g0 = gs()
+        s, asked = make()
+        name, b = download()
+        g = gp(); s = gs(); r = s['geotiff']['result']
+        t, img, distinct = tiled_tiff(b)
+        src = np.array(Image.open(png).convert('RGB'))
+        m = t[34264]; tl, tr, br, bl = [merc(x) for x in s['result']['corners']]
+        at = lambda px, py: [m[0] * px + m[1] * py + m[3], m[4] * px + m[5] * py + m[7]]
+        close = lambda a, b_: math.hypot(a[0] - b_[0], a[1] - b_[1]) < 0.01
+        st['flat'] = {'size': len(b), 'png': png.stat().st_size, 'distinct': distinct, 'ms': r['ms']}
+        return (before['panel'] and before['kind'] == 'flat' and before['wrap'] is False and before['start'] and before['flatOff'] is False and before['zoombox'] is False and asked
+                and s['geotiff']['phase'] == 'done' and name == 'grid-georeferenced.tif' and r['kind'] == 'flat' and r['width'] == GEOREF_W and r['height'] == GEOREF_H and r['samples'] == 3 and r['size'] == len(b)
+                and img.shape == (GEOREF_H, GEOREF_W, 3) and np.array_equal(img, src) and t[256] == [GEOREF_W] and t[257] == [GEOREF_H] and 33922 not in t and 33550 not in t
+                and close(at(0, 0), tl) and close(at(GEOREF_W, 0), tr) and close(at(GEOREF_W, GEOREF_H), br) and close(at(0, GEOREF_H), bl)
+                and keys_of(t)[1024] == 1 and keys_of(t)[1025] == 1 and keys_of(t)[3072] == 3857 and 'Licence of the image: Public domain.' in t[270] and 'EPSG:3857' in t[270] and 'not resampled' in t[270]
+                and '2,000 by 1,500 pixels' in (g['done'] or '') and 'every tile was read back' in g['done'] and 'EPSG:3857' in (g['where'] or '') and 'ModelTransformation' in g['where'] and g['save'] and g['titles'] == 0 and not errors), {
+            'before': before, 'tags': sorted(t), 'distinct': distinct, 'equal': bool(np.array_equal(img, src)) if img.shape == src.shape else img.shape, 'done': g['done'], 'where': g['where']}
+    attempt('Georeference, GeoTIFF written again: a PNG with a straight fit (the wrapping button is off for a PNG), the licence asked once, the file read by a reader written here (tiles of 256, Deflate, Predictor 2) holds every pixel of the PNG exactly and its ModelTransformation gives the fit\'s corners at all four corners', flat_png)
+
+    def alpha():
+        opened(alpha_png, small)
+        s, asked = make()
+        name, b = download()
+        t, img, distinct = tiled_tiff(b)
+        r = gs()['geotiff']['result']
+        a, ia = arr[..., 3], img[..., 3]
+        opaque = a == 255
+        half = a == 128
+        rgb_diff_half = int(np.abs(img[half][:, :3].astype(int) - arr[half][:, :3].astype(int)).max())
+        st['alpha'] = {'half_diff': rgb_diff_half, 'extra': t.get(338)}
+        return (r['samples'] == 4 and img.shape == (SH, SW, 4) and t[277] == [4] and t[338] == [2] and np.array_equal(ia, a) and np.array_equal(img[opaque], arr[opaque]) and rgb_diff_half <= 3
+                and int((ia == 0).sum()) == 80 * 80 and int(half.sum()) == 20 * SH and name == 'gt-alpha-georeferenced.tif' and not errors), {
+            'samples': r['samples'], 'tags': sorted(t), 'alpha_equal': bool(np.array_equal(ia, a)), 'rgb_equal_where_opaque': bool(np.array_equal(img[opaque], arr[opaque])), 'half_diff': rgb_diff_half, 'name': name}
+    attempt('Georeference, GeoTIFF written again: a PNG with see-through parts gets a fourth, see-through band (ExtraSamples unassociated), its alpha equal to the PNG\'s everywhere and its colour equal wherever it is opaque; the colour under a half see-through column is within 3 of the source', alpha)
+
+    def warped():
+        opened(png, bent20, 'thinPlateSpline')
+        g = gp(); s0 = gs()
+        # The PMTiles of the same fit, at the zoom the page offers first, as the reference for the tiles.
+        n = s0['tiles']['ended']
+        page.click('#georef-tiles-start')
+        until(page, '() => !document.getElementById("georef-licence-form").hidden || window.__georef.tiles.phase === "running"', 20)
+        if page.evaluate('() => !document.getElementById("georef-licence-form").hidden'): page.click('#georef-licence-pd')
+        until(page, 'n => window.__georef.tiles.ended > n && window.__georef.tiles.phase !== "running"', 240, n)
+        tname, tbytes = download('#georef-tiles-save')
+        hdr, tile, meta = pmtiles_archive(tbytes)
+        z = hdr['max']
+        s, asked = make()                                                          # the licence is known: not asked again
+        name, b = download()
+        t, img, distinct = tiled_tiff(b)
+        s = gs(); r = s['geotiff']['result']; hh, ww = img.shape[:2]
+        res = t[33550][0]; ox, oy = t[33922][3], t[33922][4]
+        EXT = math.pi * 6378137
+        x0 = round((ox + EXT) / (256 * res)); y0 = round((EXT - oy) / (256 * res))
+        same = diff = other_empty = other_data = 0
+        for ty in range(hh // 256):
+            for tx in range(ww // 256):
+                mine = img[ty * 256:(ty + 1) * 256, tx * 256:(tx + 1) * 256]
+                ref = tile(z, x0 + tx, y0 + ty)
+                if ref:
+                    refpx = np.array(Image.open(io.BytesIO(ref)).convert('RGBA'))
+                    if np.array_equal(refpx, mine): same += 1
+                    else: diff += 1
+                elif mine[..., 3].max() == 0: other_empty += 1
+                else: other_data += 1
+        # The discs, where the control points said they are, in the raster's own pixels.
+        found = []
+        for (dx, dy) in mid:
+            mx, my = merc(georef_bent(dx, dy)); ex, ey = (mx - ox) / res, (oy - my) / res
+            x1, x2, y1, y2 = int(ex) - 14, int(ex) + 15, int(ey) - 14, int(ey) + 15
+            w = img[y1:y2, x1:x2]; mask = (w[..., 3] > 200) & (w[..., 0] > 125) & (w[..., 1] < 85) & (w[..., 2] < 85)
+            if mask.sum() < 40: found.append(None); continue
+            yy_, xx_ = np.nonzero(mask); found.append(round(math.hypot(xx_.mean() + x1 + 0.5 - ex, yy_.mean() + y1 + 0.5 - ey), 2))
+        corner_clear = int(img[0, 0, 3]) == 0 and int(img[-1, -1, 3]) == 0 and int(img[0, -1, 3]) == 0 and int(img[-1, 0, 3]) == 0
+        st['warped'] = {'tiff': len(b), 'pmtiles': len(tbytes), 'z': z, 'same': same, 'diff': diff, 'grid': [ww // 256, hh // 256], 'found': found, 'ms': r['ms']}
+        return (g['panel'] and g['kind'] == 'warped' and g['flatOff'] is True and 'cannot be written for a thin plate spline' in (g['kindNote'] or '') and g['zoombox'] and g['start']
+                and not asked and name == 'grid-north-up.tif' and r['kind'] == 'warped' and r['samples'] == 4 and r['z'] == z and r['width'] == ww and r['height'] == hh and r['size'] == len(b)
+                and t[277] == [4] and t[338] == [2] and 34264 not in t and t[33550] == [res, res, 0.0] and t[33922][:3] == [0, 0, 0] and keys_of(t)[3072] == 3857
+                and abs(res - 2 * EXT / 256 / 2 ** z) < 1e-9 and same >= 20 and diff == 0 and other_data == 0 and other_empty > 0 and distinct < (ww // 256) * (hh // 256) + 1
+                and len(found) == 20 and all(f is not None and f < 2.0 for f in found) and corner_clear and 'north up' in (g['where'] or '') + (page.evaluate('() => document.getElementById("georef-gt-where").textContent') or '')
+                and 'zoom %d' % z in page.evaluate('() => document.getElementById("georef-gt-where").textContent') and not errors), {
+            'z': z, 'same': same, 'diff': diff, 'other_empty': other_empty, 'other_data': other_data, 'grid': [ww // 256, hh // 256], 'found': found, 'corner_clear': corner_clear, 'tags': sorted(t), 'distinct': distinct, 'where': page.evaluate('() => document.getElementById("georef-gt-where").textContent')}
+    attempt('Georeference, warped GeoTIFF: a thin plate spline (for which "as it is" is off, and the page says why) gives a north-up RGBA raster whose every tile is, pixel for pixel, the tile of the PMTiles file of the same fit at the same zoom, whose places outside the map are one see-through tile, and whose twenty discs lie within 2 pixels of where the control points put them', warped)
+
+    def refused():
+        opened(png, bent20, 'thinPlateSpline')
+        ok = gp(); z = gs()['geotiff']['zoom']
+        page.evaluate('() => { window.__georef_maxTiles = 2; }')
+        zs = ok['zooms']; other = [v for v in zs if v != str(z)][0]
+        page.select_option('#georef-gt-zoom', other); page.select_option('#georef-gt-zoom', str(z))
+        until(page, '() => !!document.getElementById("georef-gt-estimate").classList.contains("warn")', 10)
+        g = gp(); before = tifs()
+        page.evaluate('() => { const b = document.getElementById("georef-gt-start"); b.disabled = false; b.click(); }')       # pressed whatever the button shows: start() asks again itself
+        until(page, '() => !document.getElementById("georef-licence-form").hidden', 20)                                        # the licence first, as for any file
+        page.click('#georef-licence-pd')
+        until(page, '() => window.__georef.geotiff.ended >= 1 && window.__georef.geotiff.phase !== "running"', 20)
+        s = gs()['geotiff']
+        return (ok['start'] and not ok['over'] and 'pixels with the map in them' in (ok['estimate'] or '') and g['over'] and not g['start'] and 'the most this tool makes in one file is 2' in (g['estimate'] or '')
+                and s['phase'] == 'refused' and s['problem']['kind'] == 'over' and before == [] and tifs() == [] and s['files'] is None), {'phase': s['phase'], 'problem': s['problem'], 'files': s['files'], 'before': before, 'after': tifs(), 'estimate': g['estimate'], 'start': g['start'], 'over': g['over']}
+    attempt('Georeference, warped GeoTIFF: with the cap on tiles lowered to 2 the page refuses in words and offers no button, and the start, pressed anyway, asks again and refuses, leaving no file; the same sheet at the cap it had was offered', refused)
+
+    def cancelled():
+        opened(noise_png, noise4)
+        n = gs()['geotiff']['ended']
+        page.click('#georef-gt-start')
+        until(page, '() => !document.getElementById("georef-licence-form").hidden', 20)
+        page.click('#georef-licence-pd')
+        until(page, '() => window.__georef.geotiff.phase === "running" && !!window.__georef.geotiff.progress && window.__georef.geotiff.progress.stage === "draw" && window.__georef.geotiff.progress.done > 0', 120)
+        during = tifs(); cancel_shown = gp()['cancel']
+        page.click('#georef-gt-cancel')
+        until(page, 'n => window.__georef.geotiff.ended > n && window.__georef.geotiff.phase !== "running"', 30, n)
+        time.sleep(1.0)
+        s = gs()['geotiff']; g = gp()
+        return (len(during) == 1 and cancel_shown and s['phase'] == 'cancelled' and tifs() == [] and not g['save'] and 'nothing of the GeoTIFF was kept' in (g['said'] or '') and s['result'] is None), {'during': during, 'after': tifs(), 'state': s['phase'], 'said': g['said']}
+    attempt('Georeference, GeoTIFF written again: cancelled part-way (4000 by 3000 noisy pixels), its file was there while it ran and is gone after, nothing is offered and the page says nothing was kept', cancelled)
+    # The same in Firefox (CompressionStream('deflate'), the worker and OPFS are each browser's own): the image as it is, and the bent sheet, each made, saved and read here.
+    def in_firefox():
+        b = pw.firefox.launch(headless=True)
+        try:
+            fctx = b.new_context(viewport={'width': 1500, 'height': 1000}, accept_downloads=True, reduced_motion='reduce')
+            fctx.add_init_script('window.__plato_forceDownload = true;'); fctx.set_default_timeout(T(30) * 1000)
+            fp = fctx.new_page(); ferrors = []; fp.on('pageerror', lambda e: ferrors.append(str(e)[:200]))
+            fp.goto((NOTOOLS if PROVE else base) + ('' if PROVE else '#georef'))
+            until(fp, '() => window.__georef && window.__georef.phase === "empty"', 90)
+            fp.set_input_files('#georef-file', str(png))
+            until(fp, '() => window.__georef.phase === "ready" && !!window.__georef.image', 60)
+            out = {}
+            for label, csv_file, n, fit in (('flat', four, 4, 'helmert'), ('warped', bent20, 20, 'thinPlateSpline')):
+                fp.set_input_files('#georef-import', str(csv_file))
+                until(fp, 'n => window.__georef.points.length === n && !!window.__georef.result', 30, n)
+                fp.check(f'input[name="georef-fit"][value="{fit}"]')
+                until(fp, 'f => window.__georef.fit === f && !!window.__georef.result && !!window.__georef.geotiff && !!window.__georef.geotiff.estimate', 60, fit)
+                ended = fp.evaluate('() => window.__georef.geotiff.ended')
+                fp.click('#georef-gt-start')
+                until(fp, 'n => !document.getElementById("georef-licence-form").hidden || window.__georef.geotiff.phase === "running" || window.__georef.geotiff.ended > n', 20, ended)
+                if fp.evaluate('() => !document.getElementById("georef-licence-form").hidden'): fp.click('#georef-licence-pd')
+                until(fp, 'n => window.__georef.geotiff.ended > n && window.__georef.geotiff.phase !== "running"', 180, ended)
+                t = fp.evaluate('() => window.__georef.geotiff'); r = t.get('result') or {}
+                with fp.expect_download(timeout=T(60) * 1000) as dl: fp.click('#georef-gt-save')
+                data = pathlib.Path(dl.value.path()).read_bytes(); tags, img, distinct = tiled_tiff(data)
+                o = {'phase': t.get('phase'), 'kind': r.get('kind'), 'size': r.get('size') == len(data), 'shape': list(img.shape), 'problem': t.get('problem')}
+                if label == 'flat': o['equal'] = bool(np.array_equal(img, np.array(Image.open(png).convert('RGB'))))
+                else:
+                    res = tags[33550][0]; ox, oy = tags[33922][3], tags[33922][4]; found = []
+                    for (dx, dy) in mid:
+                        mx, my = merc(georef_bent(dx, dy)); ex, ey = (mx - ox) / res, (oy - my) / res
+                        w = img[int(ey) - 14:int(ey) + 15, int(ex) - 14:int(ex) + 15]; m_ = (w[..., 3] > 200) & (w[..., 0] > 125) & (w[..., 1] < 85) & (w[..., 2] < 85)
+                        if m_.sum() < 40: found.append(None); continue
+                        yy_, xx_ = np.nonzero(m_); found.append(round(math.hypot(xx_.mean() + int(ex) - 14 + 0.5 - ex, yy_.mean() + int(ey) - 14 + 0.5 - ey), 2))
+                    o['discs'] = found
+                out[label] = o
+            ok = (out['flat']['phase'] == 'done' and out['flat']['kind'] == 'flat' and out['flat']['size'] and out['flat']['equal'] and out['flat']['shape'] == [GEOREF_H, GEOREF_W, 3]
+                  and out['warped']['phase'] == 'done' and out['warped']['kind'] == 'warped' and out['warped']['size'] and out['warped']['shape'][2] == 4
+                  and len(out['warped']['discs']) == 20 and all(d is not None and d < 2.0 for d in out['warped']['discs']))
+            return ok and not ferrors, {**out, 'errors': ferrors[:3]}
+        finally: b.close()
+    attempt('Georeference, GeoTIFF written again, in Firefox: the PNG as it is (equal to the PNG, pixel for pixel) and the bent sheet north up (every disc within 2 pixels of where the fit puts it) are each made there, read back, saved and read by this harness', in_firefox)
+    ctx.close()
+    print('  georef GeoTIFF figures:', st, flush=True)
+
 
 # ---- The map image as web map tiles (slice 2 of docs/plans/georeference-a-map.md, 13.3: src/georef/tiles-panel.js, the
 # worker src/georef/tiler.worker.js, src/engine/georef/warp.js) ----

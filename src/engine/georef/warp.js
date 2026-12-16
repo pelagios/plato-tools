@@ -53,7 +53,9 @@ export const PREVIEW_MAX = 4096;
  * away while it is made. RUN_FILE reads such a name back: [, id, kind]. LEGACY are the names an earlier build used.
  */
 export const runFiles = (id) => ({ archive: `tiles-${id}.pmtiles`, spool: `tiles-${id}.spool` });
-export const RUN_FILE = /^tiles-([a-z0-9]{6,32})\.(pmtiles|spool)$/, LEGACY_FILES = Object.freeze(['tiles.pmtiles', 'tiles.spool']);
+/** The GeoTIFF of a run of the GeoTIFF maker (src/georef/geotiff-panel.js): its own file, named by its own id, swept as the others are. */
+export const geotiffFile = (id) => `tiles-${id}.tif`;
+export const RUN_FILE = /^tiles-([a-z0-9]{6,32})\.(pmtiles|spool|tif)$/, LEGACY_FILES = Object.freeze(['tiles.pmtiles', 'tiles.spool']);
 /**
  * How much of the start of an archive its checksum is taken over: the header and the root directory (which PMTiles
  * keeps within these bytes), and whatever of the metadata follows them there. They say where every tile is and how
@@ -66,6 +68,8 @@ export async function headChecksum(read, size, digest) {
 }
 
 const A = 6378137, EXT = Math.PI * A, R2D = 180 / Math.PI;
+/** Half the width of the Web Mercator world in metres (the east and north limits of EPSG:3857). */
+export const EXT_METRES = EXT;
 /** Web Mercator metres to [longitude, latitude]. */
 export const lonLat = ([x, y]) => [(x / A) * R2D, (Math.PI / 2 - 2 * Math.atan(Math.exp(-y / A))) * R2D];
 /** Metres of Web Mercator to an output pixel at zoom z. */
@@ -402,6 +406,12 @@ export const tileOf = (key, z) => { const w = 2 ** z, x = key % w; return [x, (k
  * figures are a rough guide and are said to be.
  */
 export const MEASURED = Object.freeze({ png: { bytes: 86000, ms: 6 }, webp: { bytes: 8500, ms: 9 } });
+/**
+ * What was measured of the GeoTIFF maker (src/georef/geotiff.worker.js), in Chromium on a desktop, by the 33 megapixel scan of
+ * DEVELOPERS.md: for the image as it is, per megapixel (its size, its seconds); for the warped raster, per tile of 256 by 256
+ * (its size, its milliseconds). A guide, said to be.
+ */
+export const MEASURED_TIFF = Object.freeze({ flat: { bytes: 1520000, ms: 165 }, warped: { bytes: 105000, ms: 14 } });
 /** A browser is said to be slow at this when its first tiles take more than this many times MEASURED's time. */
 export const SLOW_FACTOR = 25;
 /** Roughly how large the archive will be and how long it will take: { tiles, bytes, seconds }, from the plan's count and MEASURED. */

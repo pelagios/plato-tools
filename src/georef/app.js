@@ -69,6 +69,7 @@ import { georefStore } from './store.js';
 import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js';   // an image from Wikimedia Commons: what it gave, to confirm (the form is ./commons-ui.js, loaded at mount)
 import { forwardMesh, foldOver, previewPlan, drawMesh } from '../engine/georef/warp.js';
 import { tilesPanel } from './tiles-panel.js';
+import { geotiffPanel } from './geotiff-panel.js';
 import { fallbackOf, detailZoom, showZoom, creditOf, aboveBasemap, VILLAGE_ZOOM } from './basemap-choice.js';
 import { RELOADING, takeReloadFlag } from '../lib/georef-kept.js';   // sessionStorage: this load follows a reload for a permission (read by the page as it starts, or here)
 
@@ -96,7 +97,7 @@ let fitDone = Promise.resolve();   // the fit being made now, or the last made: 
 let fitted = null, problem = null, fitSeq = 0, taking = 0, overlayUrl = null, putBack = null, phase = 'empty', loaded = false;
 // The fit's forward mesh (warp.js), and where it folds the image over (null: nowhere; a straight fit cannot). For a fit
 // that bends, the copy shown warped for the world map: { of, canvas, corners, width, height }, of the fit whose key is `of`.
-let mesh = null, fold = null, warped = null, warpSeq = 0, warping = null, tiles = null;   // warping: the key of the fit whose warped copy is being drawn now
+let mesh = null, fold = null, warped = null, warpSeq = 0, warping = null, tiles = null, gtiff = null;   // warping: the key of the fit whose warped copy is being drawn now
 // The background map: the one shown; why another could not be; the pasted one chosen by a click in this load (the only
 // pasted one that may be used: src/chora/basemaps.js, automatic); those listed, by id; the ids of the layers the style came with.
 let shownBasemap = null, basemapError = null, chosenHere = null, listedBasemaps = new Map(), basemapSeq = 0, styleLayers = [], enforced = true;
@@ -240,6 +241,7 @@ const html = () => `
       <p id="georef-import-error" class="warn" role="alert" hidden></p>
     </section>
     ${tiles.html()}
+    ${gtiff.html()}
   </div>`;
 
 // ---- Saying, and the state the checks read ---------------------------------------------------------
@@ -300,7 +302,7 @@ async function take(file, restored = null, source = null) {
   if (seq !== taking) return;
   // A run in hand is stopped, and tiles made of another image let go, BEFORE the folder they are in is touched (keeping a new image
   // removes the folder; so does a kept image that is not the one described). What a run before this load left is removed here too.
-  await tiles.reset();
+  await tiles.reset(); await gtiff.reset();
   if (seq !== taking) return;
   // What the store gave back is the image it described, or it is not used.
   if (restored && (restored.about.sha256 !== sha256 || restored.about.width !== width || restored.about.height !== height)) { await store.forget(); phase = 'empty'; say(''); publish(); return; }
@@ -716,7 +718,7 @@ async function fitNow({ show = false } = {}) {
   if (!fitted || isStraight(fitted.fit)) { warped = null; warpSeq++; warping = null; }
   render();
   drawOverlay();
-  tiles.fitChanged();
+  tiles.fitChanged(); gtiff.fitChanged();
   if (show && fitted) showWhole();
   state.fits = (state.fits || 0) + 1;
 }
@@ -1025,7 +1027,7 @@ function render() {
   $('licence-words').textContent = l ? W.licence.line(l) : '';
   drawMarks();
   publish();
-  tiles.render();
+  tiles.render(); gtiff.render();
 }
 
 // ---- The outputs -----------------------------------------------------------------------------------
@@ -1182,10 +1184,11 @@ function licenceGiven(l) {
   if (l.error) { const e = $('licence-error'); e.textContent = l.error; e.hidden = false; return; }
   work.licence = licenceConfirmed(l, image.about.source); keep();
   tiles.licenceChanged();   // the licence is written inside the tiles' file: one made before says the old one
+  gtiff.licenceChanged();   // and inside a GeoTIFF's
   $('licence-form').hidden = true;
   render();
   const waiting = afterLicence; afterLicence = null;
-  if (waiting === 'dataset') saveDataset(); else if (waiting === 'tiles') tiles.start(); else if (waiting === 'geotiff') output('geotiff'); else if (waiting) output('record');
+  if (waiting === 'dataset') saveDataset(); else if (waiting === 'tiles') tiles.start(); else if (waiting === 'geotiff-tiled') gtiff.start(); else if (waiting === 'geotiff') output('geotiff'); else if (waiting) output('record');
 }
 async function importCsv(file) {
   const said = $('import-error');
@@ -1201,7 +1204,7 @@ async function importCsv(file) {
 }
 async function forget() {
   taking++; fitSeq++;
-  await tiles.reset();   // a run in hand is stopped first: its files are in the folder about to be removed
+  await tiles.reset(); await gtiff.reset();   // a run in hand is stopped first: its files are in the folder about to be removed
   await store.forget();
   if (image) URL.revokeObjectURL(image.url);
   image = null; fitted = null; problem = null; pending = { pixel: null, geo: null }; redo = null; putBack = null; mesh = null; fold = null; warped = null; warpSeq++; warping = null;
@@ -1226,7 +1229,7 @@ function listen() {
   $('forget').onclick = forget;
   $('cancel').onclick = () => { pending = { pixel: null, geo: null }; redo = null; render(); };
   listenName();
-  tiles.listen();
+  tiles.listen(); gtiff.listen();
 
   // The image: a click marks, a drag moves, the wheel zooms about the pointer; and the keyboard does each.
   const box = $('image-view');
@@ -1315,6 +1318,12 @@ export function mountGeoref(rootEl, given = {}) {
   tiles = tilesPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, foldWith, meshOf, currentFit,
     askLicence: (after) => { afterLicence = after; askLicence(); }, say, saveBlob, overlay: drawOverlay, canShow: () => !!mapApi && !mapApi.none && styleReady,
     saved: async (kind, name) => {
+      say(W.saved(name)); state.lastOutput = { kind, name }; outputsSaved.add(kind);
+      const told = await Promise.resolve(host.saved?.(kind, name)).catch(() => null);
+      if (told) say(`${W.saved(name)} ${told}`);
+    } });
+  gtiff = geotiffPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, foldWith, meshOf, currentFit,
+    askLicence: (after) => { afterLicence = after; askLicence(); }, say, saveBlob, saved: async (kind, name) => {
       say(W.saved(name)); state.lastOutput = { kind, name }; outputsSaved.add(kind);
       const told = await Promise.resolve(host.saved?.(kind, name)).catch(() => null);
       if (told) say(`${W.saved(name)} ${told}`);
