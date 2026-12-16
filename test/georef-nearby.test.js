@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nearQueries, nearRadiusKm, nearCeilAfter, NEAR_LIMIT, NEAR_HISTORICAL, NEAR_MIN_KM, NEAR_MAX_KM, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, kindWord, sourceName, candidatesOf, namedPoint } from '../src/engine/georef/name-route.js';
-import { NEAR_SHOWN, NEAR_SAME_MAX_KM, NEAR_LIKELY_MIN_KM, nearMarginKm, standingOf, truncated, foldName, nearAnswer, inScope, groupNear, filterNear, nearNote, createNearCache } from '../src/engine/georef/nearby.js';
+import { NEAR_SHOWN, NEAR_SAME_MAX_KM, NEAR_ALIAS_KM, NEAR_LIKELY_MIN_KM, nearMarginKm, standingOf, truncated, foldName, nearAnswer, inScope, groupNear, filterNear, nearNote, createNearCache } from '../src/engine/georef/nearby.js';
 import { controlPoint, pointsCsv, readPointsCsv } from '../src/engine/georef/author.js';
 import { createLookup, memoryLedger, WHG_ENDPOINT } from '../src/engine/gazetteer/index.js';
 import { georefPrefs, prefsOf, PREFS, SHOW_CHOICES } from '../src/georef/store.js';
@@ -287,4 +287,18 @@ test('the likely places come first within the fit’s margin of error: towns, vi
   assert.match(W.name.near.ordered(4.2, true), /Towns, villages and places in two sources or more come first where they are within 4\.2 km.*then the rest by distance/);
   assert.equal(W.name.near.ordered(4.2, false), 'In order of distance.');
   assert.doesNotMatch(W.name.near.found(169, 8, 12, false), /nearest/, 'a list in this order is not called the nearest');
+});
+
+test('a neighbour that lists a place’s name is not taken for it: no card is headed with one place and gives another’s position', () => {
+  // From the live answer near Odiham: Index Villaris “Hill-Side” lists “Hook” among its names, 2.65 km from Getty TGN’s Hook, which is 2.07 km from GeoNames’.
+  const r = (id, name, km, altNames = []) => ({ id, name, altNames, coords: east(km), source: id.split(':')[1], modern: id.includes(':gn:') });
+  const hook = [r('place:iv:1', 'Hill-Side', 0, ['Hook']), r('place:tgn:2', 'Hook', 2.65), r('place:gn:3', 'Hook', 4.7)];
+  const places = groupNear(hook, { ...SEED, sigmaKm: 3 });
+  assert.equal(NEAR_ALIAS_KM, 1);
+  assert.deepEqual(places.map((p) => [p.name, p.members.map((m) => m.id)]), [['Hook', ['place:tgn:2', 'place:gn:3']], ['Hill-Side', ['place:iv:1']]]);
+  // The controls: a respelling close by is still one place, and records of one name further apart still join.
+  assert.deepEqual(groupNear([r('place:iv:1', 'Kingsworthy', 0, ['Kings Worthy']), r('place:gn:2', 'Kings Worthy', 0.4)], { ...SEED, sigmaKm: 3 }).map((p) => [p.name, p.members.length]), [['Kings Worthy', 2]]);
+  // What still chains through records of the card's own name does not rename it: the modern record is too far from the one the card uses.
+  const chained = groupNear([r('place:iv:1', 'Newton', 0), r('place:tgn:2', 'Newton', 2.5, ['Newtown']), r('place:gn:3', 'Newtown', 3.2)], { ...SEED, sigmaKm: 3 });
+  assert.deepEqual(chained.map((p) => [p.name, p.id, p.members.length]), [['Newton', 'place:iv:1', 3]]);
 });

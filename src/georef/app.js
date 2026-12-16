@@ -551,7 +551,8 @@ function drawMapMarks() {
   // The places near the click that are listed now (those shown, of those what is typed leaves), by the numbers of their cards, each where the record its card uses is put: square marks,
   // not the round ones of control points, and gone with the list. They are for the eye; what they are is in the list (the marks are hidden from a screen reader, as all are).
   nearInSight().forEach((place, i) => { const c = place.members[0]; if (c.coords) items.push([c.coords, String(i + 1), `near${place.members.some((m) => m.id === seen?.id) ? ' looking' : ''}`, 200 - i]); });   // (where they overlap, the first card's is on top)
-  if (seen?.coords && !seen.near) items.push([seen.coords, '?', 'cand']);   // (one of the places near the click is marked by its own number, above)
+  // (The record a near card uses is marked by its own number, above; another record of that card is elsewhere, so it has the "?" mark too.)
+  if (seen?.coords && !(seen.near && nearInSight().some((p) => p.members[0].id === seen.id))) items.push([seen.coords, '?', 'cand']);
   on.replaceChildren(...items.map(([geo, n, cls, z]) => {
     const el = mark(n, cls), at = m.project(geo);
     if (z) el.style.zIndex = String(z);
@@ -1012,7 +1013,7 @@ function renderName() {
       settled ? (near.every ? N.everyShown(km) : near.everyFailed ? '' : N.everyNote(Math.round((km / 2) * 100) / 100)) : ''].filter(Boolean).join(' ');
     $('near-note').textContent = notes; $('near-note').hidden = !notes;
     // How the list is ordered, in one line, in sight.
-    $('near-order').textContent = places.length ? N.ordered(nearMarginKm(near.seed), places.some((p) => p.likely)) : ''; $('near-order').hidden = !places.length;
+    $('near-order').textContent = places.length ? N.ordered(Math.min(nearMarginKm(near.seed), near.radiusKm ?? Infinity), places.some((p) => p.likely)) : ''; $('near-order').hidden = !places.length;
     $('near-about-order').hidden = near.phase !== 'found'; $('near-self').hidden = !places.length; $('near-on-map').hidden = !places.length || !mapApi || mapApi.none;
     $('near-about').hidden = busy || !(notes || near.phase === 'found');
     $('near-found').replaceChildren(...inSightNear.map((place) => {

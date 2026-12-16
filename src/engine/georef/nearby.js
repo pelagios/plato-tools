@@ -97,6 +97,13 @@ const MODERN_ORDER = ['gn', 'wd', 'osm', 'osm_misc'];   // whose name heads a ca
 
 /** However unsure the fit, records further apart than this are not taken for one place (a loose fit's sigma can be tens of km, and joining runs on from record to record). */
 export const NEAR_SAME_MAX_KM = 3;
+/**
+ * The furthest apart that two records of DIFFERENT names are taken for one place on the strength of a shared alternative name,
+ * and the furthest a modern record may be from the record a card uses and still head the card. A historical record often lists
+ * its neighbour's name (Index Villaris "Hill-Side" lists "Hook"), and joining runs on from record to record, so without this a
+ * card could be headed with one place and give the position of another, several km off (seen on the live site's answers).
+ */
+export const NEAR_ALIAS_KM = 1;
 
 /**
  * The records as places, nearest first: records are one place when they lie within max(1 km, sigma), and never more than NEAR_SAME_MAX_KM, of each other
@@ -130,7 +137,8 @@ export function groupNear(records, seed) {
     for (let a = 0; a < same.length; a++) for (let b = a + 1; b < same.length; b++) {
       const x = list[same[a]], y = list[same[b]];
       if (find(same[a]) === find(same[b]) || !x.coords || !y.coords) continue;
-      if (groundMetres(x.coords, y.coords) <= within) parent[find(same[a])] = find(same[b]);
+      const apart = foldName(x.name) === foldName(y.name) ? within : Math.min(within, NEAR_ALIAS_KM * 1000);
+      if (groundMetres(x.coords, y.coords) <= apart) parent[find(same[a])] = find(same[b]);
     }
   }
   const groups = new Map();
@@ -142,7 +150,8 @@ export function groupNear(records, seed) {
     const names = new Set(); for (const m of members) for (const n of m.folded) names.add(n);
     const km = Math.min(...members.map((m) => far(m.km)));
     // The name that heads the card: the modern one, where a modern source has the place; what the historical gazetteers write beside it.
-    const head = members.filter((m) => m.modern).sort((a, b) => modernRank(a) - modernRank(b) || far(a.km) - far(b.km) || String(a.id).localeCompare(String(b.id)))[0] ?? members[0];
+    const at0 = members[0].coords;   // the record the card's buttons use
+    const head = members.filter((m) => m.modern && (m === members[0] || (at0 && m.coords && groundMetres(at0, m.coords) <= NEAR_ALIAS_KM * 1000))).sort((a, b) => modernRank(a) - modernRank(b) || far(a.km) - far(b.km) || String(a.id).localeCompare(String(b.id)))[0] ?? members[0];
     const spellings = [], seen = new Set([head.name]);
     for (const m of members) if (!m.modern && !seen.has(m.name)) { seen.add(m.name); spellings.push({ name: m.name, source: sourceName(m.source) || 'the gazetteer’s own records' }); }
     const standing = members.some((m) => standingOf(m) === 'town') ? 'town' : members.some((m) => standingOf(m) === 'village') ? 'village' : new Set(members.map((m) => m.source ?? '')).size > 1 ? 'several' : null;
