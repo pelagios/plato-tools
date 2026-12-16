@@ -13,7 +13,7 @@
 //      when it ends, how many have run together, whether the tool's name could be sent; nothing else), so that a
 //      reload does not end it.
 //   3. What Commons says of it is shown, as text: its size, its licence, its author. Nothing is downloaded.
-//   4. Only "Use this map" (the original) or "Use the lower-resolution copy" fetches the image, once, with its
+//   4. Only "Use this map" (the original; of a TIFF too, which the tool reads itself, src/georef/tiff-read.js) or "Use the lower-resolution copy" fetches the image, once, with its
 //      progress shown and a Cancel. The original is checked against the size and the fingerprint (SHA-1) Commons
 //      gave for it, and only then kept for the page's life; one that fails the check is dropped, with the answer
 //      that described it, so that the next look-up asks Commons afresh.
@@ -26,7 +26,7 @@
 // requests: { info, downloads, agent } (those handed to the permission's fetch, which may have refused them unsent) }.
 import * as permissions from '../lib/permissions.js';
 import { GEOREF_WORDS } from '../engine/words.js';
-import { PERMISSION, MAX_BYTES, MAX_COPY_BYTES, USABLE, parseTitle, choiceOf, sameSize, sourceFor, fileNameFor, apiUserAgent, createCommonsClient, CommonsProblem, sha1Hex } from '../engine/georef/commons.js';
+import { PERMISSION, MAX_BYTES, MAX_COPY_BYTES, MAX_TIFF_BYTES, USABLE, parseTitle, choiceOf, sameSize, sourceFor, fileNameFor, apiUserAgent, createCommonsClient, CommonsProblem, sha1Hex } from '../engine/georef/commons.js';
 import { MAX_PIXELS } from './image.js';
 
 const W = GEOREF_WORDS.commons;
@@ -103,17 +103,23 @@ export function mountCommons(root, host) {
     if (file.description) out.push(el('p', W.facts.description(file.description), { id: 'georef-commons-description', class: 'note' }));
     out.push(el('p', W.facts.unchecked, { class: 'note' }));
     const act = el('p', null, { class: 'georef-commons-acts' });
+    /** The lower-resolution copy: said, and the button for it (beside the original's, or in its place). */
+    const copyOffer = () => {
+      if (!choice.copy) return false;
+      const same = sameSize(file.copy, file);
+      out.push(el('p', same ? W.choice.copySame(file.copy.mime) : W.choice.copy(file.copy.mime), { id: 'georef-commons-copy' }));
+      act.append(el('button', same ? W.choice.useCopySame : W.choice.useCopy, { type: 'button', id: 'georef-commons-use-copy' }));
+      return true;
+    };
     if (choice.original) {
-      out.push(el('p', W.choice.original(file.bytes), { id: 'georef-commons-choice' }));
+      // A TIFF is read by the tool itself, which can still refuse it once it has arrived: its copy is offered beside it (the original is the first choice).
+      out.push(el('p', choice.tiff ? W.choice.originalTiff(file) : W.choice.original(file.bytes), { id: 'georef-commons-choice' }));
       act.append(el('button', W.choice.use, { type: 'button', id: 'georef-commons-use', class: 'primary' }));
+      if (choice.tiff) { if (copyOffer()) act.append(' '); }
     } else {
       const why = W.choice.why[choice.why];
-      out.push(el('p', choice.why === 'kind' ? why(file.mime) : choice.why === 'pixels' ? why(file) : choice.why === 'bytes' ? why({ bytes: file.bytes, most: MAX_BYTES }) : why, { id: 'georef-commons-choice', class: 'warn' }));
-      if (choice.copy) {
-        const same = sameSize(file.copy, file);
-        out.push(el('p', same ? W.choice.copySame(file.copy.mime) : W.choice.copy(file.copy.mime), { id: 'georef-commons-copy' }));
-        act.append(el('button', same ? W.choice.useCopySame : W.choice.useCopy, { type: 'button', id: 'georef-commons-use-copy' }));
-      } else if (choice.why !== 'notImage' && choice.why !== 'kind') out.push(el('p', W.choice.noCopy, { id: 'georef-commons-copy', class: 'warn' }));
+      out.push(el('p', choice.why === 'kind' ? why(file.mime) : choice.why === 'pixels' ? why(file) : choice.why === 'bytes' ? why({ bytes: file.bytes, most: choice.most ?? MAX_BYTES }) : why, { id: 'georef-commons-choice', class: 'warn' }));
+      if (!copyOffer() && choice.why !== 'notImage' && choice.why !== 'kind') out.push(el('p', W.choice.noCopy, { id: 'georef-commons-copy', class: 'warn' }));
     }
     act.append(' ', el('button', W.another, { type: 'button', id: 'georef-commons-another', class: 'link' }));
     out.push(act);
@@ -155,7 +161,7 @@ export function mountCommons(root, host) {
   /** Fetch the image (the original, or the smaller copy), once, and hand it to the tool. */
   async function use(copy) {
     if (phase !== 'facts' || !file || (copy ? !choice.copy : !choice.original)) return;
-    const me = ++seq, of = file, from = copy ? of.copy : of, most = copy ? MAX_COPY_BYTES : MAX_BYTES;
+    const me = ++seq, of = file, from = copy ? of.copy : of, most = copy ? MAX_COPY_BYTES : of.mime === 'image/tiff' ? MAX_TIFF_BYTES : MAX_BYTES;
     flight = new AbortController();
     refuse(null, ''); phase = 'fetching'; progress = [0, copy ? 0 : of.bytes]; say(''); draw();
     let last = 0, blob;
@@ -185,7 +191,9 @@ export function mountCommons(root, host) {
     const taken = await host.take(new File([blob], fileNameFor(of, copy, type), { type }), sourceFor(of, copy));
     if (me !== seq) return;
     if (taken) { reset({ keepSaid: true }); return; }
-    phase = 'facts'; say(''); draw();           // the tool refused it, and has said why (its own error line)
+    // The tool refused it, and has said why (its own error line). A TIFF its reader could not take is not read again, nor held: only the copy is left.
+    if (!copy && of.mime === 'image/tiff') { client.release(from.url); choice = { original: false, why: 'tiffRefused', copy: choice.copy }; drawFacts(); }
+    phase = 'facts'; say(''); draw();
   }
   function cancel() {
     if (phase === 'asking') {                    // the question is given up: the client is told, and the next one is not kept waiting

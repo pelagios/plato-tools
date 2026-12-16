@@ -14513,6 +14513,8 @@ def georef_image(tmp):
         for y in range(100, GEOREF_H, 400): g.ellipse([x - 6, y - 6, x + 6, y + 6], fill=(160, 30, 30)); g.text((x + 9, y + 6), f'{x // 100},{y // 100}', fill=(30, 30, 30))
     g.rectangle([0, 0, GEOREF_W - 1, GEOREF_H - 1], outline=(30, 30, 30), width=6)
     im.save(d / 'grid.png')
+    # The same picture as TIFFs, by libtiff (Pillow): uncompressed, LZW, and Deflate (which the tool's reader refuses).
+    im.save(d / 'grid-raw.tif', compression='raw'); im.save(d / 'grid-lzw.tif', compression='tiff_lzw'); im.save(d / 'grid-deflate.tif', compression='tiff_adobe_deflate')
     (d / 'notes.txt').write_text('Not an image.\n')
     (d / 'places.csv').write_text('name,county\nWare,Hertfordshire\nHitchin,Hertfordshire\n')
     (d / 'broken.png').write_bytes(b'\x89PNG\r\n\x1a\n' + b'not a picture at all' * 20)
@@ -14527,9 +14529,11 @@ def georef_checks(pw, url, tmp):
     ctx.add_init_script('window.__plato_forceDownload = true;')
     ctx.set_default_timeout(T(30) * 1000)
     asked = []; ctx.on('request', lambda r: asked.append(r.url))
-    errors = []
+    errors = []; nav = []
     page = ctx.pages[0] if ctx.pages else ctx.new_page()
     page.on('pageerror', lambda e: errors.append(str(e)[:200]))
+    page.on('crash', lambda: errors.append('the page crashed'))
+    page.on('framenavigated', lambda f: nav.append(f.url[-40:]) if f == page.main_frame else None)
     gs = lambda: page.evaluate(GEOREF_STATE) or {}
     gp = lambda: page.evaluate(GEOREF_PAGE) or {}
     kept = lambda: page.evaluate(GEOREF_KEPT)
@@ -14586,7 +14590,7 @@ def georef_checks(pw, url, tmp):
         page.set_input_files('#georef-file', str(files / 'broken.png'))
         until(page, '() => /could not read broken\\.png/.test(document.getElementById("georef-error").textContent)', 20)
         broken = gp(); s2 = gs()
-        return ('notes.txt is not a PNG, JPEG or WebP image' in (text['error'] or '') and s1['phase'] == 'empty' and s1['image'] is None
+        return ('notes.txt is not a PNG, JPEG, WebP or TIFF image' in (text['error'] or '') and s1['phase'] == 'empty' and s1['image'] is None
                 and 'This browser could not read broken.png as an image' in (broken['error'] or '') and s2['phase'] == 'empty' and not broken['work'] and broken['drop'] and kept() is None), {'text': text.get('error'), 'broken': broken.get('error'), 'phases': [s1.get('phase'), s2.get('phase')]}
     attempt('Georeference: a file that is not an image, and one that cannot be read as one, are each refused in plain words, and nothing is taken or kept', refuses)
 
@@ -15432,13 +15436,14 @@ def georef_checks(pw, url, tmp):
         return out
     COPY_BYTES = commons_copy().read_bytes()
     PNG_BYTES = png.read_bytes(); SHA1 = hashlib.sha1(PNG_BYTES).hexdigest()
+    TIF_BYTES = (files / 'grid-lzw.tif').read_bytes(); DEFLATE_BYTES = (files / 'grid-deflate.tif').read_bytes()
     HTML_ARTIST = ('<a href="javascript:alert(1)" onclick="window.__commons_xss = 1">Christopher <b>Saxton</b></a><span style="display:none">Saxton, Christopher</span><script>window.__commons_xss = 1</script>'
                    '<img src="x" onerror="window.__commons_xss = 1"> &lt;i&gt;of Ware&lt;/i&gt;')
-    def commons_info(title, hash_, w, h, size, mime, sha1, ext, copy_host=UPLOAD, copy_end=''):
+    def commons_info(title, hash_, w, h, size, mime, sha1, ext, copy_host=UPLOAD, copy_end='', thumb_w=3840):
         u = title[5:].replace(' ', '_')
         return {'batchcomplete': '', 'query': {'pages': {'4242': {'pageid': 4242, 'ns': 6, 'title': title, 'imagerepository': 'local', 'imageinfo': [{
             'timestamp': '2020-02-02T02:02:02Z', 'size': size, 'width': w, 'height': h, 'url': f'{UPLOAD}/wikipedia/commons/{hash_[0]}/{hash_}/{u}',
-            'thumburl': f'{copy_host}/wikipedia/commons/thumb/{hash_[0]}/{hash_}/{u}/3840px-{u}{copy_end}', 'thumbwidth': 3840, 'thumbheight': round(h * 3840 / w),
+            'thumburl': f'{copy_host}/wikipedia/commons/thumb/{hash_[0]}/{hash_}/{u}/{thumb_w}px-{u}{copy_end}', 'thumbwidth': thumb_w, 'thumbheight': round(h * thumb_w / w),
             'descriptionurl': f'{COMMONS}/wiki/File:{u}', 'sha1': sha1, 'mime': mime,
             'extmetadata': {k: {'value': v, 'source': 'commons-desc-page'} for k, v in ext.items()}}]}}}}
     COMMONS_FILES = {
@@ -15454,6 +15459,12 @@ def georef_checks(pw, url, tmp):
     }
     # A file Commons describes by one fingerprint, while its image server sends other bytes (the file was replaced in between).
     COMMONS_FILES['File:Swapped.png'] = commons_info('File:Swapped.png', 'd3', GEOREF_W, GEOREF_H, len(PNG_BYTES), 'image/png', '9c' * 20, {'LicenseShortName': 'Public domain', 'License': 'pd', 'Artist': 'Nobody'})
+    # TIFF originals the tool can read (LZW) and cannot (Deflate), each within the pixel cap and the TIFF byte bound, each with a copy the size of the original.
+    for t_, h_, b_ in (('Grid scan.tif', 'e4', TIF_BYTES), ('Packed scan.tif', 'f5', DEFLATE_BYTES)):
+        COMMONS_FILES['File:' + t_] = commons_info('File:' + t_, h_, GEOREF_W, GEOREF_H, len(b_), 'image/tiff', hashlib.sha1(b_).hexdigest(), {
+            'LicenseShortName': 'Public domain', 'UsageTerms': 'Public domain', 'AttributionRequired': 'false', 'Copyrighted': 'False', 'License': 'pd', 'Artist': 'The Survey Office'},
+            copy_host=THUMB, copy_end='.jpg', thumb_w=GEOREF_W)
+    TIF_BODIES = {'/wikipedia/commons/e/e4/Grid_scan.tif': TIF_BYTES, '/wikipedia/commons/f/f5/Packed_scan.tif': DEFLATE_BYTES}
     COMMONS_STATUS = {'File:Forbidden.png': 403, 'File:Broken.png': 500}
     commons_held = []
     def fake_commons(route):
@@ -15479,6 +15490,8 @@ def georef_checks(pw, url, tmp):
             return route.fulfill(status=200, headers={**CC, 'Content-Type': 'application/json; charset=utf-8'}, body=json.dumps(body))
         if site == UPLOAD and u.path == '/wikipedia/commons/d/d3/Swapped.png': return route.fulfill(status=200, headers={**CC, 'Content-Type': 'image/png'}, body=PNG_BYTES)
         if site == UPLOAD and u.path == '/wikipedia/commons/a/a0/Grid_map.png': return route.fulfill(status=200, headers={**CC, 'Content-Type': 'image/png'}, body=PNG_BYTES)
+        if site == UPLOAD and u.path in TIF_BODIES: return route.fulfill(status=200, headers={**CC, 'Content-Type': 'image/tiff'}, body=TIF_BODIES[u.path])
+        if site == THUMB and u.path in ('/wikipedia/commons/thumb/e/e4/Grid_scan.tif/2000px-Grid_scan.tif.jpg', '/wikipedia/commons/thumb/f/f5/Packed_scan.tif/2000px-Packed_scan.tif.jpg'): return route.fulfill(status=200, headers={**CC, 'Content-Type': 'image/jpeg'}, body=COPY_BYTES)
         if site == THUMB and u.path == '/wikipedia/commons/thumb/b/b1/Grid_sheet.tif/3840px-Grid_sheet.tif.jpg': return route.fulfill(status=200, headers={**CC, 'Content-Type': 'image/jpeg'}, body=COPY_BYTES)
         route.fulfill(status=404, headers={**CC, 'Content-Type': 'text/plain'}, body='Not found')
     ctx.route(re.compile(r'^https://(commons|upload|thumb)\.wikimedia\.org/'), fake_commons)
@@ -15621,16 +15634,91 @@ def georef_checks(pw, url, tmp):
                 and any('CC BY-SA 4.0 which is share-alike: what is made from the image' in x and 'is a derivative of it and must be shared alike, under the same terms' in x for x in p['flags'])
                 and any('It asks for credit' in x and 'a link to the licence’s text' in x for x in p['flags'])
                 and p['attribution'] == 'The credit its licensor asks for, as Commons gives it: © The Survey Office, 1890. This is the credit offered to you when the licence is asked.'
-                and not p['use'] and p['useCopy'] and 'The original is a TIFF image, which this version of the tool cannot read (reading TIFF is a later addition), so the full-resolution original cannot be used in this version.' in (p['choice'] or '')
+                and not p['use'] and p['useCopy'] and 'The original is about 108 megapixels, and the most this tool takes is about 100, so the full-resolution original cannot be used in this version. Nothing of it has been downloaded.' in (p['choice'] or '')
                 and all(x in (p['copy'] or '') for x in ('lower-resolution copy', 'a JPEG image about 3,840 pixels wide', 'your control points are placed on the copy’s own grid of pixels', 'the copy is the image that every output refers to', 'do not fit the full-resolution original'))
-                and none_yet == 0 and s['choice'] == {'original': False, 'why': 'tiff', 'copy': True} and len([x for x in commons_seen if x['path'] == '/w/api.php']) == api0 + 1
+                and none_yet == 0 and s['choice'] == {'original': False, 'why': 'pixels', 'copy': True} and len([x for x in commons_seen if x['path'] == '/w/api.php']) == api0 + 1
                 and len(got) == 1 and got[0]['site'] == THUMB and got[0]['method'] == 'GET' and got[0]['cookie'] is False and got[0]['authorization'] is False
                 and g['image']['name'] == 'Grid sheet-lower-resolution-copy.jpg' and g['image']['type'] == 'image/jpeg' and [g['image']['width'], g['image']['height']] == [1000, 750] and natural == 1000
                 and g['image']['sha256'] == hashlib.sha256(COPY_BYTES).hexdigest() and src.get('copy') == 'thumbnail' and src.get('title') == 'File:Grid sheet.tif'
                 and src.get('original') == {'width': 12000, 'height': 9000, 'bytes': 250000000, 'mime': 'image/tiff'} and (src.get('stated') or {}).get('shareAlike') is True
                 and all(x in (w['imageLine'] or '') for x in ('1,000 by 750 pixels', 'a lower-resolution copy of File:Grid sheet.tif', 'whose original is 12,000 by 9,000 pixels', 'Your control points are on this copy’s pixels', 'the full-resolution original cannot be used in this version'))
                 and not errors), {'page': p, 'choice': s.get('choice'), 'images asked for before the choice': none_yet, 'then': got, 'image': g.get('image'), 'line': w.get('imageLine'), 'page errors': errors}
-    attempt('Georeference, from Commons: a TIFF original is not offered at all; only its lower-resolution copy is, with the words that it is a copy, that the points are placed on its pixels, that every output refers to it and that the original cannot be used in this version; its share-alike licence is said, with what that asks, and the credit its licensor asks for (without the words its page hides); nothing is fetched until the copy is chosen, which then comes from the third site, and its size is read from the image itself (1,000 pixels across, where the API said 3,840)', commons_tiff)
+    attempt('Georeference, from Commons: a TIFF original over the pixel cap (108 megapixels) is not offered; only its lower-resolution copy is, with the words that it is a copy, that the points are placed on its pixels, that every output refers to it and that the original cannot be used in this version; its share-alike licence is said, with what that asks, and the credit its licensor asks for (without the words its page hides); nothing is fetched until the copy is chosen, which then comes from the third site, and its size is read from the image itself (1,000 pixels across, where the API said 3,840)', commons_tiff)
+
+    def fresh_tool():
+        """The page loaded again, the tool open and with no map in it (a map kept by an earlier check is forgotten)."""
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base)
+        wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
+        page.click('#toolbox .tool-link[href="#georef"]')
+        until(page, '() => window.__georef && (window.__georef.phase === "empty" || window.__georef.phase === "ready")', 60)
+        if gs().get('image'): page.click('#georef-forget')
+        until(page, '() => window.__georef.phase === "empty" && window.__georef.image === null', 30)
+    def diagnosed(fn):
+        """A check that, when it fails to finish, says what the page was doing (its state, its error line, its page errors and its last navigations)."""
+        def run():
+            try: return fn()
+            except Exception as e:
+                try: now = {'state': {k: v for k, v in gs().items() if k in ('phase', 'image', 'commons', 'error')}, 'error line': (gp().get('error') or '')[:300]}
+                except Exception as e2: now = {'page gone': str(e2)[:200]}
+                return False, {'harness error': ' / '.join(str(e).split('\n'))[:400], 'now': str(now)[:1200], 'page errors': errors, 'navigations': nav[-6:]}
+        run.__name__ = fn.__name__
+        return run
+    # A TIFF's pixels, as the page shows them: a disc, the ground, and a line crossing of the grid (the copy shown is a JPEG for a TIFF, so a little off).
+    TPIX = """() => { const i = document.getElementById("georef-img"); const c = document.createElement("canvas"); c.width = i.naturalWidth; c.height = i.naturalHeight;
+      const g = c.getContext("2d"); g.drawImage(i, 0, 0); const at = (x, y) => Array.from(g.getImageData(x, y, 1, 1).data.slice(0, 3)); return { size: [c.width, c.height], disc: at(100, 100), ground: at(250, 250), line: at(1000, 700) }; }"""
+    near = lambda a, b, d=14: len(a) == len(b) and all(abs(x - y) <= d for x, y in zip(a, b))
+    GRID_PIX = {'disc': [160, 30, 30], 'ground': [247, 240, 222], 'line': [120, 96, 70]}
+    pix_ok = lambda q: [q['size'][0], q['size'][1]] == [GEOREF_W, GEOREF_H] and all(near(q[k], v) for k, v in GRID_PIX.items())
+    TIF_SHA = hashlib.sha256(TIF_BYTES).hexdigest()
+
+    def commons_tiff_original():
+        forget_map()
+        before = len(images_asked())
+        p, s = look_up('File:Grid scan.tif')
+        time.sleep(0.8)
+        none_yet = len(images_asked()) - before
+        n_api = len([x for x in commons_seen if x['path'] == '/w/api.php'])
+        page.click('#georef-commons-use')
+        until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image', 120)
+        g = gs(); w = cpg(); got = images_asked()[before:]; src = (g.get('image') or {}).get('source') or {}; k = kept(); q = page.evaluate(TPIX)
+        click_image(400, 300)
+        until(page, '() => !!window.__georef.pending.pixel', 10)
+        px = gs()['pending']['pixel']
+        return (p['heading'] == 'On Wikimedia Commons: File:Grid scan.tif' and f'{GEOREF_W:,} by {GEOREF_H:,} pixels (about 3 megapixels)' in (p['size'] or '') and 'a TIFF image' in p['size']
+                and p['use'] and p['useCopy'] and s['choice'] == {'original': True, 'tiff': True, 'copy': True}
+                and 'fetches the original TIFF file from Wikimedia Commons' in (p['choice'] or '') and 'reads it in this browser' in p['choice'] and 'no compression or with LZW compression' in p['choice'] and 'about 12 MB for its 3 megapixels' in p['choice']
+                and 'of the original’s own size in pixels' in (p['copy'] or '') and none_yet == 0 and p['titles'] == 0
+                and len(got) == 1 and got[0]['site'] == UPLOAD and got[0]['method'] == 'GET' and got[0]['cookie'] is False and got[0]['authorization'] is False
+                and g['image']['name'] == 'Grid scan.tif' and g['image']['type'] == 'image/tiff' and [g['image']['width'], g['image']['height'], g['image']['size']] == [GEOREF_W, GEOREF_H, len(TIF_BYTES)]
+                and g['image']['sha256'] == TIF_SHA and g['image']['orientation'] is None and src.get('copy') == 'original' and src.get('title') == 'File:Grid scan.tif' and src.get('sha1') == hashlib.sha1(TIF_BYTES).hexdigest()
+                and (src.get('original') or {}).get('mime') == 'image/tiff' and 'From Wikimedia Commons: File:Grid scan.tif, the original file.' in (w['imageLine'] or '')
+                and bool(k) and k.get('image') == len(TIF_BYTES) and pix_ok(q) and abs(px[0] - 400) < 3 and abs(px[1] - 300) < 3
+                and len([x for x in commons_seen if x['path'] == '/w/api.php']) == n_api and not errors), {
+            'choice': s.get('choice'), 'asked': [(x['site'], x['path']) for x in got], 'image': g.get('image'), 'source': src, 'kept': k, 'pixels': q, 'click': px, 'line': w.get('imageLine'), 'page errors': errors, 'navigations': nav[-6:],
+            'buttons': [p['use'], p['useCopy']], 'words': {k2: (p[k2] or '')[:200] for k2 in ('choice', 'copy')}, 'none yet': none_yet}
+    attempt('Georeference, from Commons: a TIFF original within the pixel cap and the byte bound is offered with its copy beside it (both buttons, the original first, and its memory said in words); nothing is fetched until it is chosen; "Use this map" fetches it once by a plain GET from the image server, its fingerprint is checked, the tool reads it itself (LZW) and it is the image: its name, type, size and SHA-256 are the file\'s, it is kept in storage as the TIFF, the page shows its pixels (a disc, the ground and a line crossing as made), it is said to be the original from Commons, and a click at (400, 300) is that pixel', diagnosed(commons_tiff_original))
+
+    def commons_tiff_refused():
+        forget_map()
+        before = len(images_asked())
+        p, s = look_up('File:Packed scan.tif')
+        ups0 = len([u for u in images_asked() if u['site'] == UPLOAD])
+        page.click('#georef-commons-use')
+        until(page, '() => window.__georef.commons.phase === "facts" && !!window.__georef.commons.choice && window.__georef.commons.choice.why === "tiffRefused"', 120)
+        p2 = cpg(); e = gp().get('error') or ''; s2 = gs(); c2 = cst()
+        ups1 = len([u for u in images_asked() if u['site'] == UPLOAD])
+        page.click('#georef-commons-use-copy')
+        until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image', 120)
+        g = gs(); got = images_asked()[before:]; src = (g.get('image') or {}).get('source') or {}; q = page.evaluate(TPIX)
+        return (p['use'] and p['useCopy'] and s['choice'] == {'original': True, 'tiff': True, 'copy': True} and ups1 - ups0 == 1
+                and 'compressed as Deflate (zip)' in e and 'it reads a TIFF with no compression or with LZW compression' in e and s2['image'] is None and s2['phase'] == 'empty'
+                and c2['phase'] == 'facts' and c2['choice'] == {'original': False, 'why': 'tiffRefused', 'copy': True}
+                and not p2['use'] and p2['useCopy'] and 'could not take' in (p2['choice'] or '') and 'only the lower-resolution copy can be used' in p2['choice']
+                and len(got) == 2 and [x['site'] for x in got] == [UPLOAD, THUMB]
+                and g['image']['name'] == 'Packed scan-copy.jpg' and g['image']['type'] == 'image/jpeg' and [g['image']['width'], g['image']['height']] == [1000, 750]
+                and src.get('copy') == 'thumbnail' and (src.get('original') or {}).get('mime') == 'image/tiff' and not errors), {
+            'error': e[:300], 'choice after': c2.get('choice'), 'buttons after': [p2['use'], p2['useCopy']], 'words after': (p2['choice'] or '')[:200], 'asked': [(x['site'], x['path']) for x in got], 'ups': [ups0, ups1], 'image': g.get('image'), 'source': src, 'page errors': errors}
+    attempt('Georeference, from Commons: a TIFF original the tool\'s reader cannot take (Deflate-compressed) is fetched once, refused in words that name the compression and say what is read, and is not read again; the form then has only the lower-resolution copy (the original\'s button is gone, and the form says why), which is fetched and used; the original is fetched exactly once in all', diagnosed(commons_tiff_refused))
 
     def commons_too_big():
         forget_map()
@@ -15858,6 +15946,60 @@ def georef_checks(pw, url, tmp):
         quiet = page.evaluate('() => { const e = document.getElementById("georef-turned"); return !e || e.hidden; }')
         return (not bad and len(seen) == 8 * 2 + 2 and bool(said) and 'a quarter turn clockwise' in said and 'as its pixels are stored' in said and quiet), {'bad': bad, 'seen': seen, 'said': said, 'quiet': quiet}
     attempt('Georeference: a JPEG or PNG carrying any of the 8 EXIF orientations (and a WebP with 1 and 6) is read as its pixels are stored: 480 by 320, the red block at the stored top left whatever the note, a click there is pixel (32, 32), and the page says in words when a note was there', orientation_works)
+
+    # ---- A TIFF from the file picker: the same picture as the PNG gives the same pixel clicks (src/georef/tiff.worker.js, src/engine/georef/tiff-read.js) ----
+    def tiff_picker():
+        fresh_tool()
+        accept = page.evaluate('() => document.getElementById("georef-file").accept')
+        seen = {}
+        for name in ('grid.png', 'grid-raw.tif', 'grid-lzw.tif'):
+            page.set_input_files('#georef-file', str(files / name))
+            until(page, 'name => window.__georef.phase === "ready" && window.__georef.image && window.__georef.image.name === name', 120, name)
+            img = gs()['image']; q = page.evaluate(TPIX)
+            click_image(400, 300); click_image(1700, 1200)
+            until(page, '() => !!window.__georef.pending.pixel', 10)
+            seen[name] = {'image': img, 'pix': q, 'click': gs()['pending']['pixel']}
+            page.click('#georef-cancel')
+        shas = {n: hashlib.sha256((files / n).read_bytes()).hexdigest() for n in seen}
+        base_click = seen['grid.png']['click']
+        # Kept as the TIFF, and read again after a reload (the reader runs on the kept file).
+        k = kept()
+        page.reload()
+        until(page, '() => window.__georef && window.__georef.phase === "ready" && !!window.__georef.image', 120)
+        back = gs()['image']; q2 = page.evaluate(TPIX)
+        turned = page.evaluate('() => { const e = document.getElementById("georef-turned"); return !e || e.hidden; }')
+        return ('image/tiff' in accept and '.tif' in accept
+                and all(pix_ok(v['pix']) for v in seen.values())
+                and all([v['image']['width'], v['image']['height']] == [GEOREF_W, GEOREF_H] and v['image']['sha256'] == shas[n] and v['image']['orientation'] is None for n, v in seen.items())
+                and seen['grid-raw.tif']['image']['type'] == 'image/tiff' and seen['grid-lzw.tif']['image']['type'] == 'image/tiff' and seen['grid.png']['image']['type'] == 'image/png'
+                and all(v['click'] == base_click for v in seen.values()) and abs(base_click[0] - 1700) < 3 and abs(base_click[1] - 1200) < 3
+                and bool(k) and k.get('image') == (files / 'grid-lzw.tif').stat().st_size and back['name'] == 'grid-lzw.tif' and back['sha256'] == shas['grid-lzw.tif'] and pix_ok(q2) and turned and not errors), {
+            'accept': accept, 'seen': seen, 'kept': k, 'after the reload': back, 'pixels after': q2, 'page errors': errors}
+    attempt('Georeference: a TIFF chosen with the file picker (uncompressed, and LZW, made by libtiff) is read by the tool itself: the picker lists TIFF; each is the same 2,000 by 1,500 pixels as the PNG of the same picture, shows the same disc, ground and line crossing, has the file\'s own SHA-256, and a click at the same place on the image is the same pixel as on the PNG; it is kept as the TIFF and read again after a reload', diagnosed(tiff_picker))
+
+    def tiff_refusals():
+        from PIL import Image
+        d = tmp / 'georef-tiff'; d.mkdir(exist_ok=True)
+        whole = (files / 'grid-lzw.tif').read_bytes()
+        (d / 'cut.tif').write_bytes(whole[:len(whole) // 2])
+        Image.new('I;16', (40, 30), 1000).save(d / 'sixteen.tif')
+        Image.new('P', (40, 30), 3).save(d / 'palette.tif')
+        Image.new('CMYK', (40, 30), (1, 2, 3, 4)).save(d / 'cmyk.tif')
+        (d / 'plain.tif').write_bytes(b'this is not a tiff, whatever its name says' * 10)
+        cases = [('grid-deflate.tif', files, 'compressed as Deflate (zip)'), ('cut.tif', d, 'cut short or damaged'), ('sixteen.tif', d, '16 bits to a colour'), ('palette.tif', d, 'palette of colours'),
+                 ('cmyk.tif', d, 'CMYK'), ('plain.tif', d, 'could not read plain.tif as an image')]
+        fresh_tool()
+        said = {}
+        for name, where, words in cases:
+            page.set_input_files('#georef-file', str(where / name))
+            until(page, 'w => { const e = document.getElementById("georef-error"); return !e.hidden && e.textContent.includes(w); }', 60, words)
+            said[name] = [gp()['error'], gs()['phase'], gs()['image']]
+        # The control: a TIFF the reader takes is taken, in the same page.
+        page.set_input_files('#georef-file', str(files / 'grid-raw.tif'))
+        until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image && window.__georef.image.name === "grid-raw.tif"', 120)
+        ok = gs()['image']
+        return (all(v[1] == 'empty' and v[2] is None and 'undefined' not in v[0] for v in said.values()) and ok['width'] == GEOREF_W and kept() is not None), {'said': said, 'control': ok}
+    attempt('Georeference: a TIFF the reader will not take (Deflate-compressed, cut short, 16 bits a colour, palette, CMYK, or not a TIFF at all, which the browser is left to say) is refused in words that say what is wrong, and nothing is taken or kept of it; the control, an uncompressed TIFF in the same page, is taken', diagnosed(tiff_refusals))
 
     ctx.close()
     georef_warp_checks(pw, url, tmp)
@@ -16100,6 +16242,21 @@ def georef_warp_checks(pw, url, tmp):
             'said beforehand': said, 'panel': {k: p0.get(k) for k in ('heading', 'estimate', 'zooms', 'format', 'start')}, 'licence asked': asked_licence, 'result': r, 'done': p.get('done'), 'kept': kept,
             'header': h, 'metadata': meta, 'discs out by (px)': found, 'looked for elsewhere': elsewhere, 'alphas': [alphas[0], alphas[-1]], 'errors': errors[:3]}
     attempt('Georeference, web map tiles (Helmert): the panel says what was tested, offers PNG and the zoom nearest the image\'s own detail, and says the count of tiles, a size and a time before anything starts; the image\'s licence is asked first; the file made has exactly the tiles said, every one read back, and is saved as a PMTiles archive that this harness reads (its header, its directory, its metadata with the licence and the fit, a PNG tile); every disc of the map is in its tiles within a pixel of the map\'s true place, and is not found thirty pixels away; outside the map the tiles are see-through; no other site was asked', helmert_tiles)
+
+    def tiles_from_tiff():
+        opened(files / 'grid-lzw.tif')
+        s0 = points(straight4, 4, 'helmert')
+        s, asked_licence = make(); r = s['tiles']['result'] or {}; p = gp()
+        name, data = download()
+        h, tile, meta = pmtiles_archive(data); z = h['max']
+        truth = [world_pixel(*georef_truth(x, y), z) for x, y in mid]
+        found = discs_found(tile, z, truth); elsewhere = discs_found(tile, z, [(x + 30, y + 30) for x, y in truth])
+        return (s0['image']['type'] == 'image/tiff' and s['tiles']['phase'] == 'done' and name == 'grid-lzw.pmtiles' and r['tiles'] == r['checked'] == h['addressed'] and r['tiles'] > 60
+                and meta['name'] == 'grid-lzw.tif' and meta['format'] == 'png' and h['type'] == 2 and [h['min'], h['max']] == [0, 14]
+                and meta['georeference']['image']['sha256'] == hashlib.sha256((files / 'grid-lzw.tif').read_bytes()).hexdigest()
+                and len(found) == 20 and all(d is not None and d < 1.0 for d in found) and all(d is None or d > 15 for d in elsewhere) and p['error'] is None and not errors), {
+            'image': s0.get('image'), 'tiles': s['tiles'].get('phase'), 'name': name, 'result': r, 'metadata': {k: meta.get(k) for k in ('name', 'format')}, 'discs out by (px)': found, 'looked for elsewhere': elsewhere, 'errors': errors[:3], 'panel error': p.get('error')}
+    attempt('Georeference, web map tiles (from a TIFF): the tile maker, which reads the kept file again in its own worker, reads an LZW TIFF as it reads a PNG: four control points, tiles made and every one read back, and all twenty discs of the map are where the map truly is, to within a pixel, and not thirty pixels away; the record names the TIFF and its SHA-256', tiles_from_tiff)
 
     def spline_tiles():
         s0 = points(bent20, 20, 'thinPlateSpline')

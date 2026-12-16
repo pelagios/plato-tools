@@ -3095,7 +3095,7 @@ the page loads as it starts.
   Allmaps, misses and leave-one-out in metres, `assess()` and its plain-words flags, the text outputs)
   and `src/georef/image.js` (which images are taken, the 100-megapixel limit and what it says, the size
   of the copy shown, the view's pan and zoom, the files' names, the licence's form).
-- **The image** is a local PNG, JPEG or WebP. It is decoded once, **as stored**
+- **The image** is a local PNG, JPEG, WebP or TIFF (a TIFF is read by the tool's own reader, "A TIFF" below). It is decoded once, **as stored**
   (`decodeStored` in `src/georef/orientation.js`), because the file's own grid is what a GIS reads and
   what the points, the world file and the tiles are counted in. `createImageBitmap(..., { imageOrientation:
   'none' })` is NOT enough: measured in Chromium 158, Firefox 159 and WebKit 27, all three still turn a JPEG
@@ -3211,15 +3211,23 @@ and knows nothing else of it.
   has PASSED that check is kept in memory (`client.keep`, for a second "Use this map" on the same page); a
   copy has no fingerprint to check and is never kept. On `changed` or a 404 the answer that described the
   file is dropped with it (`client.forget`), so the next look-up asks Commons afresh; "Forget this map"
-  drops every answer and the kept bytes (`client.clear`, from the form's `reset`). For a TIFF, or
-  an original over either bound, only the copy Commons makes at 3,840 pixels wide is offered, as a
+  drops every answer and the kept bytes (`client.clear`, from the form's `reset`). A TIFF original is
+  taken too, to `MAX_TIFF_BYTES`, 600 MB, not 200 (the median TIFF on Commons is 117 MB, a 100-megapixel RGB one
+  300 MB): the reason for any bound is memory, here the bytes held whole as they arrive and read whole again
+  for the SHA-1 (Web Crypto has no incremental hash), beside the decoded picture (4 bytes a pixel, up to
+  400 MB) and the copy put in the browser's private storage. `choiceOf` gives `{ original: true, tiff: true,
+  copy }` for one within both bounds, and the form shows BOTH buttons, "Use this map" (primary) and the
+  copy's, with the memory the TIFF needs said in words (`originalTiff`). Whether the reader can take it is
+  known only once it has arrived (a Deflate or JPEG TIFF is refused then, in words): the form then lets the
+  kept bytes go (`client.release`), sets `choice` to `{ original: false, why: 'tiffRefused', copy }` and the
+  copy becomes the way left; the original is fetched once and never again. For an original over the pixel
+  cap or either byte bound, or a refused TIFF, only the copy Commons makes at 3,840 pixels wide is offered, as a
   clearly stated lower-resolution copy (at most `MAX_COPY_BYTES`, 60 MB): only when it is smaller than
   the original (of a TIFF, no larger: a TIFF of 3,000 pixels has a JPEG copy of its full 3,000, offered
   as "a copy of the original's own size", `sameSize`, not as a lower-resolution one), and only when the
   copy's own width times height, as Commons gives them, is within `MAX_PIXELS`, checked before anything
   is downloaded. The words say that the points are placed on the copy's pixels, that every output refers to the
-  copy, and that the full-resolution original cannot be used in this version (TIFF decoding is a later
-  addition). The copy's size is read from the decoded image, never from the API's `thumbwidth`, which can
+  copy, and that the full-resolution original cannot be used in this version. The copy's size is read from the decoded image, never from the API's `thumbwidth`, which can
   differ from what is served. Anything that is not an image, and an image whose "smaller copy" would be a
   drawing of it (SVG, GIF, DjVu), is refused.
 - **Then it is a local file**: `take()` decodes it, takes its SHA-256, keeps it in OPFS with its points,
@@ -3611,7 +3619,7 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
   back, saved and read by the harness; Playwright's builds of both). In Playwright's WebKit build the sync access handle is refused and the tool says so in words
   (`no-storage`); the spike measured WebKit's drawing at about 100 times slower. Real Safari and iOS
   have not been tried: the page says "Tested in Chromium and Firefox" and claims nothing else. There is
-  no in-memory fallback for a browser without OPFS, and no GeoTIFF (the plan's slice 4).
+  no in-memory fallback for a browser without OPFS, and no GeoTIFF written (the plan's slice 4; a TIFF is only READ, see "A TIFF" below).
 - **At real size, measured once** (16 December 2026; Chromium, Playwright's headless build, this desktop;
   a Helmert fit of five control points placed by rule, not read from the map; the zoom nearest the
   image's own detail; the whole run from "Make the tiles" to the file offered, read-back included;
@@ -3629,6 +3637,78 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
   is in the start-up chunk, as all the page's words are) and a few lines of CSS. The tool's chunk holds
   `warp.js` and the panel; the worker and `tiles-view.js` are chunks of their own, fetched when tiles
   are first made and first shown.
+
+#### A TIFF (reading one; nothing writes one)
+
+A TIFF is read by `src/engine/georef/tiff-read.js`, written for the tool (no dependency: the earlier research
+on 145 real TIFFs on Commons found geotiff.js wrong on big-endian files and UTIF and `tiff` not worth it, and
+90% of the files are uncompressed strips, 96% uncompressed or LZW). It is pure: bytes in, no DOM, no worker,
+no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test/tiff-writer.js`).
+
+- **What it reads.** Classic TIFF, either byte order (BigTIFF is refused in words); the largest image of the file
+  that is not marked reduced-resolution or a mask (NewSubfileType bits 0 and 2), so a thumbnail is never the
+  picture, wherever it is; compression 1 (none) and 5 (LZW, new style, with predictor 2), in strips or in tiles;
+  PlanarConfiguration 1; 8 bits a sample, 1 sample (grey; WhiteIsZero is inverted), 3 (RGB) or 4 (RGB plus the
+  alpha that ExtraSamples 1 or 2 names, kept as it is: not composited, an associated alpha not divided out; a
+  fourth sample of ExtraSamples 0 is not alpha, and is dropped). Refused, each with words in `GEOREF_WORDS.tiff.refuse`
+  (the codes are `TiffRefusal.code`): other compressions (JPEG, Deflate, PackBits, fax, ...), other than 8 bits,
+  a palette, CMYK, YCbCr, Lab, separate planes, signed or floating-point samples, predictor 3, old-style LZW,
+  over `maxPixels` (`DEFAULT_MAX_PIXELS`, the tool's 100 megapixels; a test holds the two equal), a file
+  cut short, strips or tiles that do not add up (`unitCount`), tiles over 64 MB, an LZW stream that does not decode.
+- **Rows, not an image.** `readTiffInfo(blob)` reads the header and directory only (a refusal for size or kind
+  reads nothing of the picture); `readTiffRows(blob, info, onRows)` then gives RGBA in bands from the top,
+  `onRows(y, count, rgba)`, the array REUSED for the next band. Only `blob.slice().arrayBuffer()` is used, so the
+  file is never in memory whole: an uncompressed strip is read `BAND_BYTES` (8 MB) at a time however long the strip
+  (some writers put the whole picture in one strip); an LZW strip is read compressed (its byte count) and
+  decoded in chunks of 1 MB into the same band assembler (`RowSink`), which undoes the predictor row by row; a
+  tile row is assembled from its tiles into one band. Memory is about one compressed strip, one band, and the output.
+- **LZW** (`lzwDecode`) is a table decoder that stops at the strip's expected size (so a stream with more in it
+  cannot make more output) and throws `corrupt` when the stream ends early or uses a code the table does not have;
+  every code takes at least 9 input bits, so it always ends. It is checked against the TIFF 6.0 specification's
+  own example, against files made by libtiff and tifffile (`test/fixtures/georef/tiff/README.md`; 600 by 500
+  noisy pictures in strips of 37 and 101 rows, with and without the predictor, were also compared once from
+  Pillow, so the table fills and clears many times), and against a fuzz of 1,200 files with bytes changed at
+  random, each of which must be read or refused as a `TiffRefusal`, never anything else.
+- **Where it runs.** `src/georef/tiff-bitmap.js` draws each band into an `OffscreenCanvas` of the image's size
+  (`putImageData`) and returns it as an `ImageBitmap` (`transferToImageBitmap`: moved, not copied). The page
+  starts it as a module worker from a blob, as the tile maker is (`src/georef/tiff-page.js`, `tiff.worker.js`,
+  `permissions.blobWorkerUrl`; no request is made), through the hook `decodeStored(file, { tiff })` in
+  `src/georef/orientation.js`, so `take()` and the tile maker (`tiler.worker.js`, which decodes the kept
+  file again, in its own worker, with `tiffToBitmap` directly) read a TIFF the way they read anything else. One
+  TIFF is read at a time: asking for another ends the first. **Memory**: the canvas is 4 bytes a pixel, so a
+  100-megapixel RGB picture is 400 MB, plus the strip being read, over and above the file (which is also a Blob
+  that the browser may keep on disk). `take()` then draws a copy at 3,840 pixels for the screen (always, for a
+  TIFF: browsers but Safari show none; on white where it is see-through, as a JPEG). Where the browser will not
+  make a canvas of the size the reader says `memory`.
+- **Orientation.** The tag is read (`info.orientation`) and never applied; it comes back with the pixels and
+  `take()` treats it as it does a JPEG's: the pixels are the stored ones, and the page says that the file asks
+  to be shown turned. A TIFF's orientation is not read by `exifOrientation` (a TIFF's directory can be anywhere in
+  the file), only by the reader.
+- **From Commons** (`commons.js`, `commons-ui.js`): see "What is fetched" above: `MAX_TIFF_BYTES` is 600 MB, and a
+  TIFF within it and the pixel cap is `{ original: true, tiff: true, copy }`, with both buttons; the original is
+  checked against Commons' size and SHA-1 like any other; a refusal by the reader leaves only the copy.
+  Unverified: the same flow against Commons itself, in a browser (the checks use a stand-in), and Safari/iOS (canvas
+  limits are smaller there: iOS Safari has refused canvases of far less than 100 megapixels).
+- **Measured** (16 December 2026, Chromium, Playwright's headless build, this desktop; decode in the tool's worker,
+  from `src/georef/tiff.worker.js` under the dev server, one file at a time, resident memory summed over every
+  process of the browser, sampled every 30 ms; `RSS before` is the browser with the page loaded and the file
+  chosen, before the decode):
+
+  | File (Pillow/libtiff) | Size | Pixels | Decode in the worker | RSS before | Peak RSS |
+  | --- | --- | --- | --- | --- | --- |
+  | RGB uncompressed, 1 strip | 180 MB | 60 MP (10,000 by 6,000) | 0.44 s and 0.41 s (two runs) | 440 MB | 1,008 MB and 950 MB |
+  | RGB LZW, predictor 2, 64 rows a strip | 98 MB | 60 MP | 1.9 s and 1.95 s | 440 MB | 882 MB and 957 MB |
+  | RGB uncompressed, 1 strip (one run) | 300 MB | 100 MP (10,000 by 10,000) | 0.66 s | 443 MB | 1,413 MB |
+
+  The two 60-megapixel files were also read in Node and every RGBA byte compared with Pillow's own decode of the
+  same files: the SHA-256 of the 240 MB of pixels is identical for both (and Node's resident memory stayed at
+  about 148 MB, so reading is by strip and the rows are not collected). The whole tool, from choosing the file in
+  the picker to "ready" (reading, SHA-256 of the file, the 3,840-pixel copy, keeping the file in private storage, the
+  first fit), took 2.1 s for the uncompressed file (peak 1,519 MB, from 571 MB) and 2.8 s for the LZW one (peak
+  1,366 MB), headless Chromium with software GL. These are one machine's figures for synthetic scans (a
+  paper-like pattern with a little noise, so LZW compresses it about 1.8 to 1): a real scan's LZW is slower or
+  faster as its data is. The canvas itself is 4 bytes a pixel (240 MB, and 400 MB at the 100-megapixel cap), which
+  is most of the growth in RSS; what the tool's reading adds beyond it is a strip or two.
 
 ### The shaded relief
 

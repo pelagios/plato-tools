@@ -64,6 +64,7 @@ import { tokenFieldHtml, giveToken, rememberToken, forgetToken, noteInput } from
 import { version as toolsVersion } from '../../package.json';
 import { ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, fitView, zoomAt, panBy, toImage, toView, onImage, orientationWords } from './image.js';
 import { decodeStored } from './orientation.js';
+import { tiffInWorker } from './tiff-page.js';
 import { georefStore } from './store.js';
 import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js';   // an image from Wikimedia Commons: what it gave, to confirm (the form is ./commons-ui.js, loaded at mount)
 import { forwardMesh, foldOver, previewPlan, drawMesh } from '../engine/georef/warp.js';
@@ -271,7 +272,8 @@ async function take(file, restored = null, source = null) {
   phase = 'reading'; say(W.reading(file.name)); publish();
   // Decoded as stored (orientation.js): a browser turns a photograph as its EXIF note asks even when told not to, and the pixels would not be the file's.
   let bitmap, orientation = null;
-  try { ({ bitmap, orientation } = await decodeStored(file)); } catch { stop(W.undecodable(file.name)); return; }
+  // A TIFF no browser reads is read by the tool's own reader, in a worker (tiff-page.js), and comes back as pixels as stored too; its words say why when it will not be taken.
+  try { ({ bitmap, orientation } = await decodeStored(file, { tiff: tiffInWorker, onProgress: (done, total) => { if (seq === taking) say(W.tiff.reading(file.name, done, total)); } })); } catch (e) { stop(e?.words || W.undecodable(file.name)); return; }
   const turned = orientation !== null && orientation !== 1;
   const { width, height } = bitmap;
   const no = sizeRefusal(width, height);
@@ -279,11 +281,14 @@ async function take(file, restored = null, source = null) {
   const size = previewSize(width, height);
   let copy = file;
   // A file that asks to be shown turned is never shown from its own bytes (the world map's library would turn it): the copy is drawn from the pixels as stored.
-  if (size.scale !== 1 || turned) {
+  // A TIFF is shown from a copy too (no browser but Safari shows one), on white where it is see-through, as a JPEG.
+  if (size.scale !== 1 || turned || type === 'image/tiff') {
     try {
       const c = document.createElement('canvas');
       c.width = size.width; c.height = size.height;
-      c.getContext('2d').drawImage(bitmap, 0, 0, size.width, size.height);
+      const g = c.getContext('2d');
+      if (type === 'image/tiff') { g.fillStyle = '#fff'; g.fillRect(0, 0, size.width, size.height); }
+      g.drawImage(bitmap, 0, 0, size.width, size.height);
       copy = await new Promise((done) => c.toBlob(done, type === 'image/png' ? 'image/png' : 'image/jpeg', 0.92));
       c.width = c.height = 0;
     } catch { copy = null; }

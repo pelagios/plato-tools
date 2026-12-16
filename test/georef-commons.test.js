@@ -25,7 +25,7 @@ import { res } from './engine.js';
 import { explainSchema } from '../src/engine/pipeline.js';
 import { MAX_PIXELS, licenceFromForm, licenceOf } from '../src/georef/image.js';
 import { aboutOf } from '../src/georef/store.js';
-import { SITES, PERMISSION, COPY_WIDTH, MAX_BYTES, MIN_WAIT, MAX_WAIT, BACK_OFF, PATIENCE, sameSize, parseTitle, pageAddress, infoAddress, apiUserAgent, textOf, siteAddress, webAddress, licenceFrom, readInfo, choiceOf,
+import { SITES, PERMISSION, COPY_WIDTH, MAX_BYTES, MAX_TIFF_BYTES, MIN_WAIT, MAX_WAIT, BACK_OFF, PATIENCE, sameSize, parseTitle, pageAddress, infoAddress, apiUserAgent, textOf, siteAddress, webAddress, licenceFrom, readInfo, choiceOf,
   fileNameFor, sourceFor, sourceOf, licenceOffered, licenceConfirmed, waitSeconds, createCommonsClient, CommonsProblem, sha1Hex } from '../src/engine/georef/commons.js';
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/georef-commons/${name}.json`, import.meta.url), 'utf8'));
@@ -254,7 +254,7 @@ test('no such file, a title that is not one, and an answer that is not a descrip
 test('what is fetched is decided before any download: the original when the tool can use it; else why not, with the smaller copy only where it is one', () => {
   const limits = { maxPixels: MAX_PIXELS };
   assert.deepEqual(choiceOf(found('public-domain'), limits), { original: true });
-  assert.deepEqual(choiceOf(found('cc-by-sa-igo'), limits), { original: false, why: 'tiff', copy: true });
+  assert.deepEqual(choiceOf(found('cc-by-sa-igo'), limits), { original: false, why: 'pixels', copy: true }, 'a TIFF of 584 megapixels is over the cap: its copy only');
   assert.deepEqual(choiceOf(found('attribution-swisstopo'), limits), { original: false, why: 'pixels', copy: true });
   const pd = found('public-domain');
   assert.deepEqual(choiceOf({ ...pd, bytes: MAX_BYTES + 1 }, limits), { original: false, why: 'bytes', copy: true });
@@ -262,9 +262,9 @@ test('what is fetched is decided before any download: the original when the tool
   assert.deepEqual(choiceOf({ ...pd, width: 10000, height: 10000 }, limits), { original: true }, 'at 100 megapixels it is taken');
   assert.deepEqual(choiceOf({ ...pd, width: 10001, height: 10000 }, limits), { original: false, why: 'pixels', copy: true });
   // A copy that is larger than the original is no copy of it. A TIFF's copy of the original's own size is: a JPEG of all its pixels, the one way this version can use it.
-  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', width: 3000, height: 2000 }, limits), { original: false, why: 'tiff', copy: false }, 'a copy 3,840 wide of a TIFF 3,000 wide');
+  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', width: 3000, height: 2000 }, limits), { original: true, tiff: true, copy: false }, 'a TIFF within the bounds is read by the tool; a copy 3,840 wide of one 3,000 wide is no copy of it');
   const small = { ...pd, mime: 'image/tiff', width: 3000, height: 2000, copy: { ...pd.copy, width: 3000, height: 2000 } };
-  assert.deepEqual(choiceOf(small, limits), { original: false, why: 'tiff', copy: true });
+  assert.deepEqual(choiceOf(small, limits), { original: true, tiff: true, copy: true }, 'both are offered: the original, and a JPEG of all its pixels');
   assert.equal(sameSize(small.copy, small), true); assert.equal(sameSize(pd.copy, pd), false);
   assert.equal(fileNameFor({ ...small, title: 'File:Small sheet.tif' }, true, 'image/jpeg'), 'Small sheet-copy.jpg', 'not called lower-resolution');
   assert.match(W.commons.choice.copySame('image/jpeg'), /a JPEG image of the original’s own size in pixels/); assert.doesNotMatch(W.commons.choice.copySame('image/jpeg'), /lower-resolution/);
@@ -272,18 +272,27 @@ test('what is fetched is decided before any download: the original when the tool
   // Of anything but a TIFF, a copy of the same size is the original over again, and is not offered.
   assert.deepEqual(choiceOf({ ...pd, bytes: MAX_BYTES + 1, copy: { ...pd.copy, width: pd.width, height: pd.height } }, limits), { original: false, why: 'bytes', copy: false });
   // The copy's own pixels are counted before it is downloaded: one over the bound is not offered (Commons may say a copy is far larger than the tool takes).
-  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', width: 20000, height: 60000, copy: { ...pd.copy, width: 3840, height: 30000 } }, limits), { original: false, why: 'tiff', copy: false }, '115 megapixels of copy');
-  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', width: 20000, height: 60000, copy: { ...pd.copy, width: 3840, height: 26000 } }, limits), { original: false, why: 'tiff', copy: true }, 'the control: within the bound it is');
-  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', width: 12000, height: 12000, copy: { ...pd.copy, width: 12000, height: 12000 } }, limits), { original: false, why: 'tiff', copy: false }, 'a TIFF\'s full-size copy over the bound');
-  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', copy: null }, limits), { original: false, why: 'tiff', copy: false });
-  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', copy: { ...pd.copy, mime: 'image/gif' } }, limits), { original: false, why: 'tiff', copy: false });
+  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', width: 20000, height: 60000, copy: { ...pd.copy, width: 3840, height: 30000 } }, limits), { original: false, why: 'pixels', copy: false }, '115 megapixels of copy (and 1,200 of original)');
+  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', width: 20000, height: 60000, copy: { ...pd.copy, width: 3840, height: 26000 } }, limits), { original: false, why: 'pixels', copy: true }, 'the control: within the bound it is');
+  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', width: 12000, height: 12000, copy: { ...pd.copy, width: 12000, height: 12000 } }, limits), { original: false, why: 'pixels', copy: false }, 'a TIFF\'s full-size copy over the bound');
+  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', copy: null }, limits), { original: true, tiff: true, copy: false });
+  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', copy: { ...pd.copy, mime: 'image/gif' } }, limits), { original: true, tiff: true, copy: false });
+  // A TIFF has its own, larger, bound in bytes (memory: commons.js MAX_TIFF_BYTES); a JPEG of the same size does not get it.
+  const tif = { ...pd, mime: 'image/tiff', width: 8000, height: 6000, bytes: 117e6 };
+  assert.deepEqual(choiceOf(tif, limits), { original: true, tiff: true, copy: true }, 'a TIFF of the median size (117 MB) is taken');
+  assert.deepEqual(choiceOf({ ...tif, bytes: MAX_TIFF_BYTES }, limits), { original: true, tiff: true, copy: true }, 'at the bound it is taken');
+  assert.deepEqual(choiceOf({ ...tif, bytes: MAX_TIFF_BYTES + 1 }, limits), { original: false, why: 'bytes', copy: true, most: MAX_TIFF_BYTES }, 'over it, only the copy, and the bound is said');
+  assert.deepEqual(choiceOf({ ...pd, bytes: 117e6 + MAX_BYTES }, limits), { original: false, why: 'bytes', copy: true }, 'the control: a JPEG over 200 MB is not taken');
+  assert.equal(MAX_TIFF_BYTES, 600e6);
   for (const mime of ['image/svg+xml', 'image/gif', 'image/vnd.djvu', 'image/x-xcf']) assert.deepEqual(choiceOf({ ...pd, mime }, limits), { original: false, why: 'kind', copy: false }, mime);
   for (const mime of ['application/pdf', 'video/webm', 'audio/ogg', 'text/html']) assert.deepEqual(choiceOf({ ...pd, mime }, limits), { original: false, why: 'notImage', copy: false }, mime);
   assert.equal(MAX_BYTES, 200e6);
   // The words: the copy is said to be lower resolution, the points to be on its pixels, the outputs to refer to it, the original not usable in this version.
   const copy = W.commons.choice.copy('image/jpeg');
   for (const said of [/lower-resolution copy/, /about 3,840 pixels wide/, /your control points are placed on the copy’s own grid of pixels/, /the copy is the image that every output refers to/, /do not fit the full-resolution original/, /read from the copy once it has arrived/]) assert.match(copy, said);
-  assert.match(W.commons.choice.why.tiff, /TIFF image, which this version of the tool cannot read \(reading TIFF is a later addition\), so the full-resolution original cannot be used in this version/);
+  assert.match(W.commons.choice.originalTiff({ bytes: 117e6, width: 8000, height: 6000 }), /original TIFF file.*\(117 MB\).*reads it in this browser.*no compression or with LZW.*about 192 MB for its 48 megapixels/);
+  assert.match(W.commons.choice.why.tiffRefused, /could not take.*only the lower-resolution copy can be used/);
+  assert.equal(W.commons.choice.why.tiff, undefined, 'a TIFF is no longer refused for being a TIFF');
   assert.match(W.commons.choice.why.pixels({ width: 40000, height: 25000 }), /about 1,000 megapixels, and the most this tool takes is about 100.*Nothing of it has been downloaded/);
   assert.match(W.commons.choice.why.bytes({ bytes: 895123456, most: MAX_BYTES }), /a file of 895 MB, and the most this tool fetches is 200 MB/);
   assert.equal(fileNameFor(pd, false, 'image/jpeg'), 'Saxton Hertfordshire 1577.jpg');
