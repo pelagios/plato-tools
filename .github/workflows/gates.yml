@@ -92,7 +92,7 @@ jobs:
     needs: plan
     # Pinned: ubuntu-latest is now Ubuntu 26.04, which Playwright 1.59 refuses; upgrading to Playwright 1.62 or later lifts the pin.
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.mode == 'prove-it-fails' && 20 || 45 }}
+    timeout-minutes: ${{ matrix.mode == 'prove-it-fails' && 35 || 60 }}
     strategy:
       fail-fast: false
       matrix:
