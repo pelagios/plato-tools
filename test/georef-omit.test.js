@@ -164,6 +164,30 @@ test('no more points are left out than the fit needs: one left out on the way th
   }
 });
 
+test('a fit that squeezes the map hard without folding it leaves nothing out: triangles of the plain grid that come out turned are believed only where the fit itself is turned over', async () => {
+  // The review's two scenes (16 December 2026): points scattered over a sheet of 3,000 by 2,200, some thrown far. The plain grid of
+  // 48 cells shows a few triangles turned and no place where the fit is; the measured mesh has no fold and falls nowhere short, and
+  // the fit's own turning, looked at every 2.1 pixels, is one way everywhere. A good point was left out of each as "fold".
+  const SHEET = { width: 3000, height: 2200, fit: 'thinPlateSpline' };
+  const scene = (seed0) => {
+    const n = 7 + ((seed0 * 7) % 40), bad = 1 + (seed0 % 3), far = [0.01, 0.02, 0.05, 0.15][seed0 % 4];
+    let s = (seed0 * 977) >>> 0;
+    const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    const tr = (x, y) => { const t = 0.35; return [OX + S * (Math.cos(t) * x + Math.sin(t) * y), OY + S * (Math.sin(t) * x - Math.cos(t) * y)]; };
+    const pts = [], out = [];
+    for (let k = 0; k < n; k++) { const x = Math.round(50 + r() * (SHEET.width - 100)), y = Math.round(50 + r() * (SHEET.height - 100)); pts.push({ pixel: [x, y], geo: fromMercator(tr(x, y)), origin: 'entered' }); }
+    for (let b = 0; b < bad; b++) { let i; do { i = Math.floor(r() * n); } while (out.includes(i)); out.push(i); const [x, y] = pts[i].pixel, d = far * SHEET.width * (0.3 + r()), a = r() * 2 * Math.PI; pts[i] = { ...pts[i], geo: fromMercator(tr(x + d * Math.cos(a), y + d * Math.sin(a))) }; }
+    return pts;
+  };
+  for (const seed of [227, 251]) {
+    const pts = scene(seed), f = await fitPoints(pts, SHEET), plain = foldOver(forwardMesh(f, 48)), m = forwardMesh(f);
+    assert.ok(plain && plain.triangles > 0 && plain.places === 0, `seed ${seed}: the plain grid shows turned triangles and no turned place`);
+    assert.equal(foldOver(m), null); assert.equal(m.short, null); assert.equal(turnedOver(f, { step: 2.1 }).turned, 0);
+    const got = await soundFit(pts, SHEET);
+    assert.deepEqual(got.fit.omitted, [], `seed ${seed}: nothing is left out`); assert.equal(got.fit.omittedWhy, null); assert.equal(got.gaveUp, null); assert.equal(got.fold, null); assert.equal(got.short, null);
+  }
+});
+
 test('what is not cured is refused as before: no point is left out when fewer than six would remain, nor when more than a fifth would have to go; a search given up for a newer one gives nothing', async () => {
   assert.equal(OMIT_KEEP, SPLINE_FEW); assert.equal(OMIT_SHARE, 0.2); assert.equal(OMIT_MOST, 10);
   assert.deepEqual([3, 5, 6, 7, 9, 10, 21, 50, 150, 300].map(omitLimit), [0, 0, 0, 1, 1, 2, 4, 10, 10, 10]);

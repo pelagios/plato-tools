@@ -3550,7 +3550,12 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
     the weights `w - (w_i / (A⁻¹)_ii) · column i`; and the inverse without point i is `A⁻¹` less
     `(column i)(row i) / (A⁻¹)_ii`. So a point is tried out of the fit with no new fit.
   - **The steps.** (1) The fit of every point is looked at on a plain grid of 48 cells and round its
-    control points (`forwardMesh(f, 48)`, `foldOver`); with no fold there, the measured mesh is made
+    control points (`forwardMesh(f, 48)`, `foldOver`). A fold seen there is believed only where the
+    fit itself is turned over: near a control point (`places`), or at a place of a finer look over the
+    turned triangles' box (`turnedIn`: the Jacobian's sign by a quarter-pixel step, 41 places each
+    way). A coarse triangle can come out turned where the fit squeezes the map hard and folds nothing
+    (the review of 16 December 2026: a sound point was left out of two such scenes as "fold"), and
+    that fit goes on to the measured mesh. With no fold believed, the measured mesh is made
     (the `turned` places already found are handed over, `limits.turned`). Sound: nothing is left out.
     (2) The points near the fault (inside its box, and the nearest, `OMIT_NEAR` = 8 at least) are
     ranked by leave-one-out miss; the first `OMIT_TRY` (3) are each tried out, and what is still wrong
@@ -3573,7 +3578,7 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
   - **Measured** (Node 24 on a desktop; the whole of `soundFit`, beside what the page did before, a fit
     and its mesh). Sound fit: 50 points 46 to 150 ms, 150 points 170 to 280 ms, 300 points 410 to 560 ms
     (as before, plus the plain grid: about 4%). One to three wrong points, cured: 50 points 80 to 390 ms
-    (before 180 to 340 ms, to refuse), 150 points 170 to 420 ms (before 230 to 800 ms), 300 points
+    (before 180 to 340 ms, to refuse), 150 points 170 to 300 ms, and 2.5 s in one scene where the fault was a bend too sharp and the judge was asked twice (before 230 to 800 ms), 300 points
     0.6 to 1.2 s (before 0.5 to 1.5 s); it is often quicker than the refusal was, because the measured
     mesh of a folded fit is not made. Not cured (a tenth of the points wrong, the search given up):
     150 points 1.2 to 3.1 s, 300 points 3.1 to 7.9 s, of which the longest single piece without a
@@ -3599,6 +3604,8 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
     byte for byte what it was). `vrtWithGcps(points, { omitted })`: the points used alone, by their own
     numbers, and a comment. `controlPointDataset`: every point a place, the note of one left out says
     so (`dataset.note`, `leftOut`). `window.__georef`: `omitted`, `used`, `omittedWhy`, `gaveUp`.
+    The seed of the name proposals and of the places near a click (`seedPoints` in `src/georef/app.js`)
+    leaves the same points out.
 - **What the world map shows of a spline** (`makeWarped` in `src/georef/app.js`; `previewPlan`): the copy
   shown (at most 3,840 px) warped through the same mesh into a picture whose sides run east and north
   over the fit's whole footprint, at most 4,096 px on its long side, given to MapLibre as a `canvas`

@@ -227,6 +227,8 @@ test('the page: keeping a candidate as the identity only does not move the world
   // Files written from the fit wait for the fit of the points as they are.
   assert.match(body('output'), /const fit = kind === 'prj' \? null : await currentFit\(\);/); assert.match(body('output'), /if \(!fit && kind !== 'csv' && kind !== 'prj'\)/);   // (the control points are written with or without a fit; with one, the file says which points it leaves out)
   assert.match(body('saveDataset'), /const fit = await currentFit\(\);/);
+  // What is proposed from the fit so far (the seed of the names, the places near a click) is proposed from the points the fit uses: not one left out of it (omit.js).
+  assert.match(page, /const seedPoints = \(\) => work\.points\.filter\(\(_, i\) => i !== redo && !isOmitted\(i\)\);/);
   assert.doesNotMatch(body('output') + body('saveDataset'), /worldFile\(fitted\)|cornerSnippet\(fitted\)|georeferenceRecord\(work\.points, fitted|fit: fitted/, 'never from whatever fit happens to be at hand');
   assert.match(body('output'), /worldFile\(fit\)/, 'the control: the world file is written, from the fit waited for');
   assert.match(page, /origin: 'entered' \}, null, said\)/, 'a point typed as numbers is recorded as entered');

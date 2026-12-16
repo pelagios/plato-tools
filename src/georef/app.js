@@ -890,7 +890,8 @@ async function widenName(kind) {
   askName(true, widen);
 }
 /** The control points the seed is made from: all of them, but the one being placed again. */
-const seedPoints = () => work.points.filter((_, i) => i !== redo);
+// (A point left out of the fit, omit.js, is left out here too: what is proposed from the fit is proposed from the points the fit uses.)
+const seedPoints = () => work.points.filter((_, i) => i !== redo && !isOmitted(i));
 /**
  * An answer shown: its candidates in the order the fit so far suggests (propose.js), once two points or more
  * are placed; in the gazetteer's own order until then, or when those points cannot be fitted. The answer itself

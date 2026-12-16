@@ -49,7 +49,7 @@ export const OMIT_NEAR = 8, OMIT_TRY = 3;
 /** How many times the judge (the fit itself and its measured mesh) is asked about a fit with points left out, before the search gives up. */
 export const OMIT_JUDGES = 4;
 /** Cells across and down of the plain grid a fit is first looked at by; and of the grid over a fault that a trial is measured on. */
-const QUICK = 48, LOCAL = 24;
+const QUICK = 48, LOCAL = 24, CONFIRM = 40;
 
 /** How many of `n` control points may be left out of a fit: none when that would leave fewer than OMIT_KEEP. */
 export const omitLimit = (n) => Math.max(0, Math.min(n - OMIT_KEEP, Math.floor(n * OMIT_SHARE), OMIT_MOST));
@@ -57,14 +57,39 @@ export const omitLimit = (n) => Math.max(0, Math.min(n - OMIT_KEEP, Math.floor(n
 export const usedPoints = (points, f) => (f?.omitted?.length ? points.filter((_, i) => !f.omitted.includes(i)) : points);
 
 /**
+ * The places in `box` (on the image, grown by a cell of the plain grid) where the fit itself turns the map over: the sign of its
+ * Jacobian, by a step of a quarter of a pixel, against the sound one, on a grid of CONFIRM places each way. [] when the sound way is not known.
+ */
+function turnedIn(f, box, sound) {
+  const out = [];
+  if (!sound) return out;
+  const gx = f.width / QUICK, gy = f.height / QUICK, e = 0.25;
+  const x0 = Math.max(0, box[0] - gx), y0 = Math.max(0, box[1] - gy), x1 = Math.min(f.width - e, box[2] + gx), y1 = Math.min(f.height - e, box[3] + gy);
+  for (let j = 0; j <= CONFIRM; j++) for (let i = 0; i <= CONFIRM; i++) {
+    const x = x0 + ((x1 - x0) * i) / CONFIRM, y = y0 + ((y1 - y0) * j) / CONFIRM;
+    const o = f.mercator([x, y]), a = f.mercator([x + e, y]), b = f.mercator([x, y + e]);
+    const det = (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    if ((det > 0 ? 1 : det < 0 ? -1 : 0) !== sound) out.push([x, y]);
+  }
+  return out;
+}
+/**
  * What the judge makes of a fit `f` (what author.js's fitPoints or assess gave): { fault, mesh }. `fault` is null for a
  * sound fit, else { kind: 'fold' | 'short', box: [x0, y0, x1, y1] on the image }. A fold that a plain grid shows is
  * not measured further (`mesh` is then null): the measured mesh of a folded fit is the slowest there is.
  */
 function judge(f) {
   const plain = forwardMesh(f, QUICK), seen = foldOver(plain);
-  if (seen) return { fault: { kind: 'fold', box: seen.box }, mesh: null };
-  const mesh = forwardMesh(f, null, { turned: plain.turned }), fold = foldOver(mesh);
+  // A fold the plain grid shows is believed only when the FIT ITSELF is turned over there: near a control point (`places`), or at a
+  // place of a finer look over the turned triangles' box (turnedIn). A coarse triangle can come out turned where the fit only squeezes
+  // the map hard and folds nothing; such a fit goes on to the measured mesh, which is the judge.
+  let turned = plain.turned;
+  if (seen) {
+    if (seen.places) return { fault: { kind: 'fold', box: seen.box }, mesh: null, turned };
+    const more = turnedIn(f, seen.box, plain.sound);
+    if (more.length) return { fault: { kind: 'fold', box: seen.box }, mesh: null, turned: more };
+  }
+  const mesh = forwardMesh(f, null, { turned }), fold = foldOver(mesh);
   if (fold) return { fault: { kind: 'fold', box: fold.box }, mesh };
   if (mesh.short) return { fault: { kind: 'short', box: [...mesh.short.pixel, ...mesh.short.pixel] }, mesh };
   return { fault: null, mesh };
@@ -177,7 +202,8 @@ export async function soundFit(points, opts = {}, { pause = null, cancelled = ()
   if (isStraight(all.fit)) return { fit: all, mesh: forwardMesh(all), fold: null, short: null, gaveUp: null };
   const n = points.length, identity = points.map((_, i) => i);
   /** The fit of every point, as it is: sound, or at fault and said to be. Its measured mesh is made when the search did not need it. */
-  const whole = (mesh, gaveUp) => { const m = mesh ?? forwardMesh(all); return { fit: { ...all, omitted: [], used: n, keptIndex: identity, omittedWhy: null }, mesh: m, fold: foldOver(m), short: m.short, gaveUp }; };
+  // (The places where the fit was found turned over go with the mesh, so that a fold the search believed is still the fold said.)
+  const whole = (mesh, gaveUp) => { const m = mesh ?? forwardMesh(all, null, { turned: first.turned }); return { fit: { ...all, omitted: [], used: n, keptIndex: identity, omittedWhy: null }, mesh: m, fold: foldOver(m), short: m.short, gaveUp }; };
   const breathe = async () => { if (pause) await pause(); return cancelled(); };
   const first = judge(all);
   if (!first.fault) return whole(first.mesh, null);

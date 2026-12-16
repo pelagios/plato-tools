@@ -17649,6 +17649,8 @@ def georef_warp_checks(pw, url, tmp):
         def save(kind):
             with page.expect_download(timeout=T(30) * 1000) as dl: page.click(f'#georef-root button[data-out="{kind}"]')
             out = files / ('left-out-' + dl.value.suggested_filename); dl.value.save_as(out); return out
+        opened()   # the PNG, whatever the checks before left in hand: its colour bands are known, so the .vrt is offered
+        until(page, '() => window.__georef.gis && window.__georef.gis.bands !== null && !window.__georef.gis.off.vrt', 30)
         sound = points(bent20, 20, 'thinPlateSpline'); sound_look = look()
         s = points(turned21, 21, 'thinPlateSpline'); v = look(); r = s['result']
         # The independent look: the spline through all 21 turns the map over; through the 20 the tool says it uses, nowhere.
@@ -17658,7 +17660,7 @@ def georef_warp_checks(pw, url, tmp):
         found = discs_found(tile, h['max'], [world_pixel(*georef_bent(x, y), h['max']) for x, y in mid]); g = meta.get('georeference', {})
         # The files: every point is in the CSV, the record and the dataset, said to be left out; the .vrt gives GDAL the 20.
         csv_file = save('csv'); csv_rows = csv_file.read_text().strip().split('\n')
-        record = json.loads(save('record').read_text()); vrt = save('vrt').read_text() if gp()['out'].get('vrt') else None
+        record = json.loads(save('record').read_text()); vrt = save('vrt').read_text()
         got = []; take = lambda d: got.append(d); page.on('download', take)
         try:
             if page.is_checked('#georef-dataset-lpf'): page.uncheck('#georef-dataset-lpf')
@@ -17681,9 +17683,26 @@ def georef_warp_checks(pw, url, tmp):
         fits0 = gs()['fits']; page.set_input_files('#georef-import', str(csv_file))
         until(page, 'n => window.__georef.fits > n && window.__georef.points.length === 21 && !!window.__georef.result && !!window.__georef.mesh', 30, fits0)
         again = gs()
+        # The same wrong point in the MIDDLE of the list (the eleventh of 21), where a point's number among those the fit uses is not its number in the list:
+        # the row, both marks, the message, the figures and the files all say 11, and the ten after it keep their own numbers.
+        fits0 = gs()['fits']; page.set_input_files('#georef-import', str(points_csv('middle.csv', rows21[:10] + [rows21[20]] + rows21[10:20])))
+        until(page, 'n => window.__georef.fits > n && window.__georef.points.length === 21 && !!window.__georef.result && !!window.__georef.mesh', 30, fits0)
+        mid_s = gs(); mv = look(); mr = mid_s['result'] or {'metres': [0] * 21, 'flags': []}
+        mid_csv = save('csv').read_text().strip().split('\n'); mid_record = json.loads(save('record').read_text()); mid_vrt = save('vrt').read_text()
+        mid_ids = re.findall(r'<GCP Id="(\d+)"', mid_vrt)
+        mid_ok = (mid_s['omitted'] == [10] and mid_s['used'] == 20 and [x['n'] for x in mv['rows'] if x['omitted']] == ['11'] and [i + 1 for i, x in enumerate(mv['rows']) if x['words']] == [11]
+                  and [m['n'] for m in mv['image'] if m['omitted']] == ['11'] and [m['n'] for m in mv['map'] if m['omitted']] == ['11']
+                  and len([f for f in mv['flags'] if f['omitted']]) == 1 and next(f['text'] for f in mv['flags'] if f['omitted']).startswith('Control point 11 is left out of this fit')
+                  and [i for i, m in enumerate(mr['metres']) if m > 250] == [10] and all(m < 0.01 for i, m in enumerate(mr['metres']) if i != 10) and mr['worstByLoo'] != 10
+                  # A flag that names a point names it by its number in the list (a point after the eleventh is one more than its place among those used).
+                  and any(re.match(rf'point {mr["worstByLoo"] + 1} is the point the others agree with least', t) for t in mr['flags'])
+                  and (mv['tilesLine'] or '').startswith('Control point 11 is left out of the fit')
+                  and [row.rsplit(',', 1)[1] for row in mid_csv[1:]] == ['yes'] * 10 + ['no'] + ['yes'] * 10
+                  and [c['usedInFit'] for c in mid_record['controlPoints']] == [True] * 10 + [False] + [True] * 10 and mid_record['controlPointsLeftOut'] == [11]
+                  and mid_ids == [str(i) for i in range(1, 22) if i != 11] and 'number 11 is not listed here' in mid_vrt)
         # Put right (the twenty-first point said to be where it is): it comes back by itself, and nothing says left out any more.
-        page.set_input_files('#georef-import', str(points_csv('righted.csv', rows21[:20] + [(sx + 40, sy, *georef_bent(sx + 40, sy))])))
-        until(page, '() => window.__georef.points.length === 21 && !!window.__georef.result && !!window.__georef.mesh && window.__georef.result.metres[20] < 1', 30)
+        fits0 = gs()['fits']; page.set_input_files('#georef-import', str(points_csv('righted.csv', rows21[:20] + [(sx + 40, sy, *georef_bent(sx + 40, sy))])))
+        until(page, 'n => window.__georef.fits > n && window.__georef.points.length === 21 && !!window.__georef.result && !!window.__georef.mesh && window.__georef.result.metres[20] < 1', 30, fits0)
         right = gs(); rv = look()
         one = lambda marks: [m for m in marks if m['omitted']]
         ok = (s['omitted'] == [20] and s['used'] == 20 and s['omittedWhy'] == 'fold' and s['fold'] is None and s['gaveUp'] is None and s['mesh']['short'] is None
@@ -17710,18 +17729,18 @@ def georef_warp_checks(pw, url, tmp):
               # Kept in every file of the points.
               and len(csv_rows) == 22 and csv_rows[0].endswith(',used_in_fit') and [row.rsplit(',', 1)[1] for row in csv_rows[1:]] == ['yes'] * 20 + ['no']
               and len(record['controlPoints']) == 21 and [c['usedInFit'] for c in record['controlPoints']] == [True] * 20 + [False] and record['controlPointsLeftOut'] == [21] and record['controlPointsUsed'] == 20 and record['maxMetres'] == 0
-              and (vrt is None or (vrt.count('<GCP ') == 20 and '<GCP Id="21"' not in vrt and '<GCP Id="20"' in vrt and 'number 21 is not listed here' in vrt))
+              and vrt.count('<GCP ') == 20 and '<GCP Id="21"' not in vrt and '<GCP Id="20"' in vrt and 'number 21 is not listed here' in vrt
               and len(notes) == 21 and 'NOT USED IN THE FIT' in notes[20] and not any('NOT USED' in t for t in notes[:20]) and all('through 20 control points' in t for t in notes[:20])
               # Read back, the same; put right, used again.
-              and again['omitted'] == [20] and len(again['points']) == 21
+              and again['omitted'] == [20] and len(again['points']) == 21 and mid_ok
               and right['omitted'] == [] and right['used'] == 21 and right['fold'] is None and not any(x['omitted'] or x['words'] for x in rv['rows']) and not one(rv['image']) and not one(rv['map']) and not any(f['omitted'] for f in rv['flags'])
               and 'from 21 control points' in rv['fitLine'] and rv['tilesLine'] is None and not errors)
         return ok, {'state': [s.get('omitted'), s.get('used'), s.get('omittedWhy'), s.get('gaveUp')], 'metres of 21': r['metres'][20] if r else None, 'independent (turned, looked)': {'all 21': all21, 'the 20 used': used20},
                     'rows': [x for x in v['rows'] if x['omitted'] or x['words']], 'marks': [one(v['image']), one(v['map'])], 'flag': [f['text'][:200] for f in v['flags'] if f['omitted']], 'fit line': v['fitLine'][:120],
                     'panels': [v['tilesLine'], v['gtLine'], after['tilesDone'], gt_look['gtDone']], 'tiles': [made['tiles']['phase'], g.get('controlPoints'), g.get('controlPointsLeftOut'), meta.get('description')], 'discs': found,
-                    'geotiff': [gt.get('phase'), gt.get('problem'), described[:260]], 'csv': [csv_rows[0], csv_rows[-1][-12:]], 'record': [record.get('controlPointsLeftOut'), record.get('controlPointsUsed')], 'vrt GCPs': vrt.count('<GCP ') if vrt else None,
-                    'dataset': [len(notes), notes[20][:200] if len(notes) == 21 else None], 'read back': again.get('omitted'), 'put right': [right.get('omitted'), rv['fitLine'][:80]], 'errors': errors[:3]}
-    attempt('Georeference, a control point left out of the fit: a thin plate spline that folds between two control points is made from the others instead of being refused: the point is left out of the fit and not deleted, the table says "left out of the fit" in words, both maps mark it with a crossed-out number on a pale square, and a message says which point, why and what to do; the fit of the others folds nowhere (looked for independently, with a spline solved in the check, on a grid finer than the tool\'s) and passes through each of them; the tiles and the warped GeoTIFF are made, say before and after that the point was left out, and say it in their own descriptions, and every disc of the map is where it was said to be; the CSV, the record and the PLATO dataset keep all 21 points and mark the one left out, and the .vrt gives GDAL the 20; the CSV read back leaves the same point out; put right, the point is used again by itself', left_out)
+                    'geotiff': [gt.get('phase'), gt.get('problem'), described[:260]], 'csv': [csv_rows[0], csv_rows[-1][-12:]], 'record': [record.get('controlPointsLeftOut'), record.get('controlPointsUsed')], 'vrt GCPs': vrt.count('<GCP '),
+                    'dataset': [len(notes), notes[20][:200] if len(notes) == 21 else None], 'read back': again.get('omitted'), 'in the middle': [mid_s.get('omitted'), [x for x in mv['rows'] if x['omitted'] or x['words']], [m['n'] for m in mv['image'] if m['omitted']], [m['n'] for m in mv['map'] if m['omitted']], mr.get('worstByLoo'), mid_ids[9:12], mid_record.get('controlPointsLeftOut')], 'put right': [right.get('omitted'), rv['fitLine'][:80]], 'errors': errors[:3]}
+    attempt('Georeference, a control point left out of the fit: a thin plate spline that folds between two control points is made from the others instead of being refused: the point is left out of the fit and not deleted, the table says "left out of the fit" in words, both maps mark it with a crossed-out number on a pale square, and a message says which point, why and what to do; the fit of the others folds nowhere (looked for independently, with a spline solved in the check, on a grid finer than the tool\'s) and passes through each of them; the tiles and the warped GeoTIFF are made, say before and after that the point was left out, and say it in their own descriptions, and every disc of the map is where it was said to be; the CSV, the record and the PLATO dataset keep all 21 points and mark the one left out, and the .vrt gives GDAL the 20; the CSV read back leaves the same point out; the same wrong point in the middle of the list is called by its own number in the table, on both maps, in the message and in the files, and the points after it by theirs; put right, the point is used again by itself', left_out)
 
     def cap_refused():
         s0 = points(straight4, 4, 'helmert'); p0 = gp(); total = s0['tiles']['estimate']['tiles']
