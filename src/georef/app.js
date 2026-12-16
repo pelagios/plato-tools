@@ -1066,6 +1066,7 @@ function render() {
   $('need-fit').hidden = !!fitted;
   $('map-fit').disabled = !corners() || !!mapApi?.none;
   $('put-back').hidden = !putBack;
+  if (replacing?.done) drawReplace();   // the question about another image says the points as they are now
   const l = work.licence;
   $('licence-line').hidden = !l || !$('licence-form').hidden;
   $('licence-words').textContent = l ? W.licence.line(l) : '';
@@ -1262,35 +1263,48 @@ async function forget() {
   commons?.reset();
   refuse(''); showWork(); say(W.forgotten);
   $('file').focus();
+  // An image offered while the map was being forgotten was asked about (the map was still in hand): there is nothing to lose now, so it is taken.
+  if (replacing) answerReplace(true, { quiet: true });
 }
 
 // ---- Another image, when this one has control points -----------------------------------------------
 let replacing = null;   // the image offered in place of the one in hand, while the question is open: { file, source, done }
+let restoring = Promise.resolve();   // what was kept in this browser being taken up again as the tool starts (mountGeoref): until it has ended, `image` does not yet say whether there is a map in hand
 /**
  * An image offered as the map (chosen, dropped, or fetched from Wikimedia Commons). With no control points in hand it is taken at
  * once. With some, taking it would remove them (they are counted in the pixels of the image in hand), so it is asked first, in the
-let restoring = Promise.resolve();   // what was kept in this browser being taken up again as the tool starts (mountGeoref): until it has ended, `image` does not yet say whether there is a map in hand
  * page: the points can be saved, the map kept, or replaced. A file that is not an image at all is not asked about: take() refuses
  * it in words, and the map in hand stays. Gives what take() gives; false when the map in hand was kept.
  */
 async function offer(file, source = null) {
   answerReplace(false, { quiet: true });
+  // A map kept in this browser is still being read back (after a reload, say): whether there are control points to lose is not known until it has been.
+  await restoring;
   if (!image || !work.points.length) return take(file, null, source);
   let head = null;
   try { head = new Uint8Array(await file.slice(0, 12).arrayBuffer()); } catch { head = null; }
-  // A map kept in this browser is still being read back (after a reload, say): whether there are control points to lose is not known until it has been.
-  await restoring;
   if (!kindOf(head) && !typeOf(file)) return take(file, null, source);
   if (!image || !work.points.length) return take(file, null, source);
   answerReplace(false, { quiet: true });   // another was offered while this one's first bytes were read: the later one is asked about
   refuse('');
-  $('replace-ask').textContent = W.replace.ask(file.name, image.about.name, work.points.length);
+  replacing = { file, source, done: null };
   $('replace-said').textContent = '';
   $('replace').hidden = false;
-  state.replace = { name: file.name, was: image.about.name, points: work.points.length };
+  drawReplace();
   $('replace').scrollIntoView({ block: 'nearest', behavior: 'auto' });
   $('replace-keep').focus({ preventScroll: true });   // Enter keeps the map: nothing is lost by a key pressed too soon
-  return new Promise((done) => { replacing = { file, source, done }; });
+  return new Promise((done) => { replacing.done = done; });
+}
+/**
+ * The question as it stands now: the map in hand by its name and its control points as they are counted now (they can be added,
+ * deleted or read from a file while it is open). With no control points left there is nothing to ask: the image offered is taken.
+ */
+function drawReplace() {
+  const r = replacing;
+  if (!r) return;
+  if (!image || !work.points.length) { answerReplace(true, { quiet: true }); return; }
+  $('replace-ask').textContent = W.replace.ask(r.file.name, image.about.name, work.points.length);
+  state.replace = { name: r.file.name, was: image.about.name, points: work.points.length };
 }
 /** The question answered: `go` replaces the map with the image offered; otherwise the map in hand is kept as it is, and that is said. */
 function answerReplace(go, { quiet = false } = {}) {
@@ -1300,9 +1314,9 @@ function answerReplace(go, { quiet = false } = {}) {
   const was = image?.about.name;
   if (!quiet) $('file').focus({ preventScroll: true });   // before the button pressed is hidden: back where an image is chosen
   $('replace').hidden = true;
-  if (go) { r.done(take(r.file, null, r.source)); return; }
+  if (go) { const took = take(r.file, null, r.source); r.done?.(took); return; }
   if (!quiet && was) say(W.replace.kept(was));
-  r.done(false);
+  r.done?.(false);
 }
 
 // ---- The page's events -----------------------------------------------------------------------------
