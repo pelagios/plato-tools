@@ -33,45 +33,7 @@ export function sizeRefusal(width, height) {
   return W.tooBig({ width, height, megapixels: Math.round((width * height) / 1e6), suggest: [round(width), round(height)] });
 }
 
-/**
- * The orientation a JPEG's EXIF data asks for (1 to 8; 1 is "as stored"), from the file's first bytes, or null
- * when it says none (or is no JPEG, or is cut short). Browsers follow it silently when they show or decode a
- * photograph, which would make the pixels on screen another grid than the file's: the tool decodes and shows the
- * file as stored, and says so when this is 2 to 8 (GEOREF_WORDS.turned). Only JPEG is read: a PNG or WebP
- * that carries one is shown as stored too, without the sentence.
- */
-export function exifOrientation(bytes) {
-  const b = bytes;
-  if (!b || b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
-  let i = 2;
-  while (i + 4 <= b.length) {
-    if (b[i] !== 0xff) return null;
-    const marker = b[i + 1];
-    if (marker === 0xff) { i++; continue; }                                    // padding before a marker
-    if (marker === 0xda || marker === 0xd9) return null;                        // the picture itself begins: no EXIF came before it
-    if ((marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) { i += 2; continue; }
-    const len = (b[i + 2] << 8) | b[i + 3];
-    if (len < 2) return null;
-    // APP1 beginning "Exif\0\0": a TIFF header (byte order, 42, where the first directory is), then that directory's entries of 12 bytes.
-    if (marker === 0xe1 && len >= 16 && b[i + 4] === 0x45 && b[i + 5] === 0x78 && b[i + 6] === 0x69 && b[i + 7] === 0x66 && b[i + 8] === 0 && b[i + 9] === 0) {
-      const t = i + 10, end = Math.min(b.length, i + 2 + len);
-      const little = b[t] === 0x49 && b[t + 1] === 0x49;
-      if (!little && !(b[t] === 0x4d && b[t + 1] === 0x4d)) return null;
-      const u16 = (o) => (o >= t && o + 2 <= end ? (little ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1]) : NaN);
-      const u32 = (o) => (o >= t && o + 4 <= end ? (little ? b[o] + b[o + 1] * 256 + b[o + 2] * 65536 + b[o + 3] * 16777216 : b[o] * 16777216 + b[o + 1] * 65536 + b[o + 2] * 256 + b[o + 3]) : NaN);
-      if (u16(t + 2) !== 42) return null;
-      const dir = t + u32(t + 4), n = u16(dir);
-      if (!Number.isFinite(n)) return null;
-      for (let k = 0; k < n; k++) {
-        const e = dir + 2 + 12 * k;
-        if (u16(e) === 0x0112) { const v = u16(e + 8); return v >= 1 && v <= 8 ? v : null; }
-      }
-      return null;
-    }
-    i += 2 + len;
-  }
-  return null;
-}
+export { exifOrientation } from './orientation.js';
 /** How a photograph asks to be shown (exifOrientation 2 to 8), in words for GEOREF_WORDS.turned; null for 1 or none. */
 export const orientationWords = (n) => W.turnedHow[n] ?? null;
 

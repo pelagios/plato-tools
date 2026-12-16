@@ -8,6 +8,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { TOOL_NAME, FIT_CHOICES } from '../src/engine/georef/author.js';
 import { GEOREF_WORDS as W } from '../src/engine/words.js';
 import { MAX_PIXELS, PREVIEW_MAX, ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, licenceOf, fitView, zoomAt, panBy, toImage, toView, onImage, exifOrientation, orientationWords } from '../src/georef/image.js';
+import { showMatrix, inverse, storedSize } from '../src/georef/orientation.js';
 import { FOLDER as KEPT_FOLDER, RELOADING, takeReloadFlag, forgetUnlessKept } from '../src/lib/georef-kept.js';
 import { georefStore, aboutOf, workOf, FOLDER, MAX_POINTS } from '../src/georef/store.js';
 import { fakeOpfs } from './opfs-fake.js';
@@ -237,18 +238,42 @@ function jpegHead(entries, { little = true, before = [0xff, 0xe0, 0x00, 0x04, 0x
   const app1 = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff], len = app1.length + 2;
   return new Uint8Array([0xff, 0xd8, ...before, 0xff, 0xe1, len >> 8, len & 255, ...app1, 0xff, 0xda, 0, 2, 1, 2, 3]);
 }
-test('a JPEG\'s EXIF orientation is read from its first bytes, in either byte order; a file that says none, or is not a JPEG, gives none; and the words say how it asks to be shown', () => {
+/** The TIFF block alone (a PNG's eXIf, a WebP's EXIF) with orientation n. */
+function tiffBlock(n, little = true) {
+  const u16 = (v) => (little ? [v & 255, v >> 8] : [v >> 8, v & 255]);
+  return [...(little ? [0x49, 0x49] : [0x4d, 0x4d]), ...u16(42), ...(little ? [8, 0, 0, 0] : [0, 0, 0, 8]), ...u16(1), ...u16(0x0112), ...u16(3), ...(little ? [1, 0, 0, 0] : [0, 0, 0, 1]), ...u16(n), 0, 0, 0, 0, 0, 0];
+}
+const be32 = (v) => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255], le32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+const text = (s) => [...s].map((c) => c.charCodeAt(0));
+/** A PNG made of chunks [type, bytes]; the CRCs are not checked by the reader (nor needed here). */
+const png = (chunks) => new Uint8Array([0x89, ...text('PNG'), 0x0d, 0x0a, 0x1a, 0x0a, ...chunks.flatMap(([t, d]) => [...be32(d.length), ...text(t), ...d, 0, 0, 0, 0])]);
+/** A WebP made of chunks [fourcc, bytes], each padded to an even length. */
+const webp = (chunks) => { const body = [...text('WEBP'), ...chunks.flatMap(([t, d]) => [...text(t), ...le32(d.length), ...d, ...(d.length & 1 ? [0] : [])])]; return new Uint8Array([...text('RIFF'), ...le32(body.length), ...body]); };
+test('EXIF orientation is read from a JPEG, a PNG (eXIf) and a WebP (EXIF), in either byte order, wherever the block lies; a file that says none, is none of these, or is cut short or garbled gives none; and the words say how it asks to be shown', async () => {
   for (let n = 1; n <= 8; n++) {
-    assert.equal(exifOrientation(jpegHead([[0x010f, 7], [0x0112, n], [0x0128, 2]])), n, `little-endian, ${n}`);
-    assert.equal(exifOrientation(jpegHead([[0x0112, n]], { little: false })), n, `big-endian, ${n}`);
+    assert.equal(await exifOrientation(jpegHead([[0x010f, 7], [0x0112, n], [0x0128, 2]])), n, `JPEG little-endian, ${n}`);
+    assert.equal(await exifOrientation(jpegHead([[0x0112, n]], { little: false })), n, `JPEG big-endian, ${n}`);
+    assert.equal(await exifOrientation(png([['IHDR', new Array(13).fill(0)], ['eXIf', tiffBlock(n)], ['IDAT', [1, 2, 3]], ['IEND', []]])), n, `PNG before the picture, ${n}`);
+    assert.equal(await exifOrientation(png([['IHDR', new Array(13).fill(0)], ['IDAT', new Array(5000).fill(7)], ['IDAT', [1]], ['eXIf', tiffBlock(n, false)], ['IEND', []]])), n, `PNG after the picture, big-endian, ${n}`);
+    assert.equal(await exifOrientation(webp([['VP8X', new Array(10).fill(0)], ['VP8L', [1, 2, 3, 4, 5]], ['EXIF', tiffBlock(n)]])), n, `WebP after the picture (odd chunk before it), ${n}`);
+    assert.equal(await exifOrientation(webp([['VP8X', new Array(10).fill(0)], ['EXIF', [...text('Exif\0\0'), ...tiffBlock(n, false)]], ['VP8L', [1, 2, 3, 4]]])), n, `WebP with the Exif header, ${n}`);
   }
-  assert.equal(exifOrientation(jpegHead([[0x0112, 6]], { before: [] })), 6, 'with no segment before the EXIF one');
-  assert.equal(exifOrientation(jpegHead([[0x010f, 7], [0x0128, 2]])), null, 'EXIF data with no orientation in it');
-  assert.equal(exifOrientation(jpegHead([[0x0112, 9]])), null, 'a number that is no orientation');
-  assert.equal(exifOrientation(new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 0xff, 0xe1, 0, 16])), null, 'nothing before the picture begins');
-  assert.equal(exifOrientation(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a])), null, 'a PNG');
-  assert.equal(exifOrientation(jpegHead([[0x0112, 6]]).slice(0, 30)), null, 'cut short: not guessed');
-  assert.equal(exifOrientation(new Uint8Array(0)), null); assert.equal(exifOrientation(null), null);
+  assert.equal(await exifOrientation(new Blob([jpegHead([[0x0112, 8]])])), 8, 'a Blob too');
+  assert.equal(await exifOrientation(jpegHead([[0x0112, 6]], { before: [] })), 6, 'with no segment before the EXIF one');
+  assert.equal(await exifOrientation(jpegHead([[0x010f, 7], [0x0128, 2]])), null, 'EXIF data with no orientation in it');
+  assert.equal(await exifOrientation(jpegHead([[0x0112, 9]])), null, 'a number that is no orientation');
+  assert.equal(await exifOrientation(png([['IHDR', new Array(13).fill(0)], ['eXIf', tiffBlock(9)]])), null, 'PNG: a number that is no orientation');
+  assert.equal(await exifOrientation(png([['IHDR', new Array(13).fill(0)], ['IDAT', [1]], ['IEND', []]])), null, 'a PNG with no EXIF');
+  assert.equal(await exifOrientation(webp([['VP8L', [1, 2, 3, 4]]])), null, 'a WebP with no EXIF');
+  assert.equal(await exifOrientation(new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 0xff, 0xe1, 0, 16])), null, 'nothing before the picture begins');
+  assert.equal(await exifOrientation(new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0, 0, 0, 0, 0, 0, 0, 0])), null, 'a GIF');
+  assert.equal(await exifOrientation(jpegHead([[0x0112, 6]]).slice(0, 30)), null, 'a JPEG cut short: not guessed');
+  assert.equal(await exifOrientation(png([['IHDR', new Array(13).fill(0)], ['eXIf', tiffBlock(6)]]).slice(0, 40)), null, 'a PNG cut inside its block');
+  assert.equal(await exifOrientation(webp([['VP8L', [1, 2]], ['EXIF', tiffBlock(6)]]).slice(0, 36)), null, 'a WebP cut inside its block');
+  const lying = png([['IHDR', new Array(13).fill(0)]]); lying.set(be32(0xffffffff), 8);
+  assert.equal(await exifOrientation(lying), null, 'a PNG chunk longer than the file');
+  assert.equal(await exifOrientation(new Uint8Array(0)), null); assert.equal(await exifOrientation(null), null);
+  assert.equal(await exifOrientation(Uint8Array.from({ length: 300 }, (_, i) => (i * 37 + 11) & 255)), null, 'garbage');
   // The words: none for "as stored" or nothing said; a quarter turn, a half turn and a flip each said as that.
   assert.equal(orientationWords(1), null); assert.equal(orientationWords(null), null);
   assert.equal(orientationWords(6), 'turned a quarter turn clockwise'); assert.equal(orientationWords(8), 'turned a quarter turn anticlockwise');
@@ -256,12 +281,31 @@ test('a JPEG\'s EXIF orientation is read from its first bytes, in either byte or
   for (let n = 2; n <= 8; n++) assert.ok(orientationWords(n), String(n));
   assert.match(W.turned(orientationWords(6)), /should be shown turned a quarter turn clockwise\. It is shown here as its pixels are stored, not turned or flipped, because that is the grid a GIS program reads/);
   assert.match(W.chooseSmall, /A photograph is used as its pixels are stored: a camera’s note to show it turned is not followed\./);
-  // The page decodes and shows the file as stored (the browser's own behaviour is not run here: see the page module).
+  // The page decodes through decodeStored (browsers turn a picture even when told 'none': measured), and shows a copy of the pixels as stored.
   const page = read('src/georef/app.js');
-  assert.match(page, /createImageBitmap\(file, \{ imageOrientation: 'none' \}\)/);
-  assert.doesNotMatch(page, /createImageBitmap\(file\)/, 'never decoded turned as the camera asks');
+  assert.match(page, /decodeStored\(file\)/);
+  assert.doesNotMatch(page, /createImageBitmap\(file/, 'never decoded turned as the camera asks');
+  assert.match(read('src/georef/tiler.worker.js'), /decodeStored\(file\)/);
+  assert.doesNotMatch(read('src/georef/tiler.worker.js'), /createImageBitmap\(file/);
   assert.match(page, /if \(size\.scale !== 1 \|\| turned\) \{/, 'a file that asks to be turned is shown from a copy of its pixels as stored');
   assert.match(read('src/styles.css'), /\.georef-stage img \{[^}]*image-orientation: none;/);
+});
+test('the matrices that turn a picture back are exact: for each of the 8 orientations, a pixel goes where the note says and the inverse returns it', () => {
+  const w = 5, h = 3;
+  // Each stored pixel (x, y) is shown at: 2 mirror, 3 half turn, 4 flipped over, 5 transposed, 6 quarter clockwise, 7 transverse, 8 quarter anticlockwise.
+  const at = { 1: (x, y) => [x, y], 2: (x, y) => [w - 1 - x, y], 3: (x, y) => [w - 1 - x, h - 1 - y], 4: (x, y) => [x, h - 1 - y], 5: (x, y) => [y, x], 6: (x, y) => [h - 1 - y, x], 7: (x, y) => [h - 1 - y, w - 1 - x], 8: (x, y) => [y, w - 1 - x] };
+  for (let n = 1; n <= 8; n++) {
+    const [a, b, c, d, e, f] = showMatrix(n, w, h), inv = inverse(showMatrix(n, w, h));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      // pixel centres: the matrix acts on the centre (x + 0.5, y + 0.5)
+      const X = a * (x + 0.5) + c * (y + 0.5) + e, Y = b * (x + 0.5) + d * (y + 0.5) + f;
+      assert.deepEqual([Math.floor(X), Math.floor(Y)], at[n](x, y), `orientation ${n}, pixel ${x},${y}`);
+      const [p, q] = [inv[0] * X + inv[2] * Y + inv[4], inv[1] * X + inv[3] * Y + inv[5]];
+      assert.ok(Math.abs(p - (x + 0.5)) < 1e-9 && Math.abs(q - (y + 0.5)) < 1e-9, `inverse, ${n}`);
+    }
+    const s = storedSize(n, n >= 5 ? h : w, n >= 5 ? w : h);
+    assert.deepEqual(s, { width: w, height: h }, `stored size from the shown one, ${n}`);
+  }
 });
 
 // ---- What is kept, when working data is not kept and the tool is never opened again -------------
