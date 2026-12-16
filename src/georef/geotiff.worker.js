@@ -21,7 +21,7 @@
 // folder); its header, its directory and every distinct tile are read back and held to what was written (verifyTiff).
 import { TILE, GROW, SLOW_FACTOR, MEASURED_TIFF, tilePlan, keyOf, drawMesh } from '../engine/georef/warp.js';
 import { decodeStored } from './orientation.js';
-import { writeTiledTiff, verifyTiff, warpedBudget, tiffBudget, checkBudget, TiffRefusal } from '../engine/georef/tiff-tiles.js';
+import { writeTiledTiff, verifyTiff, warpedBudget, tiffBudget, checkBudget, checkFlatInput, utf8Length, TiffRefusal } from '../engine/georef/tiff-tiles.js';
 
 const fail = (kind, message, more = {}) => Object.assign(new Error(message), { kind, ...more });
 const hex = (buf) => { let s = ''; for (const b of new Uint8Array(buf)) s += b.toString(16).padStart(2, '0'); return s; };
@@ -63,6 +63,7 @@ async function run(p) {
 
   let width, height, samples, geo, tileAt, dataTiles = null;
   if (kind === 'flat') {
+    checkFlatInput(bmp, { width: p.flat.width, height: p.flat.height, affine: p.flat.affine });   // the image decoded is the one the fit was made for
     width = bmp.width; height = bmp.height;
     const [a, b, c, d, e, f] = p.flat.affine;
     geo = { matrix: [a, b, 0, c, d, e, 0, f, 0, 0, 0, 0, 0, 0, 0, 1] };
@@ -75,7 +76,7 @@ async function run(p) {
     };
     const nx = Math.ceil(width / TILE), ny = Math.ceil(height / TILE);
     // The worst case first, with the larger of the two kinds of file (RGBA), before a pixel is read: 4 GiB is not guessed at.
-    const refuseBig = (n) => checkBudget(tiffBudget({ gridTiles: nx * ny, samples: n, textBytes: (p.description?.length ?? 0) + 1 }), 'This GeoTIFF', 'Use the web map tiles, or the sidecar files beside the image.');
+    const refuseBig = (n) => checkBudget(tiffBudget({ gridTiles: nx * ny, samples: n, textBytes: utf8Length(p.description) + 1 }), 'This GeoTIFF', 'Use the web map tiles, or the sidecar files beside the image.');
     refuseBig(p.flat.opaque ? 3 : 4);
     // Does the picture have any see-through? A JPEG cannot. Anything else is looked at, a tile at a time (one pass over the pixels, no copy kept).
     let alpha = false;
@@ -101,9 +102,9 @@ async function run(p) {
     const plan = tilePlan(mesh, z, { limit: p.limit });
     if (!plan.exact) throw fail('plan', `${plan.total} tiles`);
     samples = 4;
-    const b = warpedBudget(plan, samples, p.limit, (p.description?.length ?? 0) + 1);
-    if (b.tooMany) throw fail('plan', `${b.grid.data} tiles`);
-    try { checkBudget(b.bytes, 'This GeoTIFF', ''); } catch (e) { throw fail('too-big', e.message); }
+    const b = warpedBudget(plan, samples, p.limit, utf8Length(p.description) + 1);
+    if (b.tooMany || b.tooWide) throw fail('plan', `${b.grid.data} tiles in a grid of ${b.grid.nx} by ${b.grid.ny}`);
+    try { checkBudget(b.bytes, 'This GeoTIFF'); } catch (e) { throw fail('too-big', e.message); }
     const grid = b.grid;
     width = grid.width; height = grid.height; dataTiles = grid.data;
     geo = { origin: [grid.originX, grid.originY], pixel: [grid.res, grid.res] };

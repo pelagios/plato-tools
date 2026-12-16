@@ -5,9 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
-import { writeTiledTiff, verifyTiff, tiffBudget, checkBudget, warpedGrid, warpedBudget, largestFittingZoom, predict, zlib, zlibWorst, MAX_TIFF_BYTES, TiffRefusal } from '../src/engine/georef/tiff-tiles.js';
+// TIFF_MODULE names another copy of the module, so that the tests can be run against an earlier one to see that they fail there.
+const { writeTiledTiff, verifyTiff, tiffBudget, checkBudget, checkFlatInput, utf8Length, warpedGrid, warpedBudget, largestFittingZoom, predict, zlib, zlibWorst, MAX_TIFF_BYTES, TiffRefusal } = await import(process.env.TIFF_MODULE || '../src/engine/georef/tiff-tiles.js');
 import { MAX_TIFF_BYTES as GEOTIFF_MAX } from '../src/engine/georef/geotiff.js';
-import { TILE, EXT_METRES, forwardMesh, tilePlan, keyOf, resolutionAt, zoomChoice, geotiffFile, RUN_FILE } from '../src/engine/georef/warp.js';
+import { TILE, forwardMesh, tilePlan, keyOf, resolutionAt, zoomChoice, geotiffFile, roomNeeded, WORST_TILE, RUN_FILE } from '../src/engine/georef/warp.js';
 import { assess } from '../src/engine/georef/author.js';
 import { fromMercator } from '../src/engine/georef/index.js';
 
@@ -174,7 +175,7 @@ const mesh = forwardMesh(fit);
 test('the warped raster is the rectangle of whole tiles the plan covers, with its corner and pixel size in Web Mercator metres', () => {
   const z = zoomChoice(mesh).nearest, plan = tilePlan(mesh, z, { limit: 12000 });
   const g = warpedGrid(plan);
-  assert.equal(g.width, g.nx * 256); assert.equal(g.res, resolutionAt(z)); assert.equal(g.data, plan.leaves.size);
+  assert.equal(g.width, g.nx * 256); assert.ok(Math.abs(g.res - 40075016.68557849 / 256 / 2 ** z) < 1e-9, 'a pixel is the world (40,075,016.68557849 m) over 256 tiles over 2^z'); assert.equal(g.data, plan.leaves.size);
   assert.ok(g.nx * g.ny >= g.data, 'a turned sheet leaves empty corners in its rectangle');
   // Each leaf tile, placed by the grid's own corner and scale, is where keyOf says it is in the world.
   for (const key of plan.leaves.keys()) {
@@ -182,9 +183,8 @@ test('the warped raster is the rectangle of whole tiles the plan covers, with it
     assert.ok(x >= g.x0 && x < g.x0 + g.nx && y >= g.y0 && y < g.y0 + g.ny);
     assert.equal(keyOf(x, y, z), key);
   }
-  assert.equal(g.originX, -EXT_METRES + g.x0 * 256 * g.res); assert.equal(g.originY, EXT_METRES - g.y0 * 256 * g.res);
-  // The corner is on the world's tile grid: a multiple of a tile's width from its edge.
-  assert.ok(Math.abs((g.originX + EXT_METRES) / (256 * g.res) - g.x0) < 1e-9);
+  // The corner is on the world's tile grid: a whole number of tiles from the edge of the world, to a thousandth of a pixel.
+  assert.ok(Math.abs((g.originX + 20037508.342789244) / (256 * g.res) - g.x0) * 256 < 1e-3); assert.ok(Math.abs((20037508.342789244 - g.originY) / (256 * g.res) - g.y0) * 256 < 1e-3);
   // The whole mesh lies inside the raster.
   const right = g.originX + g.width * g.res, bottom = g.originY - g.height * g.res;
   for (let k = 0; k < mesh.mx.length; k++) assert.ok(mesh.mx[k] >= g.originX && mesh.mx[k] <= right && mesh.my[k] <= g.originY && mesh.my[k] >= bottom, 'every corner of the mesh is inside');
@@ -224,4 +224,122 @@ test('the description written into a GeoTIFF says what it is, how it was placed,
   assert.match(flat, /not resampled/); assert.match(flat, /Helmert/); assert.ok(flat.includes(`made with ${TOOL_NAME} 1.0.`)); assert.match(flat, /Licence of the image: CC0\./); assert.match(flat, /Credit: A\. Surveyor\./);
   const warped = tiffDescription('warped', { fit: { fit: 'thinPlateSpline' }, licence: null, attribution: null, version: null, z: 14 });
   assert.match(warped, /north up/); assert.match(warped, /thin plate spline/); assert.match(warped, /zoom 14/); assert.doesNotMatch(warped, /Licence|Credit/);
+});
+
+// ---- An oracle that is not this module's own arithmetic ---------------------------------------------------
+// The numbers below were taken ONCE from GDAL 3.8.4 (`gdalinfo -json`, Debian/Ubuntu package, 16 December 2026) run on files written by this module
+// from exactly these inputs, and written here as constants. The test reads the file with the reader above, makes a geotransform and corners of its own
+// from the tags, and holds them to GDAL's: so what is compared is numbers this module did not compute.
+// The origin of the warped one is also worked out by hand: zoom 3 has 8 tiles across 40,075,016.685578488 m, so a tile is 5,009,377.085697311 m;
+// the tile (2, 1) has its top left corner at x = -20,037,508.342789244 + 2 x 5,009,377.085697311 = -10,018,754.171394622 and
+// y = 20,037,508.342789244 - 5,009,377.085697311 = 15,028,131.257091933; a pixel is 5,009,377.085697311 / 256 = 19,567.87924100512 m.
+const GDAL = {
+  sheared: { size: [300, 170], gt: [123456.5, 3.2, 1.1, 6700000.25, 0.4, -2.9], epsg: 3857, bands: ['Red', 'Green', 'Blue'], block: [256, 256], compression: 'DEFLATE', predictor: '2',
+    corners: { upperLeft: [123456.5, 6700000.25], lowerLeft: [123643.5, 6699507.25], lowerRight: [124603.5, 6699627.25], upperRight: [124416.5, 6700120.25] } },
+  warped: { size: [768, 512], gt: [-10018754.171394622, 19567.87924100512, 0, 15028131.257091932, 0, -19567.87924100512], epsg: 3857, bands: ['Red', 'Green', 'Blue', 'Alpha'], block: [256, 256], compression: 'DEFLATE', predictor: '2',
+    corners: { upperLeft: [-10018754.171, 15028131.257], lowerLeft: [-10018754.171, 5009377.086], lowerRight: [5009377.086, 5009377.086], upperRight: [5009377.086, 15028131.257] } },
+};
+function gdalLike(buf) {
+  const { tags } = readTiff(buf), [w] = tags[256], [h] = tags[257];
+  let gt;
+  if (tags[34264]) { const m = tags[34264]; gt = [m[3], m[0], m[1], m[7], m[4], m[5]]; }
+  else { const [, , , x, y] = tags[33922], [sx, sy] = tags[33550]; gt = [x, sx, 0, y, 0, -sy]; }
+  const at = (px, py) => [gt[0] + gt[1] * px + gt[2] * py, gt[3] + gt[4] * px + gt[5] * py];
+  const keys = tags[34735], epsg = keys[keys.indexOf(3072) + 3];
+  return { size: [w, h], gt, epsg, block: [tags[322][0], tags[323][0]], compression: tags[259][0] === 8 ? 'DEFLATE' : '?', predictor: String(tags[317][0]), bands: tags[277][0] === 4 ? ['Red', 'Green', 'Blue', 'Alpha'] : ['Red', 'Green', 'Blue'],
+    corners: { upperLeft: at(0, 0), lowerLeft: at(0, h), lowerRight: at(w, h), upperRight: at(w, 0) } };
+}
+const near = (a, b, tol) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= tol);
+async function written(o) { const out = sink(); const res = await writeTiledTiff({ digest: sha, write: out.write, ...o }); return out.finish(res); }
+
+test('a sheared flat file and a warped file read as GDAL 3.8.4 read them: geotransform, corners, CRS, block size, compression, bands', async () => {
+  const [a, b, c, d, e, f] = [3.2, 1.1, 123456.5, 0.4, -2.9, 6700000.25];
+  const flat = gdalLike(await written({ width: 300, height: 170, samples: 3, geo: { matrix: [a, b, 0, c, d, e, 0, f, 0, 0, 0, 0, 0, 0, 0, 1] }, tileAt: () => new Uint8Array(256 * 256 * 3).fill(77) }));
+  const plan = { exact: true, z: 3, res: resolutionAt(3), leaves: new Map([[keyOf(2, 1, 3), [0]], [keyOf(4, 2, 3), [0]]]) };
+  const g = warpedGrid(plan);
+  assert.deepEqual([g.x0, g.y0, g.nx, g.ny, g.data], [2, 1, 3, 2, 2]);
+  const warped = gdalLike(await written({ width: g.width, height: g.height, samples: 4, geo: { origin: [g.originX, g.originY], pixel: [g.res, g.res] }, dataTiles: 2,
+    tileAt: (tx, ty) => ((tx === 0 && ty === 0) || (tx === 2 && ty === 1) ? new Uint8Array(256 * 256 * 4).fill(99) : null) }));
+  for (const [name, got] of [['sheared', flat], ['warped', warped]]) {
+    const want = GDAL[name];
+    assert.deepEqual(got.size, want.size, name); assert.deepEqual(got.block, want.block); assert.equal(got.epsg, want.epsg); assert.equal(got.compression, want.compression); assert.equal(got.predictor, want.predictor); assert.deepEqual(got.bands, want.bands);
+    assert.ok(near(got.gt, want.gt, 1e-6), `${name} geotransform ${got.gt} against GDAL's ${want.gt}`);
+    for (const k of Object.keys(want.corners)) assert.ok(near(got.corners[k], want.corners[k], 1.1e-3), `${name} ${k}: ${got.corners[k]} against GDAL's ${want.corners[k]}`);
+  }
+  // The control: the same test would see a geotransform that is one pixel off.
+  assert.ok(!near([...flat.gt.slice(0, 3), flat.gt[3] + 3.2, ...flat.gt.slice(4)], GDAL.sheared.gt, 1e-6));
+  // The hand-worked origin, written out: not derived from the module's own constants.
+  assert.ok(Math.abs(g.originX - -10018754.171394622) < 1e-6 && Math.abs(g.originY - 15028131.257091933) < 1e-6 && Math.abs(g.res - 19567.87924100512) < 1e-9);
+});
+
+// ---- The gate, each way a file can be wrong -----------------------------------------------------------------
+async function gateCase() {
+  const px = picture(4), out = sink();
+  const res = await writeTiledTiff({ width: W, height: H, samples: 4, geo: { matrix: MATRIX }, description: 'Words.', tileAt: tileSource(px, W, H, 4), digest: sha, write: out.write });
+  const file = out.finish(res);
+  const expect = { size: file.length, width: W, height: H, samples: 4, geo: { matrix: MATRIX }, description: 'Words.', tiles: res.tiles, ifdAt: res.ifdAt, digest: sha };
+  const read = (b) => (o, n) => b.slice(o, o + n);
+  const n = file[res.ifdAt] | (file[res.ifdAt + 1] << 8);
+  const entryAt = (tag) => { for (let k = 0; k < n; k++) { const o = res.ifdAt + 2 + 12 * k; if ((file[o] | (file[o + 1] << 8)) === tag) return o; } throw new Error('no such tag'); };
+  const copy = () => Uint8Array.from(file);
+  return { res, file, expect, read, n, entryAt, copy };
+}
+test('the gate refuses a file whose directory is moved, has a second directory, has a tag of another type or out of order, or a tile that is not a whole zlib stream; each with a control that passes', async () => {
+  const { res, file, expect, read, n, entryAt, copy } = await gateCase();
+  assert.deepEqual((await verifyTiff(read(file), file.length, expect)).bad, [], 'the control: the file as written passes');
+  const bad = async (b, e = expect) => (await verifyTiff(read(b), b.length, e)).bad;
+  // The directory moved: the header's pointer says another place.
+  { const b = copy(); new DataView(b.buffer).setUint32(4, res.ifdAt + 2, true); assert.ok((await bad(b)).length > 0, 'a moved directory'); }
+  // A second directory: the pointer after the entries says there is another.
+  { const b = copy(); new DataView(b.buffer).setUint32(res.ifdAt + 2 + 12 * n, 8, true); assert.ok((await bad(b)).some((t) => /second directory/.test(t)), 'a second directory'); }
+  // The type of SamplesPerPixel (tag 277, one value kept in the entry) changed from SHORT to LONG, and to ASCII: its value reads as the same 4 either way.
+  for (const type of [4, 2]) { const b = copy(); new DataView(b.buffer).setUint16(entryAt(277) + 2, type, true); assert.ok((await bad(b)).some((t) => /tag 277 is not of the type and count/.test(t)), `type ${type}`); }
+  // Its count changed from 1 to 2 (the second value is the zeros after it).
+  { const b = copy(); new DataView(b.buffer).setUint32(entryAt(277) + 4, 2, true); assert.ok((await bad(b)).some((t) => /tag 277/.test(t)), 'a count'); }
+  // Two entries swapped: every tag is there, with its value, but not in the order a TIFF needs.
+  { const b = copy(), o1 = entryAt(256), o2 = entryAt(257), x = b.slice(o1, o1 + 12); b.set(b.slice(o2, o2 + 12), o1); b.set(x, o2); assert.ok((await bad(b)).some((t) => /out of order/.test(t)), 'out of order'); }
+  // A tile that is not a zlib stream, whose checksum was taken of what is there (so the checksum agrees): only unpacking it finds that.
+  { const b = copy(), t = res.tiles[0]; for (let i = 0; i < t.length; i++) b[t.offset + i] = (i * 37) & 255;
+    const e2 = { ...expect, tiles: res.tiles.map((x) => (x === t ? { ...x, sha: sha(b.slice(t.offset, t.offset + t.length)) } : x)) };
+    assert.ok((await bad(b, e2)).some((x) => /does not unpack to a whole tile/.test(x)), 'garbage'); assert.deepEqual(await verifyTiff(read(b), b.length, e2, { inflate: false }).then((r) => r.bad), [], 'the control: without unpacking, the same file passes'); }
+  // A whole zlib stream of the wrong length is not a tile either, and a cut one is not a stream.
+  const { inflatedLength } = await import(process.env.TIFF_MODULE || '../src/engine/georef/tiff-tiles.js');
+  const one = await zlib(new Uint8Array(256 * 256 * 4));
+  assert.equal(await inflatedLength(one), 256 * 256 * 4); assert.equal(await inflatedLength(await zlib(new Uint8Array(1024))), 1024); assert.equal(await inflatedLength(one.slice(0, one.length - 6)), -1);
+});
+
+// ---- Guards and words ---------------------------------------------------------------------------------------
+test('the flat kind is refused when the image decoded is not the size the fit was made for, or the affine is not six numbers; the right ones are the control', () => {
+  const ok = { width: 300, height: 170, affine: [1, 0, 0, 0, -1, 0] };
+  assert.doesNotThrow(() => checkFlatInput({ width: 300, height: 170 }, ok));
+  assert.throws(() => checkFlatInput({ width: 301, height: 170 }, ok), /not the size the fit was made for/);
+  assert.throws(() => checkFlatInput({ width: 300, height: 169 }, ok), TiffRefusal);
+  assert.throws(() => checkFlatInput({ width: 300, height: 170 }, { ...ok, affine: [1, 0, 0, 0, NaN, 0] }), /not a number/);
+  assert.throws(() => checkFlatInput({ width: 300, height: 170 }, { ...ok, affine: [1, 0, 0] }), /not a number/);
+});
+
+test('refusals say their reason: too many tiles with pixels, a grid more than 16 times the cap with few tiles in it, and no trailing space after the 4 GiB words', () => {
+  const far = { exact: true, z: 10, res: resolutionAt(10), leaves: new Map([[keyOf(0, 0, 10), [0]], [keyOf(200, 200, 10), [0]]]) };
+  const w = warpedBudget(far, 4, 100);
+  assert.equal(w.tooMany, false); assert.equal(w.tooWide, true, 'two tiles, a grid of 201 by 201');
+  const near2 = { ...far, leaves: new Map([[keyOf(0, 0, 10), [0]], [keyOf(3, 3, 10), [0]]]) };
+  assert.deepEqual([warpedBudget(near2, 4, 100).tooMany, warpedBudget(near2, 4, 100).tooWide], [false, false], 'the control: two near tiles are neither');
+  assert.equal(warpedBudget(near2, 4, 1).tooMany, true);
+  let message = '';
+  try { checkBudget(MAX_TIFF_BYTES + 1, 'This GeoTIFF'); } catch (e) { message = e.message; }
+  assert.match(message, /so it is not made\.$/);
+  try { checkBudget(MAX_TIFF_BYTES + 1, 'This GeoTIFF', 'Choose zoom 5.'); } catch (e) { message = e.message; }
+  assert.match(message, /so it is not made\. Choose zoom 5\.$/);
+  // The lowest zoom the page offers bounds the zoom named: none is named below it.
+  const z = zoomChoice(mesh).nearest;
+  assert.ok(largestFittingZoom(mesh, z, 4, 20) < z, 'unbounded, a lower zoom is found');
+  assert.equal(largestFittingZoom(mesh, z, 4, 20, z), null, 'but not when the page offers none lower');
+});
+
+test('the room asked of the browser is the worst case; the description counts UTF-8 bytes', () => {
+  const plan = { total: 100 };
+  assert.equal(roomNeeded(plan, 'png'), 2 * 100 * WORST_TILE.png); assert.equal(roomNeeded(plan, 'webp'), 2 * 100 * WORST_TILE.webp);
+  assert.ok(WORST_TILE.png >= 262144 + 256 && WORST_TILE.png >= 226000, 'above an incompressible RGBA tile, and the 226,000 bytes measured for random noise');
+  assert.ok(WORST_TILE.webp >= 46000, 'above the 46,000 bytes measured for random noise');
+  assert.equal(utf8Length('abc'), 3); assert.equal(utf8Length('é'), 2); assert.equal(utf8Length('Ω'), 2); assert.equal(utf8Length('€'), 3); assert.equal('€'.length, 1);
 });

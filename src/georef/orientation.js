@@ -128,7 +128,7 @@ export function followsNote(kind) {
     asked.set(kind, (async () => {
       try {
         const bin = atob(PROBES[kind]), bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-        const bmp = await createImageBitmap(new Blob([bytes], { type: MIME[kind] }), { imageOrientation: 'none' });
+        const bmp = await createImageBitmap(new Blob([bytes], { type: MIME[kind] }), { imageOrientation: 'none', colorSpaceConversion: 'none' });
         const turned = bmp.height > bmp.width; bmp.close();
         return turned;
       } catch { return false; }
@@ -143,7 +143,10 @@ export function followsNote(kind) {
  * picture, it is turned back onto a canvas of the stored size (one bitmap is held while the other is made).
  */
 export async function decodeStored(blob) {
-  let bitmap = await createImageBitmap(blob, { imageOrientation: 'none' });
+  // colorSpaceConversion 'none': the pixel values as STORED. Without it Chromium applies a PNG's gAMA or iCCP and a JPEG's ICC profile
+  // (a 3 by 1 PNG with gAMA 1.0 and pixels (100,100,100), (10,200,30), (250,128,5) came out (168,168,168), (56,229,96), (253,188,38)).
+  // Firefox keeps the stored values either way; WebKit converts whatever is asked (measured; DEVELOPERS.md, colour profiles).
+  let bitmap = await createImageBitmap(blob, { imageOrientation: 'none', colorSpaceConversion: 'none' });
   const n = await exifOrientation(blob), orientation = n && n > 1 ? n : null;
   if (!orientation) return { bitmap, orientation: null };
   const kind = kindOf(new Uint8Array(await blob.slice(0, 12).arrayBuffer()));

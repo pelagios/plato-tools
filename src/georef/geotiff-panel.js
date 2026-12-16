@@ -25,6 +25,8 @@ const lockName = (id) => `plato-tools.georef.tiles.${id}`;      // the same lock
 const newId = () => { const b = crypto.getRandomValues(new Uint8Array(8)); let s = ''; for (const v of b) s += v.toString(16).padStart(2, '0'); return s; };
 const sha256 = async (bytes) => { let s = ''; for (const b of new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))) s += b.toString(16).padStart(2, '0'); return s; };
 const gib = (n) => (n / 2 ** 30).toFixed(2);
+/** What the budget allows the description of the file: a licence and a credit of 300 characters each, at up to three bytes a character, and the prose round them. */
+const TEXT_BYTES = 2600;
 
 /**
  * `c` is what the tool gives it, as for the tiles panel: $, W, esc, image(), work(), fitted(), mesh(), fold(), short(), foldWith,
@@ -103,9 +105,9 @@ export function geotiffPanel(c) {
     const k = effective(), limit = cap();
     if (k === 'flat') {
       const { w, h } = sizeOf(), n = Math.ceil(w / 256) * Math.ceil(h / 256), mp = (w * h) / 1e6;
-      const worst = tiffBudget({ gridTiles: n, samples: samplesOf(), textBytes: 700 });
+      const worst = tiffBudget({ gridTiles: n, samples: samplesOf(), textBytes: TEXT_BYTES });
       return { kind: k, estimate: { kind: k, width: w, height: h, bytes: Math.round(mp * MEASURED_TIFF.flat.bytes), seconds: (mp * MEASURED_TIFF.flat.ms) / 1000, tiles: n, exact: true },
-        refuse: worst > MAX_TIFF_BYTES ? G.flatTooBig({ gib: gib(worst) }) : null };
+        refuse: worst > MAX_TIFF_BYTES ? G.flatTooBig({ gib: gib(worst) }) : null, need: worst };
     }
     const mesh = c.mesh();
     if (!mesh) return null;
@@ -118,15 +120,16 @@ export function geotiffPanel(c) {
       if (!plan.exact) refuse = G.over({ tiles: plan.total, cap: limit });
       else if (plan.leaves.size > limit) refuse = G.over({ tiles: plan.leaves.size, cap: limit });
       else {
-        const b = warpedBudget(plan, 4, limit, 700);
+        const b = warpedBudget(plan, 4, limit, TEXT_BYTES);
         grid = b.grid; bytes = b.bytes;
         if (b.tooMany) refuse = G.over({ tiles: plan.leaves.size, cap: limit });
-        else if (b.bytes > MAX_TIFF_BYTES) refuse = G.tooBig({ what: 'This GeoTIFF', gib: gib(b.bytes), zoom: largestFittingZoom(mesh, z - 1, 4, limit) });
+        else if (b.tooWide) refuse = G.tooWide({ nx: grid.nx, ny: grid.ny, tiles: plan.leaves.size, cap: limit });
+        else if (b.bytes > MAX_TIFF_BYTES) refuse = G.tooBig({ what: 'This GeoTIFF', gib: gib(b.bytes), zoom: largestFittingZoom(mesh, z - 1, 4, limit, zc.min) });
       }
       counted = { of: f.of, kind: k, z, cap: limit, value: { plan, grid, bytes, refuse } };
     }
-    const { plan, grid, refuse } = counted.value, tiles = plan.exact ? plan.leaves.size : plan.total;
-    return { kind: k, z, zc, mesh, plan, grid, refuse,
+    const { plan, grid, refuse, bytes: need } = counted.value, tiles = plan.exact ? plan.leaves.size : plan.total;
+    return { kind: k, z, zc, mesh, plan, grid, refuse, need,
       estimate: { kind: k, tiles, exact: plan.exact, bytes: tiles * MEASURED_TIFF.warped.bytes, seconds: (tiles * MEASURED_TIFF.warped.ms) / 1000 + (c.image().about.width * c.image().about.height / 1e6) * 0.015, width: grid?.width, height: grid?.height } };
   }
   function publish() {
@@ -172,6 +175,9 @@ export function geotiffPanel(c) {
     publish();
   }
 
+  /** The files of this panel in use, so that the tiles panel's sweep of earlier visits never takes one when it cannot ask the lock. */
+  const mineNames = () => [run?.files, result?.files].filter(Boolean).map((f) => f.tif);
+
   const stop = () => {
     if (!run) return;
     try { run.worker.terminate(); } catch { /* gone already */ }
@@ -195,7 +201,6 @@ export function geotiffPanel(c) {
     const refuse = (kindOf, text) => { problem = { kind: kindOf, text }; last = 'refused'; ended++; render(); };
     if (!fit) { refuse('fitGone', G.problem.fitGone); return; }
     const k = kind === 'flat' && !fit.affine ? 'warped' : kind;
-    if (k === 'flat' && !fit.affine) { refuse('straightOnly', G.problem.straightOnly); return; }
     let mesh = null, z = null, flat = null;
     if (k === 'warped') {
       // Asked here again, whatever the button showed: a fold, a mesh that falls short, too many tiles, or 4 GiB, starts nothing.
@@ -206,7 +211,7 @@ export function geotiffPanel(c) {
       const zc = zoomChoice(mesh);
       if (!zc) { refuse('fitGone', G.problem.fitGone); return; }
       z = zc.choices.includes(zoom) ? zoom : zc.nearest;
-    } else flat = { affine: fit.affine, opaque: c.image().about.type === 'image/jpeg' };
+    } else flat = { affine: fit.affine, opaque: c.image().about.type === 'image/jpeg', width: c.image().about.width, height: c.image().about.height };
     // The same question the page asked, again, now (from the fit of these points, not the last drawn).
     counted = null;
     const ch = choice();
@@ -215,12 +220,13 @@ export function geotiffPanel(c) {
     let free = null;
     try { const e = await navigator.storage.estimate(); if (Number.isFinite(e?.quota) && Number.isFinite(e?.usage)) free = Math.max(0, e.quota - e.usage); } catch { free = null; }
     if (!c.image() || run) return;
-    if (free !== null && free < 1.5 * ch.estimate.bytes) { refuse('room', G.problem.room({ need: Math.round(1.5 * ch.estimate.bytes), free })); return; }
+    if (free !== null && free < ch.need) { refuse('room', G.problem.room({ need: ch.need, free })); return; }
     const before = result?.files ?? null;
     stop(); result = null; await clear(before);
     if (!c.image() || run) return;
     const image = c.image(), about = image.about, work = c.work(), names = outputNames(about.name);
-    const saveAs = k === 'flat' ? names.geotiff : names.geotiff.replace(/-georeferenced\.tif$/, '-north-up.tif');
+    // Not the wrapped JPEG's name (-georeferenced.tif): a different file, and the page tells the two apart.
+    const saveAs = names.geotiff.replace(/-georeferenced\.tif$/, k === 'flat' ? '-rewritten.tif' : '-north-up.tif');
     const description = tiffDescription(k, { fit, licence: work.licence.licence, attribution: work.licence.attribution ?? null, version: c.version, z });
     let worker, url;
     try { url = permissions.blobWorkerUrl(workerUrl); worker = new Worker(url, { type: 'module' }); } catch (e) { refuse('failed', G.problem.failed(String(e?.message || e))); return; }
@@ -285,7 +291,7 @@ export function geotiffPanel(c) {
     const f = await offered();
     if (!f) { await drop(G.gone); return; }
     try {
-      if (await c.saveBlob(new File([f], result.saveAs, { type: 'image/tiff' }), result.saveAs)) await c.saved('geotiff', result.saveAs);
+      if (await c.saveBlob(new File([f], result.saveAs, { type: 'image/tiff' }), result.saveAs)) await c.saved(result.kind === 'flat' ? 'geotiff-rewritten' : 'geotiff-northup', result.saveAs);
     } catch (e) {
       if (!(await offered())) { await drop(G.gone); return; }
       problem = { kind: 'save', text: G.problem.save(String(e?.message || e)) }; render();
@@ -301,7 +307,7 @@ export function geotiffPanel(c) {
     $('gt-save').onclick = save;
   }
   return {
-    html, listen, render, start,
+    html, listen, render, start, mineNames,
     async fitChanged() {
       const of = c.fitted()?.of ?? null;
       if ((result && result.of !== of) || (run && run.of !== of)) await drop(G.stale); else render();

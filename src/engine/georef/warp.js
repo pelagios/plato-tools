@@ -412,6 +412,14 @@ export const MEASURED = Object.freeze({ png: { bytes: 86000, ms: 6 }, webp: { by
  * (its size, its milliseconds). A guide, said to be.
  */
 export const MEASURED_TIFF = Object.freeze({ flat: { bytes: 1520000, ms: 165 }, warped: { bytes: 105000, ms: 14 } });
+/**
+ * The most a tile can take, by kind, for the room the browser must have BEFORE a run (the archive is written twice over: the tiles put away,
+ * then the archive made of them). PNG: an incompressible 256 by 256 RGBA tile is 262,144 bytes and a measured one of random noise 226,000 (Chromium and
+ * Firefox), so 270,000 holds any. WebP at quality 0.8: random noise measured 46,000 (both), so 70,000.
+ */
+export const WORST_TILE = Object.freeze({ png: 270000, webp: 70000 });
+/** The storage a run of the tile maker needs in the worst case: its tiles twice over (spool and archive). */
+export const roomNeeded = (plan, format = 'png') => 2 * plan.total * (WORST_TILE[format] || WORST_TILE.png);
 /** A browser is said to be slow at this when its first tiles take more than this many times MEASURED's time. */
 export const SLOW_FACTOR = 25;
 /** Roughly how large the archive will be and how long it will take: { tiles, bytes, seconds }, from the plan's count and MEASURED. */

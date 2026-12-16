@@ -3702,9 +3702,34 @@ single affine for a GeoTIFF to hold. Two kinds, one file format:
   written in the grid the control points are in, which is also what the wrapped JPEG's bytes are, since libtiff
   and GDAL ignore a JPEG strip's orientation), not resampled; placed by the fit's affine as a ModelTransformation,
   exactly as the wrapped file is. RGB, or RGBA when there is see-through: a JPEG has none; any other file is looked at
-  once, a tile at a time, before the first is written. Straight fits only. The canvas holds a see-through pixel
-  premultiplied, so the colour under a PARTLY see-through pixel is rounded (1 in a test with half see-through) and under a
-  fully see-through one is lost (as the browser decodes it); opaque pixels are exact (tested pixel for pixel).
+  once, a tile at a time, before the first is written. Straight fits only. **What is and is not exact** (measured, 16
+  December 2026, Playwright's Chromium, Firefox and WebKit builds, the probes in the review): (1) the canvas holds a
+  see-through pixel PREMULTIPLIED, so the colour under pixels that are nearly see-through is not kept: a (200,100,50)
+  at alpha 1 comes back (255,0,0) in Chromium, (255,255,255) in Firefox and (0,0,0) in WebKit; alpha 2 to 16 is wrong by tens
+  in both; at 64 and over it is within 4. `premultiplyAlpha: 'none'` on `createImageBitmap` changes nothing (the canvas
+  stores premultiplied whatever the bitmap holds), and reading PNG alpha exactly would need a PNG decoder of the tool's
+  own (inflate, the five filters, interlace, palettes), which is not written; the alpha channel itself is exact. The page
+  says so (`flatNote`). (2) A 16-bit PNG is cut to 8 bits by the browser (0x1234 comes out 0x12). (3) COLOUR PROFILES:
+  `decodeStored` asks `createImageBitmap` for `colorSpaceConversion: 'none'`. Without it Chromium applies a PNG's gAMA
+  or iCCP and a JPEG's ICC profile (a PNG with gAMA 1.0 and pixels (100,100,100), (10,200,30), (250,128,5) came out
+  (168,168,168), (56,229,96), (253,188,38)). With it, Chromium and Firefox give the stored values; WebKit converts
+  whatever is asked (gAMA 1.0 gives (167,167,167)...; an AdobeRGB iCCP gives (0,201,0) for stored (10,200,30)), so
+  where the tool runs in WebKit (it does not now: the sync access handle is refused) its pixels would be converted,
+  and the page says "kept as stored in Chromium and Firefox". The same flag applies to the PMTiles tiler and the
+  control-point pixels, which share `decodeStored`. Table, `createImageBitmap` then 2d `getImageData`, stored values
+  (100,100,100), (10,200,30), (250,128,5) unless shown:
+
+  | PNG or JPEG | Chromium, before | Chromium, now | Firefox | WebKit |
+  |---|---|---|---|---|
+  | plain RGB | stored | stored | stored | stored |
+  | gAMA 1.0 | converted (168,168,168) ... | stored | stored | converted (167,167,167) ... |
+  | gAMA 0.4 | converted (87,87,87) ... | stored | stored | converted (88,88,88) ... |
+  | iCCP AdobeRGB | converted ((0,201,0) for (10,200,30)) | stored | stored | converted |
+  | sRGB chunk | stored | stored | stored | stored |
+  | JPEG with AdobeRGB ICC | converted (0,201,0) | stored (10,200,30) | stored | converted |
+
+  `test/fixtures/georef/colour/` (`make.py`: gamma.png, iccp.png, icc.jpg) and an e2e check hold Chromium to it
+  (the check fails with the flag removed: it was run so).
 - **`warped`: north up.** The image drawn through the SAME forward mesh and `drawMesh` as the web map tiles, at ONE
   zoom (the page offers the nearest to the image's own detail first), onto the tile grid of that zoom: the smallest
   rectangle of whole tiles that holds the map (`warpedGrid`), RGBA, a tiepoint and a pixel scale (the corner of the
@@ -3722,23 +3747,41 @@ single affine for a GeoTIFF to hold. Two kinds, one file format:
   (64-bit offsets) is NOT written**: skipped on purpose, as not worth a second directory layout and reader when the
   tool's limits keep a file under 4 GiB; the page and this note say so.
 - **Gate and files.** After the write the handle is closed and the file opened again read only; `verifyTiff` reads
-  the header and the directory as a reader would, holds every tag, the tile offsets and counts and the tiepoint or
-  matrix to what was meant, and reads every DISTINCT tile back and holds it to its SHA-256; a file that fails is
-  removed. Per-run name `tiles-<id>.tif` (`geotiffFile`; `RUN_FILE` knows `.tif`, so the sweep of earlier visits
-  removes a stale one), the Web Lock of the web map tiles' name held by the tab, cancel = `worker.terminate()` then the
-  removal, the same estimate-before / room check (1.5 times the size guessed, the file being written once, not
-  twice), and a change of the fit or the licence withdraws a file. `offered()` before a save re-reads the header and
-  the directory (their SHA-256, `check`) and the length. `window.__georef.geotiff`: phase, kind, effective, zoom,
+  the header and the directory as a reader would and holds every entry to what was meant: its tag, in the order a TIFF
+  needs, its type, its count and its value, every value kept outside the entry on an even offset, and no second
+  directory. It then reads every DISTINCT tile once, holds its stored bytes to the SHA-256 taken when it was made and
+  unpacks it with `DecompressionStream` to see that it is a whole zlib stream of exactly one tile of pixels (the unpacking
+  cost 7 to 8 per cent of the run on the 33 MP scan: 5.4 to 5.8 s flat, 5.6 to 5.9 s warped). A file that fails is
+  removed. The page says what this is: the file was opened again, its directory read, every tile's stored bytes read
+  back and matching, each unpacking to a whole tile; it does not say that the pixels are the image's (the tests do).
+  Per-run name `tiles-<id>.tif` (`geotiffFile`; `RUN_FILE` knows `.tif`, so the sweep of earlier visits removes a stale one,
+  and the tiles panel's sweep is told this panel's names too, `others`, for a browser with no Web Locks), the Web Lock of the web
+  map tiles' name held by the tab, cancel = `worker.terminate()` then the removal, and a change of the fit or the licence
+  withdraws a file. **Room** asked of the browser first is the WORST case, so that a run that cannot end is not begun: for
+  the GeoTIFF `tiffBudget` (every tile at deflate's own bound; the file is written once); for the web map tiles
+  `roomNeeded` = 2 x tiles x `WORST_TILE` (PNG 270,000 bytes: an incompressible RGBA tile is 262,144 and random noise measured
+  226,000 in Chromium and Firefox; WebP 70,000: noise measured 46,000), where the panel used twice the size guessed from one
+  sheet (a noisy PNG tile is up to 3 times that guess). `offered()` before a save re-reads the header and
+  the directory (their SHA-256, `check`) and the length. The flat kind checks, before writing, that the image decoded is the
+  size the fit was made for and that the affine is six numbers (`checkFlatInput`), as the warped kind checks its mesh.
+  Saved names: `<stem>-rewritten.tif` (kind `geotiff-rewritten`) and `<stem>-north-up.tif` (`geotiff-northup`), not the wrapped
+  JPEG's `-georeferenced.tif`. The user-facing sentences of the pure modules stay in them (as `geotiff.js` and `tiler.js` do);
+  those the page shows are in `GEOREF_WORDS.geotiff`. `window.__georef.geotiff`: phase, kind, effective, zoom,
   cap, choice, estimate, refusal, progress, slow, result (kind, name, size, width, height, samples, gridTiles,
   dataTiles, distinct, ifdAt, check, ms, geo, z, file), problem, said, ended, files.
+- **Refusals, and which can be reached.** The cap on tiles with pixels and the cap on the grid (16 times it: a long thin
+  sheet turned across the map) are separate reasons with their own sentences. The 4 GiB refusal cannot be reached by
+  the product as it is: the cap (12,000 tiles) bounds the worst case at 2.93 GiB (RGBA, grid 12,000), and flat reaches it only
+  at about a gigapixel, above the 100 MP limit. It stays, tested with fake plans, for the day a limit moves; the zoom it names is
+  never below the lowest the page offers (`zoomChoice().min`).
 - **Where it is said.** The result line gives the pixel size and the CRS (EPSG:3857) and the tie-down: the six
   numbers for `flat`, the corner and the metres to a pixel for `warped` (`GEOREF_WORDS.geotiff.where`); the same
   is in the ImageDescription.
 - **Measured** (16 December 2026; Chromium, Playwright's headless build, this desktop; the 33.1 MP county map of 6,544 by
   5,054 px, a 58.6 MB PNG, a Helmert fit of four control points turned 20 degrees at 8 m a pixel; wall time from "Make
   the GeoTIFF" to the file offered, read-back included; memory is the browser's resident memory at its peak, all
-  processes, and in brackets the largest). `flat`: 6.1 s, 50.3 MB, 1.82 GB (0.92), 520 tiles, RGB. `warped`:
-  zoom 14, 6.1 s, 42.3 MB, 1.78 GB (0.87), a raster of 6,912 by 6,144 px of 648 tiles, 405 of them with the map in
+  processes, and in brackets the largest). `flat`: 6.1 s, 50.3 MB, 1.81 GB (0.92), 520 tiles, RGB. `warped`:
+  zoom 14, 6.1 s, 42.3 MB, 1.78 GB (0.88), a raster of 6,912 by 6,144 px of 648 tiles, 405 of them with the map in
   them, RGBA. The sizes guessed beforehand (`MEASURED_TIFF`, set from these) are a guide from one scan. Not measured:
   a larger scan, a phone, Firefox at this size.
 - **GDAL evidence** (GDAL 3.8.4 command line and rasterio 1.4.4 with GDAL 3.10.3 in a scratch venv; NOT QGIS or ArcGIS).
@@ -3747,7 +3790,9 @@ single affine for a GeoTIFF to hold. Two kinds, one file format:
   (`gdalinfo` corner coordinates) and their pixels equal the PNG exactly (maximum difference 0, 33 MP included); the
   warped files have an alpha band (the corners 0), a north-up geotransform (pixel `2 pi 6378137 / 256 / 2^z`), and
   reading each of the bent sheet's twenty control positions gives the red disc (160, 30, 30, 255) every time.
-- **Tests.** `test/georef-tiff-tiles.test.js`: a reader written in the test (IFD walk, tile offsets and counts, tiles
+- **Tests.** `test/georef-tiff-tiles.test.js` (including constants from a one-off GDAL 3.8.4 run on a sheared flat file and a warped one,
+  and a hand-worked origin, so that the georeferencing is held to numbers the module did not compute; and the gate's cases, which fail on
+  the first version of `verifyTiff`): a reader written in the test (IFD walk, tile offsets and counts, tiles
   inflated with node's zlib, the predictor undone) holds both kinds pixel for pixel to the source, edge tiles
   included; the shared transparent tile; the tags; the guard with fake sizes and a control at the edge;
   `verifyTiff` caught a changed tile byte, a changed tag, a short file, a changed header (and passes the file as

@@ -1316,7 +1316,7 @@ export function mountGeoref(rootEl, given = {}) {
   state = (window.__georef = { phase: 'loading', tool: TOOL_NAME, image: null, points: [], result: null, mapReadyCount: 0, overlay: null });
   store = georefStore();
   tiles = tilesPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, foldWith, meshOf, currentFit,
-    askLicence: (after) => { afterLicence = after; askLicence(); }, say, saveBlob, overlay: drawOverlay, canShow: () => !!mapApi && !mapApi.none && styleReady,
+    askLicence: (after) => { afterLicence = after; askLicence(); }, say, saveBlob, overlay: drawOverlay, others: () => gtiff?.mineNames() ?? [], canShow: () => !!mapApi && !mapApi.none && styleReady,
     saved: async (kind, name) => {
       say(W.saved(name)); state.lastOutput = { kind, name }; outputsSaved.add(kind);
       const told = await Promise.resolve(host.saved?.(kind, name)).catch(() => null);

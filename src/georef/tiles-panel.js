@@ -22,7 +22,7 @@
 // window.__georef.tiles is the panel's state, for the browser checks; window.__georef_maxTiles, a number, LOWERS
 // the most tiles a file may have (never raises it), so that the refusal can be checked with a small image.
 import * as permissions from '../lib/permissions.js';
-import { MAX_TILES, RUN_FILE, LEGACY_FILES, runFiles, headChecksum, foldOver, zoomChoice, tilePlan, estimate, boundsOf, resolutionAt } from '../engine/georef/warp.js';
+import { MAX_TILES, RUN_FILE, LEGACY_FILES, runFiles, headChecksum, foldOver, zoomChoice, tilePlan, estimate, roomNeeded, boundsOf, resolutionAt } from '../engine/georef/warp.js';
 import { tilesMetadata, fitIsOf } from '../engine/georef/author.js';
 import { FOLDER } from '../lib/georef-kept.js';
 import { outputNames } from './image.js';
@@ -93,7 +93,7 @@ export function tilesPanel(c) {
     try { d = await dir(); } catch { return 0; }
     const names = [];
     try { for await (const [name, h] of d.entries()) if (h.kind === 'file') names.push(name); } catch { return 0; }
-    const mine = new Set([run?.files, result?.files].filter(Boolean).flatMap((f) => [f.archive, f.spool]));
+    const mine = new Set([run?.files, result?.files].filter(Boolean).flatMap((f) => [f.archive, f.spool]).concat(c.others?.() ?? []));
     for (const name of names) {
       const m = RUN_FILE.exec(name), legacy = LEGACY_FILES.includes(name);
       if ((!m && !legacy) || mine.has(name)) continue;
@@ -240,12 +240,12 @@ export function tilesPanel(c) {
     if (!zc) { refuse('fitGone', T.problem.fitGone); return; }
     const z = zc.choices.includes(zoom) ? zoom : zc.nearest, limit = cap(), plan = tilePlan(mesh, z, { limit });
     if (plan.over || !plan.exact) { refuse('over', T.over({ tiles: plan.total, cap: limit, exact: plan.exact })); return; }
-    // Room: about twice the size guessed (the tiles put away, then the archive made of them). Asked of the browser first, so that a run that cannot end is not begun.
-    const guess = estimate(plan, format, megapixels());
+    // Room: the worst case, twice over (the tiles put away, then the archive made of them; warp.js, WORST_TILE). Asked of the browser first, so that a run that cannot end is not begun.
     let free = null;
     try { const e = await navigator.storage.estimate(); if (Number.isFinite(e?.quota) && Number.isFinite(e?.usage)) free = Math.max(0, e.quota - e.usage); } catch { free = null; }
     if (!c.image() || run) return;
-    if (free !== null && free < 2 * guess.bytes) { refuse('room', T.problem.room({ need: 2 * guess.bytes, free })); return; }
+    const need = roomNeeded(plan, format);
+    if (free !== null && free < need) { refuse('room', T.problem.room({ need, free })); return; }
     // What was made before goes first.
     const before = result?.files ?? null;
     stop(); result = null; await unview(); await clear(before);

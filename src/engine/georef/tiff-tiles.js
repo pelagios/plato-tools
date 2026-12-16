@@ -44,7 +44,19 @@ export function tiffBudget({ gridTiles, dataTiles = gridTiles, samples, textByte
 
 /** Refuses, in words, a file that could take more than a classic TIFF can address. `what` says what is too big; `hint` what to do. */
 export function checkBudget(bytes, what, hint) {
-  if (bytes > MAX_TIFF_BYTES) throw new TiffRefusal(`${what} could take up to ${gib(bytes)} in the worst case, and a GeoTIFF of the plain kind holds at most 4 GiB (its offsets are 32 bits and would wrap silently into a file other programs cannot read), so it is not made. ${hint}`);
+  if (bytes > MAX_TIFF_BYTES) throw new TiffRefusal(`${what} could take up to ${gib(bytes)} in the worst case, and a GeoTIFF of the plain kind holds at most 4 GiB (its offsets are 32 bits and would wrap silently into a file other programs cannot read), so it is not made.${hint ? ` ${hint}` : ''}`);
+}
+
+/** The length in bytes of a text as UTF-8 (what a TIFF ASCII tag takes), for the budget. */
+export const utf8Length = (text) => new TextEncoder().encode(String(text ?? '')).length;
+
+/**
+ * The image the worker decoded against what the page asked for, before a byte is written: the size the fit was made for (the page may have
+ * taken another image meanwhile) and a fit of six numbers. Throws a TiffRefusal in words; `a` is { width, height } of the decoded image.
+ */
+export function checkFlatInput(a, { width, height, affine }) {
+  if (a.width !== width || a.height !== height) throw new TiffRefusal('The image is not the size the fit was made for, so nothing was written.');
+  if (!Array.isArray(affine) || affine.length !== 6 || !affine.every(Number.isFinite)) throw new TiffRefusal('The fit gave a position that is not a number, so nothing was written; check the control points.');
 }
 
 /**
@@ -63,22 +75,25 @@ export function warpedGrid(plan) {
 /** The most tiles of the grid a warped file may have, as a multiple of the cap on tiles that hold pixels (a turned sheet leaves empty corners). */
 export const GRID_FACTOR = 16;
 
-/** What a warped file of this plan is certain to take at most, and whether the plan may be made at all (the cap on tiles, the grid). */
+/**
+ * What a warped file of this plan is certain to take at most, and whether the plan may be made at all: `tooMany` (more tiles with pixels
+ * than `limit`) and `tooWide` (a grid of more than GRID_FACTOR times `limit` tiles: a long thin sheet turned across the map) are separate reasons.
+ */
 export function warpedBudget(plan, samples, limit, textBytes) {
-  const g = warpedGrid(plan);
-  return { grid: g, bytes: tiffBudget({ gridTiles: g.nx * g.ny, dataTiles: g.data, samples, textBytes }), tooMany: g.data > limit || g.nx * g.ny > GRID_FACTOR * limit };
+  const g = warpedGrid(plan), tooMany = g.data > limit, tooWide = g.nx * g.ny > GRID_FACTOR * limit;
+  return { grid: g, bytes: tiffBudget({ gridTiles: g.nx * g.ny, dataTiles: g.data, samples, textBytes }), tooMany, tooWide };
 }
 
 /**
- * The highest zoom, not above `from`, at which a warped file is certain to fit in 4 GiB (and within `limit` tiles), or null when none does.
- * `mesh` is warp.js's forward mesh. Each zoom lower has about a quarter as many tiles.
+ * The highest zoom, not above `from` and not below `min` (the lowest the page offers), at which a warped file is certain to fit in 4 GiB
+ * (and within `limit` tiles), or null when none does. `mesh` is warp.js's forward mesh. Each zoom lower has about a quarter as many tiles.
  */
-export function largestFittingZoom(mesh, from, samples, limit) {
-  for (let z = from; z >= 0; z--) {
+export function largestFittingZoom(mesh, from, samples, limit, min = 0) {
+  for (let z = from; z >= min; z--) {
     const plan = tilePlan(mesh, z, { limit });
     if (!plan.exact) continue;
     const b = warpedBudget(plan, samples, limit);
-    if (!b.tooMany && b.bytes <= MAX_TIFF_BYTES) return z;
+    if (!b.tooMany && !b.tooWide && b.bytes <= MAX_TIFF_BYTES) return z;
   }
   return null;
 }
@@ -193,13 +208,27 @@ export async function writeTiledTiff({ width, height, samples, geo, description 
   return { size: pos, tiles, header, nx, ny, ifdAt: at };
 }
 
+/** The bytes a zlib stream unpacks to, as a length, or -1 when it is not a whole valid stream. */
+export async function inflatedLength(bytes) {
+  try {
+    const ds = new DecompressionStream('deflate');
+    const w = ds.writable.getWriter();
+    const fed = (async () => { await w.write(bytes); await w.close(); })().catch(() => {});
+    const n = (await new Response(ds.readable).arrayBuffer()).byteLength;
+    await fed;
+    return n;
+  } catch { return -1; }
+}
+
 /**
  * The gate: the file as kept, read again. `read(offset, length)` gives bytes (may be a promise); `size` its length; `expect` is what was
- * written: { size, width, height, samples, geo, description, tiles (from writeTiledTiff), digest }. Reads the header and the directory
- * as any reader would and holds every tag to what was meant, then reads every distinct tile and holds its SHA-256 to the one taken when it
- * was made. Returns { checked (distinct tiles), bad: [text] }; only { bad: [] } is a file to offer.
+ * written: { size, width, height, samples, geo, description, tiles (from writeTiledTiff), ifdAt, digest }. Reads the header and the directory
+ * as any reader would and holds every entry to what was meant (its tag, in the order a TIFF needs, its type, its count and its value; every
+ * value kept outside the entry on an even offset; no second directory), then reads every DISTINCT tile once, holds its stored bytes to the
+ * SHA-256 taken when it was made, and unpacks it (unless `inflate` is false) to see that it is a whole zlib stream of exactly one tile of
+ * pixels. Returns { checked (distinct tiles), bad: [text] }; only { bad: [] } is a file to offer.
  */
-export async function verifyTiff(read, size, expect) {
+export async function verifyTiff(read, size, expect, { inflate = true } = {}) {
   const bad = [];
   let checked = 0;
   const no = (why) => { bad.push(why); return { checked, bad }; };
@@ -207,30 +236,45 @@ export async function verifyTiff(read, size, expect) {
   const head = new Uint8Array(await read(0, 8)), hv = new DataView(head.buffer, head.byteOffset, 8);
   if (head[0] !== 0x49 || head[1] !== 0x49 || hv.getUint16(2, true) !== 42) return no('the file does not begin as a TIFF does');
   const at = hv.getUint32(4, true);
-  if (at !== expect.ifdAt) return no('the directory is not where it was written');
+  if (at !== expect.ifdAt || at % 2) return no('the directory is not where it was written');
   const two = new Uint8Array(await read(at, 2)), n = two[0] | (two[1] << 8);
   const ent = new Uint8Array(await read(at + 2, 12 * n + 4)), ev = new DataView(ent.buffer, ent.byteOffset, ent.byteLength);
-  const tags = {};
+  const found = [];
   for (let k = 0; k < n; k++) {
-    const tag = ev.getUint16(12 * k, true), type = ev.getUint16(12 * k + 2, true), count = ev.getUint32(12 * k + 4, true), len = SIZE[type] * count;
-    const raw = len <= 4 ? ent.subarray(12 * k + 8, 12 * k + 8 + len) : new Uint8Array(await read(ev.getUint32(12 * k + 8, true), len));
+    const tag = ev.getUint16(12 * k, true), type = ev.getUint16(12 * k + 2, true), count = ev.getUint32(12 * k + 4, true), len = (SIZE[type] ?? 0) * count;
+    let raw;
+    if (len <= 4) raw = ent.subarray(12 * k + 8, 12 * k + 8 + len);
+    else {
+      const where = ev.getUint32(12 * k + 8, true);
+      if (where % 2) bad.push(`the value of tag ${tag} is not on an even offset`);
+      if (where + len > size) { bad.push(`the value of tag ${tag} lies outside the file`); continue; }
+      raw = new Uint8Array(await read(where, len));
+    }
     const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength), v = [];
     for (let j = 0; j < count; j++) v.push(type === TYPE.SHORT ? dv.getUint16(2 * j, true) : type === TYPE.LONG ? dv.getUint32(4 * j, true) : type === TYPE.DOUBLE ? dv.getFloat64(8 * j, true) : raw[j]);
-    tags[tag] = v;
+    found.push([tag, type, count, v]);
   }
   if (ev.getUint32(12 * n, true) !== 0) bad.push('there is a second directory');
-  const same = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   const want = tagsOf({ ...expect, text: expect.description ? new TextEncoder().encode(`${expect.description}\0`) : null, offsets: expect.tiles.map((t) => t.offset), counts: expect.tiles.map((t) => t.length) });
-  if (want.length !== n) bad.push(`the directory has ${n} tags where ${want.length} were written`);
-  for (const [tag, , , vals] of want) if (!same(tags[tag], Array.from(vals))) bad.push(`tag ${tag} is not what was written`);
+  if (want.length !== found.length) bad.push(`the directory has ${found.length} tags where ${want.length} were written`);
+  want.forEach(([tag, type, count, vals], i) => {
+    const f = found[i];
+    if (!f || f[0] !== tag) bad.push(`tag ${tag} is not where it was written (the tags are out of order or missing)`);
+    else if (f[1] !== type || f[2] !== count) bad.push(`tag ${tag} is not of the type and count that were written`);
+    else if (!same(f[3], Array.from(vals))) bad.push(`tag ${tag} is not what was written`);
+  });
   if (bad.length) return { checked, bad };
-  const seen = new Set();
+  const seen = new Set(), tileBytes = TILE * TILE * expect.samples;
   for (const t of expect.tiles) {
     if (seen.has(t.offset)) continue;
     seen.add(t.offset);
+    if (t.offset % 2) { bad.push(`the tile at ${t.offset} is not on an even offset`); continue; }
     if (t.offset + t.length > size) { bad.push('a tile lies outside the file'); continue; }
-    const got = await expect.digest(new Uint8Array(await read(t.offset, t.length)));
-    if (got !== t.sha) bad.push(`the tile at ${t.offset} is not the tile that was made`); else checked++;
+    const bytes = new Uint8Array(await read(t.offset, t.length));
+    if ((await expect.digest(bytes)) !== t.sha) { bad.push(`the tile at ${t.offset} is not the tile that was made`); continue; }
+    if (inflate && (await inflatedLength(bytes)) !== tileBytes) { bad.push(`the tile at ${t.offset} does not unpack to a whole tile`); continue; }
+    checked++;
   }
   return { checked, bad };
 }
