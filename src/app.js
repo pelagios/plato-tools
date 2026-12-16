@@ -1442,6 +1442,8 @@ async function openGeoref() {
   if (georefShown()) return;
   $('georef').hidden = false; document.body.dataset.georef = '';
   leaveChora();   // one of the two in the centre at a time
+  // The workflow rail is hidden while the tool is shown (it has the page's width): with a workflow followed, "Back to your workflow" is beside "Leave".
+  $('georef-back-workflow').hidden = $('methodos-tracker').hidden;
   $('toolbox').querySelector('.tool-link[href="#georef"]')?.setAttribute('aria-current', 'true');
   setHash(tool);
   $('georef').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
@@ -1473,14 +1475,26 @@ async function openGeoref() {
   }
   if (georefShown()) georef.show();
 }
+/** The tool's card says, once the tool has been left with a map in hand, that the map is still kept in this browser (its name, and how many control points). */
+function georefCardKept() {
+  const card = $('toolbox').querySelector('.tool-link[href="#georef"]')?.closest('.tool');
+  if (!card) return;
+  const s = georef?.summary() ?? null, had = card.querySelector('.tool-kept');
+  if (!s?.kept) { had?.remove(); return; }
+  const p = had ?? Object.assign(document.createElement('p'), { className: 'tool-kept' });
+  p.textContent = GEOREF_WORDS.cardKept(s.image, s.points);
+  if (!had) card.querySelector('.tool-link').after(p);
+}
 function leaveGeoref() {
   if (!georefShown()) return;
   georef?.hide();
+  georefCardKept();
   $('georef').hidden = true; delete document.body.dataset.georef;
   $('toolbox').querySelector('.tool-link[href="#georef"]')?.removeAttribute('aria-current');
   setHash(tool);
 }
 $('georef-leave').addEventListener('click', () => { leaveGeoref(); focusStep1(); });
+$('georef-back-workflow').addEventListener('click', () => { leaveGeoref(); $('methodos-tracker').scrollIntoView({ block: 'nearest', behavior: 'auto' }); $('methodos-tracker-h').focus({ preventScroll: true }); });
 if (georefInHash()) openGeoref();
 
 // The project file's destination, asked for at the click "Save the project": where the browser has a save

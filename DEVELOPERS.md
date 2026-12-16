@@ -3722,6 +3722,74 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   faster as its data is. The canvas itself is 4 bytes a pixel (240 MB, and 400 MB at the 100-megapixel cap), which
   is most of the growth in RSS; what the tool's reading adds beyond it is a strip or two.
 
+### The panes, the places near a click, and what came with them (December 2026)
+
+- **Which pane is shown** (`applyView`, `homeView`, `viewNow` in `src/georef/app.js`): a native radio
+  group, `#georef-show` ("Both", "Map image", "World map"). The pane not shown has `hidden`. "Both" is
+  the default where the tool's root is at least 50rem wide (measured by a `ResizeObserver`, in
+  `sizeChanged`, not by a media query: the section is a container); below that its label is hidden and
+  the image is shown unless the world map was chosen. The choice, and the answer about nearby places,
+  are in `localStorage` under `plato-tools.georef.prefs` (`georefPrefs` in `src/georef/store.js`, which
+  checks what it reads back). `window.__georef.show` is `{ view, choice, wide, visit }`.
+- **A hidden MapLibre map has no size.** After a pane is shown again `layout()` runs at once and on the
+  next frame, and resizes the map only when `.georef-mapwrap` has a size (`mapSized`); a
+  `ResizeObserver` on the root, the image's view and the map's wrap calls `sizeChanged`. `showWhole`
+  (fitBounds) is deferred with `wholeWaits` until then: a map restored with the world map hidden is
+  fitted when it is first shown. The image's view is fitted again on a change of size only while the
+  user has not moved or zoomed it (`viewAuto`); otherwise what was at its centre stays there.
+- **A visit** (`visitPane`, `endVisit`): with one pane shown, the other is shown for a moment, never
+  unasked. `why: 'mark'` ("Mark it on the world map": the map is centred on `seedNow(pixel)` when there
+  is a fit, and has the focus; the point made, `add` ends the visit and the status line says so; Escape
+  or "Cancel this point" cancels and returns). `why: 'show'` ("Show it on the world map" of a candidate;
+  "Back to the image" or Escape returns, to the button pressed). Choosing a radio ends a visit.
+- **The page's width.** Under `body[data-georef]` the workflow rail's children are not displayed (it is
+  `display: contents` at narrow widths, so the children are hidden, not the rail), the section spans
+  every column, and from 78rem the page's `max-width` is 120rem. With a workflow followed,
+  `#georef-back-workflow` is shown beside "Leave" (`openGeoref` in `src/app.js`). From 80rem of the
+  container, `.georef-body` has a third column of 22rem for `#georef-name` while it is not hidden
+  (`:has()`); it scrolls within itself. The fit line and the flags are directly under `.georef-body`.
+- **The places near a click** (`src/engine/georef/nearby.js`; `nearQueries`, `nearRadiusKm` in
+  `name-route.js`; `nearAfterClick`, `startNear`, `askNear` in the page). One POST of two queries on one
+  disc round `seedFor`'s position (rounded to 3 places, about 100 m, which is also the cache key):
+  `fclasses: ["P"]` (in practice GeoNames only), and `namespaces: NEAR_HISTORICAL` (the bundled sources
+  less the large modern ones) or the Scope's sources if it names some. Radius `clamp(3 × sigma, 2, 25)`
+  km. The query string is empty; `planQueries` is not used, as it drops nameless places. No Scope is
+  needed and none is sent: `inScope` applies a Scope's countries or drawn area to the answer (a
+  containing place cannot be applied in the page, and is not). `groupNear` joins records that share a
+  folded name or alternative name within `max(1 km, sigma)` (union-find), lists places by distance, and
+  puts historical gazetteers' records first within a place. `window.__georef.near` has the phase, what
+  was sent and the places.
+- **What was measured against WHG** (16 December 2026, one request; earlier probes in the plan): the
+  public `/reconcile` accepts an empty `query` with `lat`, `lng`, `radius` (km); results have score 0,
+  are not ordered by distance and carry `repr_point`; `limit` is at most 500 and a longer answer is cut
+  off silently. The public answer carried **no `total`**, and `offset` was refused ("supported only
+  with mode familysearch"), so there is no paging and no count: `truncated()` uses `total` if one ever
+  appears (`readResult` in `src/engine/gazetteer/index.js` keeps it) and otherwise a list as long as its
+  limit. A cut-off list may lack the nearest place, so it is asked once more at half the radius, and if
+  that is cut off too nothing is listed (`W.name.near.capped`); it is never called "nearest".
+- **When it is asked.** Only with the gazetteer allowed, a token, and the remembered answer "yes"
+  (`nearReady`, and the first line of `askNear`). The first click that could ask shows one question
+  (`#georef-near-ask`) and sends nothing; the answer is remembered, and `#georef-near-on` in the name
+  form changes it. Automatic from `NEAR_AUTO_POINTS` (3) control points, `NEAR_PAUSE_MS` after the
+  click; at two, `#georef-near-offer` asks; with fewer, a note. One in flight: `stopNear` aborts it on
+  another click, on a name's own search (`askName`) and when the form closes. Requests are counted with
+  the name route's.
+- **What a point made from it says.** "Use the gazetteer's position" gives `origin: 'proposed'` and
+  `nearNote()` as the note (CSV, record, dataset); kept as an identity only, with the position clicked,
+  the note says the position was marked by hand. The card's first button is the identity one, the
+  warning `W.name.near.selfConfirm` stands over the list, and the scale gate applies as it does to names.
+- **Smaller things.** `finerBasemap` (next-step line, no control points, Natural Earth shown): chooses
+  the first built-in map of another site and, if it is not allowed, opens Permissions at its entry;
+  nothing is asked of that site by the button. `removePoint` keeps the points as they were in `putBack`
+  (`{ points, deleted }`; a CSV import's is `{ points }`), and `#georef-undo` offers them until the next
+  change. `askForget` asks in `#georef-forget-ask` when there are control points (`window.__georef.forgetAsk`).
+  `kindWord` in `name-route.js` gives a kind in plain words (GeoNames feature codes by a table, then by
+  class); codes with no word are in `kindCodes` and are said to be codes. The table has a "Name" column
+  only when a point has a name. Escape: the forget question, a visit, the name form, then the point in
+  hand. `georefCardKept` in `src/app.js` writes the card's line from `georef.summary()` on leaving.
+- **The checks**: `test/georef-nearby.test.js`; `georef_layout_checks` in `e2e/app_test.py` (a stand-in
+  gazetteer; nothing reaches WHG).
+
 ### In use: what the UX audit of December 2026 changed
 
 - **Another image, when this one has control points** (`offer` in `src/georef/app.js`): a file chosen,
@@ -3730,6 +3798,10 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   `confirm()`): "Save the control points (CSV)", "Keep this map" (which has the focus, so Enter loses
   nothing) and "Replace it". A file that is not an image is never asked about: `take` refuses it and the
   map in hand stays. `window.__georef.replace` is `{ name, was, points }` while the question is open.
+  `offer` first awaits `restoring` (the read-back of the kept map begun at mount), so a file chosen
+  before the kept map is on the page is asked about too. `drawReplace`, called from `render`, writes the
+  question again from the map as it is now, and with no map or no points left takes the image offered;
+  `forget` ends with it, so the question does not outlive the map.
 - **Focus is never left on `<body>`**: after "Delete" it is on the same button of the row that took the
   deleted one's place (`render` keeps the focus when it draws the table again; with no rows left, on
   `#georef-next`); after "Use the gazetteer's position", on `#georef-next`, as when a name is kept;

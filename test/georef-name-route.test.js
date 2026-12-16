@@ -82,7 +82,7 @@ test('the candidates: the modern name\'s first, in the gazetteer\'s own order, t
   assert.equal(a.kind, 'found');
   assert.deepEqual(a.candidates.map((c) => [c.id, c.foundBy]), [['place:gn:2647042', 'both'], ['place:osm:n27365306', 'name'], ['place:tgn:7008153', 'name'], ['place:gn:2647140', 'label']]);
   const [first, , county, village] = a.candidates;
-  assert.deepEqual(first, { id: 'place:gn:2647042', iri: 'https://w3id.org/whg/id/place:gn:2647042', name: 'Hertford', description: 'Country: GB', kinds: ['gn:P.PPLA2'], source: 'gn', coords: [-0.07854, 51.79588], area: false, foundBy: 'both' });
+  assert.deepEqual(first, { id: 'place:gn:2647042', iri: 'https://w3id.org/whg/id/place:gn:2647042', name: 'Hertford', description: 'Country: GB', kinds: ['chief town of a second-order division'], kindCodes: [], source: 'gn', coords: [-0.07854, 51.79588], area: false, foundBy: 'both' });
   assert.deepEqual(a.candidates[1].kinds, ['town'], 'a source\'s own word for the kind, in words');
   assert.deepEqual(village.kinds, ['villages'], 'an AAT type by its label');
   assert.equal(county.area, true, 'an outline in the gazetteer: its point is a representative one');
@@ -198,7 +198,7 @@ test('the page: it asks only through the page\'s one lookup, checks the Scope be
   assert.match(page, /const answers = createProposalCache\(\);/);
   assert.match(page, /ranked: proposeOrder\(found, marks, seed\)/);
   assert.match(page, /origin: rankedForNow\(\) \? originOf\(c\) : 'named'/, 'proposed only from a list put in order for the pixel being placed');
-  assert.equal([...page.matchAll(/host\.lookup\(\)\.reconcile\(/g)].length, 1, 'one place asks the gazetteer: putting the candidates in order asks nothing');
+  assert.equal([...page.matchAll(/host\.lookup\(\)\.reconcile\(/g)].length, 2, 'two places ask the gazetteer (a name searched for, and the places near a click: test/georef-nearby.test.js): putting the candidates in order asks nothing');
   assert.doesNotMatch(pure, /from '[^']*propose\.js'/);
   assert.match(pure, /from '\.\.\/krisis\/lookup\.js'/, 'the control: an import is found by that search');
   assert.match(pure, /reorder/);
@@ -341,6 +341,6 @@ test('one request in flight: a wider search asked while another is out waits its
   assert.deepEqual([...page.matchAll(/askName\(([^)]*)\)/g)].map((m) => m[1]).filter((a) => /widen/.test(a) && !/=/.test(a)), ['true, widen'], 'only widenName passes a widen');
   assert.match(page, /else if \(b\.id === 'georef-name-wide'\) widenName\('wide'\);/);
   assert.match(page, /if \(!naming\.open \|\| !pending\.pixel \|\| !naming\.scopedEmpty \|\| nameFlight \|\| naming\.phase === 'asking'\) return;/);
-  assert.equal([...page.matchAll(/host\.lookup\(\)\.reconcile\(/g)].length, 1);
+  assert.equal([...page.matchAll(/host\.lookup\(\)\.reconcile\(/g)].length, 2);   // the name's search, and the places near a click, which gives way to it (stopNear)
   assert.equal(PAUSE_MS, 400); assert.equal(SHOWN_AT_ONCE, 12);
 });
