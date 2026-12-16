@@ -10,14 +10,20 @@
 // drawn from the same numbers as everything else the tool says. The order of work is src/engine/georef/tiler.js's.
 //
 // In:  { cmd: 'run', mesh, z, format: 'png' | 'webp', limit, file (the image, a File), stored (true: it is also kept
-//        in the folder), size, folder, name (the archive's), options: { bounds, center, metadata } }
+//        in the folder), size, folder, name (the archive's, this run's own), spool (the name of the file the tiles are
+//        put away in meanwhile, this run's own too), options: { bounds, center, metadata } }
 // Out: { progress: { stage: 'decode' | 'draw' | 'write' | 'check', done?, total?, slow? } }
-//      { done: { name, size, tiles, contents, minZoom, maxZoom, checked, ms, format } }
+//      { done: { name, size, head, tiles, contents, minZoom, maxZoom, checked, ms, format } }   head: tiler.js headChecksum
 //      { error: { kind: 'no-storage' | 'no-room' | 'decode' | 'no-webp' | 'verify' | 'plan' | 'failed', message, bad? } }
 // Cancelling is the page's worker.terminate(), which frees the decoded image and every canvas at once (measured);
-// the page then removes what was half written.
-import { TILE, GROW, MEASURED, SLOW_FACTOR, SPOOL, tilePlan, drawMesh } from '../engine/georef/warp.js';
-import { makeTiles, writeArchive, verifyArchive } from '../engine/georef/tiler.js';
+// the page then removes what was half written. Only this run's two files are ever touched here: another tab's are
+// its own.
+//
+// The gate: once the archive is written its handle is CLOSED, and the file is opened again as any reader would
+// open it (read only, from the folder). Every tile is then read back from that, and the header, the bounds, the
+// centre and the metadata; so what is checked is what was kept, not what was held while writing.
+import { TILE, GROW, MEASURED, SLOW_FACTOR, tilePlan, drawMesh } from '../engine/georef/warp.js';
+import { makeTiles, writeArchive, verifyArchive, headChecksum } from '../engine/georef/tiler.js';
 
 const fail = (kind, message, more = {}) => Object.assign(new Error(message), { kind, ...more });
 const hex = (buf) => { let s = ''; for (const b of new Uint8Array(buf)) s += b.toString(16).padStart(2, '0'); return s; };
@@ -59,7 +65,8 @@ async function run(p) {
   const plan = tilePlan(mesh, p.z, { limit: p.limit });
   if (!plan.exact || plan.over) throw fail('plan', `${plan.total} tiles`);
 
-  for (const name of [SPOOL, p.name]) { try { await dir.removeEntry(name); } catch { /* none there */ } }
+  const SPOOL = p.spool;
+  if (typeof SPOOL !== 'string' || typeof p.name !== 'string' || SPOOL === p.name) throw fail('failed', 'the run was given no files of its own');
   const spool = await open(dir, SPOOL);
   let out = null;
   try {
@@ -102,25 +109,32 @@ async function run(p) {
     if (out.size() !== made.size) throw fail('no-room', 'the archive is not as long as it should be');
     spool.close(); try { await dir.removeEntry(SPOOL); } catch { /* left: removed at the next run, or with the map */ }
 
-    // The gate: every tile read back through the pmtiles library's own reader, its checksum compared with the one taken when it was encoded.
-    say({ stage: 'check', done: 0, total: tiles.length });
-    const source = { getKey: () => p.name, getBytes: async (offset, length) => { const b = out.read(offset, Math.min(length, made.size - offset)); return { data: b.buffer }; } };
-    const { checked, bad } = await verifyArchive(source, tiles, sha256, { tileType: format, onProgress: ({ done, total }) => say({ stage: 'check', done, total }) });
     out.close(); out = null;
+
+    // The gate (see the top of this file): the file as kept, opened again read only.
+    say({ stage: 'check', done: 0, total: tiles.length });
+    let kept;
+    try { kept = await (await dir.getFileHandle(p.name)).getFile(); } catch (e) { throw fail('verify', `the file could not be opened again (${String(e?.message || e).slice(0, 80)})`, { badCount: tiles.length }); }
+    const read = async (offset, length) => kept.slice(offset, offset + length).arrayBuffer();
+    const source = { getKey: () => p.name, getBytes: async (offset, length) => ({ data: await read(offset, Math.min(length, kept.size - offset)) }) };
+    const { checked, bad } = kept.size !== made.size ? { checked: 0, bad: [{ z: null, why: 'the file kept is not as long as the file written' }] }
+      : await verifyArchive(source, tiles, sha256, { tileType: format, expect: p.options, onProgress: ({ done, total }) => say({ stage: 'check', done, total }) });
     if (bad.length || checked !== tiles.length) {
       try { await dir.removeEntry(p.name); } catch { /* could not be removed: it is not offered */ }
-      throw fail('verify', `${bad.length} of ${tiles.length}`, { bad: bad.slice(0, 5), badCount: bad.length });
+      throw fail('verify', `${bad.length} of ${tiles.length}`, { bad: bad.slice(0, 5), badCount: bad.filter((t) => t.z !== null).length, whole: bad.some((t) => t.z === null) });
     }
-    return { name: p.name, size: made.size, tiles: tiles.length, contents: made.contents, minZoom: made.minZoom, maxZoom: made.maxZoom, checked, ms: Math.round(performance.now() - t0), format, slow };
+    const head = await headChecksum(read, kept.size, sha256);
+    return { name: p.name, size: made.size, head, tiles: tiles.length, contents: made.contents, minZoom: made.minZoom, maxZoom: made.maxZoom, checked, ms: Math.round(performance.now() - t0), format, slow };
   } catch (e) {
     spool.close(); out?.close();
-    for (const name of [SPOOL, p.name]) { try { await dir.removeEntry(name); } catch { /* none there */ } }
+    for (const name of [SPOOL, p.name]) { try { await dir.removeEntry(name); } catch { /* none there, or still held: the page removes it */ } }
     throw e;
   }
 }
 
+self.onmessageerror = () => postMessage({ error: { kind: 'failed', message: 'the work handed over could not be read', bad: null, badCount: null } });
 self.onmessage = async ({ data }) => {
   if (data?.cmd !== 'run') return;
   try { postMessage({ done: await run(data) }); }
-  catch (e) { postMessage({ error: { kind: e?.kind || (e?.name === 'QuotaExceededError' ? 'no-room' : 'failed'), message: String(e?.message || e).slice(0, 300), bad: e?.bad ?? null, badCount: e?.badCount ?? null } }); }
+  catch (e) { postMessage({ error: { kind: e?.kind || (e?.name === 'QuotaExceededError' ? 'no-room' : 'failed'), message: String(e?.message || e).slice(0, 300), bad: e?.bad ?? null, badCount: e?.badCount ?? null, whole: !!e?.whole } }); }
 };

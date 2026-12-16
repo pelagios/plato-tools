@@ -4,7 +4,8 @@
 //
 //   makeTiles({ plan, renderLeaf, compose, encode, digest, spool, onProgress })  -> [{ z, x, y, offset, length, sha }]
 //   writeArchive({ tiles, spool, out, options })                                 -> { size, addressed, contents, minZoom, maxZoom }
-//   verifyArchive(source, tiles, digest, { tileType })                            -> { checked, bad: [{ z, x, y, why }] }
+//   verifyArchive(source, tiles, digest, { tileType, expect })                    -> { checked, bad: [{ z, x, y, why }] }
+//   headChecksum(read, size, digest)                                             -> the SHA-256 of the archive's first HEAD_SPAN bytes
 //
 // The tiles are made depth first from the top: a tile at the plan's zoom is drawn from the image (renderLeaf), a tile
 // above it from its four children (compose), so that nothing wider than two tiles is ever held. Each is encoded, its
@@ -17,7 +18,9 @@
 // archive with any tile that differs, or missing, or that the reader cannot read, is not to be offered.
 import { PMTiles } from 'pmtiles';
 import { layoutPMTiles, TILE_TYPE } from './pmtiles-writer.js';
-import { tileOf, keyOf } from './warp.js';
+import { tileOf, keyOf, HEAD_SPAN, headChecksum } from './warp.js';
+
+export { HEAD_SPAN, headChecksum };
 
 /** Thrown inside makeTiles when `cancelled()` says so. */
 export class Cancelled extends Error { constructor() { super('cancelled'); this.name = 'Cancelled'; } }
@@ -85,8 +88,11 @@ export function writeArchive({ tiles, spool, out, options, cancelled = () => fal
  * `tiles` [{ z, x, y, sha }]; `digest(bytes)` gives a SHA-256 in hexadecimal. Returns { checked, bad } where `bad`
  * lists every tile that is missing, cannot be read, or whose checksum differs, and what of the archive as a whole
  * is not as it should be (z: null). Only { bad: [] } with checked === tiles.length is an archive to offer.
+ * `expect`, when given, is what the archive was written to say of itself, { bounds: [w, s, e, n], center: [lon, lat,
+ * zoom], metadata }: its header and its metadata are held to it (positions to the ten-millionth of a degree PMTiles
+ * keeps).
  */
-export async function verifyArchive(source, tiles, digest, { tileType = null, onProgress = () => {}, cancelled = () => false, every = 50 } = {}) {
+export async function verifyArchive(source, tiles, digest, { tileType = null, expect = null, onProgress = () => {}, cancelled = () => false, every = 50 } = {}) {
   const bad = [];
   let checked = 0, pm, header;
   try { pm = new PMTiles(source); header = await pm.getHeader(); } catch (e) { return { checked, bad: [{ z: null, why: `the archive cannot be read (${String(e?.message || e).slice(0, 120)})` }] }; }
@@ -94,6 +100,17 @@ export async function verifyArchive(source, tiles, digest, { tileType = null, on
   if (tileType && header.tileType !== TILE_TYPE[tileType]) bad.push({ z: null, why: 'the archive does not say its tiles are of the kind they are' });
   const zs = tiles.map((t) => t.z);
   if (tiles.length && (header.minZoom !== Math.min(...zs) || header.maxZoom !== Math.max(...zs))) bad.push({ z: null, why: 'the archive’s range of zooms is not that of its tiles' });
+  if (expect) {
+    const near = (a, b) => Math.abs(a - b) <= 1.01e-7;
+    if (expect.bounds && ![header.minLon, header.minLat, header.maxLon, header.maxLat].every((v, i) => near(v, expect.bounds[i]))) bad.push({ z: null, why: 'the archive’s bounds are not those of the map' });
+    if (expect.center && !(near(header.centerLon, expect.center[0]) && near(header.centerLat, expect.center[1]) && header.centerZoom === Math.max(header.minZoom, Math.min(header.maxZoom, Math.round(expect.center[2]))))) bad.push({ z: null, why: 'the archive’s centre is not the map’s' });
+    if (expect.metadata) {
+      let meta = null;
+      try { meta = await pm.getMetadata(); } catch { meta = null; }
+      const want = { name: '', attribution: '', description: '', version: '1', type: 'overlay', ...expect.metadata };
+      if (!meta || canonical(meta) !== canonical(want)) bad.push({ z: null, why: 'the archive’s metadata (the licence, the credit, the fit) is not what was written' });
+    }
+  }
   for (const t of tiles) {
     if (cancelled()) throw new Cancelled();
     let got = null, why = null;
@@ -104,4 +121,10 @@ export async function verifyArchive(source, tiles, digest, { tileType = null, on
     if ((checked + bad.length) % every === 0) onProgress({ done: checked + bad.length, total: tiles.length });
   }
   return { checked, bad };
+}
+/** A value as JSON with every object's keys in order, so that two that say the same are the same text. */
+function canonical(v) {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
+  if (v && typeof v === 'object') return `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(',')}}`;
+  return JSON.stringify(v ?? null);
 }

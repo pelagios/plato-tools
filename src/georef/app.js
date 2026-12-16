@@ -64,13 +64,13 @@ import { tokenFieldHtml, giveToken, rememberToken, forgetToken, noteInput } from
 import { version as toolsVersion } from '../../package.json';
 import { ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, fitView, zoomAt, panBy, toImage, toView, onImage, exifOrientation, orientationWords } from './image.js';
 import { georefStore } from './store.js';
-import { forwardMesh, foldOver, previewPlan, trianglesOf, drawMesh } from '../engine/georef/warp.js';
+import { forwardMesh, foldOver, previewPlan, drawMesh } from '../engine/georef/warp.js';
 import { tilesPanel } from './tiles-panel.js';
 import { fallbackOf, detailZoom, showZoom, creditOf, aboveBasemap, VILLAGE_ZOOM } from './basemap-choice.js';
 import { RELOADING, takeReloadFlag } from '../lib/georef-kept.js';   // sessionStorage: this load follows a reload for a permission (read by the page as it starts, or here)
 
 const REQUESTS = 'plato-tools.georef.requests';     // sessionStorage: how many requests the name route has sent in this tab (a number, nothing else)
-const LAYER = 'georef-image', TILES_LAYER = 'georef-tiles';   // the image (or, for a fit that bends, the image warped); the web map tiles read from their file
+const LAYER = 'georef-image';   // the image (or, for a fit that bends, the image warped); the web map tiles read from their file have their own source and layer (tiles-view.js)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fitName = (k) => FIT_CHOICES[k].words.split(' (')[0];
 const round = (v, places) => Number(v.toFixed(places));
@@ -91,7 +91,7 @@ let fitDone = Promise.resolve();   // the fit being made now, or the last made: 
 let fitted = null, problem = null, fitSeq = 0, taking = 0, overlayUrl = null, putBack = null, phase = 'empty', loaded = false;
 // The fit's forward mesh (warp.js), and where it folds the image over (null: nowhere; a straight fit cannot). For a fit
 // that bends, the copy shown warped for the world map: { of, canvas, corners, width, height }, of the fit whose key is `of`.
-let mesh = null, fold = null, warped = null, warpSeq = 0, tiles = null;
+let mesh = null, fold = null, warped = null, warpSeq = 0, warping = null, tiles = null;   // warping: the key of the fit whose warped copy is being drawn now
 // The background map: the one shown; why another could not be; the pasted one chosen by a click in this load (the only
 // pasted one that may be used: src/chora/basemaps.js, automatic); those listed, by id; the ids of the layers the style came with.
 let shownBasemap = null, basemapError = null, chosenHere = null, listedBasemaps = new Map(), basemapSeq = 0, styleLayers = [], enforced = true;
@@ -239,7 +239,8 @@ function publish() {
       candidates: listed().map((c) => ({ ...c })), shown: inView().length, pinned: inView().filter((c) => c.pinned).map((c) => c.id), looking: naming.looking, seed: seedSummary(naming.seed),
       requests, cached: answers.size, gate: scaleGate(), limit: NAME_LIMIT, where: hasWhere(scopeNow()) },
     result: fitted ? { rmsMetres: fitted.rmsMetres, maxMetres: fitted.maxMetres, worst: fitted.worst, worstByLoo: fitted.worstByLoo, doubt: fitted.doubt, metres: [...fitted.metres], loo: [...fitted.loo], flags: [...fitted.flags], corners: cornersOf(fitted) } : null,
-    problem, view: { ...view }, fold: fold ? { ...fold, pixel: [...fold.pixel], box: [...fold.box] } : null, mesh: mesh ? { n: mesh.n, of: mesh.of } : null,
+    problem, view: { ...view }, fold: fold ? { ...fold, pixel: [...fold.pixel], box: [...fold.box] } : null,
+    mesh: mesh ? { n: mesh.n, of: mesh.of, cells: mesh.cells, triangles: mesh.tris.length / 3, depth: mesh.depth, worst: mesh.worst, short: mesh.short ? { ...mesh.short } : null } : null,
   });
 }
 const keep = () => { if (image) store.keepWork(image.about.sha256, work).then((ok) => { state.workKept = ok; }); };
@@ -278,18 +279,20 @@ async function take(file, restored = null) {
   let sha256;
   try { sha256 = await sha256Hex(file); } catch { stop(W.undecodable(file.name)); return; }
   if (seq !== taking) return;
+  // A run in hand is stopped, and tiles made of another image let go, BEFORE the folder they are in is touched (keeping a new image
+  // removes the folder; so does a kept image that is not the one described). What a run before this load left is removed here too.
+  await tiles.reset();
+  if (seq !== taking) return;
   // What the store gave back is the image it described, or it is not used.
   if (restored && (restored.about.sha256 !== sha256 || restored.about.width !== width || restored.about.height !== height)) { await store.forget(); phase = 'empty'; say(''); publish(); return; }
   let kept = 'kept';
   if (!restored) kept = await store.keepImage(file, { type, sha256, width, height });
   if (seq !== taking) return;
-  await tiles.reset();   // tiles made of another image, or left by a run before this load, are not this map's
-  if (seq !== taking) return;
   if (image) URL.revokeObjectURL(image.url);
   const about = restored ? restored.about : { name: file.name, size: file.size, type, sha256, width, height, chosen: new Date().toISOString() };
   image = { file, about, url: URL.createObjectURL(copy), pw: size.width, ph: size.height, orientation: turned ? orientation : null };
   work = restored ? restored.work : { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
-  pending = { pixel: null, geo: null }; redo = null; putBack = null; fitted = null; problem = null; viewFitted = false; overlayUrl = null; mesh = null; fold = null; warped = null; warpSeq++;
+  pending = { pixel: null, geo: null }; redo = null; putBack = null; fitted = null; problem = null; viewFitted = false; overlayUrl = null; mesh = null; fold = null; warped = null; warpSeq++; warping = null;
   state.kept = kept; state.workKept = null;
   const warn = $('kept-warning');
   warn.hidden = kept === 'kept'; warn.textContent = kept === 'kept' ? '' : W.notKept(kept);
@@ -650,47 +653,60 @@ async function fitNow({ show = false } = {}) {
   fitted = got; problem = why;
   // The mesh the fit is drawn by, and whether it folds: a straight fit is two triangles, which cannot.
   mesh = null; fold = null;
-  if (fitted) { try { mesh = forwardMesh(fitted); fold = isStraight(fitted.fit) ? null : foldWith(foldOver(mesh)); } catch { mesh = null; fold = null; } }
-  if (!fitted || isStraight(fitted.fit)) { warped = null; warpSeq++; }
+  if (fitted) { try { mesh = forwardMesh(fitted); fold = isStraight(fitted.fit) ? null : foldWith(foldOver(mesh), fitted); } catch (e) { console.warn('The fit could not be made into a mesh:', e?.message || e); mesh = null; fold = null; } }
+  if (!fitted || isStraight(fitted.fit)) { warped = null; warpSeq++; warping = null; }
   render();
   drawOverlay();
   tiles.fitChanged();
   if (show && fitted) showWhole();
   state.fits = (state.fits || 0) + 1;
 }
-/** A fold with the control point nearest its middle, for the words (GEOREF_WORDS.spline.fold): `nearest` counts from 1. */
-function foldWith(f) {
+/**
+ * A place on the image where a fit goes wrong (a fold, or where it cannot be drawn truly: anything with `pixel`) with the
+ * control points nearest it, for the words: `near`, up to three numbers counted from 1, the nearest first. They are the
+ * points of the FIT (`fit.pixels`), which are those the place was found from, not the points as they may be by now.
+ */
+function foldWith(f, fit = fitted) {
   if (!f) return null;
-  let nearest = null, best = Infinity;
-  work.points.forEach((p, i) => { const d = Math.hypot(p.pixel[0] - f.pixel[0], p.pixel[1] - f.pixel[1]); if (d < best) { best = d; nearest = i + 1; } });
-  return { ...f, nearest };
+  const near = (fit?.pixels || []).map((p, i) => [Math.hypot(p[0] - f.pixel[0], p[1] - f.pixel[1]), i + 1]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, i]) => i);
+  return { ...f, near, nearest: near[0] ?? null };
 }
+/** Where the fit cannot be drawn truly (the mesh's `short`), with the points near it and how many pieces the image was cut into; null when it can. */
+const shortNow = () => (mesh?.short && fitted ? { ...foldWith(mesh.short, fitted), cells: mesh.cells } : null);
+/** The mesh of `fit`: the one in hand when it is that fit's, else made now. */
+const meshOf = (fit) => (mesh && fitted === fit && mesh.of === fit.of ? mesh : forwardMesh(fit));
 /**
  * The copy of the image shown, warped as a fit that bends puts it, for the world map (warp.js, previewPlan): drawn
  * through the fit's forward mesh, the one the tiles are drawn by, a few hundred triangles at a time so that the page
  * goes on answering where a browser is slow at it. When it is done the overlay is drawn again.
  */
 async function makeWarped(f, m) {
-  const seq = ++warpSeq, plan = previewPlan(m, image.pw, image.ph);
-  if (!plan) { warped = { of: f.of, canvas: null }; return; }
-  const img = $('img');
-  try { await img.decode(); } catch { /* drawn as far as it is read */ }
-  if (seq !== warpSeq || !image) return;
-  const c = document.createElement('canvas');
-  c.width = plan.width; c.height = plan.height;
-  const g = c.getContext('2d');
-  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'medium';
-  const tris = trianglesOf(m.n), n = m.mx.length, dx = new Float64Array(n), dy = new Float64Array(n), total = tris.length / 3;
-  for (let k = 0; k < n; k++) { dx[k] = (m.mx[k] - plan.west) / plan.res; dy[k] = (plan.north - m.my[k]) / plan.res; }
-  let t = performance.now();
-  for (let from = 0; from < total; from += 256) {
-    drawMesh(g, img, m, tris, dx, dy, { scaleX: image.pw / image.about.width, scaleY: image.ph / image.about.height, iw: image.pw, ih: image.ph, cw: plan.width, ch: plan.height, from, to: Math.min(total, from + 256) });
-    if (performance.now() - t > 12) { await new Promise((r) => setTimeout(r)); if (seq !== warpSeq || !image) return; t = performance.now(); }
+  const seq = ++warpSeq, mine = (warping = f.of);
+  const end = (made) => { if (warping === mine) warping = null; if (seq !== warpSeq || !image) return; warped = made; if (made.canvas) state.warps = (state.warps || 0) + 1; render(); drawOverlay(); };
+  try {
+    const plan = previewPlan(m, image.pw, image.ph);
+    if (!plan) { end({ of: f.of, canvas: null }); return; }
+    const img = $('img');
+    try { await img.decode(); } catch { /* drawn as far as it is read */ }
+    if (seq !== warpSeq || !image) { if (warping === mine) warping = null; return; }
+    const c = document.createElement('canvas');
+    c.width = plan.width; c.height = plan.height;
+    const g = c.getContext('2d');
+    if (!g) throw new Error('no canvas of that size');
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'medium';
+    const tris = m.tris, n = m.mx.length, dx = new Float64Array(n), dy = new Float64Array(n), total = tris.length / 3;
+    for (let k = 0; k < n; k++) { dx[k] = (m.mx[k] - plan.west) / plan.res; dy[k] = (plan.north - m.my[k]) / plan.res; }
+    let t = performance.now();
+    for (let from = 0; from < total; from += 256) {
+      drawMesh(g, img, m, tris, dx, dy, { scaleX: image.pw / image.about.width, scaleY: image.ph / image.about.height, iw: image.pw, ih: image.ph, cw: plan.width, ch: plan.height, from, to: Math.min(total, from + 256) });
+      if (performance.now() - t > 12) { await new Promise((r) => setTimeout(r)); if (seq !== warpSeq || !image) { if (warping === mine) warping = null; return; } t = performance.now(); }
+    }
+    end({ of: f.of, canvas: c, corners: plan.corners, width: plan.width, height: plan.height });
+  } catch (e) {
+    // Said, not left as "being drawn": the fit line then says the bent image could not be drawn.
+    console.warn('The bent image could not be drawn:', e?.message || e);
+    end({ of: f.of, canvas: null, failed: true });
   }
-  warped = { of: f.of, canvas: c, corners: plan.corners, width: plan.width, height: plan.height };
-  state.warps = (state.warps || 0) + 1;
-  render();
-  drawOverlay();
 }
 function corners() {
   if (!fitted) return null;
@@ -710,16 +726,13 @@ function drawOverlay() {
   if (!m || mapApi.none || !styleReady) { state.overlay = null; return; }
   const order = () => m.getStyle().layers.map((l) => l.id);
   const drop = () => { if (m.getLayer(LAYER)) m.removeLayer(LAYER); if (m.getSource(LAYER)) m.removeSource(LAYER); overlayUrl = null; };
-  const dropTiles = () => { if (m.getLayer(TILES_LAYER)) m.removeLayer(TILES_LAYER); if (m.getSource(TILES_LAYER)) m.removeSource(TILES_LAYER); };
+  const dropTiles = () => { tiles.viewApi()?.remove(m); };   // the tiles' source and layer are tiles-view.js's alone: with it not loaded there are none
   try {
     const seen = image ? tiles.viewing() : null;
     if (seen) {
       drop();
-      if (!m.getSource(TILES_LAYER) || state.overlay?.kind !== 'tiles') {
-        dropTiles();
-        m.addSource(TILES_LAYER, { type: 'raster', tiles: ['plato-georef://{z}/{x}/{y}'], tileSize: 256, minzoom: seen.header.minZoom, maxzoom: seen.header.maxZoom, bounds: seen.header.bounds });
-        m.addLayer({ id: TILES_LAYER, type: 'raster', source: TILES_LAYER, paint: { 'raster-opacity': work.opacity, 'raster-fade-duration': 0 } });
-      }
+      const TILES_LAYER = seen.api.LAYER;
+      if (!m.getSource(seen.api.SOURCE) || state.overlay?.kind !== 'tiles') seen.api.add(m, seen.header, work.opacity);
       m.setPaintProperty(TILES_LAYER, 'raster-opacity', work.opacity);
       if (!aboveBasemap(order(), styleLayers, TILES_LAYER)) m.moveLayer(TILES_LAYER);
       state.overlay = { kind: 'tiles', corners: null, bounds: seen.header.bounds, zooms: [seen.header.minZoom, seen.header.maxZoom], opacity: work.opacity, aboveBasemap: aboveBasemap(order(), styleLayers, TILES_LAYER) };
@@ -730,7 +743,8 @@ function drawOverlay() {
     if (!c) { drop(); state.overlay = null; return; }
     if (bent) {
       // The warped copy of THIS fit, or none yet: it is being drawn, and the overlay comes back here when it is.
-      if (warped?.of !== fitted.of) { drop(); state.overlay = null; if (mesh) makeWarped(fitted, mesh); return; }
+      // (Begun once for a fit: a change of opacity, or the style loaded again, comes through here too and does not begin it again.)
+      if (warped?.of !== fitted.of) { drop(); state.overlay = null; if (mesh && warping !== fitted.of) makeWarped(fitted, mesh); return; }
       if (!warped.canvas) { drop(); state.overlay = null; return; }
       const key = `warped:${warped.of}`;
       if (overlayUrl !== key) {
@@ -768,7 +782,7 @@ function ensureMap() {
   window.__georef_map = mapApi.map;
   mapApi.onStyleLoad((m) => {
     // The layers the background map's style came with: all but Chora's own (added before this is called) and the image's.
-    styleLayers = m.getStyle().layers.map((l) => l.id).filter((id) => !id.startsWith('chora-') && id !== LAYER && id !== TILES_LAYER);
+    styleLayers = m.getStyle().layers.map((l) => l.id).filter((id) => !id.startsWith('chora-') && id !== LAYER && id !== tiles?.viewApi()?.LAYER);
     styleReady = true; overlayUrl = null; state.overlay = null; drawOverlay(); drawMapMarks();
   });
   mapApi.map.on('click', (e) => markWorld(e.lngLat.lng, e.lngLat.lat));
@@ -776,7 +790,7 @@ function ensureMap() {
   // How far in the style's own detail goes, as its sources say once they are read (a TileJSON's maxzoom comes with it).
   mapApi.map.on('sourcedata', (e) => {
     const id = e.sourceId;
-    if (!shownBasemap || shownBasemap.local || !id || id === LAYER || id === TILES_LAYER || id.startsWith('chora-') || id.startsWith('td-')) return;
+    if (!shownBasemap || shownBasemap.local || !id || id === LAYER || id === tiles?.viewApi()?.LAYER || id.startsWith('chora-') || id.startsWith('td-')) return;
     let s = null;
     try { s = mapApi.map.getSource(id); } catch { /* the style is between two states: the next event has it */ }
     if (!s) return;
@@ -907,11 +921,12 @@ function render() {
   if (fitted) {
     const exact = n === FIT_CHOICES[work.fit].min, bent = !isStraight(fitted.fit);
     const how = bent ? W.spline.fitted({ fit: fitName(work.fit), n }) : exact ? W.exact({ fit: fitName(work.fit), n }) : W.fitted({ fit: fitName(work.fit), n, rms: fmtMetres(fitted.rmsMetres), max: fmtMetres(fitted.maxMetres), worst: fitted.worst + 1 });
-    line.textContent = `${how} ${!corners() ? W.notShown : !bent ? W.shown : warped?.of === fitted.of && warped.canvas ? W.spline.shown : warped?.of === fitted.of ? W.notShown : W.spline.drawing}`;
+    line.textContent = `${how} ${!corners() ? W.notShown : !bent ? W.shown : !mesh || (warped?.of === fitted.of && warped.failed) ? W.spline.notDrawn : warped?.of === fitted.of && warped.canvas ? W.spline.shown : warped?.of === fitted.of ? W.notShown : W.spline.drawing}`;
   } else line.textContent = problem || W.noFit;
   line.classList.toggle('warn', !fitted && !!problem);
   // A fold first, as a warning: it stops the tiles being made.
-  $('flags').replaceChildren(...[...(fold ? [[W.spline.fold(fold), 'warn georef-fold']] : []), ...(fitted ? fitted.flags : []).map((t) => [t, ''])].map(([t, cls]) => { const li = document.createElement('li'); li.textContent = t; if (cls) li.className = cls; return li; }));
+  const short = fold ? null : shortNow();
+  $('flags').replaceChildren(...[...(fold ? [[W.spline.fold(fold), 'warn georef-fold']] : short ? [[W.spline.short(short), 'warn georef-fold']] : []), ...(fitted ? fitted.flags : []).map((t) => [t, ''])].map(([t, cls]) => { const li = document.createElement('li'); li.textContent = t; if (cls) li.className = cls; return li; }));
   // The points.
   const cell = (text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; return td; };
   const rows = work.points.map((p, i) => {
@@ -1074,9 +1089,8 @@ async function forget() {
   await tiles.reset();   // a run in hand is stopped first: its files are in the folder about to be removed
   await store.forget();
   if (image) URL.revokeObjectURL(image.url);
-  image = null; fitted = null; problem = null; pending = { pixel: null, geo: null }; redo = null; putBack = null; mesh = null; fold = null; warped = null; warpSeq++;
+  image = null; fitted = null; problem = null; pending = { pixel: null, geo: null }; redo = null; putBack = null; mesh = null; fold = null; warped = null; warpSeq++; warping = null;
   work = { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
-  await tiles.reset();
   drawOverlay();
   $('img').removeAttribute('src');
   $('licence-form').hidden = true;
@@ -1182,7 +1196,7 @@ export function mountGeoref(rootEl, given = {}) {
   try { requests = Math.max(0, Math.floor(Number(sessionStorage.getItem(REQUESTS)) || 0)); } catch { requests = 0; }
   state = (window.__georef = { phase: 'loading', tool: TOOL_NAME, image: null, points: [], result: null, mapReadyCount: 0, overlay: null });
   store = georefStore();
-  tiles = tilesPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, foldWith, currentFit,
+  tiles = tilesPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, foldWith, meshOf, currentFit,
     askLicence: (after) => { afterLicence = after; askLicence(); }, say, saveBlob, overlay: drawOverlay, canShow: () => !!mapApi && !mapApi.none && styleReady,
     saved: async (kind, name) => {
       say(W.saved(name)); state.lastOutput = { kind, name }; outputsSaved.add(kind);

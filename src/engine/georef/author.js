@@ -35,6 +35,8 @@ export const STRAIGHT = Object.freeze(['helmert', 'polynomial']);
 export const isStraight = (fit) => STRAIGHT.includes(fit);
 /** Below this many control points a thin plate spline is said to have too little to go on (it still fits from 3). */
 export const SPLINE_FEW = 6;
+/** The most control points one map may have: beyond it the fits and their checks take too long in a page, and a file with more is refused in words. */
+export const MAX_POINTS = 300;
 const fitNoun = (fit) => (fit === 'thinPlateSpline' ? 'a thin plate spline' : 'an affine fit');
 const choose = (name) => {
   if (!FIT_CHOICES[name]) throw new DataError(`The fit ${JSON.stringify(name)} is not one of: ${Object.keys(FIT_CHOICES).join(', ')}.`);
@@ -79,6 +81,7 @@ export const pointsKey = (points, fit = 'helmert') => `${fit}|${points.map((p) =
 /** Whether `f` (what fitPoints or assess gave) is the fit of exactly these points. */
 export const fitIsOf = (f, points) => !!f && Array.isArray(points) && Array.isArray(f.metres) && f.metres.length === points.length && f.of === pointsKey(points, f.fit);
 const notStraight = (what) => new DataError(`${what} can say only a fit that keeps straight lines straight (Helmert or Affine), and this fit bends the map. Nothing was written.`);
+const tooMany = (n) => `There are ${n.toLocaleString('en-GB')} control points, and this tool fits at most ${MAX_POINTS}: more than that takes too long in a browser. Take some out (a few dozen, spread over the whole map, are enough for any fit here).`;
 const notOfThese = () => new DataError('The fit is not the fit of these control points: they have changed since it was made. Nothing was written; try again in a moment.');
 
 /** Positions on the ground closer than this, in metres, are one place: no fit can tell them apart. */
@@ -103,6 +106,7 @@ function samePlace(points) {
 export function checkPoints(points, fit = 'helmert') {
   const { min } = choose(fit);
   const problems = [];
+  if (points.length > MAX_POINTS) problems.push(tooMany(points.length));
   if (points.length < min) problems.push(`${FIT_CHOICES[fit].words.split(' (')[0]} needs at least ${min} control points; there ${points.length === 1 ? 'is' : 'are'} ${points.length}.`);
   const seen = new Set();
   for (const p of points) {
@@ -135,10 +139,11 @@ export const affineScale = (affine) => { const det = affine[0] * affine[4] - aff
 
 /**
  * Fit the points. Returns { fit, width, height, forward(pixel) -> [lon, lat], mercator(pixel) -> [x, y], affine,
- * metres, rmsMetres, maxMetres, worst, of } where affine is [a, b, c, d, e, f] with x = a*px + b*py + c and
+ * metres, rmsMetres, maxMetres, worst, of, pixels } where affine is [a, b, c, d, e, f] with x = a*px + b*py + c and
  * y = d*px + e*py + f in EPSG:3857 metres (null for a fit that is not straight: a thin plate spline has none),
  * pixel measured from the image's top left corner, metres[i] is the miss of point i (for a thin plate spline,
- * which passes through every point, nothing but rounding), and `of` is pointsKey() of the points fitted. A refusal (too few points, a degenerate set, a fit
+ * which passes through every point, nothing but rounding), `of` is pointsKey() of the points fitted and `pixels`
+ * their places on the image (the mesh the image is drawn by is checked at each: warp.js). A refusal (too few points, a degenerate set, a fit
  * that gives the image no size) is a DataError.
  */
 export async function fitPoints(points, { width, height, fit = 'helmert' } = {}) {
@@ -167,7 +172,7 @@ async function fitChecked(points, { width, height, fit }) {
   if (!metres || !metres.every(Number.isFinite)) throw new DataError('The fit gave a position that is not a number; check the control points.');
   const rms = Math.sqrt(metres.reduce((s, v) => s + v * v, 0) / metres.length);
   const worst = metres.indexOf(Math.max(...metres));
-  return { fit, width, height, forward, mercator: merc, affine, metres, rmsMetres: rms, maxMetres: metres[worst], worst, of: pointsKey(points, fit) };
+  return { fit, width, height, forward, mercator: merc, affine, metres, rmsMetres: rms, maxMetres: metres[worst], worst, of: pointsKey(points, fit), pixels: points.map((p) => [p.pixel[0], p.pixel[1]]) };
 }
 
 /**
@@ -175,8 +180,9 @@ async function fitChecked(points, { width, height, fit }) {
  * from where it was placed; `restRms` how well the rest agree among themselves without it (their own fit's
  * root mean square miss). null when too few remain, or (an affine fit) those that remain are on one line.
  */
-async function leftOut(points, { width, height, fit = 'helmert' } = {}) {
+async function leftOut(points, { width, height, fit = 'helmert', brute = false } = {}) {
   const { min } = choose(fit);
+  if (fit === 'thinPlateSpline' && !brute) return splineLeftOut(points);
   const out = [];
   for (let i = 0; i < points.length; i++) {
     const rest = points.filter((_, k) => k !== i);
@@ -188,6 +194,52 @@ async function leftOut(points, { width, height, fit = 'helmert' } = {}) {
     } catch { out.push(null); }
   }
   return out;
+}
+
+/**
+ * leftOut() for a thin plate spline, without fitting again for every point. For an interpolating spline the miss at a
+ * point left out is known from the ONE fit of all of them (Rippa 1999, "An algorithm for selecting a good value for
+ * the parameter c in radial basis function interpolation", his equation 8, which holds as well for a spline with a
+ * polynomial part): with A the spline's whole system ([K P; Pᵀ 0], K the kernel r² log r between the points' pixels,
+ * P the rows [1, x, y]) and w = A⁻¹ [positions; 0] its weights,
+ *     (position of point i) - (where the fit of the others puts it) = w_i / (A⁻¹)_ii,
+ * in each of the two Web Mercator axes. One inverse of a matrix of (n + 3) rows, where fitting n times is n of them:
+ * 300 points in a fraction of a second where the other way took minutes. The pixels are centred and scaled first (a
+ * thin plate spline does not change under a move, a turn or one scale, so the answer is the same and the sums are
+ * better behaved). test/georef-warp.test.js holds it to the fit-again figures (`brute: true`).
+ * `restRms` is 0: the others always agree with themselves, being passed through. null for a point whose others are
+ * too few or on one line, as leftOut gives.
+ */
+function splineLeftOut(points) {
+  const n = points.length, { min } = FIT_CHOICES.thinPlateSpline;
+  if (n - 1 < min) return points.map(() => null);
+  const cx = points.reduce((a, p) => a + p.pixel[0], 0) / n, cy = points.reduce((a, p) => a + p.pixel[1], 0) / n;
+  const sc = Math.max(...points.map((p) => Math.hypot(p.pixel[0] - cx, p.pixel[1] - cy))) || 1;
+  const X = points.map((p) => [(p.pixel[0] - cx) / sc, (p.pixel[1] - cy) / sc]), Y = points.map((p) => toMercator(p.geo));
+  const N = n + 3, A = Array.from({ length: N }, () => new Float64Array(2 * N));
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) { const r2 = (X[i][0] - X[j][0]) ** 2 + (X[i][1] - X[j][1]) ** 2; A[i][j] = r2 ? 0.5 * r2 * Math.log(r2) : 0; }
+    A[i][n] = 1; A[i][n + 1] = X[i][0]; A[i][n + 2] = X[i][1]; A[n][i] = 1; A[n + 1][i] = X[i][0]; A[n + 2][i] = X[i][1];
+  }
+  for (let i = 0; i < N; i++) A[i][N + i] = 1;
+  // The inverse, by Gauss-Jordan with the largest pivot of each column.
+  for (let c = 0; c < N; c++) {
+    let p = c;
+    for (let r = c + 1; r < N; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]];
+    const d = A[c][c];
+    if (!d || !Number.isFinite(d)) return points.map(() => null);
+    for (let k = c; k < 2 * N; k++) A[c][k] /= d;
+    for (let r = 0; r < N; r++) if (r !== c) { const m = A[r][c]; if (m) for (let k = c; k < 2 * N; k++) A[r][k] -= m * A[c][k]; }
+  }
+  return points.map((p, i) => {
+    const rest = points.filter((_, k) => k !== i);
+    if (collinear(rest.map((q) => q.pixel)) || collinear(rest.map((q) => toMercator(q.geo)))) return null;
+    let wx = 0, wy = 0;
+    for (let j = 0; j < n; j++) { wx += A[i][N + j] * Y[j][0]; wy += A[i][N + j] * Y[j][1]; }
+    const d = A[i][N + i], miss = groundMetres(fromMercator([Y[i][0] - wx / d, Y[i][1] - wy / d]), p.geo);
+    return Number.isFinite(miss) ? { miss, restRms: 0 } : null;
+  });
 }
 
 /**
@@ -347,6 +399,7 @@ function csvRows(text) {
 export function readPointsCsv(text, size = {}) {
   const rows = csvRows(String(text).replace(/^﻿/, ''));
   if (rows.length < 2) throw new DataError('The control points file has no rows.');
+  if (rows.length - 1 > MAX_POINTS) throw new DataError(`The control points file has ${(rows.length - 1).toLocaleString('en-GB')} rows, and this tool takes at most ${MAX_POINTS} control points: more than that takes too long to fit in a browser. Nothing was read. Take some out (a few dozen, spread over the whole map, are enough for any fit here).`);
   const head = rows[0].map((h) => h.trim().toLowerCase());
   const col = (...names) => head.findIndex((h) => names.includes(h));
   const ix = col('pixel_x', 'pixelx', 'x', 'sourcex', 'source_x'), iy = col('pixel_y', 'pixely', 'y', 'sourcey', 'source_y');
@@ -411,7 +464,7 @@ const round1 = (v) => (v === null || v === undefined ? null : Math.round(v * 10)
  * exactly these points (fitIsOf), as for the record. Plain data: the licence and the credit are the ones the
  * person gave for the image, and nothing else of the person is written.
  */
-export function tilesMetadata(points, f, { image, licence, attribution, version = '', when = new Date().toISOString(), format = 'png', minZoom, maxZoom, mesh } = {}) {
+export function tilesMetadata(points, f, { image, licence, attribution, version = '', when = new Date().toISOString(), format = 'png', minZoom, maxZoom, mesh, meshTriangles, meshWithin } = {}) {
   if (!fitIsOf(f, points)) throw notOfThese();
   const tool = `${TOOL_NAME}${version ? ` (PLATO Tools ${version})` : ''}`;
   const credit = [attribution, licence].filter(Boolean).join(', ');
@@ -428,8 +481,8 @@ export function tilesMetadata(points, f, { image, licence, attribution, version 
       licence: licence ?? null, attribution: attribution ?? null,
       transformation: f.fit, controlPoints: points.length,
       rmsMetres: round1(f.rmsMetres), maxMetres: round1(f.maxMetres), looRmsMetres: round1(f.looRms ?? null),
-      mesh: mesh ?? null,
-      note: 'rmsMetres is the root mean square of how far the fit puts the control points from where they were placed; a thin plate spline passes through every point, so its figure is 0 and looRmsMetres (each point left out in turn) is the one to read. mesh is how many cells across and down the image was cut into to be drawn.',
+      mesh: mesh ?? null, meshTriangles: meshTriangles ?? null, meshWithinPixels: meshWithin === null || meshWithin === undefined ? null : Math.round(meshWithin * 100) / 100,
+      note: 'rmsMetres is the root mean square of how far the fit puts the control points from where they were placed; a thin plate spline passes through every point, so its figure is 0 and looRmsMetres (each point left out in turn) is the one to read. The image was drawn as meshTriangles triangles: mesh is how many cells across and down it was cut into at first, each cut finer wherever the triangles were further from the fit than half a pixel of the most detailed zoom; meshWithinPixels is the furthest they were found to be (null for a straight fit, which two triangles draw exactly).',
     },
   };
 }
