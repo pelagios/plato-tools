@@ -4,7 +4,7 @@
 //
 //   import { NAME_LIMIT, SHOWN_AT_ONCE, MIN_CHARS, PAUSE_MS, hasWhere, nameQueries, candidatesOf, answerOf,
 //            namedPoint, identityOf, problemKind, createAnswerCache, discRadiusKm, widenOf, widenNote, MIN_DISC_KM,
-//            nearQueries, nearRadiusKm, NEAR_LIMIT, NEAR_HISTORICAL, kindWord, sourceName } from './name-route.js'
+//            nearQueries, nearRadiusKm, nearCeilAfter, NEAR_LIMIT, NEAR_HISTORICAL, kindWord, sourceName } from './name-route.js'
 //
 // Nothing here sends anything, reads storage or knows the page. The queries are made as every lookup's are
 // (krisis/lookup.js, planQueries), so that the Scope (krisis/scope.js) reaches WHG as contained_in, bounds or
@@ -103,8 +103,11 @@ export function nameQueries({ label, name, scope, limit = NAME_LIMIT, widen = nu
 // the queries are made here.
 /** The most places asked for of one list, which is the most WHG gives: a list this long has been cut off. */
 export const NEAR_LIMIT = 500;
-/** The disc's radius: 3 sigma of the fit's guess, kept between these, in km. */
-export const NEAR_MIN_KM = 2, NEAR_MAX_KM = 25;
+/**
+ * The disc's radius: 3 sigma of the fit's guess, kept between these, in km. The most was 25 km until the live site was measured
+ * (December 2026): with a fit of some 1.3 km RMS every click asked for 25 km, was cut off, and asked again for 12.5: two requests a click.
+ */
+export const NEAR_MIN_KM = 2, NEAR_MAX_KM = 12;
 /** Control points from which the places near a click are asked for unprompted, and from which a button offers them. */
 export const NEAR_AUTO_POINTS = 3, NEAR_MIN_POINTS = 2;
 /** Asked this long after the click (a second click meanwhile asks only for itself). */
@@ -118,8 +121,20 @@ export const NEAR_HISTORICAL = BUNDLED_SOURCES.map((s) => s.namespace).filter((n
 export const isModernSource = (ns) => ns === 'gn' || ns === 'wd' || ns === 'osm' || ns === 'osm_misc';
 /** A source's name ("Index Villaris" for iv), else its namespace; WHG's own records with none are "the gazetteer's own records". */
 export const sourceName = (ns) => BUNDLED_SOURCES.find((s) => s.namespace === ns)?.name ?? ns ?? null;
-/** The radius of the disc for a seed ({ sigmaKm }), in whole km: 3 sigma, between NEAR_MIN_KM and NEAR_MAX_KM. */
-export const nearRadiusKm = (seed) => Math.min(NEAR_MAX_KM, Math.max(NEAR_MIN_KM, Math.ceil(3 * (Number(seed?.sigmaKm) || 0))));
+/**
+ * The radius of the disc for a seed ({ sigmaKm }), in whole km: 3 sigma, between NEAR_MIN_KM and NEAR_MAX_KM; and never more than
+ * `ceilKm`, when there is one: the most this map's answers have shown to be worth asking for (nearCeilAfter).
+ */
+export const nearRadiusKm = (seed, ceilKm = null) => {
+  const r = Math.min(NEAR_MAX_KM, Math.max(NEAR_MIN_KM, Math.ceil(3 * (Number(seed?.sigmaKm) || 0))));
+  return ceilKm > 0 ? Math.min(r, ceilKm) : r;
+};
+/**
+ * What a map remembers of an answer about `radiusKm`: one cut off at the gazetteer's limit means half that radius is the most worth
+ * asking for at the next click (so that the usual click is one request, not one cut off and then another); one not cut off changes
+ * nothing. `ceilKm`: what was remembered before (null: nothing yet). It only ever comes down, and is the map's, not the click's.
+ */
+export const nearCeilAfter = (ceilKm, radiusKm, cutOff) => (cutOff && radiusKm > 0 ? Math.min(ceilKm > 0 ? ceilKm : Infinity, Math.round((radiusKm / 2) * 100) / 100) : ceilKm > 0 ? ceilKm : null);
 /**
  * The queries for the places near `point` ([lon, lat], sent to three places of a degree: about 100 m) within `radiusKm`:
  * { queries, order, key, point, radiusKm, every }, or { refused: 'point' }. They go to the lookup's reconcile() in one request.

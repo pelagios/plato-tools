@@ -3755,8 +3755,8 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   `name-route.js`; `nearAfterClick`, `startNear`, `askNear` in the page). One POST of two queries on one
   disc round `seedFor`'s position (rounded to 3 places, about 100 m, which is also the cache key):
   `fclasses: ["P"]` (in practice GeoNames only), and `namespaces: NEAR_HISTORICAL` (the bundled sources
-  less the large modern ones) or the Scope's sources if it names some. Radius `clamp(3 × sigma, 2, 25)`
-  km. The query string is empty; `planQueries` is not used, as it drops nameless places. No Scope is
+  less the large modern ones) or the Scope's sources if it names some. Radius `clamp(3 × sigma, 2, 12)`
+  km, and never more than the map remembers (`nearCeil`, below). The query string is empty; `planQueries` is not used, as it drops nameless places. No Scope is
   needed and none is sent: `inScope` applies a Scope's countries or drawn area to the answer (a
   containing place cannot be applied in the page, and is not). `groupNear` joins records that share a
   folded name or alternative name within `max(1 km, sigma)`, never more than `NEAR_SAME_MAX_KM` (3),
@@ -3771,6 +3771,7 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   appears (`readResult` in `src/engine/gazetteer/index.js` keeps it) and otherwise a list as long as its
   limit. A cut-off list may lack the nearest place, so it is asked once more at half the radius, and if
   that is cut off too nothing is listed (`W.name.near.capped`); it is never called "nearest".
+  Every kind of place, cut off, leaves the list it was asked from (below).
 - **When it is asked.** Only with the gazetteer allowed, a token, and the remembered answer "yes"
   (`nearReady`, and the first line of `askNear`). The first click that could ask shows one question
   (`#georef-near-ask`) and sends nothing; the answer is remembered, and `#georef-near-on` in the name
@@ -3796,6 +3797,34 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   hand; before those, an open question about another image is answered (kept) and the licence form
   closed. "Place again" with only the world map shown is a visit to the image, ended by the click there.
   `georefCardKept` in `src/app.js` writes the card's line from `georef.summary()` on leaving.
+- **One request a click, as a rule** (December 2026, from the live site: with a fit of 1.3 km RMS six
+  clicks of six asked within 25 km, were cut off, and asked again within 12.5). `NEAR_MAX_KM` is 12
+  (one request of 118 and 162 records at Winchester, 16 December). A list cut off at radius R sets
+  `nearCeil` to R/2 (`nearCeilAfter` in `name-route.js`; in memory, for the image in hand, and it only
+  comes down), and `nearRadiusKm(seed, nearCeil)` holds later clicks to it, which the notes say
+  (`W.name.near.ceiled`). "Show every kind of place" does not change it. The question and the tick box
+  say one request, or two where a list is cut off.
+- **Every kind of place that cannot be listed** (cut off, or not answered): `askNear` keeps the list it
+  was asked from (`near.back`) and puts it back with `near.everyFailed` (`{ kind, km }`), which
+  `#georef-near-told` says; the button is then hidden. `stopNear` puts the list back too.
+- **Where the list is.** `#georef-near` is the first thing in `#georef-name`: the heading, how many
+  (`#georef-near-said`, one line), one line of warning (`#georef-near-warning`, `W.name.near.selfShort`),
+  and `<details id="georef-near-about">` for the order, the notes and the warning in full. A card is
+  the name with how far, the kind and sources, the position, and three buttons in few words (their
+  `aria-label` is the whole of it). `#georef-near-go` in the next-step line ("N places near here") is
+  drawn by `renderName` once an answer has come and is hidden by the stylesheet where the form is
+  beside the panes (80rem of the container); `goToNear` scrolls to the list and focuses its heading,
+  which is described by the line that says how many.
+- **A token or a permission given after the click** (`nearNowReady`, from `permissions.token.onChange`
+  and `permissions.onChange`): with "yes" remembered and three points or more the places near the
+  click in hand are asked for; else the page is drawn again, so that the button that asks is there.
+- **Typing with no Scope.** While the places near the click are listed, a pause in the typing is not
+  refused for want of a Scope (`askName`: `!entered && nearVisible()`); the list says, as a note, that
+  what is typed only narrows it (`filterNoScope`, `noneTypedNoScope`). Enter is refused as before.
+- **The image's view.** `layout()` itself notices that the view has another size (it did so only in
+  `sizeChanged`, which `applyView` came before, so the new size was taken for the old one and the
+  image was not fitted again). A choice of pane says what is shown (`W.show.chosen`), and Escape on
+  the one question says that it was closed (`unsayAsk`).
 - **The checks**: `test/georef-nearby.test.js`; `georef_layout_checks` in `e2e/app_test.py` (a stand-in
   gazetteer; nothing reaches WHG).
 

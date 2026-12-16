@@ -54,7 +54,7 @@ import * as basemaps from '../chora/basemaps.js';
 import { GEOREF_WORDS as W, SCOPE_WORDS as SW } from '../engine/words.js';
 import { auxXml, vrtWithGcps, inspectJpeg, bandsOf, geotiffParts } from '../engine/georef/geotiff.js';
 import { TOOL_NAME, FIT_CHOICES, isStraight, controlPoint, checkPoints, assess, fitIsOf, fmtMetres, cornersOf, scaleWarning, worldFile, projectionFile, cornerSnippet, pointsCsv, readPointsCsv, georeferenceRecord } from '../engine/georef/author.js';
-import { NAME_LIMIT, SHOWN_AT_ONCE, PAUSE_MS, hasWhere, enoughTyped, nameQueries, answerOf, namedPoint, problemKind, widenOf, widenNote, discRadiusKm, nearQueries, nearRadiusKm, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, sourceName } from '../engine/georef/name-route.js';
+import { NAME_LIMIT, SHOWN_AT_ONCE, PAUSE_MS, hasWhere, enoughTyped, nameQueries, answerOf, namedPoint, problemKind, widenOf, widenNote, discRadiusKm, nearQueries, nearRadiusKm, nearCeilAfter, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, sourceName } from '../engine/georef/name-route.js';
 import { NEAR_SHOWN, nearAnswer, inScope, groupNear, filterNear, nearNote, createNearCache } from '../engine/georef/nearby.js';
 import { seedFor, createProposalCache, nameScores, cacheParts, proposeOrder, shownOf, originOf, seedSummary } from '../engine/georef/propose.js';
 import { controlPointDataset, datasetLpf, dropWords } from '../engine/georef/dataset.js';
@@ -100,8 +100,12 @@ const outputsSaved = new Set();
 let prefs = null, showing = { choice: null, wide: true, visit: null }, wholeWaits = false, returned = '';
 // The places near a click (src/engine/georef/nearby.js): asked for a moment after a click on the image, once there is a fit.
 // `phase`: 'idle' | 'ask' (the one question, before the first request) | 'waiting' | 'asking' | 'found' | 'none' | 'capped' | 'problem'.
-const noNear = () => ({ phase: 'idle', pixel: null, places: [], shown: NEAR_SHOWN, plan: null, radiusKm: null, was: null, every: false, dropped: 0, applied: null, seed: null, problem: null });
+// `everyFailed`: "Show every kind of place" could not be listed ({ kind: 'capped' | 'problem', km }), and the list is as it was; `back`: that list,
+// kept while every kind is asked for; `ceiled`: the radius was held to what this map remembers (nearCeil), not the fit's three sigma.
+const noNear = () => ({ phase: 'idle', pixel: null, places: [], shown: NEAR_SHOWN, plan: null, radiusKm: null, was: null, every: false, dropped: 0, applied: null, seed: null, problem: null, everyFailed: null, back: null, ceiled: false });
 let near = noNear(), nearTimer = null, nearFlight = null, nearSeq = 0;
+// The most this map's answers have shown to be worth asking for, in km (name-route.js, nearCeilAfter): null until a list is cut off. In memory, for the image in hand.
+let nearCeil = null;
 const nearAnswers = createNearCache();   // in memory only, by the position as sent, the radius and the filters
 let view = { s: 1, tx: 0, ty: 0 }, viewFitted = false, viewAuto = true, viewBox = [0, 0];   // viewAuto: the whole image is shown as fitted, not yet moved or zoomed by hand
 let fitDone = Promise.resolve();   // the fit being made now, or the last made: what a file written from the fit waits for (currentFit)
@@ -145,7 +149,7 @@ const html = () => `
     </div>
     <p id="georef-turned" class="note" hidden></p>
     <p id="georef-kept-warning" class="warn" hidden></p>
-    <p id="georef-next" class="georef-next" tabindex="-1"><span id="georef-next-words"></span> <button type="button" id="georef-go-other" class="primary" hidden></button> <button type="button" id="georef-name-open" data-tip="${esc(W.name.openTip)}" hidden>${esc(W.name.open)}</button> <button type="button" id="georef-near-offer" hidden>${esc(W.name.near.offer)}</button> <button type="button" id="georef-finer" hidden>${esc(W.finer.offer)}</button> <button type="button" id="georef-visit-back" hidden></button> <button type="button" id="georef-cancel" class="link" hidden>${esc(W.cancelPending)}</button></p>
+    <p id="georef-next" class="georef-next" tabindex="-1"><span id="georef-next-words"></span> <button type="button" id="georef-go-other" class="primary" hidden></button> <button type="button" id="georef-name-open" data-tip="${esc(W.name.openTip)}" hidden>${esc(W.name.open)}</button> <button type="button" id="georef-near-offer" hidden>${esc(W.name.near.offer)}</button> <button type="button" id="georef-near-go" class="georef-near-go" hidden></button> <button type="button" id="georef-finer" hidden>${esc(W.finer.offer)}</button> <button type="button" id="georef-visit-back" hidden></button> <button type="button" id="georef-cancel" class="link" hidden>${esc(W.cancelPending)}</button></p>
     <div id="georef-near-ask" class="georef-replace georef-near-ask" role="group" aria-labelledby="georef-near-ask-words" hidden>
       <p id="georef-near-ask-words">${esc(W.name.near.ask(WHG_REQUESTS_A_DAY))}</p>
       <p class="georef-replace-acts"><button type="button" id="georef-near-yes">${esc(W.name.near.yes)}</button> <button type="button" id="georef-near-no">${esc(W.name.near.no)}</button></p>
@@ -190,17 +194,22 @@ const html = () => `
     </div>
     <section id="georef-name" class="georef-name" aria-labelledby="georef-name-h" hidden>
       <h3 id="georef-name-h" tabindex="-1">${esc(W.name.heading)}</h3>
-      <p class="note">${esc(W.name.lede)}</p>
-      <p class="georef-near-switch"><label><input type="checkbox" id="georef-near-on"> ${esc(W.name.near.switch)}</label></p>
-      <p id="georef-near-hint" class="note" hidden></p>
       <div id="georef-near" class="georef-near" hidden>
-        <h4 id="georef-near-h" tabindex="-1">${esc(W.name.near.heading)}</h4>
+        <h4 id="georef-near-h" tabindex="-1" aria-describedby="georef-near-said">${esc(W.name.near.heading)}</h4>
         <p id="georef-near-said" class="georef-name-said" role="status" aria-live="polite"></p>
-        <p id="georef-near-note" class="note"></p>
-        <p id="georef-near-warning" class="warn" hidden>${esc(W.name.near.selfConfirm)}</p>
+        <p id="georef-near-told" class="note" hidden></p>
+        <p id="georef-near-warning" class="warn georef-near-warning" hidden>${esc(W.name.near.selfShort)}</p>
+        <details id="georef-near-about" class="georef-near-about" hidden><summary>${esc(W.name.near.about)}</summary>
+          <p id="georef-near-order" class="note">${esc(W.name.near.order)}</p>
+          <p id="georef-near-note" class="note"></p>
+          <p id="georef-near-self" class="note">${esc(W.name.near.selfConfirm)}</p>
+        </details>
         <ol id="georef-near-found" class="georef-name-found" aria-labelledby="georef-near-h"></ol>
         <p class="georef-near-acts"><button type="button" id="georef-near-more" hidden></button> <button type="button" id="georef-near-every" hidden>${esc(W.name.near.every)}</button></p>
       </div>
+      <p class="note">${esc(W.name.lede)}</p>
+      <p class="georef-near-switch"><label><input type="checkbox" id="georef-near-on"> ${esc(W.name.near.switch)}</label></p>
+      <p id="georef-near-hint" class="note" hidden></p>
       <p class="georef-name-scope"><span id="georef-name-scope"></span> <button type="button" id="georef-scope-edit" class="link"></button></p>
       <p id="georef-name-permission" hidden></p>
       <div id="georef-name-token" class="georef-name-token"></div>
@@ -310,7 +319,7 @@ function publish() {
       requests, cached: answers.size, gate: scaleGate(), limit: NAME_LIMIT, where: hasWhere(scopeNow()) },
     result: fitted ? { rmsMetres: fitted.rmsMetres, maxMetres: fitted.maxMetres, worst: fitted.worst, worstByLoo: fitted.worstByLoo, doubt: fitted.doubt, metres: [...fitted.metres], loo: [...fitted.loo], flags: [...fitted.flags], corners: cornersOf(fitted) } : null,
     show: { view: viewNow(), choice: showing.choice, wide: showing.wide, visit: showing.visit ? { ...showing.visit } : null },
-    near: { phase: near.phase, pref: prefs?.read().nearby ?? null, visible: nearVisible(), radiusKm: near.radiusKm, was: near.was, every: near.every, dropped: near.dropped, applied: near.applied, shown: near.shown, cached: nearAnswers.size,
+    near: { phase: near.phase, pref: prefs?.read().nearby ?? null, visible: nearVisible(), radiusKm: near.radiusKm, was: near.was, every: near.every, everyFailed: near.everyFailed ? { ...near.everyFailed } : null, ceil: nearCeil, ceiled: near.ceiled, dropped: near.dropped, applied: near.applied, shown: near.shown, cached: nearAnswers.size,
       sent: near.plan ? near.plan.queries.map((q) => ({ ...q.params, query: q.query, limit: q.limit })) : null, point: near.plan?.point ?? null,
       places: near.places.map((x) => ({ id: x.id, name: x.name, km: x.km === null ? null : Math.round(x.km * 100) / 100, sources: [...x.sources], members: x.members.map((m) => m.id) })) },
     undo: putBack?.deleted ?? null,
@@ -380,6 +389,7 @@ async function take(file, restored = null, source = null) {
   if (seq !== taking) return;
   if (image) URL.revokeObjectURL(image.url);
   const about = restored ? restored.about : { name: file.name, size: file.size, type, sha256, width, height, chosen: new Date().toISOString(), ...(source ? { source } : {}) };
+  nearCeil = null;   // another image: what the last one's answers showed is not this one's
   image = { file, about, url: URL.createObjectURL(copy), pw: size.width, ph: size.height, orientation: turned ? orientation : null, wrap: type === 'image/jpeg' ? 'checking' : null, bands: undefined };   // bands: undefined until probeFile has looked
   probeFile(image, type);
   work = restored ? restored.work : { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
@@ -420,6 +430,10 @@ function layout() {
   // The view's inside (its border is not part of it): what the image is placed in, and what a click is measured from.
   const box = $('image-view');
   if (box.clientWidth && box.clientHeight) {
+    // Its view has another size (a pane shown or hidden, the name form beside the panes, the window): shown whole, it is fitted again; moved or zoomed by hand, it keeps its middle.
+    // Here, not only where a change of size is noticed (sizeChanged): applyView() comes here first, and would else take the new size for the old one.
+    const w = box.clientWidth, h = box.clientHeight;
+    if (viewFitted && viewBox[0] && (w !== viewBox[0] || h !== viewBox[1])) { if (viewAuto) viewFitted = false; else view = panBy(view, (w - viewBox[0]) / 2, (h - viewBox[1]) / 2); }
     if (!viewFitted) { view = fitView(box.clientWidth, box.clientHeight, image.pw, image.ph); viewFitted = true; viewAuto = true; }
     viewBox = [box.clientWidth, box.clientHeight];
   }
@@ -442,10 +456,6 @@ function sizeChanged() {
     if (wide !== showing.wide) { showing.wide = wide; applyView(); render(); }
   }
   if (!image) return;
-  const box = $('image-view'), w = box.clientWidth, h = box.clientHeight;
-  if (w && h && viewFitted && viewBox[0] && (w !== viewBox[0] || h !== viewBox[1])) {
-    if (viewAuto) viewFitted = false; else view = panBy(view, (w - viewBox[0]) / 2, (h - viewBox[1]) / 2);
-  }
   layout();
 }
 
@@ -665,6 +675,9 @@ async function askName(entered, widen = null) {
   const plan = nameQueries({ label, name, scope: scopeNow(), widen });
   if (plan.refused === 'nothing') { naming.phase = 'idle'; naming.answer = null; naming.problem = null; naming.asked = null; renderName(); publish(); return; }
   // In this order: with no Where nothing is sent whatever else stands; then the permission; then the token.
+  // (With the places near the click listed, what is typed narrows that list, and a pause in the typing is no request to refuse: the list says that a name
+  // needs a Scope. Enter asks for the name itself, and is told why nothing was sent.)
+  if (plan.refused === 'scope' && !entered && nearVisible()) { if (naming.refused === 'scope') { naming.refused = null; renderName(); publish(); } return; }
   if (plan.refused === 'scope') { refuseName('scope'); return; }
   if (plan.refused) { return; }
   if (!whgAllowed()) { refuseName('permission'); return; }
@@ -716,10 +729,13 @@ const nearVisible = () => naming.open && near.phase !== 'idle' && near.phase !==
 /** A request still waiting or in flight is given up; what has been found stays. */
 function stopNear() {
   clearTimeout(nearTimer); nearFlight?.ctl.abort(); nearFlight = null; nearSeq++;
+  if (near.back && (near.phase === 'waiting' || near.phase === 'asking')) { near = { ...near.back, back: null }; return; }   // every kind was being asked for: the list it was asked from stands
   if (near.phase === 'waiting' || near.phase === 'asking') near.phase = 'idle';
 }
 /** Everything about the places near a click let go (the point was made or cancelled, or another click has taken its place). */
 function clearNear() { stopNear(); near = noNear(); if (root) $('near-ask').hidden = true; }
+/** The status line no longer says that the one question is there, once it is not (`instead`: what to say in its place). Anything else it says stands. */
+function unsayAsk(instead = '') { if (root && $('status').textContent === W.name.near.askSaid) say(instead); }
 /**
  * A place has just been clicked on the image and waits for its position: the places near where the fit puts it are asked for a moment
  * later (NEAR_PAUSE_MS), if the user has said they want them, the gazetteer is allowed and has a token, and there are three control
@@ -750,7 +766,9 @@ function startNear({ soon = false } = {}) {
  * Ask the gazetteer what it holds round where the fit puts the pixel in hand (name-route.js, nearQueries): one request, through the page's
  * one lookup; kept in memory by the position as sent and the radius. One in flight: another click, or a name searched for, gives it up.
  * A list cut off at the gazetteer's limit may lack the nearest places, so the same is asked once more at half the radius (`halvedFrom`),
- * and if that is cut off too nothing is listed. `every`: every kind of place, at half the radius.
+ * and if that is cut off too nothing is listed. A radius that was cut off is remembered for the map (`nearCeil`): the next click asks
+ * within half of it from the start, so that the usual click is one request. `every`: every kind of place, at half the radius, in one
+ * request (`once`); if that cannot be listed (cut off, or not answered) the list it was asked from stands, and the page says so.
  */
 async function askNear({ every = false, halvedFrom = null, radius = null, once = false } = {}) {
   clearTimeout(nearTimer);
@@ -762,9 +780,13 @@ async function askNear({ every = false, halvedFrom = null, radius = null, once =
   const seed = await seedNow(pixel);
   if (seq !== nearSeq) return;
   if (!nearReady() || prefs.read().nearby !== 'yes') { idle(); return; }
-  const plan = seed ? nearQueries({ point: seed.lonLat, radiusKm: radius ?? nearRadiusKm(seed) / (every ? 2 : 1), scope: scopeNow(), every }) : null;
+  const own = seed ? nearRadiusKm(seed) : null, held = seed ? nearRadiusKm(seed, nearCeil) : null;
+  const plan = seed ? nearQueries({ point: seed.lonLat, radiusKm: radius ?? held / (every ? 2 : 1), scope: scopeNow(), every }) : null;
   if (!plan || plan.refused) { idle(); return; }
-  Object.assign(near, { seed, every, plan, radiusKm: plan.radiusKm, was: halvedFrom, problem: null });
+  // Every kind of place, asked from a list that is shown: that list is kept, and stands again if every kind cannot be listed.
+  const back = once && every && near.phase === 'found' ? { ...near, back: null, everyFailed: null } : null;
+  const failed = (kind) => { near = { ...back, everyFailed: { kind, km: plan.radiusKm } }; renderName(); publish(); };
+  Object.assign(near, { seed, every, plan, radiusKm: plan.radiusKm, was: halvedFrom, problem: null, everyFailed: null, back, ceiled: radius === null ? held < own : near.ceiled });
   let answer = nearAnswers.get(plan.key);
   if (!answer) {
     const me = (nearFlight = { ctl: new AbortController() });
@@ -775,10 +797,15 @@ async function askNear({ every = false, halvedFrom = null, radius = null, once =
     try { lists = await host.lookup().reconcile(plan.queries, { signal: me.ctl.signal }); } catch (e) { err = me.ctl.signal.reason?.name === 'PermissionError' ? me.ctl.signal.reason : e; }
     if (nearFlight === me) nearFlight = null;
     if (seq !== nearSeq) { publish(); return; }   // given up meanwhile: its answer is not shown
+    if (err && back) { failed('problem'); return; }
     if (err) { near.phase = 'problem'; near.problem = problemKind(err); near.places = []; renderName(); publish(); return; }
     answer = nearAnswer(lists, plan);
     if (answer.kind !== 'unanswered') nearAnswers.set(plan.key, answer);
   }
+  if (back && answer.kind !== 'found' && answer.kind !== 'none') { failed(answer.kind === 'capped' ? 'capped' : 'problem'); return; }
+  near.back = null;
+  // What this map has shown to be too much to ask for (the usual lists only: every kind of place is denser, and says nothing of them).
+  if (!every) nearCeil = nearCeilAfter(nearCeil, plan.radiusKm, answer.kind === 'capped');
   if (answer.kind === 'capped' && halvedFrom === null && !once) { askNear({ every, halvedFrom: plan.radiusKm, radius: plan.radiusKm / 2 }); return; }
   if (answer.kind === 'found') {
     // The Scope's countries and drawn area are applied here, to the answer (a Scope is not needed for this, and is not sent).
@@ -789,11 +816,29 @@ async function askNear({ every = false, halvedFrom = null, radius = null, once =
   near.shown = NEAR_SHOWN;
   renderName(); publish();
 }
+/**
+ * The gazetteer has just become usable (a token given, a permission allowed) with a click already in hand: what that click would have
+ * been offered is offered now. With "yes" remembered and three points or more the places near it are asked for; else the page is
+ * drawn again, and the button that asks for them is there. (The token is kept for the tab only, so this is every session's first click.)
+ */
+function nearNowReady() {
+  if (!image) return;
+  const can = shown && !!pending.pixel && !pending.geo && !pending.identity && near.phase === 'idle' && nearReady() && prefs.read().nearby === 'yes'
+    && seedPoints().length >= NEAR_AUTO_POINTS && !naming.answer && naming.phase !== 'asking' && !nameFlight;
+  if (can) startNear({ soon: true }); else render();
+}
+/** To the list of places near the click, from the next-step line (where the form is below the maps): it is brought into view, and its heading, which says how many there are, has the focus. */
+function goToNear() {
+  if (!nearVisible()) return;
+  $('near').scrollIntoView({ block: 'start', behavior: 'auto' });
+  $('near-h').focus({ preventScroll: true });
+}
 /** The one question, answered: remembered in this browser (store.js); "yes" asks for the click in hand. */
 function answerNear(yes) {
   prefs.set({ nearby: yes ? 'yes' : 'no' });
   $('near-ask').hidden = true;
   if (!yes) { clearNear(); render(); say(W.name.near.saidNo); $('next').focus({ preventScroll: true }); return; }
+  unsayAsk();
   startNear({ soon: true });
   $('next').focus({ preventScroll: true });
 }
@@ -888,6 +933,11 @@ function keepIdentity(id) {
 function renderName() {
   const box = $('name');
   box.hidden = !naming.open;
+  // The places near the click have come (or could not): said in the next-step line, by a button that goes to them. Only where the form is below the maps
+  // (styles.css): beside them it is in sight already.
+  const came = nearVisible() && ['found', 'none', 'capped', 'problem'].includes(near.phase), go = $('near-go');
+  go.hidden = !came;
+  go.textContent = !came ? '' : near.phase === 'found' && near.places.length ? W.name.near.go(filterNear(near.places, $('name-label').value, $('name-modern').value).length || near.places.length) : W.name.near.goOther;
   if (!naming.open) return;
   const scope = scopeNow(), where = hasWhere(scope);
   $('name-scope').textContent = where ? W.name.scopeLine(SW.line(scope)) : '';
@@ -917,12 +967,15 @@ function renderName() {
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
   // The buttons of one record: under the scale gate, and for a record with no position, only the identity can be kept. `first`: which is the one to press
   // ('use' | 'identity'); for a place found near the click it is never the gazetteer's position, which would confirm the fit with itself.
-  const actsOf = (c, first) => {
+  // `short`: the few words of a card of the places near the click (W.name.near), whose list says above it what they do; the label read out is the whole of it either way.
+  const actsOf = (c, first, short = null) => {
     const acts = el('p', undefined, 'georef-cand-acts');
     const button = (act, words, label, primary) => { const b = el('button', words); b.type = 'button'; b.dataset[act] = c.id; b.setAttribute('aria-label', label); if (primary) b.className = 'primary'; acts.append(b, ' '); };
-    if (c.coords && !gate) button('use', W.name.use, W.name.useLabel(c.name), first === 'use');
-    button('identity', W.name.identity, W.name.identityLabel(c.name), first === 'identity' || gate || !c.coords);
-    if (c.coords && mapApi && !mapApi.none) button('show', W.name.show, W.name.showLabel(c.name), false);
+    const identity = () => button('identity', short?.keep ?? W.name.identity, W.name.identityLabel(c.name), first === 'identity' || gate || !c.coords);
+    if (short) identity();   // first on such a card: the one to press
+    if (c.coords && !gate) button('use', short?.use ?? W.name.use, W.name.useLabel(c.name), first === 'use');
+    if (!short) identity();
+    if (c.coords && mapApi && !mapApi.none) button('show', short?.show ?? W.name.show, W.name.showLabel(c.name), false);
     return acts;
   };
   // The places near the click: the switch, why there are none to offer yet, and, while they have the form, the places themselves.
@@ -936,29 +989,40 @@ function renderName() {
     const typed = [$('name-label').value, $('name-modern').value], anyTyped = typed.some((t) => t.trim());
     const places = near.phase === 'found' ? filterNear(near.places, ...typed) : [], inSightNear = places.slice(0, near.shown), km = near.radiusKm;
     nearListed = places.length;
-    const saidNear = near.phase === 'waiting' || near.phase === 'asking' ? N.waiting : near.phase === 'found' ? (places.length ? N.found(places.length, inSightNear.length, km, anyTyped) : N.noneTyped)
+    const saidNear = near.phase === 'waiting' || near.phase === 'asking' ? N.waiting : near.phase === 'found' ? (places.length ? N.found(places.length, inSightNear.length, km, anyTyped) : where ? N.noneTyped : N.noneTypedNoScope)
       : near.phase === 'none' ? N.none(km) : near.phase === 'capped' ? N.capped(km) : ['quota', 'auth', 'permission'].includes(near.problem) ? W.name.problem[near.problem] : N.problem;
     $('near-said').textContent = saidNear;
     $('near-said').classList.toggle('warn', ['none', 'capped', 'problem'].includes(near.phase));
-    const settled = near.phase === 'found' || near.phase === 'none';
-    $('near-note').textContent = [near.was && near.phase !== 'asking' && near.phase !== 'waiting' ? N.halved(near.was, km) : '', settled && near.dropped ? N.outside(near.dropped, near.applied) : '',
-      settled ? (near.every ? N.everyShown(km) : N.everyNote(Math.round((km / 2) * 100) / 100)) : ''].filter(Boolean).join(' ');
+    const settled = near.phase === 'found' || near.phase === 'none', busy = near.phase === 'asking' || near.phase === 'waiting';
+    // Said in sight, as a note and not as a refusal: every kind of place could not be listed (the list stands); and, with no Scope, that what is typed only narrows this list.
+    const told = [settled && near.everyFailed ? (near.everyFailed.kind === 'capped' ? N.everyCapped(near.everyFailed.km) : N.everyProblem) : '', near.phase === 'found' && anyTyped && !where && places.length ? N.filterNoScope : ''].filter(Boolean).join(' ');
+    $('near-told').textContent = told; $('near-told').hidden = !told;
+    $('near-told').classList.toggle('georef-near-failed', settled && !!near.everyFailed);
+    // One line of warning stays in sight over the list; the rest (the order, how it was asked for, the warning in full) is under "About this list".
     $('near-warning').hidden = !places.length;
+    const notes = [near.was && !busy ? N.halved(near.was, km) : '', near.ceiled && !near.was && !busy ? N.ceiled(km) : '', settled && near.dropped ? N.outside(near.dropped, near.applied) : '',
+      settled ? (near.every ? N.everyShown(km) : near.everyFailed ? '' : N.everyNote(Math.round((km / 2) * 100) / 100)) : ''].filter(Boolean).join(' ');
+    $('near-note').textContent = notes; $('near-note').hidden = !notes;
+    $('near-order').hidden = near.phase !== 'found'; $('near-self').hidden = !places.length;
+    $('near-about').hidden = busy || !(notes || near.phase === 'found');
     $('near-found').replaceChildren(...inSightNear.map((place) => {
       const li = el('li'), c = place.members[0]; li.dataset.id = place.id; li.dataset.near = '';
       if (place.members.some((m) => m.id === naming.looking)) li.dataset.looking = '';
-      const head = el('p', undefined, 'georef-cand-head'); head.append(el('strong', place.name), ' ', el('span', `(${N.sources(place.sources)})`, 'muted'));
-      li.append(head, el('p', [W.name.kind(c.kinds, c.kindCodes), N.away(c.km)].join(' · '), 'georef-cand-facts'), el('p', c.coords ? `${W.name.where(c.coords)}.` : W.name.noWhere, 'georef-cand-where'));
+      // A card in few lines: the name and how far the record shown is; its kind and sources; where the gazetteer puts it; the buttons.
+      const head = el('p', undefined, 'georef-cand-head'); head.append(el('strong', place.name), ' ', el('span', N.away(c.km), 'muted georef-near-away'));
+      li.append(head, el('p', [W.name.kind(c.kinds, c.kindCodes), N.sources(place.sources)].join(' · '), 'georef-cand-facts'));
+      if (c.coords) li.append(el('p', `${N.where(c.coords)}.`, 'georef-cand-where'));
       if (c.area) li.append(el('p', W.name.area, 'note georef-cand-area'));
-      li.append(actsOf({ ...c, name: place.name }, 'identity'));
+      li.append(actsOf({ ...c, name: place.name }, 'identity', N));
       // The other records of the same place (the same name, close by), each with its own source, position and buttons.
       if (place.members.length > 1) {
         const more = el('details', undefined, 'georef-near-others'), ul = el('ul');
         more.append(el('summary', N.others(place.members.length - 1)));
         for (const m of place.members.slice(1)) {
           const item = el('li'); item.dataset.id = m.id;
-          item.append(el('p', [m.name, sourceName(m.source) || W.name.source(null, '').split(' · ')[0], W.name.kind(m.kinds, m.kindCodes), N.away(m.km)].join(' · '), 'georef-cand-facts'),
-            el('p', m.coords ? `${W.name.where(m.coords)}.` : W.name.noWhere, 'georef-cand-where'), actsOf(m, null));
+          item.append(el('p', [m.name, sourceName(m.source) || W.name.source(null, '').split(' · ')[0], W.name.kind(m.kinds, m.kindCodes), N.away(m.km)].join(' · '), 'georef-cand-facts'));
+          if (m.coords) item.append(el('p', `${N.where(m.coords)}.`, 'georef-cand-where'));
+          item.append(actsOf(m, null, N));
           ul.append(item);
         }
         more.append(ul); li.append(more);
@@ -967,7 +1031,7 @@ function renderName() {
     }));
     const moreNear = $('near-more'), leftNear = places.length - inSightNear.length;
     moreNear.hidden = leftNear <= 0; moreNear.textContent = leftNear > 0 ? W.name.more(Math.min(NEAR_SHOWN, leftNear)) : '';
-    $('near-every').hidden = !(settled && !near.every);
+    $('near-every').hidden = !(settled && !near.every && !near.everyFailed);
   }
   $('name-gate').hidden = !(gate && (list.length || nearListed));
   $('name-warning').hidden = !(list.length || nearListed);
@@ -1369,6 +1433,7 @@ function render() {
   $('near-offer').hidden = !(nameable && !pending.identity && near.phase === 'idle' && prefs.read().nearby !== 'no' && nearReady() && seedPoints().length >= NEAR_MIN_POINTS && !naming.answer && naming.phase !== 'asking');
   $('near-ask').hidden = !(nameable && near.phase === 'ask');
   if (!nameable && near.phase !== 'idle') clearNear();
+
   $('cancel').hidden = !(pending.pixel || pending.geo || redo !== null);
   renderName();
   // The fit, in a sentence; what stops it, or what to doubt, below.
@@ -1653,7 +1718,7 @@ async function forget() {
   await tiles.reset(); await gtiff.reset();   // a run in hand is stopped first: its files are in the folder about to be removed
   await store.forget();
   if (image) URL.revokeObjectURL(image.url);
-  image = null; fitted = null; problem = null; pending = { pixel: null, geo: null }; redo = null; putBack = null; mesh = null; fold = null; warped = null; warpSeq++; warping = null;
+  image = null; nearCeil = null; fitted = null; problem = null; pending = { pixel: null, geo: null }; redo = null; putBack = null; mesh = null; fold = null; warped = null; warpSeq++; warping = null;
   work = { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
   clearNear(); closeName(); showing.visit = null; wholeWaits = false; applyView();
   drawOverlay();
@@ -1750,11 +1815,14 @@ function listen() {
     showing.choice = e.target.value; showing.visit = null;
     prefs.set({ show: showing.choice });
     applyView(); render();
+    // Said, so that the status line does not go on saying what an earlier step left there ("The map image is shown again", with the world map shown).
+    say(W.show.chosen[viewNow()]);
   });
   $('go-other').onclick = () => { const to = $('go-other').dataset.to; if (to === 'world' || to === 'image') visitPane(to, 'mark'); };
   $('visit-back').onclick = backFromVisit;
   $('finer').onclick = finerBasemap;
   $('near-offer').onclick = () => { if (prefs.read().nearby === null) { near.phase = 'ask'; near.pixel = pending.pixel; render(); $('near-yes').focus({ preventScroll: true }); } else if (prefs.read().nearby === 'yes') startNear({ soon: true }); };
+  $('near-go').onclick = goToNear;
   $('near-yes').onclick = () => answerNear(true);
   $('near-no').onclick = () => answerNear(false);
   $('undo-go').onclick = putPointsBack;
@@ -1767,7 +1835,7 @@ function listen() {
     else if (!$('licence-form').hidden) $('licence-cancel').click();
     else if (showing.visit) { if (showing.visit.why === 'mark') cancelPending(); else backFromVisit(); }
     else if (naming.open) { closeName(); render(); $('image-view').focus({ preventScroll: true }); }
-    else if (near.phase === 'ask') { clearNear(); render(); }
+    else if (near.phase === 'ask') { clearNear(); render(); unsayAsk(W.name.near.askClosed); $('next').focus({ preventScroll: true }); }
     else if (pending.pixel || pending.geo || redo !== null) cancelPending();
     else return;
     e.preventDefault();
@@ -1855,7 +1923,7 @@ function listen() {
     if (e.key !== PREFS && e.key !== null) return;
     const pref = prefs.read().nearby;
     if (pref !== 'yes' && (near.phase !== 'idle' && near.phase !== 'ask')) clearNear();
-    if (pref !== null && near.phase === 'ask') clearNear();
+    if (pref !== null && near.phase === 'ask') { clearNear(); unsayAsk(); }
     if (image) render();
   });
   window.addEventListener('resize', () => { if (shown) drawView(); });
@@ -1898,14 +1966,18 @@ export function mountGeoref(rootEl, given = {}) {
   try { permissions.needs($('whg'), 'gazetteer', 'whg'); } catch { /* no line: the note stands alone */ }
   // A request refused for want of permission stops the one in flight, with why (as Chora's adoption is told).
   host.onRefused?.((e) => { nameFlight?.ctl.abort(e); nearFlight?.ctl.abort(e); });
-  permissions.token.onChange?.(() => { if (naming.open) { drawToken(); if (naming.refused === 'token' && permissions.token.get() !== null) { naming.refused = null; scheduleName(true); } renderName(); } });
+  permissions.token.onChange?.(() => {
+    if (naming.open) { drawToken(); if (naming.refused === 'token' && permissions.token.get() !== null) { naming.refused = null; scheduleName(true); } }
+    // A token given after the click (it is kept for the tab only, so in every session): the places near that click are asked for now, or the button that asks is shown.
+    nearNowReady();
+  });
   // A reload for a permission keeps the map and its points (they are kept already); a point half placed is said to be lost.
   permissions.onBeforeReload(async () => {
     if (!image) return;
     await store.settled();
     try { sessionStorage.setItem(RELOADING, '1'); } catch { /* storage refused: kept only if working data is */ }
   }, { loses: () => (shown && naming.open && naming.answer?.kind === 'found' ? W.name.reloadLoses : shown && (pending.pixel || pending.geo) ? W.reloadLoses : null) });
-  permissions.onChange?.(() => { if (!permissions.keepWorkingData() && !image) store.forget(); if (naming.open) renderName(); basemapPermissionChanged(); });
+  permissions.onChange?.(() => { if (!permissions.keepWorkingData() && !image) store.forget(); nearNowReady(); basemapPermissionChanged(); });
   // Whether this load follows a reload for a permission: the page read the flag as it started (src/lib/georef-kept.js), and says; with no page, it is read here.
   const reloaded = typeof host.reloaded === 'boolean' ? host.reloaded : takeReloadFlag();
   const started = restoring = (async () => {

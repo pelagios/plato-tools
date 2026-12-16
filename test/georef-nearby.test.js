@@ -4,7 +4,7 @@
 // a control beside it in the same test that succeeds or is present.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nearQueries, nearRadiusKm, NEAR_LIMIT, NEAR_HISTORICAL, NEAR_MIN_KM, NEAR_MAX_KM, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, kindWord, sourceName, candidatesOf, namedPoint } from '../src/engine/georef/name-route.js';
+import { nearQueries, nearRadiusKm, nearCeilAfter, NEAR_LIMIT, NEAR_HISTORICAL, NEAR_MIN_KM, NEAR_MAX_KM, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, kindWord, sourceName, candidatesOf, namedPoint } from '../src/engine/georef/name-route.js';
 import { NEAR_SHOWN, NEAR_SAME_MAX_KM, truncated, foldName, nearAnswer, inScope, groupNear, filterNear, nearNote, createNearCache } from '../src/engine/georef/nearby.js';
 import { controlPoint, pointsCsv, readPointsCsv } from '../src/engine/georef/author.js';
 import { createLookup, memoryLedger, WHG_ENDPOINT } from '../src/engine/gazetteer/index.js';
@@ -52,12 +52,12 @@ test('the queries for the places near a point: one request of two lists on one d
   for (const bad of [{ point: null, radiusKm: 5 }, { point: [NaN, 51], radiusKm: 5 }, { point: [-1.3, 51], radiusKm: 0 }, { point: [200, 51], radiusKm: 5 }]) assert.deepEqual(nearQueries(bad), { refused: 'point' });
 });
 
-test('the radius is three sigma of the fit’s guess, kept between 2 and 25 km; three control points ask unprompted, two by a button; about 400 ms after the click', () => {
-  assert.deepEqual([NEAR_MIN_KM, NEAR_MAX_KM, NEAR_LIMIT, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, NEAR_SHOWN], [2, 25, 500, 3, 2, 400, 8]);
+test('the radius is three sigma of the fit’s guess, kept between 2 and 12 km; three control points ask unprompted, two by a button; about 400 ms after the click', () => {
+  assert.deepEqual([NEAR_MIN_KM, NEAR_MAX_KM, NEAR_LIMIT, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, NEAR_SHOWN], [2, 12, 500, 3, 2, 400, 8]);
   assert.equal(nearRadiusKm({ sigmaKm: 0.2 }), 2);
   assert.equal(nearRadiusKm({ sigmaKm: 1.5 }), 5);
   assert.equal(nearRadiusKm({ sigmaKm: 2.1 }), 7, 'rounded up to a whole km');
-  assert.equal(nearRadiusKm({ sigmaKm: 40 }), 25);
+  assert.equal(nearRadiusKm({ sigmaKm: 40 }), 12);
   assert.equal(nearRadiusKm(null), 2);
 });
 
@@ -152,8 +152,33 @@ test('a point made from a place found near the click says so in its note, throug
   assert.equal(back[0].note, note, 'the note is in the CSV, and is read back');
   assert.match(W.name.near.selfConfirm, /confirms the fit with itself and is no check on it/);
   assert.match(W.name.near.ask(5000), /spends one of the 5,000 requests a day.*sends that position \(never your image\) to the gazetteer.*remembered in this browser/);
-  assert.equal(W.name.near.away(0.4), 'Less than 1 km from where the fit puts your click.');
-  assert.equal(W.name.near.away(3.6), 'About 4 km from where the fit puts your click.');
+  assert.equal(W.name.near.away(0.4), 'less than 1 km away');
+  assert.equal(W.name.near.away(3.6), 'about 4 km away');
+  // The one line of warning that stays in sight over the list says the same thing as the whole of it, which is under "About this list".
+  assert.match(W.name.near.selfShort, /confirms the fit with itself, and is no check on it/);
+});
+
+test('a radius that was cut off is remembered for the map, so that the usual click is one request: the next asks within half of it from the start', () => {
+  // Nothing remembered: the fit's own radius. As measured on the live site (a fit of 1.3 km RMS): 12 km at most, where 25 was cut off at every click.
+  assert.equal(nearCeilAfter(null, 12, false), null, 'an answer that was not cut off remembers nothing');
+  assert.equal(nearRadiusKm({ sigmaKm: 8 }, null), 12);
+  // Cut off at 12 km: half of it is asked for next (the second request of that click), and by every later click on the map (one request each).
+  const ceil = nearCeilAfter(null, 12, true);
+  assert.equal(ceil, 6);
+  assert.equal(nearRadiusKm({ sigmaKm: 8 }, ceil), 6);
+  assert.equal(nearCeilAfter(ceil, 6, false), 6, 'the halved answer, not cut off, leaves it there');
+  // A fit sure enough to ask for less is not asked for more; and what is remembered only ever comes down.
+  assert.equal(nearRadiusKm({ sigmaKm: 1 }, ceil), 3);
+  assert.equal(nearCeilAfter(ceil, 6, true), 3);
+  assert.equal(nearCeilAfter(3, 12, true), 3, 'a wider radius cut off later does not raise it');
+  assert.equal(nearCeilAfter(3, 3, true), 1.5);
+  assert.equal(nearRadiusKm({ sigmaKm: 0.1 }, 1.5), 1.5, 'below the usual least radius, where the map has shown that even that is cut off');
+  for (const none of [null, undefined, 0, NaN]) assert.equal(nearRadiusKm({ sigmaKm: 8 }, none), 12);
+  // What the page says a click costs is true of this: one request, or two where a list is cut off; never "one" alone.
+  assert.match(W.name.near.ask(5000), /or two where the gazetteer holds more places than it sends in one answer.*later clicks on this map ask closer in from the start/);
+  assert.match(W.name.near.switch, /each click spends one request, now and then two/);
+  assert.match(W.name.near.everyCapped(3), /could not be listed.*within 3 km.*what it left out may be nearer.*The list is as it was/);
+  assert.doesNotMatch(W.name.near.everyCapped(3), /nearest/);
 });
 
 test('kinds of place are said in plain words, never as a bare GeoNames code; a code with no word is not passed off as one', () => {

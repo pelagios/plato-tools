@@ -1117,9 +1117,25 @@ section.georef input:where(:not([type]), [type="text"], [type="password"], [type
   .georef-body > .georef-name { margin: 0; max-height: 52rem; overflow-y: auto; overscroll-behavior: contain; }
   .georef-body > .georef-name .georef-fields input { width: 100%; }
   .georef-body > .georef-name .georef-fields label { flex: 1 1 100%; }
+  /* The form is beside the panes, in sight: the button that goes to its list of places near the click is not needed. */
+  .georef-next .georef-near-go { display: none; }
+  /* A card's three buttons in one row of the column. */
+  .georef-body > .georef-name .georef-near .georef-cand-acts button { font-size: .8rem; padding: .1rem .36rem; }
 }
 .georef-near-ask { border-left-color: var(--accent); }
-.georef-near h4 { margin: .5rem 0 .1rem; font-size: .95rem; }
+.georef-near h4 { margin: .3rem 0 .1rem; font-size: .95rem; scroll-margin-top: .5rem; }
+/* The list comes first in the form: one line says how many, one warns, the rest is under "About this list"; a card is a few short lines. */
+.georef-near .georef-name-said { margin: .15rem 0; min-height: 0; }
+.georef-near > p.note, .georef-near > p.warn { margin: .15rem 0; font-size: .9rem; }
+.georef-near-about { margin: .15rem 0 .3rem; font-size: .9rem; }
+.georef-near-about summary { cursor: pointer; }
+.georef-near-about p { margin: .25rem 0; }
+.georef-near .georef-name-found { gap: .3rem; padding-left: 1.3rem; }
+.georef-near .georef-name-found > li { padding: .2rem .5rem .25rem; }
+.georef-near .georef-name-found p { margin: .05rem 0; }
+.georef-near .georef-cand-facts, .georef-near .georef-cand-where, .georef-near-away { font-size: .85rem; }
+.georef-near .georef-cand-acts { gap: .25rem; margin-top: .15rem; }
+.georef-near .georef-cand-acts button { font-size: .86rem; padding: .16rem .55rem; }
 .georef-near-switch { margin: .3rem 0; font-size: .9rem; }
 .georef-near-others { margin: .25rem 0 .1rem; font-size: .92rem; }
 .georef-near-others summary { cursor: pointer; }

@@ -2008,6 +2008,7 @@ export const GEOREF_WORDS = {
     markImage: 'Click the same place on the map image. Escape cancels this point and goes back to the world map.',
     looking: (name) => `The world map shows where the gazetteer puts ${name}. Nothing has been chosen.`,
     returned: { image: 'The map image is shown again.', world: 'The world map is shown again.' },
+    chosen: { both: 'The map image and the world map are shown side by side.', image: 'The map image is shown.', world: 'The world map is shown.' },
   },
   // The step from "no control points yet" to a background map on which a village can be found: one click, through to its permission.
   finer: {
@@ -2331,9 +2332,9 @@ export const GEOREF_WORDS = {
     pinned: 'kept in view: its name matches as well as any',
     // The places near a click (src/engine/georef/nearby.js): offered from the fit's own guess, before a name is typed.
     near: {
-      ask: (cap) => `Offer the places near each click? When you click the map image, the World Historical Gazetteer would be asked which places it holds round the spot where the fit so far puts your click. Each click spends one of the ${cap.toLocaleString('en-GB')} requests a day the gazetteer allows your token, and sends that position (never your image) to the gazetteer. Your answer is remembered in this browser, and you can change it here at any time.`,
+      ask: (cap) => `Offer the places near each click? When you click the map image, the World Historical Gazetteer would be asked which places it holds round the spot where the fit so far puts your click. Each click spends one of the ${cap.toLocaleString('en-GB')} requests a day the gazetteer allows your token, or two where the gazetteer holds more places than it sends in one answer: it is then asked once more, closer in, and later clicks on this map ask closer in from the start. Each request sends that position (never your image) to the gazetteer. Your answer is remembered in this browser, and you can change it here at any time.`,
       yes: 'Yes, offer them', no: 'No',
-      switch: 'Offer the places near each click on the map image (each click spends one request, and sends the position the fit predicts to the gazetteer)',
+      switch: 'Offer the places near each click on the map image (each click spends one request, now and then two, and sends the position the fit predicts to the gazetteer)',
       saidNo: 'Places near a click will not be offered, and nothing is asked when you click. To change that, tick the box under “Name it”.',
       offer: 'Show places near here',
       few: 'Places near a click can be offered once two control points are placed: until then there is no fit to say where on the world map a click falls.',
@@ -2341,13 +2342,29 @@ export const GEOREF_WORDS = {
       needs: 'Places near a click are offered once the World Historical Gazetteer is allowed and has your token.',
       heading: 'Places near where the fit puts your click',
       waiting: 'Looking for places near where the fit puts your click…',
-      found: (n, shown, km, typed) => `${n === 1 ? 'One place' : `${n.toLocaleString('en-GB')} places`}${typed ? ' with that in its name' : ''} within ${km} km of where the fit so far puts your click${shown < n ? `, the nearest ${shown} shown` : ', the nearest first'}. They are listed by distance alone, which is no measure of how likely each is, and none is chosen for you: choose the one the map draws, or none.`,
+      found: (n, shown, km, typed) => `${n === 1 ? 'One place' : `${n.toLocaleString('en-GB')} places`}${typed ? ' with that in its name' : ''} within ${km} km${shown < n ? `, the nearest ${shown} shown` : ', the nearest first'}.`,
+      // What stands under "About this list": the list's order, the notes of how it was asked for, and the warning in full.
+      about: 'About this list',
+      order: 'These are the places the gazetteer holds round where the fit so far puts your click. They are listed by distance alone, which is no measure of how likely each is, and none is chosen for you: choose the one the map draws, or none.',
+      selfShort: 'A position taken from this list confirms the fit with itself, and is no check on it.',
+      // On a card, where the words above it have said what they do; each button's full name is its label for a screen reader (name.useLabel and the others).
+      use: 'Use its position', keep: 'Keep the name', show: 'Show on map',
+      where: (c) => `At longitude ${c[0]}, latitude ${c[1]}`,
+      // In the next-step line, where the form is below the maps: it goes to the list.
+      go: (n) => (n === 1 ? 'One place near here' : `${n.toLocaleString('en-GB')} places near here`),
+      goOther: 'Places near here: what was found',
+      noneTypedNoScope: 'None of the places near your click has that in its name. Nothing was sent: what you type only narrows this list until a Scope is set (“Set the Scope”, below).',
+      filterNoScope: 'What you type narrows this list, here in your browser, and nothing is sent. To look a name up in the gazetteer itself, set a Scope first (“Set the Scope”, below).',
+      everyCapped: (km) => `Every kind of place could not be listed: within ${km} km the gazetteer holds more of them than it sends in one answer, and what it left out may be nearer than what it sent. The list is as it was.`,
+      everyProblem: 'Every kind of place could not be fetched. The list is as it was.',
+      ceiled: (km) => `Asked within ${km} km, no further: on this map the gazetteer has held more places within a greater distance than it sends in one answer.`,
+      askClosed: 'The question about places near a click was closed without an answer, and nothing was sent. “Show places near here” asks it again.',
       noneTyped: 'None of the places near your click has that in its name. The gazetteer is asked for the name itself when you pause, or press Enter.',
       none: (km) => `The gazetteer holds no such place within ${km} km of where the fit so far puts your click. Type its name, or click the world map yourself.`,
       capped: (km) => `There are too many places here to list the nearest: within ${km} km the gazetteer holds more than it sends in one answer, and what it left out may be nearer than what it sent. Type the name instead.`,
       halved: (was, km) => `(The gazetteer held more within ${was} km than it sends in one answer, so it was asked again within ${km} km: two requests.)`,
       outside: (n, what) => `${n === 1 ? 'One place' : `${n.toLocaleString('en-GB')} places`} outside your Scope’s ${what === 'area' ? 'drawn area' : 'countries'} ${n === 1 ? 'is' : 'are'} left out.`,
-      away: (km) => (km === null ? 'The gazetteer gives no position for it.' : km < 1 ? 'Less than 1 km from where the fit puts your click.' : `About ${Math.round(km).toLocaleString('en-GB')} km from where the fit puts your click.`),
+      away: (km) => (km === null ? 'no position given' : km < 1 ? 'less than 1 km away' : `about ${Math.round(km).toLocaleString('en-GB')} km away`),
       sources: (names) => `${names.length === 1 ? 'Source' : 'Sources'}: ${names.join(', ')}`,
       others: (n) => (n === 1 ? 'One other record of this place' : `${n} other records of this place`),
       selfConfirm: 'These places were found by the fit itself, round where it puts your click. A gazetteer’s position chosen from this list agrees with the fit because the fit found it: it confirms the fit with itself and is no check on it. Better to keep the name and click where the map draws the place.',
