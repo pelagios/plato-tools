@@ -54,7 +54,7 @@ import * as basemaps from '../chora/basemaps.js';
 import { GEOREF_WORDS as W, SCOPE_WORDS as SW } from '../engine/words.js';
 import { auxXml, vrtWithGcps, inspectJpeg, bandsOf, geotiffParts } from '../engine/georef/geotiff.js';
 import { TOOL_NAME, FIT_CHOICES, isStraight, controlPoint, checkPoints, assess, fitIsOf, fmtMetres, cornersOf, scaleWarning, worldFile, projectionFile, cornerSnippet, pointsCsv, readPointsCsv, georeferenceRecord } from '../engine/georef/author.js';
-import { NAME_LIMIT, SHOWN_AT_ONCE, PAUSE_MS, hasWhere, enoughTyped, nameQueries, answerOf, namedPoint, problemKind } from '../engine/georef/name-route.js';
+import { NAME_LIMIT, SHOWN_AT_ONCE, PAUSE_MS, hasWhere, enoughTyped, nameQueries, answerOf, namedPoint, problemKind, widenOf, widenNote, discRadiusKm } from '../engine/georef/name-route.js';
 import { seedFor, createProposalCache, nameScores, cacheParts, proposeOrder, shownOf, originOf, seedSummary } from '../engine/georef/propose.js';
 import { controlPointDataset, datasetLpf, dropWords } from '../engine/georef/dataset.js';
 import { load as rememberedContributor } from '../chora/contributor.js';
@@ -85,7 +85,8 @@ let work = { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
 let pending = { pixel: null, geo: null }, redo = null;   // a point half placed (with `identity`, a gazetteer record chosen for it, its position still to click); the point being placed again (its index)
 let host = {};         // what the page gives: lookup(), onRefused(fn), scope(), editScope(from), saved(kind, name)
 // The name route: its form, what was asked and what came back. `answer` is answerOf()'s; `shown` how many candidates are listed.
-let naming = { open: false, phase: 'idle', refused: null, problem: null, answer: null, ranked: [], seed: null, shown: SHOWN_AT_ONCE, looking: null, asked: null, sent: null };
+// `widen`: the widened search (name-route.js widenOf) whose answer is shown, or null; `scopedEmpty`: the Scope's own search found nothing, so two wider ones are OFFERED (run only by a click).
+let naming = { open: false, phase: 'idle', refused: null, problem: null, answer: null, ranked: [], seed: null, shown: SHOWN_AT_ONCE, looking: null, asked: null, sent: null, widen: null, scopedEmpty: false };
 let nameTimer = null, nameFlight = null, nameQueued = false, requests = 0, rankSeq = 0;
 // Answers kept for the session, in memory only, by the names, the Scope as sent and the limit (never the seed): a new point only re-sorts.
 const answers = createProposalCache();
@@ -168,6 +169,12 @@ const html = () => `
       </p>
       <p id="georef-name-refused" class="warn" role="alert" hidden></p>
       <p id="georef-name-said" class="georef-name-said" role="status" aria-live="polite"></p>
+      <div id="georef-name-widen" class="georef-name-widen" hidden>
+        <p id="georef-name-widen-offer" class="note"></p>
+        <p><button type="button" id="georef-name-wide"></button> <button type="button" id="georef-name-disc"></button></p>
+        <p id="georef-name-widen-fit" class="note"></p>
+        <p id="georef-name-widen-said" class="note" role="status"></p>
+      </div>
       <p id="georef-name-gate" class="warn" hidden>${esc(W.name.scaleGate)}</p>
       <p id="georef-name-warning" class="note" hidden>${esc(W.name.warning)}</p>
       <ol id="georef-name-found" class="georef-name-found"></ol>
@@ -246,7 +253,7 @@ function publish() {
     pending: { pixel: pending.pixel, geo: pending.geo, identity: pending.identity ? pending.identity.candidate.iri : null }, redo,
     // The name route, for the checks: nothing of the token, and of the request only the queries as they were sent.
     name: { open: naming.open, phase: naming.phase, refused: naming.refused, problem: naming.problem, kind: naming.answer?.kind ?? null, asked: naming.asked, sent: naming.sent,
-      candidates: listed().map((c) => ({ ...c })), shown: inView().length, pinned: inView().filter((c) => c.pinned).map((c) => c.id), looking: naming.looking, seed: seedSummary(naming.seed),
+      candidates: listed().map((c) => ({ ...c })), shown: inView().length, pinned: inView().filter((c) => c.pinned).map((c) => c.id), looking: naming.looking, seed: seedSummary(naming.seed), widen: naming.widen ? { ...naming.widen } : null, offer: naming.scopedEmpty,
       requests, cached: answers.size, gate: scaleGate(), limit: NAME_LIMIT, where: hasWhere(scopeNow()) },
     result: fitted ? { rmsMetres: fitted.rmsMetres, maxMetres: fitted.maxMetres, worst: fitted.worst, worstByLoo: fitted.worstByLoo, doubt: fitted.doubt, metres: [...fitted.metres], loo: [...fitted.loo], flags: [...fitted.flags], corners: cornersOf(fitted) } : null,
     problem, view: { ...view }, fold: fold ? { ...fold, pixel: [...fold.pixel], box: [...fold.box] } : null,
@@ -399,7 +406,7 @@ function half() {
     // A gazetteer record chosen for this point as its identity only: the position is the one marked here (name-route.js,
     // namedPoint: origin clicked; or named, when what was marked is the gazetteer's own position to the last figure).
     const id = pending.identity;
-    add(id ? namedPoint(id.candidate, { pixel: pending.pixel, label: id.label, name: id.name, geo: pending.geo }) : { pixel: pending.pixel, geo: pending.geo, origin: 'clicked' }, redo);
+    add(id ? namedPoint(id.candidate, { pixel: pending.pixel, label: id.label, name: id.name, geo: pending.geo, note: id.note }) : { pixel: pending.pixel, geo: pending.geo, origin: 'clicked' }, redo);
     return;
   }
   render();
@@ -435,7 +442,7 @@ const whgAllowed = () => permissions.allowed('gazetteer', 'whg');
 function drawToken() { $('name-token').innerHTML = tokenFieldHtml(permissions.token, 'georef-token', esc); }
 function openName() {
   if (!image || !pending.pixel || pending.geo) return;
-  naming = { open: true, phase: 'idle', refused: hasWhere(scopeNow()) ? null : 'scope', problem: null, answer: null, ranked: [], seed: null, shown: SHOWN_AT_ONCE, looking: null, asked: null, sent: naming.sent };
+  naming = { open: true, phase: 'idle', refused: hasWhere(scopeNow()) ? null : 'scope', problem: null, answer: null, ranked: [], seed: null, shown: SHOWN_AT_ONCE, looking: null, asked: null, sent: naming.sent, widen: null, scopedEmpty: false };
   // The names of the point being placed again are offered as they were.
   const was = redo !== null ? work.points[redo] : null;
   $('name-label').value = was?.label || ''; $('name-modern').value = was?.name || '';
@@ -448,13 +455,13 @@ function closeName() {
   if (!naming.open) return;
   clearTimeout(nameTimer); nameQueued = false;
   rankSeq++;
-  naming = { ...naming, open: false, phase: 'idle', refused: null, problem: null, answer: null, ranked: [], seed: null, looking: null, asked: null };
+  naming = { ...naming, open: false, phase: 'idle', refused: null, problem: null, answer: null, ranked: [], seed: null, looking: null, asked: null, widen: null, scopedEmpty: false };
   $('name').hidden = true;
 }
 /** Nothing is sent, and why is said: no Where in the Scope, no permission, or no token. */
 function refuseName(why) {
   rankSeq++;
-  naming.refused = why; naming.phase = 'refused'; naming.answer = null; naming.ranked = []; naming.seed = null; naming.problem = null; naming.asked = null;
+  naming.refused = why; naming.phase = 'refused'; naming.answer = null; naming.ranked = []; naming.seed = null; naming.problem = null; naming.asked = null; naming.widen = null; naming.scopedEmpty = false;
   renderName(); publish();
 }
 /** Ask when the typing pauses (PAUSE_MS, three letters or more); `soon`, at once, as at Enter. Never at each letter. */
@@ -465,23 +472,29 @@ function scheduleName(soon = false) {
   if (!enoughTyped($('name-label').value, $('name-modern').value)) return;
   nameTimer = setTimeout(() => askName(false), PAUSE_MS);
 }
-async function askName(entered) {
+/**
+ * `widen`: a widened search (widenOf), only ever from a click on its button (widenName): the Scope is then not used and
+ * is not needed. The typing's pause and Enter never pass one, so a wider search is never run by itself.
+ */
+async function askName(entered, widen = null) {
   clearTimeout(nameTimer); rankSeq++;
   if (!naming.open || !pending.pixel) return;
   const label = $('name-label').value, name = $('name-modern').value;
-  const plan = nameQueries({ label, name, scope: scopeNow() });
+  const plan = nameQueries({ label, name, scope: scopeNow(), widen });
   if (plan.refused === 'nothing') { naming.phase = 'idle'; naming.answer = null; naming.problem = null; naming.asked = null; renderName(); publish(); return; }
   // In this order: with no Where nothing is sent whatever else stands; then the permission; then the token.
   if (plan.refused === 'scope') { refuseName('scope'); return; }
+  if (plan.refused) { return; }
   if (!whgAllowed()) { refuseName('permission'); return; }
   if (permissions.token.get() === null) { refuseName('token'); return; }
   naming.refused = null;
+  if (!widen) naming.scopedEmpty = false;   // a new search within the Scope: whether it found nothing is for its answer to say
   const kept = answers.get(...cacheParts(plan.queries));
   if (kept) { showAnswer(kept.answer, plan, kept.marks); return; }
   // One request in flight: what is typed meanwhile is asked when it has come back, and its own answer, stale by then, is not shown.
   if (nameFlight) { nameQueued = true; return; }
   const me = (nameFlight = { key: plan.key, ctl: new AbortController() });
-  Object.assign(naming, { phase: 'asking', problem: null, answer: null, looking: null, asked: plan.key, sent: plan.queries.map((q) => ({ ...(q.params || {}), query: q.query, limit: q.limit })) });
+  Object.assign(naming, { phase: 'asking', problem: null, answer: null, looking: null, asked: plan.key, widen: plan.widen ?? null, sent: plan.queries.map((q) => ({ ...(q.params || {}), query: q.query, limit: q.limit })) });
   requests += 1;
   try { sessionStorage.setItem(REQUESTS, String(requests)); } catch { /* storage refused: counted for this page only */ }
   renderName(); publish();
@@ -492,7 +505,7 @@ async function askName(entered) {
   // Kept for the session, in memory only, when it is an answer (a failure is asked again).
   if (answer && answer.kind !== 'unanswered') answers.set(...cacheParts(plan.queries), { answer, marks });
   if (!naming.open) { publish(); return; }
-  const now = nameQueries({ label: $('name-label').value, name: $('name-modern').value, scope: scopeNow() });
+  const now = nameQueries({ label: $('name-label').value, name: $('name-modern').value, scope: scopeNow(), widen });
   if (nameQueued || now.key !== plan.key) {
     // Stale: dropped. What is typed now is asked if it was asked for meanwhile; else its own pause asks.
     const again = nameQueued; nameQueued = false;
@@ -507,6 +520,28 @@ async function askName(entered) {
   if (answer.kind === 'unanswered') { naming.phase = 'problem'; naming.problem = 'unanswered'; naming.answer = null; renderName(); publish(); return; }
   showAnswer(answer, plan, marks);
 }
+/** Where the fit so far puts the pixel and how sure it is (propose.js seedFor), or null: fewer than two points, or points that cannot be fitted. */
+async function seedNow(pixel) {
+  let seed = null;
+  // The leave-one-out figure is the fit's as it stands: not used while a point of it is being placed again.
+  // (and only when it was made with the fit the seed uses: propose.js works its own out otherwise.)
+  try { seed = await seedFor(pixel, seedPoints(), { width: image.about.width, height: image.about.height, looRmsMetres: redo === null && fitted?.looRms ? fitted.looRms : null, looFit: fitted?.fit ?? null }); } catch { seed = null; }
+  return seed && seed.lonLat.every(Number.isFinite) ? seed : null;
+}
+/**
+ * A widened search, from its button alone (never from the typing, an Enter or a change of Scope): the same names with no Scope
+ * ('wide'), or within a disc round where the fit puts the clicked pixel ('disc', two control points or more). It is the person's
+ * own exception to "a name is looked up only within a Scope"; the answer is ranked and flagged as any other, and nothing is chosen.
+ */
+async function widenName(kind) {
+  if (!naming.open || !pending.pixel || !naming.scopedEmpty || nameFlight || naming.phase === 'asking') return;
+  let widen = widenOf('wide');
+  if (kind === 'disc') {
+    widen = widenOf('disc', await seedNow(pending.pixel));
+    if (!widen) return;
+  }
+  askName(true, widen);
+}
 /** The control points the seed is made from: all of them, but the one being placed again. */
 const seedPoints = () => work.points.filter((_, i) => i !== redo);
 /**
@@ -516,16 +551,12 @@ const seedPoints = () => work.points.filter((_, i) => i !== redo);
  */
 async function showAnswer(answer, plan, marks) {
   const seq = ++rankSeq, pixel = pending.pixel, found = answer.kind === 'found' ? answer.candidates : [];
-  let seed = null;
-  if (found.length && pixel) {
-    const pts = seedPoints();
-    // The leave-one-out figure is the fit's as it stands: not used while a point of it is being placed again.
-    // (and only when it was made with the fit the seed uses: propose.js works its own out otherwise.)
-    try { seed = await seedFor(pixel, pts, { width: image.about.width, height: image.about.height, looRmsMetres: redo === null && fitted?.looRms ? fitted.looRms : null, looFit: fitted?.fit ?? null }); } catch { seed = null; }
-    if (seed && !seed.lonLat.every(Number.isFinite)) seed = null;
-  }
+  // An answer of nothing from the Scope's own search also has its seed: it says how far a disc round the fit's guess reaches (the offer's button).
+  const empty = answer.kind === 'none' || answer.kind === 'failed-closed';
+  const seed = (found.length || empty) && pixel ? await seedNow(pixel) : null;
   if (seq !== rankSeq || !naming.open) return;
-  Object.assign(naming, { phase: 'answered', problem: null, answer, ranked: proposeOrder(found, marks, seed), rankedFor: pixel, seed, marks, shown: SHOWN_AT_ONCE, looking: null, asked: plan.key });
+  const widen = plan.widen ?? null;
+  Object.assign(naming, { phase: 'answered', widen, scopedEmpty: widen ? naming.scopedEmpty : empty, problem: null, answer, ranked: proposeOrder(found, marks, seed), rankedFor: pixel, seed, marks, shown: SHOWN_AT_ONCE, looking: null, asked: plan.key });
   renderName(); publish();
 }
 /** The candidates as they are listed: in the proposals' order when there is an answer. */
@@ -541,7 +572,7 @@ function useCandidate(id) {
   if (!c?.coords || scaleGate() || !pending.pixel) return;
   // A candidate the seed had moved up the list is recorded as proposed; any other, as named (propose.js, originOf).
   // (and only when the list is in the order made for THIS pixel: an order made for another says nothing of this one.)
-  const p = { ...namedPoint(c, { pixel: pending.pixel, label: $('name-label').value, name: $('name-modern').value }), origin: rankedForNow() ? originOf(c) : 'named' };
+  const p = { ...namedPoint(c, { pixel: pending.pixel, label: $('name-label').value, name: $('name-modern').value, note: widenNote(naming.widen, SW.line(scopeNow())) }), origin: rankedForNow() ? originOf(c) : 'named' };
   const n = redo !== null ? redo + 1 : work.points.length + 1;
   if (add(p, redo)) say(p.origin === 'proposed' ? W.name.addedProposed(n, c.name) : W.name.added(n, c.name));
 }
@@ -554,7 +585,7 @@ function useCandidate(id) {
 function keepIdentity(id) {
   const c = candidateOf(id);
   if (!c || !pending.pixel) return;
-  pending.identity = { candidate: c, label: $('name-label').value, name: $('name-modern').value };
+  pending.identity = { candidate: c, label: $('name-label').value, name: $('name-modern').value, note: widenNote(naming.widen, SW.line(scopeNow())) };
   closeName(); render();
   $('next').focus({ preventScroll: true });
   $('next').scrollIntoView({ block: 'nearest', behavior: 'auto' });
@@ -575,8 +606,19 @@ function renderName() {
   refused.hidden = !r;
   const a = naming.answer, list = listed(), inSight = inView(), pinned = inSight.filter((c) => c.pinned).length, gate = scaleGate(), seed = naming.seed;
   $('name-said').textContent = naming.phase === 'asking' ? W.name.asking : naming.phase === 'scope-changed' ? W.name.scopeChanged : naming.phase === 'problem' ? W.name.problem[naming.problem] || W.name.problem.server
-    : a?.kind === 'none' ? W.name.none : a?.kind === 'failed-closed' ? W.name.failedClosed : a?.kind === 'found' ? (seed && list.length > 1 ? W.name.foundRanked(list.length, inSight.length, seed.points, pinned) : W.name.found(list.length, inSight.length, pinned)) : '';
+    : a?.kind === 'none' ? (naming.widen ? W.name.widenNone : W.name.none) : a?.kind === 'failed-closed' ? (naming.widen ? W.name.widenFailed : W.name.failedClosed) : a?.kind === 'found' ? (seed && list.length > 1 ? W.name.foundRanked(list.length, inSight.length, seed.points, pinned) : W.name.found(list.length, inSight.length, pinned)) : '';
   $('name-said').classList.toggle('warn', naming.phase === 'problem' || a?.kind === 'none' || a?.kind === 'failed-closed');
+  // The wider searches, offered when the Scope's own search found nothing: two buttons, each one click, neither run by itself.
+  const offer = naming.scopedEmpty && ['answered', 'asking', 'problem'].includes(naming.phase), fitPoints = seedPoints().length, busy = naming.phase === 'asking';
+  $('name-widen').hidden = !offer;
+  if (offer) {
+    $('name-widen-offer').textContent = W.name.widenOffer;
+    $('name-wide').textContent = W.name.wideButton; $('name-wide').disabled = busy;
+    const km = naming.seed ? discRadiusKm(naming.seed) : null;
+    $('name-disc').textContent = W.name.discButton(km); $('name-disc').disabled = busy || fitPoints < 2;
+    $('name-widen-fit').textContent = fitPoints < 2 ? `${W.name.discNeedsFit} ${W.name.wideNoFit}` : W.name.wideFit(fitPoints);
+    $('name-widen-said').textContent = naming.widen && !busy ? (naming.widen.kind === 'disc' ? W.name.discAsked(naming.widen.radiusKm, naming.widen.point) : W.name.wideAsked) : '';
+  }
   $('name-gate').hidden = !(gate && list.length);
   $('name-warning').hidden = !list.length;
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -631,6 +673,8 @@ function listenName() {
     if (!b) return;
     if (b.id === 'georef-token-remember') { rememberToken(permissions.token, $('token')); drawToken(); $('token').focus(); }
     else if (b.id === 'georef-token-forget') { forgetToken(permissions.token, host.lookup(), $('token')); drawToken(); $('token').focus(); }
+    else if (b.id === 'georef-name-wide') widenName('wide');
+    else if (b.id === 'georef-name-disc') widenName('disc');
     else if (b.id === 'georef-name-more') { naming.shown += SHOWN_AT_ONCE; renderName(); publish(); $('name-found').children[naming.shown - SHOWN_AT_ONCE]?.querySelector('button')?.focus(); }
     else if (b.dataset.use) useCandidate(b.dataset.use);
     else if (b.dataset.identity) keepIdentity(b.dataset.identity);
@@ -1313,7 +1357,7 @@ export function mountGeoref(rootEl, given = {}) {
       clearTimeout(nameTimer);
       const where = hasWhere(scopeNow());
       rankSeq++;
-      Object.assign(naming, { phase: where ? 'scope-changed' : 'refused', refused: where ? null : 'scope', problem: null, answer: null, ranked: [], seed: null, looking: null, asked: null });
+      Object.assign(naming, { phase: where ? 'scope-changed' : 'refused', refused: where ? null : 'scope', problem: null, answer: null, ranked: [], seed: null, looking: null, asked: null, widen: null, scopedEmpty: false });
       renderName(); publish();
     },
     /** What a workflow's step asks of the tool: the image's name, how many points, whether they are fitted, and the files saved since the page loaded. */

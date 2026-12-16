@@ -120,7 +120,7 @@ test('a candidate chosen makes the control point at the gazetteer\'s position: o
   assert.deepEqual(p, { pixel: [812.5, 640], geo: [-0.07854, 51.79588], origin: 'named', source: 'WHG', id: 'https://w3id.org/whg/id/place:gn:2647042', label: 'Hartford', name: 'Hertford' });
   assert.deepEqual(controlPoint(p, { width: 2000, height: 1500 }), { pixel: [812.5, 640], geo: [-0.07854, 51.79588], origin: 'named', label: 'Hartford', name: 'Hertford', id: p.id, source: 'WHG' });
   const csv = pointsCsv([controlPoint(p)]);
-  assert.equal(csv.split('\n')[1], '812.5,640,-0.07854,51.79588,Hartford,Hertford,https://w3id.org/whg/id/place:gn:2647042,WHG,named');
+  assert.equal(csv.split('\n')[1], '812.5,640,-0.07854,51.79588,Hartford,Hertford,https://w3id.org/whg/id/place:gn:2647042,WHG,named,');
   assert.deepEqual(readPointsCsv(csv), [controlPoint(p)], 'and it reads back as it was');
   // With no modern name given, the gazetteer's own name for the record is the point's name; the label stays the map's.
   assert.deepEqual(identityOf(c, { label: 'Hartford', name: '' }), { source: 'WHG', id: p.id, label: 'Hartford', name: 'Hertford' });
@@ -230,4 +230,117 @@ test('the page: keeping a candidate as the identity only does not move the world
   assert.doesNotMatch(body('output') + body('saveDataset'), /worldFile\(fitted\)|cornerSnippet\(fitted\)|georeferenceRecord\(work\.points, fitted|fit: fitted/, 'never from whatever fit happens to be at hand');
   assert.match(body('output'), /worldFile\(fit\)/, 'the control: the world file is written, from the fit waited for');
   assert.match(page, /origin: 'entered' \}, null, said\)/, 'a point typed as numbers is recorded as entered');
+});
+
+// ---- The widened searches (the fallback for a name the Scope's own search does not find) ----------------------------------
+import { widenOf, widenNote, discRadiusKm, MIN_DISC_KM } from '../src/engine/georef/name-route.js';
+import { proposeOrder, nameScores } from '../src/engine/georef/propose.js';
+
+/** A stand-in that answers by what each query carries: nothing inside a Scope, the far place with no filter, the near one in a disc. Also counts requests at once in flight. */
+function fakeWhgByFilter({ far, near }) {
+  const bodies = []; let inFlight = 0, most = 0;
+  const fetch = async (url, init = {}) => {
+    inFlight++; most = Math.max(most, inFlight); await new Promise((r) => setTimeout(r, 15));
+    const body = JSON.parse(init.body); bodies.push(body); inFlight--;
+    const out = { attribution: null };
+    for (const [k, q] of Object.entries(body.queries)) out[k] = { result: q.radius !== undefined ? [near] : q.countries || q.contained_in || q.bounds ? [] : [far, near] };
+    return new Response(JSON.stringify(out), { status: 200 });
+  };
+  const lookup = createLookup({ endpoint: WHG_ENDPOINT, token: 'test-token', fetch, shared: false, locks: null, ledger: memoryLedger(), queryRate: null, entityRate: null, maxRetries: 0, sleep: async () => {} });
+  return { lookup, bodies, most: () => most };
+}
+const FAR = cand('place:gn:1', 'Fernley', [2.35, 48.85]);                       // Paris: far from the map
+const NEAR = cand('place:gn:2', 'Fernley', [-0.08, 51.8], { score: 90 });       // near Hertford
+const SEED = { lonLat: [-0.0785, 51.796], sigmaKm: 4, points: 3, fit: 'helmert' };
+
+test('an empty answer from the Scope is the cue to OFFER a wider search: nothing wider is planned or sent by nameQueries unless the widen is given', async () => {
+  const w = fakeWhgByFilter({ far: FAR, near: NEAR });
+  const plan = nameQueries({ label: 'Fernley', scope: GB });
+  const scoped = answerOf(await w.lookup.reconcile(plan.queries), plan.order);
+  assert.deepEqual(scoped, { kind: 'none' });
+  assert.equal(w.bodies.length, 1, 'the scoped search was one request; the widened ones are not run by anything here');
+  assert.equal(plan.widen, undefined);
+  // The control: with the Scope the stand-in gave nothing, and with no filter it gives something, so the empty answer is the Scope's doing.
+  const w2 = nameQueries({ label: 'Fernley', widen: widenOf('wide') });
+  assert.equal(answerOf(await w.lookup.reconcile(w2.queries), w2.order).kind, 'found');
+});
+
+test('a widened search with no Scope sends no filter at all (no countries, contained_in, bounds, lat, lng or radius), needs no Scope, and the candidates are the gazetteer\'s own, none chosen', async () => {
+  const w = fakeWhgByFilter({ far: FAR, near: NEAR });
+  const plan = nameQueries({ label: 'Fernley', name: 'Fernleigh', scope: null, widen: widenOf('wide') });   // no Scope set: the refusal does not apply to a stated exception
+  assert.equal(plan.refused, undefined);
+  assert.deepEqual(nameQueries({ label: 'Fernley', scope: null }), { refused: 'scope' }, 'the control: without the exception the Scope is still mandatory');
+  assert.deepEqual(plan.queries.map((q) => q.params), [undefined, undefined]);
+  assert.ok(plan.queries.every((q) => q.limit === NAME_LIMIT && q.type === 'Place'));
+  const lists = await w.lookup.reconcile(plan.queries);
+  const sent = Object.values(w.bodies[0].queries);
+  assert.ok(sent.every((q) => !['countries', 'contained_in', 'bounds', 'lat', 'lng', 'radius'].some((k) => k in q)), JSON.stringify(sent));
+  const found = answerOf(lists, plan.order);
+  assert.deepEqual(found.candidates.map((c) => c.id), ['place:gn:1', 'place:gn:2']);
+  assert.equal(plan.widen.kind, 'wide');
+  // Even with a Scope set, 'wide' does not use it.
+  const withScope = nameQueries({ label: 'Fernley', scope: GB, widen: widenOf('wide') });
+  assert.deepEqual(withScope.queries[0].params, undefined);
+  assert.notEqual(withScope.key, nameQueries({ label: 'Fernley', scope: GB }).key, 'and a widened answer is kept under its own key');
+});
+
+test('a widened candidate far beyond 3 sigma of the fit is flagged, not hidden, and not put first; with no fit nothing is flagged and the words say so', async () => {
+  const w = fakeWhgByFilter({ far: FAR, near: NEAR });
+  const plan = nameQueries({ label: 'Fernley', widen: widenOf('wide') });
+  const lists = await w.lookup.reconcile(plan.queries);
+  const found = answerOf(lists, plan.order).candidates;
+  const ranked = proposeOrder(found, nameScores(lists), SEED);
+  assert.deepEqual(ranked.map((c) => [c.id, c.beyond]).sort(), [['place:gn:1', true], ['place:gn:2', false]], 'the far one is flagged, the near one is not, both are there');
+  assert.match(ranked.find((c) => c.id === 'place:gn:1').words, /much further than the fit expects/);
+  assert.equal(ranked.length, 2, 'nothing dropped');
+  const none = proposeOrder(found, nameScores(lists), null);
+  assert.deepEqual(none.map((c) => [c.id, c.beyond]), [['place:gn:1', false], ['place:gn:2', false]], 'the control: no fit, no flag, the gazetteer\'s order');
+  assert.match(W.name.wideNoFit, /fewer than two control points/);
+});
+
+test('a disc search sends lat, lng and radius only (no Scope key), the radius three sigma and at least 10 km; it needs a seed; its answer is the near place', async () => {
+  const w = fakeWhgByFilter({ far: FAR, near: NEAR });
+  assert.equal(widenOf('disc', null), null, 'no fit, no disc');
+  assert.equal(widenOf('disc', { lonLat: [NaN, 1], sigmaKm: 3 }), null);
+  assert.equal(discRadiusKm({ sigmaKm: 0.2 }), MIN_DISC_KM); assert.equal(discRadiusKm({ sigmaKm: 4 }), 12); assert.equal(discRadiusKm({ sigmaKm: 4.1 }), 13);
+  const widen = widenOf('disc', SEED);
+  assert.deepEqual(widen, { kind: 'disc', point: [-0.0785, 51.796], radiusKm: 12 });
+  const plan = nameQueries({ label: 'Fernley', scope: GB, widen });
+  assert.deepEqual(plan.queries[0].params, { lat: 51.796, lng: -0.0785, radius: 12 });
+  assert.deepEqual(nameQueries({ label: 'Fernley', widen: { kind: 'disc', point: [0, 0], radiusKm: 0 } }), { refused: 'widen' });
+  const found = answerOf(await w.lookup.reconcile(plan.queries), plan.order);
+  const sent = Object.values(w.bodies[0].queries)[0];
+  assert.deepEqual([sent.lat, sent.lng, sent.radius, sent.countries, sent.contained_in, sent.bounds], [51.796, -0.0785, 12, undefined, undefined, undefined]);
+  assert.deepEqual(found.candidates.map((c) => c.id), ['place:gn:2']);
+});
+
+test('the note a point made from a widened search carries says so, with the Scope or the disc used; no widen, no note; it is kept in the record, the CSV and the dataset text', () => {
+  assert.equal(widenNote(null, 'Scope: GB'), null);
+  assert.match(widenNote(widenOf('wide'), 'Scope: GB'), /^Found by a search wider than the Scope: the name was searched with no Scope at all.* The Scope set was Scope: GB; it was not used/);
+  assert.match(widenNote(widenOf('disc', SEED)), /^Found by a search wider than the Scope: the name was searched within 12 km of -0\.0785, 51\.796 \(longitude, latitude\)/);
+  const note = widenNote(widenOf('wide'), 'Scope: GB');
+  const p = namedPoint(NEAR_CANDIDATE(), { pixel: [5, 5], label: 'Fernley', note });
+  assert.equal(p.note, note); assert.equal(p.origin, 'named');
+  assert.equal(namedPoint(NEAR_CANDIDATE(), { pixel: [5, 5], label: 'Fernley' }).note, undefined, 'the control: an ordinary point has no note');
+  const kept = controlPoint(p);
+  assert.equal(kept.note, note);
+  const back = readPointsCsv(pointsCsv([kept]));
+  assert.equal(back[0].note, note, 'the note survives the CSV (it has a comma in it)');
+  assert.equal(controlPoint({ pixel: [1, 1], geo: [0, 51] }).note, undefined);
+});
+const NEAR_CANDIDATE = () => ({ id: NEAR.id, iri: 'https://w3id.org/whg/id/place:gn:2', name: 'Fernley', coords: NEAR.repr_point });
+
+test('one request in flight: a wider search asked while another is out waits its turn in the page\'s one lookup, and the page runs neither of its offers by itself', async () => {
+  const w = fakeWhgByFilter({ far: FAR, near: NEAR });
+  const a = nameQueries({ label: 'Fernley', scope: GB }), b = nameQueries({ label: 'Fernley', widen: widenOf('wide') }), c = nameQueries({ label: 'Fernley', widen: widenOf('disc', SEED) });
+  await Promise.all([a, b, c].map((p) => w.lookup.reconcile(p.queries)));
+  assert.equal(w.bodies.length, 3);
+  assert.equal(w.most(), 1, 'never two requests at once');
+  // The page: the wide and disc searches start only from a button's click handler, never from the typing, Enter or the Scope's change.
+  const page = readFileSync(new URL('../src/georef/app.js', import.meta.url), 'utf8');
+  assert.deepEqual([...page.matchAll(/askName\(([^)]*)\)/g)].map((m) => m[1]).filter((a) => /widen/.test(a) && !/=/.test(a)), ['true, widen'], 'only widenName passes a widen');
+  assert.match(page, /else if \(b\.id === 'georef-name-wide'\) widenName\('wide'\);/);
+  assert.match(page, /if \(!naming\.open \|\| !pending\.pixel \|\| !naming\.scopedEmpty \|\| nameFlight \|\| naming\.phase === 'asking'\) return;/);
+  assert.equal([...page.matchAll(/host\.lookup\(\)\.reconcile\(/g)].length, 1);
+  assert.equal(PAUSE_MS, 400); assert.equal(SHOWN_AT_ONCE, 12);
 });

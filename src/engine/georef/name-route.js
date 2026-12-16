@@ -3,7 +3,7 @@
 // user chooses gives the control point its position, or only its identity.
 //
 //   import { NAME_LIMIT, SHOWN_AT_ONCE, MIN_CHARS, PAUSE_MS, hasWhere, nameQueries, candidatesOf, answerOf,
-//            namedPoint, identityOf, problemKind, createAnswerCache } from './name-route.js'
+//            namedPoint, identityOf, problemKind, createAnswerCache, discRadiusKm, widenOf, widenNote, MIN_DISC_KM } from './name-route.js'
 //
 // Nothing here sends anything, reads storage or knows the page. The queries are made as every lookup's are
 // (krisis/lookup.js, planQueries), so that the Scope (krisis/scope.js) reaches WHG as contained_in, bounds or
@@ -12,11 +12,18 @@
 // place first for under half, a median thousands of kilometres out when wrong); the modern name, when given,
 // is asked first; and about a quarter of labels find nothing, which is said and adds nothing.
 //
+// The widened searches (plan 4.3, the fallback for the quarter that find nothing): when a scoped search answers with
+// nothing, the page OFFERS two others and runs neither by itself: the same name with no Scope at all (`widen.kind`
+// 'wide'), and, with a fit of two points or more, the same name within a disc around where the fit puts the clicked
+// spot (`widen.kind` 'disc': WHG's lat, lng and radius, a filter that INTERSECTs). A widened search is the user's
+// stated exception to "the Scope is mandatory": nothing is accepted for them, and the point that comes of one says so
+// in its `note` (widenNote).
+//
 // NOT here: the fit-seeded proposals (14.4), which are src/engine/georef/propose.js. The page re-sorts an answer
 // where it shows it (src/georef/app.js, showAnswer: proposeOrder), so that what is kept is the gazetteer's own
 // order and a new control point only re-sorts; `reorder` in candidatesOf() is a seam for a caller that wants
 // the order made here instead, and the page does not use it. Given nothing, the gazetteer's own order stands.
-import { planQueries, typesOf, failedClosed } from '../krisis/lookup.js';
+import { planQueries, typesOf, failedClosed, MAX_RADIUS_KM } from '../krisis/lookup.js';
 import { normaliseScope } from '../krisis/scope.js';
 import { bundledAatLabel, typeWord } from '../krisis/kinds.js';
 import { whgIri } from '../gazetteer/whg.js';
@@ -39,22 +46,50 @@ export const hasWhere = (scope) => normaliseScope(scope).where.mode !== 'anywher
 /** Whether what is typed is enough to ask on a pause: either name of MIN_CHARS or more. */
 export const enoughTyped = (label, name) => Math.max(clean(label).length, clean(name).length) >= MIN_CHARS;
 
+/** The least radius of a disc round the fit's guess, in km: the fit cannot be trusted closer than this, and WHG's disc is of coarse cells. */
+export const MIN_DISC_KM = 10;
+/** The radius of the disc for a seed ({ sigmaKm }): 3 sigma, the distance beyond which a candidate is flagged, but at least MIN_DISC_KM; whole km. */
+export const discRadiusKm = (seed) => Math.min(MAX_RADIUS_KM, Math.max(MIN_DISC_KM, Math.ceil(3 * (Number(seed?.sigmaKm) || 0))));
+/**
+ * The widened search a seed allows, as nameQueries() takes it: { kind: 'wide' } (no Scope at all) or, from a seed
+ * ({ lonLat, sigmaKm }), { kind: 'disc', point: [lon, lat], radiusKm }. A disc needs a seed (two control points or more).
+ */
+export function widenOf(kind, seed = null) {
+  if (kind === 'wide') return { kind: 'wide' };
+  if (kind === 'disc' && Array.isArray(seed?.lonLat) && seed.lonLat.every(Number.isFinite)) return { kind: 'disc', point: [round7(seed.lonLat[0]), round7(seed.lonLat[1])], radiusKm: discRadiusKm(seed) };
+  return null;
+}
+/**
+ * What a point made from a candidate of a widened search says of how it was found, in words, for its `note`
+ * (and so for the record, the CSV and the dataset). `scopeLine` is the Scope's own words (what was set and not used).
+ */
+export function widenNote(widen, scopeLine = '') {
+  if (!widen) return null;
+  const was = scopeLine ? ` The Scope set was ${scopeLine}; it was not used for this search.` : '';
+  if (widen.kind === 'disc') return `Found by a search wider than the Scope: the name was searched within ${widen.radiusKm} km of ${widen.point[0]}, ${widen.point[1]} (longitude, latitude), where the fit so far put this place.${was}`;
+  return `Found by a search wider than the Scope: the name was searched with no Scope at all, anywhere in the gazetteer.${was}`;
+}
+
 /**
  * The queries for a label and an optional modern name, within a Scope: { queries, order, key }, or
  * { refused: 'scope' } with no Where in the Scope (nothing is to be sent), or { refused: 'nothing' } with
- * no name at all. `queries` go to the lookup's reconcile() as they are, in one request: the modern name's
+ * no name at all. With `widen` (widenOf: the user's one click on a widened search) the Scope is not used: 'wide'
+ * sends the names with no filter at all, 'disc' with WHG's lat, lng and radius only (a Scope is then not needed). `queries` go to the lookup's reconcile() as they are, in one request: the modern name's
  * first when there is one, then the label's (one query when the two are the same name). `order` says which
  * each is: 'name' | 'label'. `key` names the request for a cache: the queries exactly as sent.
  */
-export function nameQueries({ label, name, scope, limit = NAME_LIMIT } = {}) {
+export function nameQueries({ label, name, scope, limit = NAME_LIMIT, widen = null } = {}) {
   const l = clean(label), n = clean(name);
   if (!l && !n) return { refused: 'nothing' };
-  if (!hasWhere(scope)) return { refused: 'scope' };
+  if (widen && widen.kind !== 'wide' && widen.kind !== 'disc') return { refused: 'widen' };
+  if (widen?.kind === 'disc' && !(Array.isArray(widen.point) && widen.point.every(Number.isFinite) && widen.radiusKm > 0)) return { refused: 'widen' };
+  if (!widen && !hasWhere(scope)) return { refused: 'scope' };
   const first = n || l, second = n && l && n.toLowerCase() !== l.toLowerCase() ? l : null;
-  const { queries } = planQueries([{ iri: POINT, label: first, names: second ? [second] : [] }], { allNames: true, limit, scope, countries: false, nearKm: null });
+  const place = { iri: POINT, label: first, names: second ? [second] : [], ...(widen?.kind === 'disc' ? { point: widen.point } : {}) };
+  const { queries } = planQueries([place], { allNames: true, limit, scope: widen ? null : scope, countries: false, nearKm: widen?.kind === 'disc' ? widen.radiusKm : null });
   const order = queries.map((q) => (n && q.query === n ? 'name' : 'label'));
   const key = JSON.stringify(queries.map((q) => [q.query, q.limit, q.params ?? null]));
-  return { queries, order, key };
+  return { queries, order, key, ...(widen ? { widen } : {}) };
 }
 
 const round7 = (v) => Math.round(v * 1e7) / 1e7;
@@ -122,12 +157,12 @@ export function identityOf(candidate, { label, name } = {}) {
  * seven places: the map's centre marked where "Show it on the world map" had put it, say) is recorded as what
  * it is, the gazetteer's (origin 'named'), never as one the user found.
  */
-export function namedPoint(candidate, { pixel, label, name, geo = null } = {}) {
+export function namedPoint(candidate, { pixel, label, name, geo = null, note = null } = {}) {
   const at = geo || candidate?.coords;
   if (!Array.isArray(at) || !Array.isArray(pixel)) return null;
   const position = [round7(at[0]), round7(at[1])], own = Array.isArray(candidate?.coords) ? [round7(candidate.coords[0]), round7(candidate.coords[1])] : null;
   const gazetteers = !geo || (!!own && own[0] === position[0] && own[1] === position[1]);
-  return { pixel: [pixel[0], pixel[1]], geo: position, origin: gazetteers ? 'named' : 'clicked', ...identityOf(candidate, { label, name }) };
+  return { pixel: [pixel[0], pixel[1]], geo: position, origin: gazetteers ? 'named' : 'clicked', ...identityOf(candidate, { label, name }), ...(clean(note) ? { note: clean(note) } : {}) };
 }
 
 /** The kind of a lookup's failure, for the words: 'permission' | 'quota' | 'auth' | 'rate' | 'network' | 'server'. */

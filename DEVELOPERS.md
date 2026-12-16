@@ -3386,6 +3386,30 @@ from four, whatever fit is chosen for the output; the point being placed again i
   best match, 100 in its own list, stands with the modern name's), where the name route alone lists the
   modern name's first. The seed is published for the checks rounded (`seedSummary`).
 
+**The widened searches** (the fallback for a name the Scope's search does not find; `widenOf`, `widenNote`,
+`discRadiusKm` in `src/engine/georef/name-route.js`; `widenName` in `src/georef/app.js`; the last tests of
+`test/georef-name-route.test.js`; the check "Georeference, by name, widened" in `e2e/app_test.py`, whose stand-in
+has the name `Fernley` only outside the Scope).
+
+- **Offered, never run.** When the scoped search answers `none` (or `failed-closed`), `naming.scopedEmpty` is set and
+  two buttons appear: the name with no Scope at all (`widen.kind` `'wide'`: no filter key of any kind is sent), and,
+  with two control points or more, the name within a disc round where the fit puts the clicked pixel (`'disc'`: WHG's
+  `lat`, `lng`, `radius`, radius 3 sigma and at least `MIN_DISC_KM` 10, whole km; a filter that INTERSECTs, not combined
+  with the Scope's, which is therefore not used). Only `widenName`, from a click, passes a `widen` to `askName`; the
+  typing's pause, Enter and a change of Scope never do. Everything else is as for any name: one request in flight,
+  the 400 ms pause, 200 asked, 12 shown, nothing chosen, the scale gate, the permission and token checks first.
+- **Re-rank and flag.** The answer is ranked by the fit as any other (`proposeOrder`) and a candidate beyond 3 sigma is
+  flagged, not hidden. With fewer than two points there is no seed, so nothing is ranked or flagged and the words say so.
+- **Provenance.** A point made from a widened candidate has `note` (`widenNote`): "Found by a search wider than the
+  Scope: ..." with the disc used, or that no Scope was used, and the Scope that was set and not used. `note` is a new
+  optional field of a control point (kept in the record's `controlPoints`, a last `note` column of the CSV, and
+  appended to the point's notes in the PLATO dataset); an ordinary point has none.
+- **Measured live (aggregate, 14 empties of the 97-label seed run, 2 requests of 14 queries).** With no Scope all 14
+  were answered (a name search always fills its window, 195 to 200), the right place within 1.5 km of the known position
+  among them for 2 of 14 and first for 0 of 14 (by name, or re-ranked by a simulated fit 5 km out). A disc of 15 km
+  round a guess 5 km out found nothing for 14 of 14, and one of 50 km round the known position found something for 1
+  of 14, so for these labels the name, not the Scope, is what fails: the offers recover little here, and say so.
+
 **The control points as a PLATO dataset** (`src/engine/georef/dataset.js`, `test/georef-dataset.test.js`;
 "Save as a PLATO dataset" and "and as Linked Places Format" under the other outputs).
 
