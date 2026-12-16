@@ -69,7 +69,8 @@ import { decodeStored, kindOf } from './orientation.js';
 import { tiffInWorker, cancelTiff } from './tiff-page.js';
 import { georefStore, georefPrefs, SHOW_CHOICES, PREFS } from './store.js';
 import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js';   // an image from Wikimedia Commons: what it gave, to confirm (the form is ./commons-ui.js, loaded at mount)
-import { forwardMesh, foldOver, previewPlan, drawMesh } from '../engine/georef/warp.js';
+import { forwardMesh, previewPlan, drawMesh } from '../engine/georef/warp.js';
+import { soundFit, omitLimit, OMIT_KEEP } from '../engine/georef/omit.js';
 import { tilesPanel } from './tiles-panel.js';
 import { geotiffPanel } from './geotiff-panel.js';
 import { fallbackOf, detailZoom, showZoom, creditOf, aboveBasemap, VILLAGE_ZOOM } from './basemap-choice.js';
@@ -112,7 +113,7 @@ let fitDone = Promise.resolve();   // the fit being made now, or the last made: 
 let fitted = null, problem = null, fitSeq = 0, taking = 0, overlayUrl = null, putBack = null, phase = 'empty', loaded = false;
 // The fit's forward mesh (warp.js), and where it folds the image over (null: nowhere; a straight fit cannot). For a fit
 // that bends, the copy shown warped for the world map: { of, canvas, corners, width, height }, of the fit whose key is `of`.
-let mesh = null, fold = null, warped = null, warpSeq = 0, warping = null, tiles = null, gtiff = null;   // warping: the key of the fit whose warped copy is being drawn now
+let mesh = null, fold = null, gaveUp = null, warped = null, warpSeq = 0, warping = null, tiles = null, gtiff = null;   // warping: the key of the fit whose warped copy is being drawn now
 // The background map: the one shown; why another could not be; the pasted one chosen by a click in this load (the only
 // pasted one that may be used: src/chora/basemaps.js, automatic); those listed, by id; the ids of the layers the style came with.
 let shownBasemap = null, basemapError = null, chosenHere = null, listedBasemaps = new Map(), basemapSeq = 0, styleLayers = [], enforced = true;
@@ -326,6 +327,8 @@ function publish() {
       places: near.places.map((x) => ({ id: x.id, name: x.name, nameFrom: x.nameFrom, likely: x.likely, spellings: x.spellings.map((s) => s.name), at: x.members[0].coords, km: x.km === null ? null : Math.round(x.km * 100) / 100, sources: [...x.sources], members: x.members.map((m) => m.id) })) },
     undo: putBack?.deleted ?? null,
     problem, view: { ...view }, fold: fold ? { ...fold, pixel: [...fold.pixel], box: [...fold.box] } : null,
+    // The control points left out of the fit (omit.js), from 0; how many the fit uses; why (fold, short); and why none was left out of a fit at fault (few, many, none).
+    omitted: fitted?.omitted ? [...fitted.omitted] : [], used: fitted ? fitted.used ?? fitted.metres.length : null, omittedWhy: fitted?.omittedWhy ?? null, gaveUp,
     mesh: mesh ? { n: mesh.n, of: mesh.of, cells: mesh.cells, triangles: mesh.tris.length / 3, depth: mesh.depth, worst: mesh.worst, short: mesh.short ? { ...mesh.short } : null } : null,
   });
 }
@@ -395,7 +398,7 @@ async function take(file, restored = null, source = null) {
   image = { file, about, url: URL.createObjectURL(copy), pw: size.width, ph: size.height, orientation: turned ? orientation : null, wrap: type === 'image/jpeg' ? 'checking' : null, bands: undefined };   // bands: undefined until probeFile has looked
   probeFile(image, type);
   work = restored ? restored.work : { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
-  pending = { pixel: null, geo: null }; redo = null; putBack = null; fitted = null; problem = null; viewFitted = false; overlayUrl = null; mesh = null; fold = null; warped = null; warpSeq++; warping = null;
+  pending = { pixel: null, geo: null }; redo = null; putBack = null; fitted = null; problem = null; viewFitted = false; overlayUrl = null; mesh = null; fold = null; gaveUp = null; warped = null; warpSeq++; warping = null;
   clearNear(); showing.visit = null; wholeWaits = false; answerForget(false, { quiet: true });
   state.kept = kept; state.workKept = null;
   const warn = $('kept-warning');
@@ -529,9 +532,13 @@ function drawView() {
 }
 const kx = () => image.about.width / image.pw, ky = () => image.about.height / image.ph;
 function mark(n, cls) { const m = document.createElement('span'); m.className = `georef-mark ${cls || ''}`.trim(); m.textContent = n; return m; }
+/** Whether point `i` (from 0) is left out of the fit as it is now (omit.js): the fit must be the fit of these points. */
+const isOmitted = (i) => !!fitted?.omitted?.includes(i) && fitted.metres.length === work.points.length;
+/** A control point's mark: being placed again, left out of the fit (a crossed-out number on a pale square, on both maps), or the point to doubt. */
+const markClass = (i) => (i === redo ? 'again' : isOmitted(i) ? 'omitted' : fitted?.doubt === i ? 'doubt' : '');
 function drawMarks() {
   if (!image) return;
-  const on = $('image-marks'), items = work.points.map((p, i) => [p.pixel, String(i + 1), i === redo ? 'again' : fitted?.doubt === i ? 'doubt' : '']);
+  const on = $('image-marks'), items = work.points.map((p, i) => [p.pixel, String(i + 1), markClass(i)]);
   if (pending.pixel) items.push([pending.pixel, '+', 'new']);
   // Where the fit folds the image over on itself (warp.js, foldOver): the middle of the folded part.
   if (fold) items.push([fold.pixel, '!', 'fold']);
@@ -544,7 +551,7 @@ function drawMarks() {
 function drawMapMarks() {
   const m = mapApi?.map, on = $('map-marks');
   if (!m || mapApi.none || !image) { on.replaceChildren(); return; }
-  const items = work.points.map((p, i) => [p.geo, String(i + 1), i === redo ? 'again' : fitted?.doubt === i ? 'doubt' : '']);
+  const items = work.points.map((p, i) => [p.geo, String(i + 1), markClass(i)]);
   if (pending.geo) items.push([pending.geo, '+', 'new']);
   // The candidate being looked at ("Show it on the world map"): where the gazetteer puts it, not a point of the fit.
   const seen = naming.open && naming.looking ? candidateOf(naming.looking) : null;
@@ -1144,17 +1151,30 @@ async function currentFit() {
 }
 async function fitNow({ show = false } = {}) {
   const seq = ++fitSeq, points = work.points.map((p) => ({ ...p }));
-  let got = null, why = null;
+  let got = null, why = null, made = null;
   if (points.length) {
     const problems = checkPoints(points, work.fit);
     if (problems.length) why = problems[0];
-    else try { got = await assess(points, { width: image.about.width, height: image.about.height, fit: work.fit }); } catch (e) { why = String(e?.message || e); }
+    else {
+      const opts = { width: image.about.width, height: image.about.height, fit: work.fit };
+      // The fit, with the mesh it is drawn by. A thin plate spline that folds the map over, or bends it too sharply, is made again without the control
+      // points that cause it (omit.js, soundFit): they are left out of the fit, not deleted. Between its trials the page goes on answering, and a newer
+      // change of the points gives this one up. A straight fit is two triangles, which cannot fold, and is as assess() gives it.
+      try {
+        made = await soundFit(points, opts, { pause: () => new Promise((r) => setTimeout(r)), cancelled: () => seq !== fitSeq || !image });
+        if (!made) return;
+        got = made.fit;
+      } catch (e) {
+        // A refusal of the points is said. Anything else (the mesh could not be made): the fit is still made and said, with no mesh, so nothing is drawn or made from it.
+        made = null;
+        try { got = await assess(points, opts); console.warn('The fit could not be made into a mesh:', e?.message || e); } catch (e2) { why = String(e2?.message || e2); }
+      }
+    }
   }
   if (seq !== fitSeq || !image) return;
   fitted = got; problem = why;
-  // The mesh the fit is drawn by, and whether it folds: a straight fit is two triangles, which cannot.
-  mesh = null; fold = null;
-  if (fitted) { try { mesh = forwardMesh(fitted); fold = isStraight(fitted.fit) ? null : foldWith(foldOver(mesh), fitted); } catch (e) { console.warn('The fit could not be made into a mesh:', e?.message || e); mesh = null; fold = null; } }
+  mesh = got && made ? made.mesh : null; gaveUp = got && made ? made.gaveUp : null;
+  fold = got && made?.fold ? foldWith(made.fold, fitted) : null;
   if (!fitted || isStraight(fitted.fit)) { warped = null; warpSeq++; warping = null; }
   render();
   drawOverlay();
@@ -1169,9 +1189,11 @@ async function fitNow({ show = false } = {}) {
  */
 function foldWith(f, fit = fitted) {
   if (!f) return null;
-  const near = (fit?.pixels || []).map((p, i) => [Math.hypot(p[0] - f.pixel[0], p[1] - f.pixel[1]), i + 1]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, i]) => i);
+  const near = (fit?.pixels || []).map((p, i) => [Math.hypot(p[0] - f.pixel[0], p[1] - f.pixel[1]), (fit.keptIndex?.[i] ?? i) + 1]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, i]) => i);
   return { ...f, near, nearest: near[0] ?? null };
 }
+/** The control points left out of the fit as it is now, for the words: { numbers (from 1), why, used }, or null when none is. */
+const omittedNow = (fit = fitted) => (fit?.omitted?.length ? { numbers: fit.omitted.map((i) => i + 1), why: fit.omittedWhy, used: fit.used } : null);
 /** Where the fit cannot be drawn truly (the mesh's `short`), with the points near it and how many pieces the image was cut into; null when it can. */
 const shortNow = () => (mesh?.short && fitted ? { ...foldWith(mesh.short, fitted), cells: mesh.cells } : null);
 /** The mesh of `fit`: the one in hand when it is that fit's, else made now. */
@@ -1456,13 +1478,16 @@ function render() {
   const line = $('fit-line');
   if (fitted) {
     const exact = n === FIT_CHOICES[work.fit].min, bent = !isStraight(fitted.fit);
-    const how = bent ? W.spline.fitted({ fit: fitName(work.fit), n }) : exact ? W.exact({ fit: fitName(work.fit), n }) : W.fitted({ fit: fitName(work.fit), n, rms: fmtMetres(fitted.rmsMetres), max: fmtMetres(fitted.maxMetres), worst: fitted.worst + 1 });
+    const how = bent ? W.spline.fitted({ fit: fitName(work.fit), n: fitted.used ?? n, left: fitted.omitted?.length ?? 0 }) : exact ? W.exact({ fit: fitName(work.fit), n }) : W.fitted({ fit: fitName(work.fit), n, rms: fmtMetres(fitted.rmsMetres), max: fmtMetres(fitted.maxMetres), worst: fitted.worst + 1 });
     line.textContent = `${how} ${!corners() ? W.notShown : !bent ? W.shown : !mesh || (warped?.of === fitted.of && warped.failed) ? W.spline.notDrawn : warped?.of === fitted.of && warped.canvas ? W.spline.shown : warped?.of === fitted.of ? W.notShown : W.spline.drawing}`;
   } else line.textContent = problem || W.noFit;
   line.classList.toggle('warn', !fitted && !!problem);
   // A fold first, as a warning: it stops the tiles being made.
   const short = fold ? null : shortNow();
-  $('flags').replaceChildren(...[...(fold ? [[W.spline.fold(fold), 'warn georef-fold']] : short ? [[W.spline.short(short), 'warn georef-fold']] : []), ...(fitted ? fitted.flags : []).map((t) => [t, ''])].map(([t, cls]) => { const li = document.createElement('li'); li.textContent = t; if (cls) li.className = cls; return li; }));
+  // Control points left out of the fit: which, why, and what to do. Or, of a fit at fault, why none was left out.
+  const left = omittedNow();
+  const gave = (fold || short) && gaveUp ? [[gaveUp === 'few' ? W.spline.gaveUp.few(OMIT_KEEP) : gaveUp === 'many' ? W.spline.gaveUp.many(omitLimit(n)) : W.spline.gaveUp.none, 'warn georef-gave-up']] : [];
+  $('flags').replaceChildren(...[...(fold ? [[W.spline.fold(fold), 'warn georef-fold']] : short ? [[W.spline.short(short), 'warn georef-fold']] : []), ...gave, ...(left ? [[W.spline.omitted(left), 'warn georef-omitted']] : []), ...(fitted ? fitted.flags : []).map((t) => [t, ''])].map(([t, cls]) => { const li = document.createElement('li'); li.textContent = t; if (cls) li.className = cls; return li; }));
   // The points.
   // `label`: the column's heading, said before the figure where the table is too narrow for columns and each point is a block (styles.css).
   const cell = (text, cls, label) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; if (label) td.dataset.label = label; return td; };
@@ -1477,10 +1502,14 @@ function render() {
   const rows = work.points.map((p, i) => {
     const tr = document.createElement('tr'), doubt = fitted?.doubt === i;   // author.js, assess: the point it names, not merely the largest miss
     tr.dataset.point = String(i + 1);
+    const out = isOmitted(i);
     if (doubt) tr.dataset.doubt = '';
+    if (out) tr.dataset.omitted = '';
     if (i === redo) tr.dataset.again = '';
     const th = document.createElement('th'); th.scope = 'row'; th.textContent = String(i + 1); th.dataset.label = W.table.point;
     if (doubt) { const b = document.createElement('strong'); b.className = 'georef-doubt'; b.textContent = ` ${W.table.doubt}`; th.append(b); }
+    // In words, not by the row's look alone: the fit does not use this point.
+    if (out) { const b = document.createElement('strong'); b.className = 'georef-omitted'; b.textContent = ` ${W.table.omitted}`; th.append(b); }
     const loo = fitted ? fitted.loo[i] : null;
     const act = document.createElement('td'); act.className = 'georef-acts';
     for (const [what, words] of [['again', W.table.again], ['remove', W.table.remove]]) {
@@ -1550,20 +1579,21 @@ async function output(kind) {
   // The image's licence, asked once for this map, before its record is first written.
   if (kind === 'record' && !work.licence) { afterLicence = 'record'; askLicence(); return; }
   // What is written from the fit is written from the fit of the points as they are now, or not at all.
-  const fit = kind === 'csv' || kind === 'prj' ? null : await currentFit();
+  // (The control points are written whether or not they are fitted; when they are, the file says which of them the fit leaves out.)
+  const fit = kind === 'prj' ? null : await currentFit();
   if (!image) return;
   if (!fit && kind !== 'csv' && kind !== 'prj') { refuse(W.fitGone); sayBy('out-said', W.fitGone, true); return; }
   const names = outputNames(image.about.name);
   if (kind === 'geotiff') { await saveGeotiff(fit, names.geotiff); return; }
   let text, type = 'text/plain';
-  if (kind === 'csv') { text = pointsCsv(work.points); type = 'text/csv'; }
+  if (kind === 'csv') { text = pointsCsv(work.points, fit); type = 'text/csv'; }
   else if (kind === 'world') text = worldFile(fit);
   else if (kind === 'prj') text = projectionFile();
   else if (kind === 'corners') { text = cornerSnippet(fit); type = 'application/json'; }
   else if (kind === 'aux') { try { text = auxXml(fit); refuse(''); } catch (e) { refuse(String(e?.message || e)); sayBy('out-said', String(e?.message || e), true); return; } type = 'application/xml'; }
   else if (kind === 'vrt') {
     // From the control points as they are now (the fit above is of exactly these, or nothing was written), for any fit.
-    try { text = vrtWithGcps(work.points, { name: image.about.name, width: image.about.width, height: image.about.height, bands: image.bands }); refuse(''); } catch (e) { refuse(String(e?.message || e)); sayBy('out-said', String(e?.message || e), true); return; }
+    try { text = vrtWithGcps(work.points, { name: image.about.name, width: image.about.width, height: image.about.height, bands: image.bands, omitted: fit.omitted ?? [] }); refuse(''); } catch (e) { refuse(String(e?.message || e)); sayBy('out-said', String(e?.message || e), true); return; }
     type = 'application/xml';
   }
   else if (kind === 'record') {
@@ -1734,7 +1764,7 @@ async function forget() {
   await tiles.reset(); await gtiff.reset();   // a run in hand is stopped first: its files are in the folder about to be removed
   await store.forget();
   if (image) URL.revokeObjectURL(image.url);
-  image = null; nearCeil = null; fitted = null; problem = null; pending = { pixel: null, geo: null }; redo = null; putBack = null; mesh = null; fold = null; warped = null; warpSeq++; warping = null;
+  image = null; nearCeil = null; fitted = null; problem = null; pending = { pixel: null, geo: null }; redo = null; putBack = null; mesh = null; fold = null; gaveUp = null; warped = null; warpSeq++; warping = null;
   work = { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
   clearNear(); closeName(); showing.visit = null; wholeWaits = false; applyView();
   drawOverlay();
@@ -1959,14 +1989,14 @@ export function mountGeoref(rootEl, given = {}) {
   store = georefStore();
   prefs = georefPrefs();
   showing.choice = prefs.read().show;
-  tiles = tilesPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, foldWith, meshOf, currentFit,
+  tiles = tilesPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, omitted: omittedNow, foldWith, meshOf, currentFit,
     askLicence: (after) => { afterLicence = after; askLicence(); }, say, saveBlob, overlay: drawOverlay, others: () => gtiff?.mineNames() ?? [], canShow: () => !!mapApi && !mapApi.none && styleReady,
     saved: async (kind, name) => {
       say(W.saved(name)); sayBy('tiles-saved', W.saved(name)); state.lastOutput = { kind, name }; outputsSaved.add(kind);
       const told = await Promise.resolve(host.saved?.(kind, name)).catch(() => null);
       if (told) { say(`${W.saved(name)} ${told}`); sayBy('tiles-saved', `${W.saved(name)} ${told}`); }
     } });
-  gtiff = geotiffPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, foldWith, meshOf, currentFit,
+  gtiff = geotiffPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, omitted: omittedNow, foldWith, meshOf, currentFit,
     askLicence: (after) => { afterLicence = after; askLicence(); }, say, saveBlob, saved: async (kind, name) => {
       say(W.saved(name)); sayBy('gt-saved', W.saved(name)); state.lastOutput = { kind, name }; outputsSaved.add(kind);
       const told = await Promise.resolve(host.saved?.(kind, name)).catch(() => null);

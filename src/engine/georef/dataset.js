@@ -114,7 +114,9 @@ export function controlPointDataset(points, { image, licence = null, fit = null,
     const fromGazetteer = p.origin === 'named' || p.origin === 'proposed';
     const how = p.origin === 'clicked' ? 'clicked' : 'entered';   // a point that does not say is not said to have been clicked
     const origin = fromGazetteer ? W.origin[p.origin](record) : record ? W.origin[`${how}Identity`](record) : W.origin[how];
-    const fitted = fit && finite(fit.metres?.[i]) ? { name: FIT_CHOICES[fit.fit]?.words.split(' (')[0] ?? fit.fit, points: points.length, miss: metres(fit.metres[i]), loo: metres(fit.loo?.[i]) } : null;
+    // A point left out of the fit (omit.js) is written as every other is, and its note says that the fit does not use it.
+    const leftOut = !!fit?.omitted?.includes(i);
+    const fitted = fit && finite(fit.metres?.[i]) ? { name: FIT_CHOICES[fit.fit]?.words.split(' (')[0] ?? fit.fit, points: points.length - (fit.omitted?.length ?? 0), miss: metres(fit.metres[i]), loo: metres(fit.loo?.[i]), leftOut, why: leftOut ? fit.omittedWhy : null } : null;
     const citations = [{ source: { ...source }, locator: pixelLocator(p.pixel, size), citationFunction: `${CITO}citesAsEvidence` }];
     // A position that is the gazetteer's own cites the gazetteer for it too, by its record.
     if (fromGazetteer && p.source === 'WHG' && record) citations.push({ source: gazetteerSource(WHG_SERVICE), locator: record, citationFunction: `${CITO}citesAsDataSource` });

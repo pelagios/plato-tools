@@ -225,7 +225,7 @@ test('the page: keeping a candidate as the identity only does not move the world
   assert.match(body('askName'), /if \(naming\.phase === 'asking' && naming\.asked === plan\.key\) \{ naming\.phase = 'idle'; naming\.asked = null; \}/);
   assert.match(body('renderName'), /inSight\.map\(\(c\) => \{/, 'what is listed is what shownOf() puts in view');
   // Files written from the fit wait for the fit of the points as they are.
-  assert.match(body('output'), /const fit = kind === 'csv' \|\| kind === 'prj' \? null : await currentFit\(\);/);
+  assert.match(body('output'), /const fit = kind === 'prj' \? null : await currentFit\(\);/); assert.match(body('output'), /if \(!fit && kind !== 'csv' && kind !== 'prj'\)/);   // (the control points are written with or without a fit; with one, the file says which points it leaves out)
   assert.match(body('saveDataset'), /const fit = await currentFit\(\);/);
   assert.doesNotMatch(body('output') + body('saveDataset'), /worldFile\(fitted\)|cornerSnippet\(fitted\)|georeferenceRecord\(work\.points, fitted|fit: fitted/, 'never from whatever fit happens to be at hand');
   assert.match(body('output'), /worldFile\(fit\)/, 'the control: the world file is written, from the fit waited for');

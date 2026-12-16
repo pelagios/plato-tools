@@ -1915,6 +1915,8 @@ export const WIKIDATA_WORDS = {
 // ---- The map-image tool (src/georef/app.js): a map image placed on the world map --------------------
 // The tool's own name is TOOL_NAME in src/engine/georef/author.js, and is not written here.
 const georefCount = (n) => `${n} control point${n === 1 ? '' : 's'}`;
+/** Control points by their numbers, in words: “point 7”, “points 7 and 21”, “points 3, 7 and 21”. */
+const georefPointList = (numbers) => (numbers.length === 1 ? `point ${numbers[0]}` : `points ${numbers.slice(0, -1).join(', ')} and ${numbers[numbers.length - 1]}`);
 /** Candidates kept in view after the first ones listed, because their names match best (propose.js, shownOf). */
 /** A length of time in words: seconds below a minute and a half, minutes above. */
 const georefTime = (seconds) => (seconds < 90 ? plural(Math.max(1, Math.round(seconds)), 'second') : plural(Math.round(seconds / 60), 'minute'));
@@ -2080,7 +2082,7 @@ export const GEOREF_WORDS = {
   exact: ({ fit, n }) => `${fit}, from ${georefCount(n)}: it passes through them exactly, as it must with so few.`,
   shown: 'The image is drawn on the world map where this fit puts it.',
   notShown: 'The fit puts the image where the world map cannot draw it; check the control points.',
-  table: { caption: 'The control points', point: 'Point', name: 'Name', nameAs: (name, label) => (name && label && name.toLowerCase() !== label.toLowerCase() ? `${name} (on the map: ${label})` : name || label || ''), pixel: 'On the image (pixels across, down)', geo: 'On the world map (longitude, latitude)', miss: 'Missed by', loo: 'Left out, the others miss it by', doubt: 'the point to doubt', none: 'none yet', dash: 'not known yet', again: 'Place again', remove: 'Delete' },
+  table: { caption: 'The control points', point: 'Point', name: 'Name', nameAs: (name, label) => (name && label && name.toLowerCase() !== label.toLowerCase() ? `${name} (on the map: ${label})` : name || label || ''), pixel: 'On the image (pixels across, down)', geo: 'On the world map (longitude, latitude)', miss: 'Missed by', loo: 'Left out, the others miss it by', doubt: 'the point to doubt', omitted: 'left out of the fit', none: 'none yet', dash: 'not known yet', again: 'Place again', remove: 'Delete' },
   outputs: 'Save the georeference',
   outputsNote: 'Each is made here and saved to your computer. They are text files, except the GeoTIFF, which holds the image’s own bytes unchanged (a JPEG only); the image is otherwise not written again.',
   needFit: 'These are offered once the image is fitted.',
@@ -2137,6 +2139,7 @@ export const GEOREF_WORDS = {
       origin,
       'The position is given as WGS84 longitude and latitude.',
       !fit ? 'No fit had been made when this was saved: there were too few control points, or they could not be fitted.'
+        : fit.leftOut ? `This point is NOT USED IN THE FIT: with it the fit ${fit.why === 'short' ? 'bent the map too sharply to be drawn truly' : 'folded the map over on itself'}, so the tool left it out, and it is most likely in the wrong place on the image or in the world. The fit is ${fit.name} through the other ${fit.points} control points, worked in Web Mercator (EPSG:3857), and places this point ${fit.miss} m from here.`
         : `The fit is ${fit.name} through ${fit.points} control points, worked in Web Mercator (EPSG:3857). This point misses the fit by ${fit.miss} m.${fit.loo === null ? ' With it left out too few points remain to fit, so it has no leave-one-out figure.' : ` Left out, the other points place it ${fit.loo} m from here.`}`,
     ].join(' '),
   },
@@ -2384,7 +2387,25 @@ export const GEOREF_WORDS = {
     addedProposed: (n, name) => `Point ${n} added at the gazetteer’s position for ${name}, which the fit so far had moved up the list: it is recorded as proposed. If the image now sits badly, that point is the first to doubt: place it again by clicking.`,
   },  // The fit that bends (a thin plate spline), and the fold-over check (src/engine/georef/warp.js, foldOver).
   spline: {
-    fitted: ({ fit, n }) => `${fit}, from ${georefCount(n)}: it passes through every one of them, so it misses none, which says nothing of how good they are. For each point read “Left out, the others miss it by”.`,
+    // `left`: how many control points are left out of the fit (omit.js); `n` is then how many are used.
+    fitted: ({ fit, n, left = 0 }) => `${fit}, from ${left ? `${n} of the ${georefCount(n + left)} (${left} left out, as said below)` : georefCount(n)}: it passes through every one of them, so it misses none, which says nothing of how good they are. For each point read “Left out, the others miss it by”.`,
+    // The control points left out of the fit because with them it folded, or bent too sharply (src/engine/georef/omit.js). `numbers` from 1; `used`: how many are used.
+    omitted: ({ numbers, why, used }) => {
+      const one = numbers.length === 1, them = one ? 'it' : 'them';
+      return `${one ? 'Control point' : 'Control points'} ${georefPointList(numbers).replace(/^points? /, '')} ${one ? 'is' : 'are'} left out of this fit: with ${them} the fit ${why === 'short' ? 'bent the map too sharply to be drawn truly' : 'folded the map over on itself, which cannot be drawn truly'}. `
+        + `Everything worked out from the fit is worked out from the other ${used}: the image on the world map, the figures in the table, the web map tiles, the GeoTIFF, the .vrt and the fit in the record. `
+        + `Nothing is deleted: ${one ? 'the point is' : 'the points are'} still in the list, marked “left out of the fit” there and with a crossed-out number on both maps, and ${one ? 'is' : 'are'} saved with the others, said to be left out. `
+        + `Check ${them} on both maps, and the points nearest ${them}: a point left out, or one close beside it, is most likely in the wrong place on one of the two (of two points that disagree, the tool cannot tell which is wrong). Place ${them} again and ${one ? 'it is' : 'they are'} used again by ${one ? 'itself' : 'themselves'} as soon as the fit is sound with ${them}; or delete ${them}.`;
+    },
+    // Said in the tiles' and the GeoTIFF's panels before a file is made, and after.
+    omittedFile: ({ numbers, used }) => `${numbers.length === 1 ? 'Control point' : 'Control points'} ${georefPointList(numbers).replace(/^points? /, '')} ${numbers.length === 1 ? 'is' : 'are'} left out of the fit (why is said beside the control points), so this file is made from the other ${used}, and its description says so.`,
+    omittedMade: ({ numbers, used }) => `It was made from ${georefCount(used)}: ${georefPointList(numbers)} ${numbers.length === 1 ? 'was' : 'were'} left out of the fit, and the file’s description says so.`,
+    // Why no point is left out of a fit that is at fault: said after the fault itself.
+    gaveUp: {
+      few: (keep) => `No control point is left out of the fit to cure this, because fewer than ${keep} would then be left, and a thin plate spline of so few is not to be trusted.`,
+      many: (most) => `Leaving out the control points near the place that the others agree with least did not cure this (the tool tries leaving out ${most === 1 ? 'one point' : `up to ${most} points`}: never more than a fifth of them, nor more than ten), so none is left out.`,
+      none: 'No control point near the place could be left out of the fit to cure this, so none is left out.',
+    },
     shown: 'The image is drawn on the world map bent as this fit bends it.',
     drawing: 'The bent image is being drawn for the world map…',
     noStraight: 'A world file, its projection file, four corners, the sidecar and the GeoTIFF of the image as it is can say only a fit that keeps straight lines straight (Helmert or Affine). This fit bends the map, so they are not offered: the .vrt gives GDAL the control points, the bent map is saved as web map tiles, below, and the control points and the record say the fit itself.',

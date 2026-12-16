@@ -116,6 +116,7 @@ export function tilesPanel(c) {
       <h3 id="georef-tiles-h">${c.esc(T.heading)}</h3>
       <p class="note">${c.esc(T.lede)} <span id="georef-tiles-need">${c.esc(T.needFit)}</span></p>
       <p id="georef-tiles-fold" class="warn" role="alert" hidden></p>
+      <p id="georef-tiles-omitted" class="warn" hidden></p>
       <fieldset class="georef-tiles-format"><legend>${c.esc(T.format)}</legend>
         <label><input type="radio" name="georef-tiles-format" value="png" checked> ${c.esc(T.png)}</label>
         <label><input type="radio" name="georef-tiles-format" value="webp"> ${c.esc(T.webp)}</label>
@@ -162,12 +163,17 @@ export function tilesPanel(c) {
       problem: problem ? { ...problem } : null, said, ended, left, files: (run || result)?.files ? { archive: (run || result).files.archive, spool: (run || result).files.spool } : null,
     };
   }
+  /** What is said of the file made: what it holds, and that control points were left out of the fit it was made from, when any were. */
+  const doneWords = () => `${T.done({ ...result, name: result.saveAs, seconds: result.ms / 1000 })}${result.omitted ? ` ${W.spline.omittedMade(result.omitted)}` : ''}`;
   function render() {
     if (!c.image()) { publish(); return; }
     const f = c.fitted(), fold = c.fold(), short = fold ? null : c.short(), ch = choice(), busy = !!run;
     $('tiles-need').hidden = !!f;
     const foldLine = $('tiles-fold');
     foldLine.hidden = !fold && !short; foldLine.textContent = fold ? W.spline.fold(fold) : short ? W.spline.short(short) : '';
+    // Control points left out of the fit (omit.js): said before the file is made.
+    const left = c.omitted(f), leftLine = $('tiles-omitted');
+    leftLine.hidden = !left; leftLine.textContent = left ? W.spline.omittedFile(left) : '';
     for (const r of document.getElementsByName('georef-tiles-format')) { r.checked = r.value === format; r.disabled = busy; }
     const sel = $('tiles-zoom');
     if (ch) {
@@ -193,7 +199,7 @@ export function tilesPanel(c) {
     // "… was made; your browser has it" (the page says it here, by the button, when the file is saved) is of the file offered: it goes with it.
     if (!result || busy) { const was = $('tiles-saved'); was.textContent = ''; was.hidden = true; }
     if (result) {
-      $('tiles-done').textContent = T.done({ ...result, name: result.saveAs, seconds: result.ms / 1000 });
+      $('tiles-done').textContent = doneWords();
       $('tiles-code').textContent = T.howToCode(result.saveAs);
       const see = $('tiles-see');
       see.textContent = view ? T.seeImage : T.see; see.setAttribute('aria-pressed', String(!!view));
@@ -280,14 +286,14 @@ export function tilesPanel(c) {
       }
       if (data.done) {
         stop();
-        result = { ...data.done, of: mine.of, saveAs: names.tiles, files };
+        result = { ...data.done, of: mine.of, saveAs: names.tiles, files, omitted: c.omitted(fit) };
         last = 'done'; said = null; problem = null; ended++;
         // A fit or points that changed while the last tiles were checked: they are not this fit's.
         const now = c.fitted();
         if (!now || now.of !== result.of || !fitIsOf(now, c.work().points)) { await drop(T.stale); return; }
         render();
         $('tiles-save').focus({ preventScroll: true });
-        c.say(T.done({ ...result, name: result.saveAs, seconds: result.ms / 1000 }));
+        c.say(doneWords());
       }
     };
     worker.onerror = (e) => { failed('failed', T.problem.failed(String(e?.message || 'the worker could not start'))); };

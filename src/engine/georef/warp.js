@@ -132,7 +132,8 @@ function turnedPlaces(f, sound) {
  *   `short`, when the limits were met first, { error (the same), pixel: [x, y] } of the worst place: null otherwise.
  * `sound` is the way round a sound map turns a triangle and `turned` the places near control points where the fit
  * itself is turned over (both for foldOver). `limits` ({ depth, cells }) lowers MESH_DEPTH and MESH_CELLS, for the
- * tests of what is said when they are met.
+ * tests of what is said when they are met; `limits.turned`, when given, is `turned` already worked out for this fit
+ * (by an earlier mesh of it: omit.js looks at a plain grid first), so that it is not worked out twice.
  */
 export function forwardMesh(f, n = null, limits = {}) {
   if (n === null && !f.affine) return measuredMesh(f, limits);
@@ -144,7 +145,7 @@ export function forwardMesh(f, n = null, limits = {}) {
     sx[k] = u; sy[k] = v; mx[k] = p[0]; my[k] = p[1];
   }
   const sound = f.affine ? null : soundTurn(f);
-  return { n, width, height, sx, sy, mx, my, tris: trianglesOf(n), cells: n * n, depth: 0, worst: null, short: null, sound, turned: f.affine ? [] : turnedPlaces(f, sound), of: f.of ?? null, fit: f.fit ?? null };
+  return { n, width, height, sx, sy, mx, my, tris: trianglesOf(n), cells: n * n, depth: 0, worst: null, short: null, sound, turned: f.affine ? [] : limits.turned ?? turnedPlaces(f, sound), of: f.of ?? null, fit: f.fit ?? null };
 }
 /** The measured mesh of a fit that bends: see forwardMesh and the top of this file. */
 function measuredMesh(f, limits = {}) {
@@ -165,7 +166,7 @@ function measuredMesh(f, limits = {}) {
     area += (Math.abs((mx[b] - mx[a]) * (my[d] - my[a]) - (my[b] - my[a]) * (mx[d] - mx[a])) + Math.abs((mx[d] - mx[a]) * (my[c] - my[a]) - (my[d] - my[a]) * (mx[c] - mx[a]))) / 2;
   }
   const mpp = Math.sqrt(area / (width * height));
-  if (!(mpp > 0) || !Number.isFinite(mpp)) return forwardMesh(f, n);
+  if (!(mpp > 0) || !Number.isFinite(mpp)) return forwardMesh(f, n, limits);
   const tol = MESH_TOLERANCE * mpp, perPixel = mpp / 2;   // perPixel: an output pixel at the most detailed zoom that may be asked is at least this
   const RING = [[0, 0], [2, 0], [4, 0], [4, 2], [4, 4], [2, 4], [0, 4], [0, 2]];   // a cell's corners and the middles of its sides, in quarters of its side, clockwise from the top left
   /** How far the cell's triangles (its centre to its corners and the middles of its sides) are from the fit: half way along each of those eight lines, and at each control point inside it. */
@@ -233,7 +234,7 @@ function measuredMesh(f, limits = {}) {
   }
   const sound = soundTurn(f), error = worst / perPixel;
   return { n, width, height, sx: Float64Array.from(sx), sy: Float64Array.from(sy), mx: Float64Array.from(mx), my: Float64Array.from(my), tris: Uint32Array.from(tris),
-    cells: leaves.length / 3, depth, worst: error, short: worst > tol ? { error, pixel: worstAt } : null, sound, turned: turnedPlaces(f, sound), of: f.of ?? null, fit: f.fit ?? null };
+    cells: leaves.length / 3, depth, worst: error, short: worst > tol ? { error, pixel: worstAt } : null, sound, turned: limits.turned ?? turnedPlaces(f, sound), of: f.of ?? null, fit: f.fit ?? null };
 }
 /** A plain grid's triangles as corner numbers, three to a triangle, two triangles to a cell: [a, b, d] and [a, d, c] of a cell a b / c d. */
 export function trianglesOf(n) {

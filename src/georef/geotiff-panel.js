@@ -68,6 +68,7 @@ export function geotiffPanel(c) {
       <h3 id="georef-gt-h">${c.esc(G.heading)}</h3>
       <p class="note">${c.esc(G.lede)} <span id="georef-gt-need">${c.esc(G.needFit)}</span></p>
       <p id="georef-gt-fold" class="warn" role="alert" hidden></p>
+      <p id="georef-gt-omitted" class="warn" hidden></p>
       <fieldset class="georef-tiles-format"><legend>${c.esc(G.kind)}</legend>
         <label><input type="radio" name="georef-gt-kind" value="flat" checked> ${c.esc(G.flat)}</label>
         <label><input type="radio" name="georef-gt-kind" value="warped"> ${c.esc(G.warped)}</label>
@@ -143,12 +144,17 @@ export function geotiffPanel(c) {
       problem: problem ? { ...problem } : null, said, ended, left, files: (run || result)?.files ? { tif: (run || result).files.tif } : null,
     };
   }
+  /** What is said of the file made: what it holds, and that control points were left out of the fit it was made from, when any were. */
+  const doneWords = () => `${G.done({ ...result, name: result.saveAs, seconds: result.ms / 1000 })}${result.omitted ? ` ${W.spline.omittedMade(result.omitted)}` : ''}`;
   function render() {
     if (!c.image()) { publish(); return; }
     const f = c.fitted(), fold = c.fold(), short = fold ? null : c.short(), busy = !!run, ch = choice(), k = ch?.kind ?? effective();
     $('gt-need').hidden = !!f;
     const foldLine = $('gt-fold'), blocks = k === 'warped' && (fold || short);
     foldLine.hidden = !blocks; foldLine.textContent = blocks ? (fold ? W.spline.fold(fold) : W.spline.short(short)) : '';
+    // Control points left out of the fit (omit.js): said before the file is made.
+    const left = c.omitted(f), leftLine = $('gt-omitted');
+    leftLine.hidden = !left; leftLine.textContent = left ? W.spline.omittedFile(left) : '';
     for (const r of document.getElementsByName('georef-gt-kind')) { r.checked = r.value === k; r.disabled = busy || (r.value === 'flat' && !!f && !straight()); }
     $('gt-kind-note').textContent = k === 'flat' ? G.flatNote : f && !straight() ? `${G.flatBent} ${G.warpedNote}` : G.warpedNote;
     $('gt-zoombox').hidden = k !== 'warped';
@@ -174,7 +180,7 @@ export function geotiffPanel(c) {
     box.hidden = !result || busy;
     // "… was made; your browser has it" (the page says it here, by the button, when the file is saved) is of the file offered: it goes with it.
     if (!result || busy) { const was = $('gt-saved'); was.textContent = ''; was.hidden = true; }
-    if (result) { $('gt-done').textContent = G.done({ ...result, name: result.saveAs, seconds: result.ms / 1000 }); $('gt-where').textContent = G.where(result); }
+    if (result) { $('gt-done').textContent = doneWords(); $('gt-where').textContent = G.where(result); }
     publish();
   }
 
@@ -251,14 +257,14 @@ export function geotiffPanel(c) {
       }
       if (data.done) {
         stop();
-        result = { ...data.done, of: mine.of, z, saveAs, files, slow: mine.slow };
+        result = { ...data.done, of: mine.of, z, saveAs, files, slow: mine.slow, omitted: c.omitted(fit) };
         last = 'done'; said = null; problem = null; ended++;
         // A fit or points that changed while the file was checked: it is not this fit's.
         const now = c.fitted();
         if (!now || now.of !== result.of || !fitIsOf(now, c.work().points)) { await drop(G.stale); return; }
         render();
         $('gt-save').focus({ preventScroll: true });
-        c.say(G.done({ ...result, name: result.saveAs, seconds: result.ms / 1000 }));
+        c.say(doneWords());
       }
     };
     worker.onerror = (e) => { failed('failed', G.problem.failed(String(e?.message || 'the worker could not start'))); };

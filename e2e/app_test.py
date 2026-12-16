@@ -17598,17 +17598,130 @@ def georef_warp_checks(pw, url, tmp):
                 # The controls: the sound spline before it had no fold and could be made; the same folded points through Affine do not fold, and may be made.
                 and ok['fold'] is None and okp['start'] and okp['fold'] is None and okp['foldMarks'] == []
                 and a['fold'] is None and ap['start'] and ap['fold'] is None and ap['foldMarks'] == [] and not any('folds the map' in t for t in ap['flags'])
-                # The small fold: found, at the pair, and refused.
-                and tf and (tf['triangles'] > 0 or tf['places'] > 0) and tf['places'] >= 2 and tf['share'] < 0.01 and math.hypot(tf['pixel'][0] - sx, tf['pixel'][1] - sy) < 80 and set(tf['near'][:2]) == {7, 21} and not tp['start'] and tp['foldMarks'] == ['!']
-                and t['mesh']['cells'] > 1024
+                # Five points: none may be left out of the fit (four are too few to go on), and the page says so beside the refusal.
+                and s['gaveUp'] == 'few' and s['omitted'] == [] and s['used'] == 5 and any('fewer than 6 would then be left' in t for t in p['flags']) and ok['gaveUp'] is None and not any('would then be left' in t for t in okp['flags'])
+                # The small fold is no longer refused: the point that makes it is left out of the fit (the check after this one), and the tiles may be made.
+                and tf == {} and t['omitted'] == [20] and t['used'] == 20 and t['gaveUp'] is None and tp['start'] and tp['foldMarks'] == []
+                and t['mesh']['cells'] >= 1024 and t['mesh']['short'] is None
                 # The sharp bend: no fold, a finer mesh that says how near the fit it is, and tiles that have every disc where it was said to be.
                 and sh['fold'] is None and sh['mesh']['short'] is None and sh['mesh']['cells'] > 1024 and sh['mesh']['depth'] >= 1 and sh['mesh']['worst'] <= 0.5 and shp['start'] and shp['foldMarks'] == []
                 and made['tiles']['phase'] == 'done' and g['controlPoints'] == 21 and g['meshTriangles'] == sh['mesh']['triangles'] > 8192 and g['meshWithinPixels'] <= 0.5
                 and len(found) == 20 and all(d is not None and d < 1.0 for d in found) and not errors), {
             'fold': {k: v for k, v in (f or {}).items() if k != 'box'}, 'words': words, 'marks': p.get('foldMarks'), 'start offered': p.get('start'), 'pressed': [was_disabled, s2.get('tiles', {}).get('phase'), s2.get('tiles', {}).get('problem')], 'kept': kept1,
-            'affine': [a.get('fold'), ap.get('start')], 'the small fold': {k: v for k, v in tf.items() if k != 'box'}, 'its mesh': t.get('mesh', {}).get('cells'),
+            'affine': [a.get('fold'), ap.get('start')], 'five points': [s.get('gaveUp'), s.get('omitted')], 'the small fold': [{k: v for k, v in tf.items() if k != 'box'}, t.get('omitted'), t.get('used'), tp.get('start')], 'its mesh': t.get('mesh', {}).get('cells'),
             'the sharp bend': [sh.get('fold'), {k: v for k, v in (sh.get('mesh') or {}).items() if k != 'of'}], 'its discs': found, 'errors': errors[:3]}
-    attempt('Georeference, web map tiles: a thin plate spline that folds the map over on itself is refused: where is said in words (the part of the image, the pixel, the nearest control points) and marked "!" on the image, "Make the tiles" is not offered, and pressed all the same it refuses in those words and nothing is written; the sound spline before it, and the same points through Affine, have no fold and may be made; a fold between two control points 40 pixels apart, smaller than any fixed triangle, is found at the pair; the same pair bent sharply and not folded is drawn by a mesh cut finer there, and its tiles have every disc where its control point was said to be', folded_refused)
+    attempt('Georeference, web map tiles: a thin plate spline that folds the map over on itself is refused: where is said in words (the part of the image, the pixel, the nearest control points) and marked "!" on the image, "Make the tiles" is not offered, and pressed all the same it refuses in those words and nothing is written; the sound spline before it, and the same points through Affine, have no fold and may be made; with five points none is left out of the fit to cure it (four are too few), and the page says so; a fold between two control points 40 pixels apart, smaller than any fixed triangle, is cured by leaving the twenty-first point out of the fit, and its tiles may be made; the same pair bent sharply and not folded is drawn by a mesh cut finer there, and its tiles have every disc where its control point was said to be', folded_refused)
+
+    def left_out():
+        """A control point that makes the spline fold is left out of the fit, said to be wherever the points are, and kept in every file."""
+        import numpy as np, io
+        from PIL import Image
+        merc = lambda c: [6378137.0 * math.radians(c[0]), 6378137.0 * math.log(math.tan(math.pi / 4 + math.radians(c[1]) / 2))]
+        rows21 = [(x, y, *georef_bent(x, y)) for x, y in mid] + [(sx + 40, sy, *georef_bent(sx - 20, sy))]
+        def turned_over(rows):
+            """An INDEPENDENT look for a fold, not the tool's and not its code: a thin plate spline through `rows` (pixel to Web Mercator) solved
+            here with numpy, and the sign of its Jacobian (worked out from the spline's own derivative, not by steps) at every place of a
+            grid 4 pixels apart over the whole sheet and 1 pixel apart for 100 pixels round the pair. How many places are turned the other way from most."""
+            P = np.array([[r[0], r[1]] for r in rows], float); Q = np.array([merc((r[2], r[3])) for r in rows], float); n = len(P)
+            c = P.mean(0); sc = np.abs(P - c).max(); X = (P - c) / sc
+            d2 = ((X[:, None, :] - X[None, :, :]) ** 2).sum(-1)
+            K = np.where(d2 > 0, 0.5 * d2 * np.log(np.where(d2 > 0, d2, 1)), 0.0)
+            A = np.zeros((n + 3, n + 3)); A[:n, :n] = K; A[:n, n] = 1; A[:n, n + 1:] = X; A[n, :n] = 1; A[n + 1:, :n] = X.T
+            w = np.linalg.solve(A, np.vstack([Q, np.zeros((3, 2))]))
+            def signs(xs, ys):
+                gx, gy = np.meshgrid(xs, ys); G = (np.stack([gx.ravel(), gy.ravel()], 1) - c) / sc
+                D = G[:, None, :] - X[None, :, :]; r2 = (D ** 2).sum(-1)
+                k = np.where(r2 > 0, np.log(np.where(r2 > 0, r2, 1)) + 1, 0.0)      # d/dx of r2 log(r2) / 2 is x (log r2 + 1)
+                J = np.empty((len(G), 2, 2))
+                for a in range(2):
+                    for b in range(2): J[:, a, b] = w[n + 1 + b, a] + (k * D[:, :, b]) @ w[:n, a]
+                return np.sign(J[:, 0, 0] * J[:, 1, 1] - J[:, 0, 1] * J[:, 1, 0])
+            sg = np.concatenate([signs(np.arange(1.5, GEOREF_W, 4), np.arange(2.5, GEOREF_H, 4)), signs(np.arange(sx - 100, sx + 140, 1.0) + 0.3, np.arange(sy - 100, sy + 100, 1.0) + 0.3)])
+            pos, neg = int((sg > 0).sum()), int((sg < 0).sum())
+            return min(pos, neg) + int((sg == 0).sum()), len(sg)
+        LOOK = """() => { const $ = (id) => document.getElementById('georef-' + id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), t = (id) => (v($(id)) ? $(id).textContent : null);
+          const marks = (id) => [...document.querySelectorAll('#georef-' + id + ' .georef-mark')].map((e) => { const c = getComputedStyle(e); return { n: e.textContent, omitted: e.classList.contains('omitted'), line: c.textDecorationLine, edge: c.borderTopStyle, radius: c.borderTopLeftRadius, background: c.backgroundColor }; });
+          return { rows: [...document.querySelectorAll('#georef-points tbody tr[data-point]')].map((tr) => ({ n: tr.dataset.point, omitted: 'omitted' in tr.dataset, head: tr.cells[0].textContent.trim(), words: tr.cells[0].querySelector('.georef-omitted')?.textContent.trim() ?? null })),
+            image: marks('image-marks'), map: marks('map-marks'), flags: [...document.querySelectorAll('#georef-flags li')].map((li) => ({ text: li.textContent, omitted: li.classList.contains('georef-omitted') })),
+            fitLine: $('fit-line').textContent, tilesLine: t('tiles-omitted'), gtLine: t('gt-omitted'), tilesDone: t('tiles-done'), gtDone: t('gt-done'), status: $('status').textContent, start: !$('tiles-start').disabled, gtStart: !$('gt-start').disabled,
+            titles: document.querySelectorAll('#georef [title]').length }; }"""
+        look = lambda: page.evaluate(LOOK)
+        def save(kind):
+            with page.expect_download(timeout=T(30) * 1000) as dl: page.click(f'#georef-root button[data-out="{kind}"]')
+            out = files / ('left-out-' + dl.value.suggested_filename); dl.value.save_as(out); return out
+        sound = points(bent20, 20, 'thinPlateSpline'); sound_look = look()
+        s = points(turned21, 21, 'thinPlateSpline'); v = look(); r = s['result']
+        # The independent look: the spline through all 21 turns the map over; through the 20 the tool says it uses, nowhere.
+        all21 = turned_over(rows21); used20 = turned_over([row for i, row in enumerate(rows21) if i not in s['omitted']]) if len(s['omitted']) == 1 else (None, 0)
+        # The tiles, made from the fit of the 20: every disc of the map is where its control point was said to be (the seventh is beside the point left out).
+        made, _ = make(); after = look(); name, data = download(); h, tile, meta = pmtiles_archive(data)
+        found = discs_found(tile, h['max'], [world_pixel(*georef_bent(x, y), h['max']) for x, y in mid]); g = meta.get('georeference', {})
+        # The files: every point is in the CSV, the record and the dataset, said to be left out; the .vrt gives GDAL the 20.
+        csv_file = save('csv'); csv_rows = csv_file.read_text().strip().split('\n')
+        record = json.loads(save('record').read_text()); vrt = save('vrt').read_text() if gp()['out'].get('vrt') else None
+        got = []; take = lambda d: got.append(d); page.on('download', take)
+        try:
+            if page.is_checked('#georef-dataset-lpf'): page.uncheck('#georef-dataset-lpf')
+            page.click('#georef-dataset-save')
+            until(page, '() => ["saved", "refused"].includes((window.__georef.dataset || {}).phase)', 60)
+            for _ in range(40):
+                if got: break
+                time.sleep(0.25)
+            f = files / 'left-out-dataset.json'; got[0].save_as(f) if got else None
+            notes = [e['attestations'][0]['notes'] for e in json.loads(f.read_text()).get('spatialEntities', [])] if got else []
+        finally: page.remove_listener('download', take)
+        # The warped GeoTIFF: said before and after, and in the file's own description.
+        n0 = gs()['geotiff']['ended']; page.click('#georef-gt-start')
+        until(page, 'n => window.__georef.geotiff.ended > n && window.__georef.geotiff.phase !== "running"', 240, n0)
+        gt = gs()['geotiff']; gt_look = look()
+        with page.expect_download(timeout=T(60) * 1000) as dl: page.click('#georef-gt-save')
+        tif = files / ('left-out-' + dl.value.suggested_filename); dl.value.save_as(tif)
+        described = str(Image.open(io.BytesIO(tif.read_bytes())).tag_v2.get(270) or '')
+        # The CSV read back: the same 21 points, and the same one left out (its column is not read: it is worked out again).
+        fits0 = gs()['fits']; page.set_input_files('#georef-import', str(csv_file))
+        until(page, 'n => window.__georef.fits > n && window.__georef.points.length === 21 && !!window.__georef.result && !!window.__georef.mesh', 30, fits0)
+        again = gs()
+        # Put right (the twenty-first point said to be where it is): it comes back by itself, and nothing says left out any more.
+        page.set_input_files('#georef-import', str(points_csv('righted.csv', rows21[:20] + [(sx + 40, sy, *georef_bent(sx + 40, sy))])))
+        until(page, '() => window.__georef.points.length === 21 && !!window.__georef.result && !!window.__georef.mesh && window.__georef.result.metres[20] < 1', 30)
+        right = gs(); rv = look()
+        one = lambda marks: [m for m in marks if m['omitted']]
+        ok = (s['omitted'] == [20] and s['used'] == 20 and s['omittedWhy'] == 'fold' and s['fold'] is None and s['gaveUp'] is None and s['mesh']['short'] is None
+              # The figures: the twenty used are passed through; the one left out is some 370 m (60 pixels less the bend) from where the others put it, and is in no summary figure.
+              and len(r['metres']) == 21 and all(m < 0.01 for m in r['metres'][:20]) and 250 < r['metres'][20] < 500 and r['maxMetres'] < 0.01 and r['worstByLoo'] != 20
+              # Independently: all 21 fold; the 20 used do not, anywhere.
+              and all21[0] > 0 and used20[1] > 180000 and used20[0] == 0
+              # The table, in words; both maps, a distinct mark; the message: which, why, what to do. Each beside the twenty that are not so marked, and the sound sheet before, which had none.
+              and [x['n'] for x in v['rows'] if x['omitted']] == ['21'] and [x['words'] for x in v['rows']] == [None] * 20 + ['left out of the fit'] and 'left out of the fit' in v['rows'][20]['head']
+              and [m['n'] for m in one(v['image'])] == ['21'] and [m['n'] for m in one(v['map'])] == ['21'] and len(v['image']) == 21 and len(v['map']) == 21
+              and all('line-through' in m['line'] and m['edge'] == 'dashed' and m['radius'] != v['image'][0]['radius'] and m['background'] != v['image'][0]['background'] for m in one(v['image']) + one(v['map']))
+              and all('line-through' not in m['line'] for m in v['image'][:20] + v['map'][:20])
+              and len([f for f in v['flags'] if f['omitted']]) == 1 and next(f['text'] for f in v['flags'] if f['omitted']).startswith('Control point 21 is left out of this fit: with it the fit folded the map over on itself, which cannot be drawn truly.')
+              and all(w in next(f['text'] for f in v['flags'] if f['omitted']) for w in ('worked out from the other 20', 'Nothing is deleted', 'Check it on both maps', 'Place it again and it is used again by itself', 'or delete it'))
+              and 'from 20 of the 21 control points (1 left out, as said below)' in v['fitLine'] and v['titles'] == 0
+              and not any(x['omitted'] or x['words'] for x in sound_look['rows']) and not one(sound_look['image']) and not one(sound_look['map']) and not any(f['omitted'] for f in sound_look['flags']) and sound['omitted'] == []
+              and 'from 20 control points' in sound_look['fitLine'] and sound_look['tilesLine'] is None and sound_look['gtLine'] is None
+              # Before a file is made, and after; and in the file where the fit is described.
+              and (v['tilesLine'] or '').startswith('Control point 21 is left out of the fit') and 'made from the other 20' in v['tilesLine'] and (v['gtLine'] or '').startswith('Control point 21 is left out of the fit') and v['start'] and v['gtStart']
+              and made['tiles']['phase'] == 'done' and 'It was made from 20 control points: point 21 was left out of the fit' in (after['tilesDone'] or '') and 'point 21 was left out of the fit' in after['status']
+              and g.get('controlPoints') == 20 and g.get('controlPointsLeftOut') == [21] and 'Of 21 control points, 1 was left out of the fit' in g.get('leftOutNote', '') and 'by 20 control points (Thin plate spline; point 21 of the 21 left out of the fit)' in meta.get('description', '')
+              and len(found) == 20 and all(d is not None and d < 1.0 for d in found)
+              and gt['phase'] == 'done' and 'point 21 was left out of the fit' in (gt_look['gtDone'] or '') and 'a thin plate spline fit of 20 of its 21 control points (point 21 was left out of the fit' in described
+              # Kept in every file of the points.
+              and len(csv_rows) == 22 and csv_rows[0].endswith(',used_in_fit') and [row.rsplit(',', 1)[1] for row in csv_rows[1:]] == ['yes'] * 20 + ['no']
+              and len(record['controlPoints']) == 21 and [c['usedInFit'] for c in record['controlPoints']] == [True] * 20 + [False] and record['controlPointsLeftOut'] == [21] and record['controlPointsUsed'] == 20 and record['maxMetres'] == 0
+              and (vrt is None or (vrt.count('<GCP ') == 20 and '<GCP Id="21"' not in vrt and '<GCP Id="20"' in vrt and 'number 21 is not listed here' in vrt))
+              and len(notes) == 21 and 'NOT USED IN THE FIT' in notes[20] and not any('NOT USED' in t for t in notes[:20]) and all('through 20 control points' in t for t in notes[:20])
+              # Read back, the same; put right, used again.
+              and again['omitted'] == [20] and len(again['points']) == 21
+              and right['omitted'] == [] and right['used'] == 21 and right['fold'] is None and not any(x['omitted'] or x['words'] for x in rv['rows']) and not one(rv['image']) and not one(rv['map']) and not any(f['omitted'] for f in rv['flags'])
+              and 'from 21 control points' in rv['fitLine'] and rv['tilesLine'] is None and not errors)
+        return ok, {'state': [s.get('omitted'), s.get('used'), s.get('omittedWhy'), s.get('gaveUp')], 'metres of 21': r['metres'][20] if r else None, 'independent (turned, looked)': {'all 21': all21, 'the 20 used': used20},
+                    'rows': [x for x in v['rows'] if x['omitted'] or x['words']], 'marks': [one(v['image']), one(v['map'])], 'flag': [f['text'][:200] for f in v['flags'] if f['omitted']], 'fit line': v['fitLine'][:120],
+                    'panels': [v['tilesLine'], v['gtLine'], after['tilesDone'], gt_look['gtDone']], 'tiles': [made['tiles']['phase'], g.get('controlPoints'), g.get('controlPointsLeftOut'), meta.get('description')], 'discs': found,
+                    'geotiff': [gt.get('phase'), gt.get('problem'), described[:260]], 'csv': [csv_rows[0], csv_rows[-1][-12:]], 'record': [record.get('controlPointsLeftOut'), record.get('controlPointsUsed')], 'vrt GCPs': vrt.count('<GCP ') if vrt else None,
+                    'dataset': [len(notes), notes[20][:200] if len(notes) == 21 else None], 'read back': again.get('omitted'), 'put right': [right.get('omitted'), rv['fitLine'][:80]], 'errors': errors[:3]}
+    attempt('Georeference, a control point left out of the fit: a thin plate spline that folds between two control points is made from the others instead of being refused: the point is left out of the fit and not deleted, the table says "left out of the fit" in words, both maps mark it with a crossed-out number on a pale square, and a message says which point, why and what to do; the fit of the others folds nowhere (looked for independently, with a spline solved in the check, on a grid finer than the tool\'s) and passes through each of them; the tiles and the warped GeoTIFF are made, say before and after that the point was left out, and say it in their own descriptions, and every disc of the map is where it was said to be; the CSV, the record and the PLATO dataset keep all 21 points and mark the one left out, and the .vrt gives GDAL the 20; the CSV read back leaves the same point out; put right, the point is used again by itself', left_out)
 
     def cap_refused():
         s0 = points(straight4, 4, 'helmert'); p0 = gp(); total = s0['tiles']['estimate']['tiles']

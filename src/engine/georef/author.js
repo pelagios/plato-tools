@@ -290,7 +290,8 @@ export async function assess(points, opts = {}) {
   const looRms = known.length ? Math.sqrt(known.reduce((s, v) => s + v * v, 0) / known.length) : null;
   const worstByLoo = known.length ? loo.indexOf(Math.max(...known)) : null;
   const flags = [];
-  const label = (i) => points[i].label || points[i].name || `point ${i + 1}`;
+  // `numbers`: which point of a longer list each of these is (from 0), when some of that list are left out of the fit (omit.js).
+  const label = (i) => points[i].label || points[i].name || `point ${(opts.numbers?.[i] ?? i) + 1}`;
   const { min } = FIT_CHOICES[opts.fit ?? 'helmert'];
   if (!isStraight(f.fit)) {
     // A thin plate spline: its misses are nothing, so no point is named to doubt by them (pointToDoubt's figures are all 0).
@@ -373,10 +374,16 @@ export function cornerSnippet(f, url = 'MAP-IMAGE-ADDRESS') {
 
 const CSV_HEAD = ['pixel_x', 'pixel_y', 'longitude', 'latitude', 'label', 'name', 'identifier', 'source', 'origin', 'note'];
 const csvCell = (v) => { const s = v === undefined || v === null ? '' : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-/** The control points as CSV (a header, then one row each), the form this tool reads back. */
-export function pointsCsv(points) {
-  const rows = points.map((p) => [num(p.pixel[0]), num(p.pixel[1]), num(p.geo[0]), num(p.geo[1]), p.label, p.name, p.id, p.source, p.origin, p.note].map(csvCell).join(','));
-  return [CSV_HEAD.join(','), ...rows].join('\n') + '\n';
+/**
+ * The control points as CSV (a header, then one row each), the form this tool reads back. EVERY point is written,
+ * whatever the fit makes of it. When `f`, the fit of exactly these points, leaves some of them out (omit.js), a last
+ * column, used_in_fit, says "no" for those and "yes" for the others; it is for the reader, and is not read back:
+ * which points a fit leaves out is worked out again from the points themselves.
+ */
+export function pointsCsv(points, f = null) {
+  const out = f?.omitted?.length && fitIsOf(f, points) ? new Set(f.omitted) : null;
+  const rows = points.map((p, i) => [num(p.pixel[0]), num(p.pixel[1]), num(p.geo[0]), num(p.geo[1]), p.label, p.name, p.id, p.source, p.origin, p.note, ...(out ? [out.has(i) ? 'no' : 'yes'] : [])].map(csvCell).join(','));
+  return [[...CSV_HEAD, ...(out ? ['used_in_fit'] : [])].join(','), ...rows].join('\n') + '\n';
 }
 function csvRows(text) {
   const rows = []; let row = [], cell = '', q = false;
@@ -430,6 +437,8 @@ export function readPointsCsv(text, size = {}) {
 export function georeferenceRecord(points, f, { image, licence, licenceUrl = null, attribution, when = new Date().toISOString(), version = '' } = {}) {
   if (!fitIsOf(f, points)) throw notOfThese();
   const corners = cornersOf(f);
+  // Control points left out of the fit (omit.js): every point is still written, each saying whether the fit uses it.
+  const out = f.omitted?.length ? new Set(f.omitted) : null;
   return {
     type: 'PlatoGeoreferenceRecord',
     tool: `${TOOL_NAME}${version ? ` (PLATO Tools ${version})` : ''}`,
@@ -445,7 +454,9 @@ export function georeferenceRecord(points, f, { image, licence, licenceUrl = nul
     controlPoints: points.map((p, i) => ({
       pixel: p.pixel, geo: p.geo, label: p.label ?? null, name: p.name ?? null, identifier: p.id ?? null, source: p.source ?? null, origin: p.origin, ...(p.note ? { note: p.note } : {}),
       residualMetres: round1(f.metres[i]),
+      ...(out ? { usedInFit: !out.has(i) } : {}),
     })),
+    ...(out ? { controlPointsUsed: points.length - out.size, controlPointsLeftOut: f.omitted.map((i) => i + 1), leftOutBecause: f.omittedWhy === 'short' ? 'With every control point the thin plate spline bent the map too sharply to be drawn truly.' : 'With every control point the thin plate spline folded the map over on itself.' } : {}),
     affine: f.affine,
     looRmsMetres: round1(f.looRms ?? null),
     corners,
@@ -456,6 +467,7 @@ export function georeferenceRecord(points, f, { image, licence, licenceUrl = nul
       worldFile: 'A world file counts from pixel CENTRES: its six lines are a, d, b, e, then x and y at px = 0.5, py = 0.5 (c + a/2 + b/2 and f + d/2 + e/2).',
       corners: 'corners are the image’s four corners as [longitude, latitude] (WGS84), clockwise from the top left. Under a thin plate spline the image’s edges between them are curved.',
       residuals: 'residualMetres is how far the fit puts each control point from where it was placed. A thin plate spline passes through every point, so its residuals are 0 and say nothing; looRmsMetres (each point left out in turn, the root mean square of how far the others then miss it) is the figure to read, and is null when too few points remain to fit.',
+      ...(out ? { leftOut: 'controlPointsLeftOut are the control points (counted from 1, in the order of controlPoints) that the fit does not use: with them it folded the map over on itself, or bent it too sharply to be drawn, so the tool left them out. They are kept here, each with usedInFit false; the fit (transformation, corners, rmsMetres, maxMetres, looRmsMetres) is of the controlPointsUsed others alone. For a point left out, residualMetres is how far that fit puts it from where it was placed.' } : {}),
     },
     rmsMetres: round1(f.rmsMetres),
     maxMetres: round1(f.maxMetres),
@@ -473,9 +485,12 @@ export function tilesMetadata(points, f, { image, licence, attribution, version 
   if (!fitIsOf(f, points)) throw notOfThese();
   const tool = `${TOOL_NAME}${version ? ` (PLATO Tools ${version})` : ''}`;
   const credit = [attribution, licence].filter(Boolean).join(', ');
+  // Control points left out of the fit (omit.js): the count is of those used, and which were left out is said.
+  const left = (f.omitted || []).map((i) => i + 1), used = points.length - left.length;
+  const leftWords = left.length ? `; ${left.length === 1 ? `point ${left[0]}` : `points ${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}`} of the ${points.length} left out of the fit` : '';
   return {
     name: image?.name ?? 'map',
-    description: `The map image “${image?.name ?? 'map'}” placed on the world map by ${points.length} control point${points.length === 1 ? '' : 's'} (${FIT_CHOICES[f.fit].words.split(' (')[0]}), as web map tiles in Web Mercator. Made in a browser with ${tool}.`,
+    description: `The map image “${image?.name ?? 'map'}” placed on the world map by ${used} control point${used === 1 ? '' : 's'} (${FIT_CHOICES[f.fit].words.split(' (')[0]}${leftWords}), as web map tiles in Web Mercator. Made in a browser with ${tool}.`,
     attribution: credit,
     type: 'overlay',
     version: '1',
@@ -484,7 +499,8 @@ export function tilesMetadata(points, f, { image, licence, attribution, version 
       tool, created: when, crs: 'EPSG:3857', tileSize: 256, minZoom, maxZoom,
       image: { name: image?.name ?? null, sha256: image?.sha256 ?? null, width: f.width, height: f.height },
       licence: licence ?? null, attribution: attribution ?? null,
-      transformation: f.fit, controlPoints: points.length,
+      transformation: f.fit, controlPoints: used,
+      ...(left.length ? { controlPointsLeftOut: left, leftOutNote: `Of ${points.length} control points, ${left.length} ${left.length === 1 ? 'was' : 'were'} left out of the fit (numbered from 1 in the control points file and the record): with ${left.length === 1 ? 'it' : 'them'} the thin plate spline ${f.omittedWhy === 'short' ? 'bent the map too sharply to be drawn truly' : 'folded the map over on itself'}. controlPoints, rmsMetres, maxMetres and looRmsMetres are of the points used.` } : {}),
       rmsMetres: round1(f.rmsMetres), maxMetres: round1(f.maxMetres), looRmsMetres: round1(f.looRms ?? null),
       mesh: mesh ?? null, meshTriangles: meshTriangles ?? null, meshWithinPixels: meshWithin === null || meshWithin === undefined ? null : Math.round(meshWithin * 100) / 100,
       note: 'rmsMetres is the root mean square of how far the fit puts the control points from where they were placed; a thin plate spline passes through every point, so its figure is 0 and looRmsMetres (each point left out in turn) is the one to read. The image was drawn as meshTriangles triangles: mesh is how many cells across and down it was cut into at first, each cut finer wherever the triangles were further from the fit than half a pixel of the most detailed zoom; meshWithinPixels is the furthest they were found to be (null for a straight fit, which two triangles draw exactly).',

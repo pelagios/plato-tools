@@ -3534,7 +3534,71 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
   nearest the fold (`foldWith`, from the points the fit was made of), says it in the flags and in the
   panel, marks it "!" on the image (`.georef-mark.fold`), and makes no tiles; the record, the points
   and the dataset are still written, and the words say so. A straight fit cannot fold.
-  `window.__georef.fold`.
+  `window.__georef.fold`. Since 16 December 2026 this refusal is what is left when leaving control
+  points out of the fit does not cure the fault (the next item).
+- **Control points left out of the fit** (`src/engine/georef/omit.js`, `soundFit`; `test/georef-omit.test.js`;
+  the browser check `left_out` in `georef_warp_checks`). A spline that folds, or cannot be drawn truly
+  (`mesh.short`), is made again without the control points that cause it. The page's `fitNow` calls
+  `soundFit(points, opts, { pause, cancelled })` for every fit and takes from it the fit, its mesh and
+  what is still wrong; a straight fit comes back exactly as `assess()` gives it.
+  - **The judge and the search are two things.** The judge of every fit that is used is what it was:
+    Allmaps' fit, its measured mesh, `foldOver` and `mesh.short`. It is slow (300 points: about half a
+    second for a sound fit, up to two for one at fault, most of it the mesh cutting itself fine round
+    the fault), so it is not asked which point to leave out. The search works a thin plate spline of
+    its own (`ownSpline`: the system `[K P; Pᵀ 0]` inverted once, as `splineLeftOut` does). From the
+    inverse, the leave-one-out miss of every point is `w_i / (A⁻¹)_ii`; the spline without point i has
+    the weights `w - (w_i / (A⁻¹)_ii) · column i`; and the inverse without point i is `A⁻¹` less
+    `(column i)(row i) / (A⁻¹)_ii`. So a point is tried out of the fit with no new fit.
+  - **The steps.** (1) The fit of every point is looked at on a plain grid of 48 cells and round its
+    control points (`forwardMesh(f, 48)`, `foldOver`); with no fold there, the measured mesh is made
+    (the `turned` places already found are handed over, `limits.turned`). Sound: nothing is left out.
+    (2) The points near the fault (inside its box, and the nearest, `OMIT_NEAR` = 8 at least) are
+    ranked by leave-one-out miss; the first `OMIT_TRY` (3) are each tried out, and what is still wrong
+    near the fault is measured: for a fold, the places still turned over on a grid of 24 cells over the
+    fault's box (grown by half its size or one and a half times the points' spacing) and round the
+    points there; for a bend too sharp, the largest weight left on a point there (a spline's second
+    derivative is unbounded at a control point, in proportion to its weight, which is what the mesh
+    cannot follow). The one that helps most is left out. (3) When nothing is seen wrong there, the
+    points left are fitted by Allmaps and judged; a new fault goes back to 2. (4) Each point left out,
+    the last first, is tried back in and judged: it stays out only if the fit is at fault with it.
+    The same points give the same answer: no clock is read.
+  - **The limits.** Never fewer than `OMIT_KEEP` (6, `SPLINE_FEW`) points in the fit; never more than
+    `OMIT_SHARE` (a fifth) of them left out, nor more than `OMIT_MOST` (10) (`omitLimit(n)`); the
+    judge asked at most `OMIT_JUDGES` (4) times of fits with points left out, and once more for each
+    point tried back in. Past them the fit of ALL the points is given back with its fault and `gaveUp`
+    (`few`, `many`, `none`), and the page refuses as before, with a line saying why none was left out
+    (`spline.gaveUp`). It cannot tell which of two points at odds is the wrong one: in 9 of 216
+    generated scenes (30 to 80 points, 2 to 5 of them wrong) it left out a sound point close beside
+    a wrong one, and the fit was sound all the same; the words say to check the neighbours too.
+  - **Measured** (Node 24 on a desktop; the whole of `soundFit`, beside what the page did before, a fit
+    and its mesh). Sound fit: 50 points 46 to 150 ms, 150 points 170 to 280 ms, 300 points 410 to 560 ms
+    (as before, plus the plain grid: about 4%). One to three wrong points, cured: 50 points 80 to 390 ms
+    (before 180 to 340 ms, to refuse), 150 points 170 to 420 ms (before 230 to 800 ms), 300 points
+    0.6 to 1.2 s (before 0.5 to 1.5 s); it is often quicker than the refusal was, because the measured
+    mesh of a folded fit is not made. Not cured (a tenth of the points wrong, the search given up):
+    150 points 1.2 to 3.1 s, 300 points 3.1 to 7.9 s, of which the longest single piece without a
+    pause is one measured mesh (up to 1.7 s at 300 points, which the page already spent). `pause` is
+    awaited between pieces, so the page answers in between, and a newer change gives the search up
+    (`cancelled`: the page's `fitSeq`).
+  - **One fit object for everything.** `fit.of` is `pointsKey` of ALL the points (so `fitIsOf` holds
+    and a change to any point, used or not, is a change of fit, which withdraws a file made before);
+    `metres` and `loo` are as long as the points, and for a point left out both are how far the fit of
+    the others puts it; `rmsMetres`, `maxMetres`, `worst`, `looRms`, `worstByLoo` and the flags are of
+    the points used; `pixels` are the used points' (the mesh is checked at them) and `keptIndex` says
+    which point each is; `omitted` (from 0), `used`, `omittedWhy` (`fold` or `short`). So the overlay,
+    the table, the tiles and the warped GeoTIFF need no change to use the right fit.
+  - **Where it is said and written.** The table: `tr[data-omitted]` and the words `table.omitted`
+    beside the number. Both maps: `.georef-mark.omitted`. The flags: `spline.omitted` (which, why, what
+    to do), class `georef-omitted`. The tiles' and the GeoTIFF's panels: `spline.omittedFile` before,
+    `spline.omittedMade` after. `tilesMetadata`: `controlPoints` is the count used, with
+    `controlPointsLeftOut` and `leftOutNote`, and the description says it; `tiffDescription` the same in
+    words. `pointsCsv(points, fit)`: every point, with a last column `used_in_fit` only when the fit
+    leaves some out; it is not read back (the omission is worked out again), so the file round-trips.
+    `georeferenceRecord`: `usedInFit` on every point, `controlPointsUsed`, `controlPointsLeftOut`,
+    `leftOutBecause` and a convention, only when some are left out (a record with none left out is
+    byte for byte what it was). `vrtWithGcps(points, { omitted })`: the points used alone, by their own
+    numbers, and a comment. `controlPointDataset`: every point a place, the note of one left out says
+    so (`dataset.note`, `leftOut`). `window.__georef`: `omitted`, `used`, `omittedWhy`, `gaveUp`.
 - **What the world map shows of a spline** (`makeWarped` in `src/georef/app.js`; `previewPlan`): the copy
   shown (at most 3,840 px) warped through the same mesh into a picture whose sides run east and north
   over the fit's whole footprint, at most 4,096 px on its long side, given to MapLibre as a `canvas`
