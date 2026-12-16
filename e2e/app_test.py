@@ -14502,6 +14502,10 @@ def georef_metres(a, b):
     la1, la2, dlo, dla = math.radians(a[1]), math.radians(b[1]), math.radians(b[0] - a[0]), math.radians(b[1] - a[1])
     h = math.sin(dla / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin(dlo / 2) ** 2
     return 2 * 6371008.8 * math.asin(math.sqrt(h))
+def georef_forget(page):
+    """"Forget this map", and "Forget it" where the page asks first (it does when there are control points)."""
+    page.click('#georef-forget')
+    if page.evaluate('() => { const q = document.getElementById("georef-forget-ask"); return !!q && !q.hidden; }'): page.click('#georef-forget-go')
 def georef_image(tmp):
     """The synthetic map, a PNG: a grid every 100 pixels, its crossings numbered by column and row, a border."""
     from PIL import Image, ImageDraw
@@ -14847,7 +14851,7 @@ def georef_checks(pw, url, tmp):
         area: !!li.querySelector('.georef-cand-area'), looking: li.hasAttribute('data-looking') }));
       return { form: v($('georef-name')), open: v($('georef-name-open')), refused: t('georef-name-refused'), said: t('georef-name-said'), scope: t('georef-name-scope'), permission: t('georef-name-permission'),
         gate: t('georef-name-gate'), warning: t('georef-name-warning'), used: t('georef-name-used'), more: t('georef-name-more'), items, token: v($('georef-token')), tokenValue: $('georef-token') ? $('georef-token').value.length : null,
-        chosen: document.querySelectorAll('#georef-name :checked, #georef-name [aria-selected="true"], #georef-name [aria-pressed="true"]').length, next: $('georef-next-words')?.textContent ?? null,
+        chosen: document.querySelectorAll('#georef-name :checked:not(#georef-near-on), #georef-name [aria-selected="true"], #georef-name [aria-pressed="true"]').length, next: $('georef-next-words')?.textContent ?? null,
         editor: v($('scope-editor')), section: v($('georef')) }; }"""
     np = lambda: page.evaluate(NAME_PAGE) or {}
     def open_name(x, y):
@@ -15432,7 +15436,7 @@ def georef_checks(pw, url, tmp):
 
     def forgets_and_leaves():
         had = kept(); before = gs()
-        page.click('#georef-forget')
+        georef_forget(page)
         until(page, '() => window.__georef.phase === "empty" && window.__georef.image === null', 15)
         gone = kept(); p = gp()
         page.reload()
@@ -15640,7 +15644,7 @@ def georef_checks(pw, url, tmp):
     attempt('Georeference, from Commons: "Use this map" fetches the original once, from the image server, by a GET with no Authorization, no cookie and no header of the tool\'s; it is then a map like any other: its bytes and fingerprint are the file\'s, it is kept in the browser\'s storage with where it came from (its title, its page, its version, "original"), two points are placed on it and fitted, the record asks the licence once with what Commons gave offered to confirm (not under the Enter key as "public domain"), and writes it with the source; a reload brings it all back and asks Commons nothing more', commons_used)
 
     def forget_map():
-        page.click('#georef-forget')
+        georef_forget(page)
         until(page, '() => window.__georef.phase === "empty" && window.__georef.image === null && window.__georef.commons.phase === "idle"', 15)
 
     def commons_tiff():
@@ -15675,7 +15679,7 @@ def georef_checks(pw, url, tmp):
         wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
         page.click('#toolbox .tool-link[href="#georef"]')
         until(page, '() => window.__georef && (window.__georef.phase === "empty" || window.__georef.phase === "ready")', 60)
-        if gs().get('image'): page.click('#georef-forget')
+        if gs().get('image'): georef_forget(page)
         until(page, '() => window.__georef.phase === "empty" && window.__georef.image === null', 30)
     def diagnosed(fn):
         """A check that, when it fails to finish, says what the page was doing (its state, its error line, its page errors and its last navigations)."""
@@ -15884,11 +15888,16 @@ def georef_checks(pw, url, tmp):
         page.set_input_files('#georef-file', str(png))
         until(page, '() => window.__georef.phase === "ready"', 60)
         by_numbers(100, 100, *georef_truth(100, 100)); by_numbers(1900, 200, *georef_truth(1900, 200))
+        # The tracker is not shown inside the tool (it has the page's width): "Back to your workflow", beside "Leave", goes back to it.
+        hidden_in = [track()['tracker'], page.evaluate('() => { const b = document.getElementById("georef-back-workflow"); return !b.hidden && !!b.offsetWidth; }')]
+        page.click('#georef-back-workflow'); until(page, '() => document.getElementById("georef").hidden', 10)
+        back_focus = page.evaluate('() => document.activeElement?.id ?? null')
         page.click('#methodos-done')                                               # step 1: the image is fitted, so it may be said done
         until(page, "() => document.querySelector('#methodos-track li.track-step[data-step=\"place\"]')?.dataset.state === 'done'", 15)
         page.click('#methodos-done')                                               # step 2: nothing saved since the page loaded, so not yet
         until(page, "() => /No file has been saved from the tool/.test(document.getElementById('methodos-message').textContent)", 10)
         two = track()
+        page.click('#methodos-chora'); until(page, '() => !document.getElementById("georef").hidden && window.__georef.phase === "ready"', 30)
         out, name = saved('csv', 'grid-control-points.csv')
         until(page, "() => document.querySelector('#methodos-track li.track-step[data-step=\"save\"]')?.dataset.state === 'done'", 15)
         end = track(); status = gp()['status']
@@ -15896,9 +15905,10 @@ def georef_checks(pw, url, tmp):
                 and one['link'] == ['#georef', f'Open “{GEOREF_NAME}”'] and one['done'] and not one['georef']
                 and early['steps'][0][1] != 'done' and f'Open “{GEOREF_NAME}”, choose the map image there and place its control points first' in early['message']
                 and two['steps'][0][1] == 'done' and two['steps'][1][1] != 'done' and 'No file has been saved from the tool since this page was loaded' in two['message']
+                and hidden_in == [False, True] and back_focus == 'methodos-tracker-h' and two['tracker'] and not two['georef']
                 and there['georef'] and there['link'] is None and bool(out) and [x[1] for x in end['steps']] == ['done', 'done'] and 'The workflow\'s step “Save the georeference” is done with it.' in (status or '')), {
             'plan': plan, 'at first': one, 'too early': early, 'refused': two, 'in the tool': there, 'at the end': end, 'status': status}
-    attempt('Georeference, in a workflow: "A map image" and "Place a map image on the world map" lead to its two steps; the tracker\'s link is named from the tool\'s own name and opens it; the first step is refused while the tool has no image and said done once one is fitted, the second is refused while no file has been saved, and a file saved in the tool does it, which the tool says', workflow)
+    attempt('Georeference, in a workflow: "A map image" and "Place a map image on the world map" lead to its two steps; the tracker\'s link is named from the tool\'s own name and opens it; the first step is refused while the tool has no image and said done once one is fitted, the second is refused while no file has been saved, and a file saved in the tool does it, which the tool says; the tracker is not shown inside the tool, and "Back to your workflow" there goes back to it with the focus on its heading', workflow)
 
     def honours_setting():
         # The workflow above left a map and two points kept. "Keep my working data between visits" off: the PAGE lets them go as it starts, the tool not opened.
@@ -16044,6 +16054,7 @@ def georef_checks(pw, url, tmp):
 
     ctx.close()
     georef_ux_checks(pw, url, tmp)
+    georef_layout_checks(pw, url, tmp)
     georef_geotiff_checks(pw, url, tmp)
     georef_warp_checks(pw, url, tmp)
     georef_gt_checks(pw, url, tmp)
@@ -16116,11 +16127,18 @@ def georef_ux_checks(pw, url, tmp):
         until(page, '() => !!window.__georef.replace', 15)
         time.sleep(0.5)                                                             # were it going to be taken unasked, it would be by now
         asked = page.evaluate(ask)
+        # Enter, pressed as the question opens (the focus is on "Keep this map"), keeps the map.
+        page.keyboard.press('Enter')
+        until(page, '() => !window.__georef.replace', 10)
+        entered = page.evaluate(ask)
+        # Asked again: the points saved from the question, which stays open, and "Keep this map" pressed.
+        page.set_input_files('#georef-file', str(files / 'other.png'))
+        until(page, '() => !!window.__georef.replace', 15)
         with page.expect_download(timeout=T(20) * 1000) as dl: page.click('#georef-replace-csv')
         csv_name = dl.value.suggested_filename
         until(page, '() => /was made/.test(document.getElementById("georef-replace-said").textContent)', 10)
         after_csv = page.evaluate(ask)
-        page.keyboard.press('Enter') if after_csv['focus'] == 'georef-replace-keep' else page.click('#georef-replace-keep')
+        page.click('#georef-replace-keep')
         until(page, '() => !window.__georef.replace', 10)
         kept = page.evaluate(ask)
         # Dropped on the page, the same question; and "Replace it" takes the new image, with no points.
@@ -16129,6 +16147,13 @@ def georef_ux_checks(pw, url, tmp):
                       ' document.getElementById("georef-drop").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); }', b64)
         until(page, '() => !!window.__georef.replace', 15)
         dropped = page.evaluate(ask)
+        # The question is of the map as it is NOW: a point deleted while it is open, and it says three; put back, four.
+        page.evaluate('() => document.querySelector(\'#georef-points tr[data-point="4"] button[data-act="remove"]\').click()')
+        until(page, '() => window.__georef.points.length === 3', 10); time.sleep(0.3)
+        fewer = page.evaluate(ask)
+        page.evaluate('() => document.getElementById("georef-undo-go").click()')
+        until(page, '() => window.__georef.points.length === 4', 10); time.sleep(0.3)
+        restored = page.evaluate(ask)
         page.click('#georef-replace-go')
         until(page, '() => window.__georef.phase === "ready" && window.__georef.image.name === "dropped.png"', 60)
         gone = page.evaluate(ask)
@@ -16136,25 +16161,75 @@ def georef_ux_checks(pw, url, tmp):
         page.set_input_files('#georef-file', str(png))
         until(page, '() => window.__georef.phase === "ready" && window.__georef.image.name === "grid.png"', 60)
         unasked = page.evaluate(ask)
+        # The map forgotten while the question is open: the question goes with the map, and the image offered is not taken.
+        by_numbers(100, 100); by_numbers(1900, 200)
+        page.set_input_files('#georef-file', str(files / 'other.png'))
+        until(page, '() => !!window.__georef.replace', 15)
+        page.click('#georef-forget'); page.click('#georef-forget-go')
+        until(page, '() => window.__georef.phase === "empty" && window.__georef.image === null', 30); time.sleep(0.3)
+        gone_with = page.evaluate(ask)
+        # An image dropped WHILE the map is being forgotten (in the same turn as "Forget it"): it was asked about, the map still being in hand;
+        # the question does not outlive the map, and with nothing left to lose the image is taken.
+        page.set_input_files('#georef-file', str(png))
+        until(page, '() => window.__georef.phase === "ready" && window.__georef.image.name === "grid.png"', 60)
+        by_numbers(100, 100); by_numbers(1900, 200)
+        page.click('#georef-forget'); until(page, '() => !document.getElementById("georef-forget-ask").hidden', 10)
+        page.evaluate('(b) => { const bytes = Uint8Array.from(atob(b), (c) => c.charCodeAt(0)), dt = new DataTransfer(); dt.items.add(new File([bytes], "during.png", { type: "image/png" }));'
+                      ' document.getElementById("georef-forget-go").click();'
+                      ' document.getElementById("georef-drop").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); }', b64)
+        until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image && window.__georef.image.name === "during.png"', 60); time.sleep(0.5)
+        forgot = page.evaluate(ask)
+        page.set_input_files('#georef-file', str(png))
+        until(page, '() => window.__georef.phase === "ready" && window.__georef.image.name === "grid.png"', 60)
         return (asked['shown'] and asked['replace'] == {'name': 'other.png', 'was': 'grid.png', 'points': 4} and asked['image'] == 'grid.png' and asked['points'] == 4 and asked['focus'] == 'georef-replace-keep'
                 and asked['words'].startswith('Use other.png in place of grid.png? grid.png has 4 control points')
+                and not entered['shown'] and entered['replace'] is None and entered['image'] == 'grid.png' and entered['points'] == 4 and 'grid.png is kept, with its control points' in (entered['said'] or '')
+                and fewer['shown'] and fewer['replace']['points'] == 3 and 'grid.png has 3 control points' in fewer['words'] and restored['replace']['points'] == 4 and 'grid.png has 4 control points' in restored['words']
+                and not gone_with['shown'] and gone_with['replace'] is None and gone_with['image'] is None
+                and not forgot['shown'] and forgot['replace'] is None and forgot['image'] == 'during.png' and forgot['points'] == 0
                 and csv_name == 'grid-control-points.csv' and after_csv['shown'] and after_csv['points'] == 4
                 and not kept['shown'] and kept['image'] == 'grid.png' and kept['points'] == 4 and kept['focus'] == 'georef-file' and 'grid.png is kept, with its control points' in (kept['said'] or '')
                 and dropped['shown'] and dropped['replace'] == {'name': 'dropped.png', 'was': 'grid.png', 'points': 4} and dropped['image'] == 'grid.png' and dropped['points'] == 4
                 and not gone['shown'] and gone['image'] == 'dropped.png' and gone['points'] == 0
                 and not unasked['shown'] and unasked['replace'] is None and unasked['image'] == 'grid.png' and unasked['points'] == 0 and dialogs == [] and not errors), {
-            'asked': asked, 'csv': csv_name, 'kept': kept, 'dropped': dropped, 'replaced': gone, 'unasked': unasked, 'dialogs': dialogs, 'errors': errors}
+            'asked': asked, 'Enter': entered, 'a point deleted meanwhile': fewer, 'forgotten with the question open': gone_with, 'dropped while being forgotten': forgot, 'csv': csv_name, 'kept': kept, 'dropped': dropped, 'replaced': gone, 'unasked': unasked, 'dialogs': dialogs, 'errors': errors}
     attempt('Georeference, in use: another image chosen, or dropped, while the map has control points is not taken until the page has asked (in the page, with no browser dialogue): the points can be saved as CSV from the question, "Keep this map" (which has the focus) changes nothing, and "Replace it" takes the new image; with no control points an image is taken at once', replace_asks)
 
     def delete_focus():
+        # The only point deleted: no row is left to take the focus, which goes to the line that says what to do next.
+        by_numbers(100, 100)
+        page.focus('#georef-points tr[data-point="1"] button[data-act="remove"]'); page.keyboard.press('Enter')
+        until(page, '() => window.__georef.points.length === 0', 10); time.sleep(0.3); f0 = [focus(), page.evaluate('() => document.querySelectorAll("#georef-points tr[data-point]").length')]
         for xy in [(100, 100), (1900, 200), (1800, 1400), (200, 1300)]: by_numbers(*xy)
         page.focus('#georef-points tr[data-point="2"] button[data-act="remove"]'); page.keyboard.press('Enter')
         three = fitted(3); time.sleep(0.2); f1 = focus()
         page.focus('#georef-points tr[data-point="3"] button[data-act="remove"]'); page.keyboard.press('Enter')
         two = fitted(2); time.sleep(0.2); f2 = focus()
         by_numbers(1800, 1400)
-        return (len(three['points']) == 3 and f1['inTable'] and f1['label'] == 'Delete: point 2' and len(two['points']) == 2 and f2['inTable'] and f2['label'] == 'Delete: point 2'), {'after the second of four': f1, 'after the last of three': f2}
-    attempt('Georeference, in use: after "Delete" by the keyboard the focus is still in the table, on "Delete" of the row that took the deleted one\'s place, or of the last row when the last was deleted', delete_focus)
+        return (f0[0]['id'] == 'georef-next' and f0[1] == 0
+                and len(three['points']) == 3 and f1['inTable'] and f1['label'] == 'Delete: point 2' and len(two['points']) == 2 and f2['inTable'] and f2['label'] == 'Delete: point 2'), {'after the only point': f0, 'after the second of four': f1, 'after the last of three': f2}
+    attempt('Georeference, in use: after "Delete" by the keyboard the focus is still in the table, on "Delete" of the row that took the deleted one\'s place, or of the last row when the last was deleted; and on the next-step line when the only point was deleted', delete_focus)
+
+    def offer_waits_for_restore():
+        # Another tab of the same browser, its private storage slowed: the kept map and its three points are still being read when a file is chosen.
+        p2 = ctx.new_page()
+        try:
+            p2.add_init_script('(() => { const s = navigator.storage, get = s.getDirectory.bind(s); s.getDirectory = () => new Promise((done, fail) => setTimeout(() => get().then(done, fail), 2500)); })();')
+            p2.goto(NOTOOLS if PROVE else base)
+            wait_state(p2, lambda s: s.get('phase') == 'ready', T(60), 'ready')
+            p2.click('#toolbox .tool-link[href="#georef"]')
+            until(p2, '() => !!document.getElementById("georef-file")', 30)
+            early = p2.evaluate('() => ({ image: window.__georef?.image ?? null, phase: window.__georef?.phase ?? null })')
+            p2.set_input_files('#georef-file', str(files / 'other.png'))
+            until(p2, '() => !!window.__georef && (!!window.__georef.replace || (window.__georef.phase === "ready" && !!window.__georef.image))', 60); time.sleep(0.5)
+            g = p2.evaluate(GEOREF_STATE)
+            shown_ = p2.evaluate('() => !document.getElementById("georef-replace").hidden')
+            if g.get('replace'): p2.click('#georef-replace-keep'); until(p2, '() => !window.__georef.replace', 10)
+            kept = p2.evaluate(GEOREF_STATE)
+            return (early['image'] is None and g.get('replace') == {'name': 'other.png', 'was': 'grid.png', 'points': 3} and shown_ and g['image']['name'] == 'grid.png' and len(g['points']) == 3
+                    and kept['image']['name'] == 'grid.png' and len(kept['points']) == 3), {'when the file was chosen': early, 'asked': g.get('replace'), 'image': (g.get('image') or {}).get('name'), 'points': len(g.get('points', []))}
+        finally: p2.close()
+    attempt('Georeference, in use: a file chosen while the kept map is still being read back (after a reload, before it is on the page) waits for it and is then asked about like any other: the kept map and its control points are not replaced unasked', offer_waits_for_restore)
 
     def said_and_tips():
         until(page, '() => window.__georef.mapReadyCount >= 1 && window.__georef_map.isStyleLoaded()', 60)
@@ -16215,7 +16290,7 @@ def georef_ux_checks(pw, url, tmp):
         page.click('#permissions-panel [data-reload]')
         until(page, '() => !!window.__georef && window.__georef.phase === "ready" && !!window.__georef.image && window.__georef.points.length === 3 && !!document.querySelector(".georef-commons-needs")', 90)
         loaded = page.evaluate(NEEDS)
-        page.click('#georef-forget')
+        page.click('#georef-forget'); page.click('#georef-forget-go')
         until(page, '() => window.__georef.phase === "empty" && window.__georef.image === null', 30)
         empty = page.evaluate(NEEDS); e0 = st.get('needs empty') or {}
         return (before == {'reload': False, 'sets': before['sets']} and before['sets'] >= 5
@@ -16227,6 +16302,365 @@ def georef_ux_checks(pw, url, tmp):
                 and empty['commonsLine'] is None and not empty['commonsNeeds'] and 'Looking it up asks Wikimedia Commons' in (empty['commonsNote'] or '') and 'needs this permission' in (empty['noteNeedsWords'] or '')
                 and e0.get('whgNeeds') is True and e0.get('commonsNeeds') is True and not errors), {'before': before, 'whg allowed': one, 'commons allowed': two, 'after the reload': loaded, 'no image': empty, 'errors': errors}
     attempt('Georeference, in use: in Permissions, "Reload the page now" is in sight in the panel as soon as a site is set to Allowed, with the choice just made, wherever in the list that is; after the reload the notes no longer say "needs this permission" of what is allowed, and say the rest as before', reload_in_sight)
+    ctx.close()
+
+# ---- The tool's layout, the places near a click, and the smaller things of December 2026 (src/georef/app.js, src/engine/georef/nearby.js) ----
+def georef_layout_checks(pw, url, tmp):
+    base = url.rstrip('/') + '/'
+    files = georef_image(tmp); png = files / 'grid.png'
+    from PIL import Image
+    Image.new('RGB', (400, 300), (200, 210, 190)).save(files / 'other.png')
+    S = 40                                                                          # metres to a pixel: a map some 80 km across, so a gazetteer's point may place a control point
+    truth = lambda x, y: georef_truth(x, y, S)
+    ctx = pw.chromium.launch_persistent_context(str(tmp / 'georef-layout-profile'), headless=True, accept_downloads=True, args=GL,
+                                                viewport={'width': 1500, 'height': 1000}, reduced_motion='reduce')
+    ctx.add_init_script('window.__plato_forceDownload = true;')
+    ctx.set_default_timeout(T(30) * 1000)
+    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+    errors = []; dialogs = []; asked = []
+    ctx.on('request', lambda r: asked.append(r.url))
+    page.on('pageerror', lambda e: errors.append(str(e)[:200]))
+    page.on('dialog', lambda d: (dialogs.append(d.type), d.dismiss()))
+    gs = lambda: page.evaluate(GEOREF_STATE) or {}
+    RECT = '(e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }'
+    rect = lambda sel: page.eval_on_selector(sel, RECT)
+    shown = lambda sel: page.evaluate('(q) => { const e = document.querySelector(q); return !!e && !e.closest("[hidden]") && getComputedStyle(e).display !== "none" && !!(e.offsetWidth || e.offsetHeight); }', sel)
+    text = lambda sel: page.evaluate('(q) => document.querySelector(q)?.textContent.replace(/\\s+/g, " ").trim() ?? null', sel)
+    focus = lambda: page.evaluate('() => { const a = document.activeElement; return a ? (a.id || a.tagName + "." + a.className) : null; }')
+    prefs = lambda: page.evaluate('() => JSON.parse(localStorage.getItem("plato-tools.georef.prefs") || "null")')
+    def size(w, h=1000):
+        page.set_viewport_size({'width': w, 'height': h}); until(page, 'w => innerWidth === w', 10, w); time.sleep(0.5)
+    def fitted(n, timeout=30):
+        until(page, 'n => { const g = window.__georef; return !!g && g.phase === "ready" && g.points.length === n && (!!g.result || !!g.problem) && !g.pending.pixel && !g.pending.geo; }', timeout, n)
+        return gs()
+    def by_numbers(x, y):
+        lon, lat = truth(x, y); n = len(gs().get('points', []))
+        page.evaluate('() => { document.getElementById("georef-numbers").open = true; }')
+        for id_, v in (('georef-n-x', x), ('georef-n-y', y), ('georef-n-lon', lon), ('georef-n-lat', lat)): page.fill('#' + id_, repr(v))
+        page.click('#georef-numbers-form button[type=submit]')
+        return fitted(n + 1)
+    def click_image(x, y):
+        page.click('#georef-zoom-fit'); page.locator('#georef-image-view').scroll_into_view_if_needed()
+        sx, sy = page.evaluate('([x, y, w, h]) => { const r = document.getElementById("georef-img").getBoundingClientRect(); return [r.left + (x / w) * r.width, r.top + (y / h) * r.height]; }', [x, y, GEOREF_W, GEOREF_H])
+        page.mouse.click(sx, sy)
+        until(page, '() => !!window.__georef.pending.pixel', 10)
+    def cancel():
+        if shown('#georef-cancel'): page.click('#georef-cancel')
+        until(page, '() => !window.__georef.pending.pixel && !window.__georef.pending.geo', 10)
+    def open_tool():
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base)
+        wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
+        page.click('#toolbox .tool-link[href="#georef"]')
+        until(page, '() => !!window.__georef && ["empty", "ready"].includes(window.__georef.phase)', 60)
+    def load(name='grid.png'):
+        page.set_input_files('#georef-file', str(files / name))
+        until(page, 'n => window.__georef.phase === "ready" && window.__georef.image.name === n', 60, name)
+
+    # The stand-in gazetteer: for an empty name within a disc, the places it "holds" round the disc's centre (settlements of GeoNames,
+    # records of historical gazetteers, and, with no filter, a church from Wikidata); `near['cap']` makes a list as long as the limit.
+    sent = []; near = {'cap': 0}                                                    # (see fake_whg for `cap`)
+    cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, content-type, accept, user-agent'}
+    def off(pos, km, north=0): return [round(pos[0] + km / 111.32 / math.cos(math.radians(pos[1])), 6), round(pos[1] + north / 110.57, 6)]
+    def near_answers(q):
+        c = [q['lng'], q['lat']]
+        mk = lambda id_, nm, pos, types, **m: {'id': id_, 'name': nm, 'score': 0, 'match': False, 'description': 'Country: GB', 'ccodes': ['GB'], 'repr_point': pos, 'namespace': id_.split(':')[1],
+                                               'alt_names': [nm.lower()], 'has_geom': False, 'place_types': types, **m}
+        P = [{'identifier': 'PPL', 'label': 'P'}]
+        if near['cap'] > 0: return [mk(f'place:gn:{9000 + i}', f'Crowd {i}', off(c, 0.001 * i), P) for i in range(q.get('limit', 500))]
+        gn = ([mk('place:gn:1', 'Kings Worthy', off(c, 0.6), P), mk('place:gn:2', 'Headbourne Worthy', off(c, -0.9, 0.5), P), mk('place:gn:3', 'Abbots Barton', off(c, 0.2, -1.2), [{'identifier': 'PPLX', 'label': 'P'}]),
+               mk('place:gn:4', 'Overseas', off(c, 0.1, 0.1), P, ccodes=['US'])] + [mk(f'place:gn:{10 + i}', f'Hamlet {i}', off(c, 0.3 + 0.15 * i, 0.2 * i), P) for i in range(9)])
+        hist = [mk('place:iv:IV1', 'Kingsworthy', off(c, 0.7, 0.1), [{'identifier': 'settlement', 'label': 'indexvillaris'}], alt_names=['Kings Worthy']),
+                mk('place:tgn:7', 'Kings Worthy', off(c, 0.5), [{'identifier': 'aat:300008347', 'label': 'tgn'}]), mk('place:pl:9', 'Venta Belgarum', off(c, -1.5), [{'identifier': 'settlement', 'label': 'pleiades'}])]
+        every = gn + hist + [mk('place:wd:Q1', 'St Mary’s Church', off(c, 0.05), [{'identifier': 'Q16970', 'label': 'wikidata'}])]
+        got = gn if q.get('fclasses') else hist if q.get('namespaces') else every
+        return [r for r in got if georef_metres(c, r['repr_point']) / 1000 <= q['radius']]
+    def fake_whg(route):
+        req = route.request
+        if req.method == 'OPTIONS': return route.fulfill(status=204, headers=cors)
+        if req.method != 'POST' or '/reconcile' not in req.url: return route.fulfill(status=404, headers={**cors, 'Content-Type': 'application/json'}, body='{"detail": "Not found"}')
+        body = json.loads(req.post_data or '{}'); qs = list((body.get('queries') or {}).values()); sent.append(qs)
+        out = {'attribution': LOOKUP_ATTRIBUTION, **{k: {'result': near_answers(q) if q.get('query') == '' and 'radius' in q else []} for k, q in (body.get('queries') or {}).items()}}
+        near['cap'] -= 1                                                              # `cap`: how many of the next requests are answered with lists as long as the limit
+        route.fulfill(status=200, headers={**cors, 'Content-Type': 'application/json'}, body=json.dumps(out))
+    ctx.route(re.compile(r'^https?://([^/]*\.)?whgazetteer\.org/'), fake_whg)
+    NEAR = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), t = (id) => (v($(id)) ? $(id).textContent.replace(/\\s+/g, ' ').trim() : null);
+      const items = [...document.querySelectorAll('#georef-near-found > li')].map((li) => ({ id: li.dataset.id, name: li.querySelector('strong').textContent, text: li.textContent.replace(/\\s+/g, ' ').trim(),
+        use: !!li.querySelector(':scope > .georef-cand-acts button[data-use]'), primary: li.querySelector(':scope > .georef-cand-acts button.primary')?.textContent ?? null, others: li.querySelector('details summary')?.textContent ?? null }));
+      return { form: v($('georef-name')), box: v($('georef-near')), ask: t('georef-near-ask'), said: t('georef-near-said'), note: t('georef-near-note'), warning: t('georef-near-warning'), hint: t('georef-near-hint'), items,
+        on: $('georef-near-on').checked, offer: v($('georef-near-offer')), every: v($('georef-near-every')), more: t('georef-near-more'), codes: /\\bgn:[A-Z]\\.|\\bPPL/.test($('georef-name').textContent),
+        chosen: document.querySelectorAll('#georef-near :checked, #georef-near [aria-selected="true"], #georef-near [aria-pressed="true"]').length, next: $('georef-next-words').textContent, status: $('georef-status').textContent }; }"""
+    npg = lambda: page.evaluate(NEAR)
+    settled = lambda timeout=20: until(page, '() => ["found", "none", "capped", "problem"].includes(window.__georef.near.phase)', timeout)
+
+    def rail_and_panes():
+        open_tool()
+        if not PROVE:
+            page.evaluate("(t) => { localStorage.setItem('plato-tools.permissions', JSON.stringify({ version: 1, grants: { 'gazetteer:whg': { state: 'allowed', at: '2026-12-01T10:00:00Z' } } })); sessionStorage.setItem('plato-tools.whg-token', t); }", LOOKUP_TOKEN)
+        open_tool()
+        rail = page.evaluate('() => { const v = (e) => !!e && getComputedStyle(e).display !== "none" && !!(e.offsetWidth || e.offsetHeight); return { banner: v(document.getElementById("methodos-banner")), tracker: v(document.getElementById("methodos-tracker")), back: v(document.getElementById("georef-back-workflow")), leave: v(document.getElementById("georef-leave")), width: document.getElementById("georef").getBoundingClientRect().width, scroll: document.documentElement.scrollWidth <= document.documentElement.clientWidth }; }')
+        load()
+        until(page, '() => window.__georef.mapReadyCount >= 1 && window.__georef.basemap === "natural-earth"', 60); time.sleep(0.3)
+        finer0 = [shown('#georef-finer'), text('#georef-next-words')]
+        for xy in [(100, 100), (1900, 200), (1800, 1400), (200, 1300)]: by_numbers(*xy)
+        until(page, '() => window.__georef.mapReadyCount >= 1 && window.__georef_map.isStyleLoaded()', 60)
+        look = """() => { const R = %s, $ = (id) => document.getElementById(id), g = window.__georef, c = document.querySelector('#georef-map canvas'), w = document.querySelector('.georef-mapwrap');
+          return { show: g.show, image: $('georef-pane-image').hidden ? null : R($('georef-pane-image')), world: $('georef-pane-world').hidden ? null : R($('georef-pane-world')), radios: [...document.querySelectorAll('input[name="georef-show"]')].map((r) => [r.value, r.checked, !r.closest('label').hidden && !!r.offsetWidth]),
+            legend: document.querySelector('#georef-show legend').textContent, canvas: [c.clientWidth, c.clientHeight], wrap: [w.clientWidth, w.clientHeight], marks: [...document.querySelectorAll('#georef-map-marks .georef-mark')].map(R), map: R($('georef-map')),
+            imageMarks: document.querySelectorAll('#georef-image-marks .georef-mark').length, fitLine: R($('georef-fit-line')), body: R(document.querySelector('.georef-body')), finer: !$('georef-finer').hidden }; }""" % RECT
+        both = page.evaluate(look)
+        page.check('input[name="georef-show"][value="image"]'); time.sleep(0.5); image = page.evaluate(look); p1 = prefs()
+        page.check('input[name="georef-show"][value="world"]'); time.sleep(0.6); world = page.evaluate(look); p2 = prefs()
+        inside = lambda m, box: box[0] - 2 <= (m[0] + m[2]) / 2 <= box[2] + 2 and box[1] - 2 <= (m[1] + m[3]) / 2 <= box[3] + 2
+        # Read again by another load: the choice is remembered, and the map kept is shown in it.
+        open_tool(); fitted(4, 60); time.sleep(0.5); again = page.evaluate(look)
+        page.check('input[name="georef-show"][value="both"]'); time.sleep(0.5); back = page.evaluate(look)
+        return (not rail['banner'] and not rail['tracker'] and not rail['back'] and rail['leave'] and rail['width'] > 1300 and rail['scroll']
+                and finer0[0] and 'background here is coarse' in finer0[1] and not both['finer']
+                and both['legend'] == 'Show:' and both['radios'] == [['both', True, True], ['image', False, True], ['world', False, True]] and both['show']['view'] == 'both'
+                and both['image'] and both['world'] and both['image'][2] <= both['world'][0] and abs(both['image'][1] - both['world'][1]) < 2
+                and both['fitLine'][1] >= both['body'][3] - 1 and both['fitLine'][1] - both['body'][3] < 40
+                and image['world'] is None and image['image'] and image['image'][2] - image['image'][0] > 1.8 * (both['image'][2] - both['image'][0]) and image['show']['view'] == 'image' and p1 == {'show': 'image', 'nearby': None}
+                and world['image'] is None and world['world'] and world['show']['view'] == 'world' and p2 == {'show': 'world', 'nearby': None}
+                # Shown again, the world map has its pane's size (not the size it had, nor none) and its four marks are on it.
+                and world['canvas'][0] > 1.8 * both['canvas'][0] and abs(world['canvas'][0] - world['wrap'][0]) <= 2 and len(world['marks']) == 4 and all(inside(m, world['map']) for m in world['marks'])
+                and again['show'] == {'view': 'world', 'choice': 'world', 'wide': True, 'visit': None} and again['image'] is None and len(again['marks']) == 4 and all(inside(m, again['map']) for m in again['marks'])
+                and back['image'] and back['world'] and back['imageMarks'] == 4 and not errors), {'rail': rail, 'finer with no points': finer0, 'both': both, 'image': image, 'world': world, 'after a reload': again, 'prefs': [p1, p2], 'errors': errors}
+    attempt('Georeference, layout: the "Map your data" box is not shown inside the tool, which has the page\'s width; "Show: Both, Map image, World map" is a radio group, the pane not shown is hidden and the other has the width; the world map shown again has its pane\'s size and its marks on it; the choice is remembered by another load; the fit line is directly under the panes', rail_and_panes)
+
+    def near_asked_once():
+        n0 = len(sent)
+        click_image(1000, 700)
+        until(page, '() => window.__georef.near.phase === "ask"', 10); time.sleep(0.9)      # longer than the pause before a request
+        first = npg(); s1 = gs()['near']; sent_asking = len(sent) - n0
+        page.click('#georef-near-no')
+        until(page, '() => window.__georef.near.pref === "no"', 10); time.sleep(0.7)
+        no = npg(); p_no = prefs(); f_no = focus(); sent_no = len(sent) - n0
+        # Another click, with "no" remembered: nothing is asked of the user or of the gazetteer, and no button offers it.
+        cancel(); click_image(1100, 700); time.sleep(0.9)
+        quiet = npg(); sent_quiet = len(sent) - n0
+        # The switch in the name form turns it on: remembered, and the places near the click in hand are asked for at once.
+        page.click('#georef-name-open'); until(page, '() => window.__georef.name.open === true', 10)
+        off_ = npg()
+        page.check('#georef-near-on'); settled()
+        on = npg(); s_on = gs()['near']; p_on = prefs(); req = sent[n0:]
+        lon, lat = truth(*gs()['pending']['pixel'])
+        q = req[0] if req else [{}]
+        return (first['ask'] and 'spends one of the 5,000 requests a day' in first['ask'] and 'sends that position (never your image) to the gazetteer' in first['ask'] and s1['pref'] is None and sent_asking == 0 and not first['form']
+                and no['ask'] is None and p_no == {'show': 'both', 'nearby': 'no'} and sent_no == 0 and 'Places near a click will not be offered' in no['status'] and f_no == 'georef-next'
+                and quiet['ask'] is None and not quiet['offer'] and not quiet['form'] and sent_quiet == 0
+                and off_['on'] is False and off_['hint'] is None and not off_['box']
+                and p_on == {'show': 'both', 'nearby': 'yes'} and len(req) == 1 and len(q) == 2 and s_on['phase'] == 'found'
+                and all(x['query'] == '' and x['type'] == 'Place' and x['limit'] == 500 and abs(x['lng'] - lon) < 0.002 and abs(x['lat'] - lat) < 0.002 and x['radius'] == s_on['radiusKm'] and 2 <= x['radius'] <= 25 for x in q)
+                and q[0].get('fclasses') == ['P'] and 'namespaces' not in q[0] and 'tgn' in q[1].get('namespaces', []) and not {'gn', 'wd', 'osm'} & set(q[1]['namespaces']) and 'fclasses' not in q[1]
+                and not any(k in x for x in q for k in ('countries', 'bounds', 'contained_in')) and on['box'] and len(on['items']) == 8), {
+            'asked': first.get('ask'), 'sent while asking': sent_asking, 'no': [no.get('status'), p_no, f_no, sent_no], 'another click': [quiet.get('offer'), sent_quiet], 'switched on': [p_on, s_on.get('phase'), len(on.get('items', []))], 'sent': req}
+    attempt('Georeference, places near a click: the first click that could ask is answered by ONE question in the page (what it costs, what it sends), and nothing is sent while it stands; "No" is remembered and nothing is sent then or at the next click; the switch in the name form turns it on, remembered, and ONE request of two lists goes to the stand-in: GeoNames\' settlements, and the historical gazetteers, on one disc round where the fit puts the click', near_asked_once)
+
+    def near_listed():
+        p = npg(); s = gs(); places = s['near']['places']; kms = [x['km'] for x in places]
+        kings = next((x for x in places if 'place:tgn:7' in x['members']), {})
+        card = next((i for i in p['items'] if i['id'] == kings.get('id')), {})
+        n_points = len(s['points'])
+        # What is typed filters the list at once, here, with nothing sent for it; cleared, the list is as it was.
+        n0 = len(sent)
+        page.fill('#georef-name-label', 'worthy'); time.sleep(0.15); typed = npg(); sent_typing = len(sent) - n0
+        page.fill('#georef-name-label', ''); time.sleep(0.15); cleared = npg()
+        page.click('#georef-near-more'); time.sleep(0.2); more = npg()
+        return (s['near']['dropped'] == 0 and len(places) == 14 and kms == sorted(kms) and [i['id'] for i in p['items']] == [x['id'] for x in places[:8]]
+                and sorted(kings.get('members', [])) == ['place:gn:1', 'place:iv:IV1', 'place:tgn:7'] and kings['members'][-1] == 'place:gn:1' and kings['sources'][-1] == 'GeoNames' and set(kings['sources']) == {'Getty TGN', 'Index Villaris', 'GeoNames'}
+                and card.get('others') == '2 other records of this place' and 'km from where the fit puts your click' in card.get('text', '')
+                and '14 places within' in p['said'] and 'the nearest 8 shown' in p['said'] and 'none is chosen for you' in p['said'] and p['more'] == 'Show 6 more'
+                and 'confirms the fit with itself and is no check on it' in (p['warning'] or '') and all(i['primary'] == 'Keep the name, and click its position myself' and i['use'] for i in p['items'])
+                and p['chosen'] == 0 and len(s['points']) == n_points and s['pending']['geo'] is None
+                # Kinds in plain words, never a code.
+                and any('Kind of place: populated place' in i['text'] for i in p['items']) and 'Kind of place: inhabited places' in card.get('text', '') + ''.join(i['text'] for i in p['items']) and not p['codes']
+                and [i['name'] for i in typed['items']] and all('worthy' in i['text'].lower() for i in typed['items']) and len(typed['items']) == 2 and 'with that in its name' in typed['said'] and sent_typing == 0
+                and len(cleared['items']) == 8 and len(more['items']) == 14 and more['more'] is None), {
+            'places': [(x['name'], x['km'], x['sources']) for x in places], 'said': p.get('said'), 'warning': p.get('warning'), 'card': card, 'typed': [i['name'] for i in typed['items']], 'sent while typing': sent_typing, 'codes': p.get('codes')}
+    attempt('Georeference, places near a click: records of one place (the same name, or a shared alternative name, close by) are one card that lists its sources, the historical gazetteers first, the others to be opened; the cards are in order of distance, 8 shown, each saying how far it is from where the fit puts the click; kinds are in plain words ("populated place"), never a code; the page warns that such a position confirms the fit with itself; nothing is chosen or added; typing filters the list with nothing sent', near_listed)
+
+    def near_used():
+        before = gs(); n = len(before['points']); pixel = before['pending']['pixel']
+        heads0 = page.evaluate('() => [...document.querySelectorAll("#georef-points thead th")].map((t) => t.textContent.trim())')
+        page.click('#georef-near-found > li[data-id="place:tgn:7"] > .georef-cand-acts button[data-use]') if shown('#georef-near-found > li[data-id="place:tgn:7"]') else page.click('#georef-near-found li[data-id="place:tgn:7"] button[data-use]')
+        s = fitted(n + 1); new = s['points'][-1]; status = text('#georef-status')
+        heads = page.evaluate('() => [...document.querySelectorAll("#georef-points thead th")].map((t) => t.textContent.trim())')
+        row = page.evaluate('n => [...document.querySelector(`#georef-points tr[data-point="${n}"]`).cells].map((c) => c.textContent.trim())', n + 1)
+        row1 = page.evaluate('() => [...document.querySelector(`#georef-points tr[data-point="1"]`).cells].map((c) => c.textContent.trim())')
+        with page.expect_download(timeout=T(20) * 1000) as dl: page.click('#georef-root button[data-out="csv"]')
+        csv_text = pathlib.Path(dl.value.path()).read_text()
+        return (new['pixel'] == pixel and new['name'] == 'Kings Worthy' and new['id'] == 'https://w3id.org/whg/id/place:tgn:7' and new['origin'] == 'proposed' and new['source'] == 'WHG'
+                and new['note'].startswith('Found by position, not by a search for its name: it was among the places the gazetteer holds within') and new['note'].endswith('so it does not test the fit.')
+                and f'Point {n + 1} added at the gazetteer’s position for Kings Worthy' in status and 'found near where the fit put your click' in status
+                and 'Name' not in heads0 and heads[1] == 'Name' and row[1] == 'Kings Worthy' and row1[1] == '' and len(row) == len(row1) == 7
+                and 'Found by position, not by a search for its name' in csv_text and 'Kings Worthy' in csv_text and s['near']['phase'] == 'idle'), {'point': new, 'status': status, 'heads': [heads0, heads], 'row': row}
+    attempt('Georeference, places near a click: a place chosen from them makes the point at the gazetteer\'s position, recorded as proposed, with a note (in the state and in the CSV) that it was found by position, where the fit put it, and does not test the fit; and a point placed by name shows that name in the control points table, in a column that is there only when a point has a name', near_used)
+
+    def near_automatic():
+        # With "yes" remembered and three points or more: asked without a question, a moment after the click, and the form opens without taking the focus.
+        n0 = len(sent)
+        click_image(600, 900); at_once = [len(sent) - n0, gs()['near']['phase']]
+        settled(); a = npg(); s = gs(); f = focus(); first = len(sent) - n0
+        # The same place clicked again: answered from what was kept in memory, with no second request.
+        cancel(); click_image(600, 900); settled(); cached = len(sent) - n0; again = npg()
+        # A list as long as the gazetteer's limit was cut off: asked once more at half the radius, and said.
+        cancel(); near['cap'] = 1
+        click_image(900, 400); settled(); halved = npg(); hs = gs()['near']; req_h = sent[n0 + first:]; r = req_h[0][0]['radius'] if req_h else None
+        # Still cut off at half: nothing is listed, and the page says to type the name.
+        cancel(); near['cap'] = 2
+        m = len(sent); click_image(1300, 1000); settled(); capped = npg(); cs = gs()['near']; req_c = sent[m:]; rc = req_c[0][0]['radius'] if req_c else None
+        near['cap'] = 0; cancel()
+        return (at_once == [0, 'waiting'] and first == 1 and s['near']['phase'] == 'found' and a['form'] and a['box'] and len(a['items']) == 8 and f != 'georef-name-label' and not f.startswith('georef-token')
+                and cached == 1 and len(again['items']) == 8
+                and [q[0]['radius'] for q in req_h] == [r, r / 2] and hs['phase'] == 'found' and hs['was'] == r and hs['radiusKm'] == r / 2 and 'it was asked again within' in (halved['note'] or '') and len(halved['items']) >= 1
+                and [q[0]['radius'] for q in req_c] == [rc, rc / 2] and cs['phase'] == 'capped' and capped['items'] == [] and 'too many places here to list the nearest' in capped['said'] and 'Type the name instead' in capped['said'] and capped['warning'] is None), {
+            'at the click': at_once, 'requests': first, 'focus': f, 'requests after the same click again': cached, 'halved': [[q[0]['radius'] for q in req_h], hs.get('phase'), halved.get('note')], 'capped': [[q[0]['radius'] for q in req_c], cs.get('phase'), capped.get('said')]}
+    attempt('Georeference, places near a click: with "yes" remembered and three control points or more, they are asked for a moment after the click (not at it), the form opening without taking the focus; the same place clicked again is answered from memory with no second request; a list cut off at the gazetteer\'s limit is asked once more at half the radius, which the page says; cut off again, nothing is listed and the page says to type the name', near_automatic)
+
+    def near_every_and_scope():
+        click_image(700, 500); settled(); s0 = gs()['near']; n0 = len(sent)
+        page.click('#georef-near-every')
+        until(page, '() => window.__georef.near.every === true && window.__georef.near.phase === "found"', 20)
+        e = npg(); es = gs()['near']; q = sent[n0:]
+        cancel()
+        # A Scope of countries: applied to the answer here, not sent; the record of another country is left out, and that is said.
+        page.evaluate("() => sessionStorage.setItem('plato-tools.scope', JSON.stringify({ where: { mode: 'countries', countries: ['GB'] } }))")
+        open_tool(); fitted(5, 60)
+        m = len(sent); click_image(650, 950); settled(); sc = npg(); ss = gs()['near']; qs = sent[m:]
+        cancel()
+        page.evaluate("() => sessionStorage.removeItem('plato-tools.scope')")
+        return (s0['dropped'] == 0 and any('place:gn:4' in x['members'] for x in s0['places']) and len(q) == 1 and len(q[0]) == 1 and q[0][0]['radius'] == s0['radiusKm'] / 2
+                and not any(k in q[0][0] for k in ('fclasses', 'namespaces')) and any(i['name'] == 'St Mary’s Church' for i in e['items']) and not e['every'] and 'Every kind of place the gazetteer holds' in (e['note'] or '')
+                and ss['applied'] == 'countries' and ss['dropped'] == 1 and not any('place:gn:4' in x['members'] for x in ss['places']) and len(ss['places']) == 13
+                and len(qs) == 1 and not any(k in x for x in qs[0] for k in ('countries', 'bounds', 'contained_in')) and 'outside' in (sc['note'] or '')), {
+            'every sent': q, 'every note': e.get('note'), 'scope': [ss.get('applied'), ss.get('dropped'), sc.get('note')], 'scope sent': qs}
+    attempt('Georeference, places near a click: "Show every kind of place" asks again with no filter at half the radius (one request of one list), and then lists what the default leaves out; a Scope of countries is applied to the answer in the page and is not sent: the record of another country is left out, and the page says one was', near_every_and_scope)
+
+    def single_pane():
+        size(700)
+        v = page.evaluate('() => ({ show: window.__georef.show, both: !document.getElementById("georef-show-both").hidden, world: document.getElementById("georef-pane-world").hidden, scroll: document.documentElement.scrollWidth <= document.documentElement.clientWidth })')
+        n = len(gs()['points'])
+        click_image(1000, 800); time.sleep(0.8)
+        after = gs(); p = npg(); go = [shown('#georef-go-other'), text('#georef-go-other')]
+        page.click('#georef-go-other')
+        until(page, '() => window.__georef.show.visit && window.__georef.show.visit.seeded === true', 15)
+        vis = gs()['show']; f = focus(); words = text('#georef-next-words'); back = [shown('#georef-visit-back'), text('#georef-visit-back')]
+        centre = page.evaluate('() => { const c = window.__georef_map.getCenter(); return [c.lng, c.lat]; }'); off_m = georef_metres(centre, truth(*after['pending']['pixel']))
+        # Escape cancels the point and goes back to the image.
+        page.keyboard.press('Escape'); time.sleep(0.4)
+        esc = gs(); esc_status = text('#georef-status')
+        # Again, and the position marked: the pair is complete, the image is shown again, and the status line says both.
+        click_image(1000, 800); page.click('#georef-go-other')
+        until(page, '() => window.__georef.show.visit && window.__georef.show.visit.seeded === true', 15)
+        mb = rect('#georef-map'); page.mouse.click((mb[0] + mb[2]) / 2, (mb[1] + mb[3]) / 2)
+        done = fitted(n + 1); done_status = text('#georef-status')
+        # Escape, with the name form open: the form closes and the point in hand stays; again, and the point is let go.
+        click_image(400, 400); settled(); open_ = gs()['name']['open']
+        page.keyboard.press('Escape'); time.sleep(0.3); e1 = gs()
+        page.keyboard.press('Escape'); time.sleep(0.3); e2 = gs()
+        return (v['show']['wide'] is False and v['show']['view'] == 'image' and not v['both'] and v['world'] and v['scroll']
+                and after['show']['view'] == 'image' and after['show']['visit'] is None and go == [True, 'Mark it on the world map'] and 'Now mark the same place on the world map' in p['next']
+                and vis['view'] == 'world' and vis['visit']['why'] == 'mark' and 'maplibregl-canvas' in f and 'centred where the fit so far puts this place' in words and back == [True, 'Back to the image'] and off_m < 300
+                and esc['show']['view'] == 'image' and esc['pending']['pixel'] is None and len(esc['points']) == n and 'cancelled' in esc_status and 'The map image is shown again' in esc_status
+                and len(done['points']) == n + 1 and done['show']['view'] == 'image' and done['show']['visit'] is None and f'Point {n + 1} added. The map image is shown again.' in done_status
+                and open_ is True and e1['name']['open'] is False and e1['pending']['pixel'] is not None and e2['pending']['pixel'] is None and len(e2['points']) == n + 1), {
+            'narrow': v, 'after the click': [after['show'], go], 'visiting': [vis, f, words, back, round(off_m)], 'escape': [esc['show'], esc_status], 'done': [done['show'], done_status], 'escapes': [open_, e1['name']['open'], e1['pending'], e2['pending']]}
+    attempt('Georeference, layout: narrower than 50rem "Both" is not offered and one pane is shown; a click on the image does not switch panes: the next-step line offers "Mark it on the world map", which shows the world map centred where the fit puts the place, with the focus on it; Escape cancels the point and returns; the position marked, the image is shown again and the status line says so; Escape closes the name form, and then cancels the point half placed', single_pane)
+
+    def show_and_whole():
+        n = len(gs()['points'])
+        click_image(700, 500); settled()
+        page.click('#georef-near-found > li:first-child > .georef-cand-acts button[data-show]')
+        until(page, '() => window.__georef.show.visit && window.__georef.show.visit.why === "show"', 10); time.sleep(0.3)
+        vis = gs(); words = text('#georef-next-words'); f = focus()
+        page.click('#georef-visit-back'); time.sleep(0.3)
+        back = gs(); f2 = page.evaluate('() => document.activeElement?.dataset?.show ?? null')
+        cancel()
+        # Loaded with only the image shown, the world map has no size: the move to the whole image waits until it is shown, and is made then.
+        open_tool(); fitted(n, 60); time.sleep(0.5)
+        hidden = page.evaluate('() => [document.getElementById("georef-pane-world").hidden, window.__georef.show.view]')
+        page.check('input[name="georef-show"][value="world"]'); time.sleep(1.0)
+        until(page, '() => !window.__georef_map.isMoving()', 20)
+        m = page.evaluate('([a, b]) => { const mp = window.__georef_map, bd = mp.getBounds(); return { zoom: mp.getZoom(), has: [a, b].every((p) => bd.contains(p)), canvas: mp.getCanvas().clientWidth }; }', [truth(0, 0), truth(GEOREF_W, GEOREF_H)])
+        page.check('input[name="georef-show"][value="image"]'); time.sleep(0.3)
+        return (vis['show']['view'] == 'world' and vis['show']['visit']['from'] == 'image' and len(vis['points']) == n and vis['pending']['geo'] is None and 'Nothing has been chosen' in words and f == 'georef-visit-back'
+                and back['show']['view'] == 'image' and back['name']['open'] is True and f2 == vis['name']['looking']
+                and hidden == [True, 'image'] and m['has'] and m['zoom'] > 8 and m['canvas'] > 300), {'looking': [vis['show'], words, f], 'back': [back['show'], f2], 'whole': [hidden, m]}
+    attempt('Georeference, layout: with one pane shown, "Show it on the world map" shows the world map in the image\'s place, choosing nothing, and "Back to the image" returns to the list with the focus on the button pressed; a map loaded with the world map hidden is moved to show the whole image when the world map is first shown (the move waited for the map to have a size)', show_and_whole)
+
+    def third_column():
+        size(1500); page.check('input[name="georef-show"][value="both"]'); time.sleep(0.4)
+        before = [rect('#georef-pane-image'), rect('#georef-pane-world')]
+        click_image(700, 500); settled(); time.sleep(0.3)
+        wide = { 'name': rect('#georef-name'), 'image': rect('#georef-pane-image'), 'world': rect('#georef-pane-world'), 'fit': rect('#georef-fit-line'), 'body': rect('.georef-body'), 'canvas': page.evaluate('() => [document.querySelector("#georef-map canvas").clientWidth, document.querySelector(".georef-mapwrap").clientWidth]') }
+        size(1200)
+        mid = {'name': rect('#georef-name'), 'world': rect('#georef-pane-world'), 'panes': rect('#georef-panes'), 'scroll': page.evaluate('() => document.documentElement.scrollWidth <= document.documentElement.clientWidth')}
+        size(1500); cancel(); time.sleep(0.3)
+        after = [rect('#georef-pane-image'), rect('#georef-pane-world'), shown('#georef-name')]
+        rem = 16
+        return (wide['name'][0] >= wide['world'][2] - 1 and abs(wide['name'][1] - wide['world'][1]) < 4 and abs((wide['name'][2] - wide['name'][0]) - 22 * rem) < 6 and wide['image'][2] <= wide['world'][0]
+                and wide['world'][2] < before[1][2] - 300 and abs(wide['canvas'][0] - wide['canvas'][1]) <= 2 and wide['fit'][1] >= wide['body'][3] - 1
+                and mid['name'][1] >= mid['panes'][3] - 1 and mid['name'][0] <= mid['panes'][0] + 2 and mid['scroll']
+                and after[2] is False and abs(after[1][2] - before[1][2]) < 2), {'wide': wide, 'at 1200': mid, 'closed': after, 'before': before}
+    attempt('Georeference, layout: where the tool is 80rem wide or more the name form, with the places near the click, is a third column of about 22rem beside the two panes while it is open (the world map is given its new size), and the panes have the width again when it closes; narrower, it is under the panes', third_column)
+
+    def few_points():
+        # A new map: with no point, the finer background map is offered; with one, a click asks nothing and the form says why; with two, a button offers it.
+        page.click('#georef-forget'); until(page, '() => !document.getElementById("georef-forget-ask").hidden', 10)
+        ask = [text('#georef-forget-words'), focus(), gs().get('forgetAsk')]
+        page.keyboard.press('Enter'); time.sleep(0.3)
+        kept = [gs()['image']['name'], len(gs()['points']), text('#georef-status'), shown('#georef-forget-ask'), focus()]
+        page.click('#georef-forget'); page.click('#georef-forget-go')
+        until(page, '() => window.__georef.phase === "empty" && window.__georef.image === null', 30)
+        load(); until(page, '() => window.__georef.mapReadyCount >= 1', 60); time.sleep(0.3)
+        ext0 = len([u for u in asked if 'openfreemap' in u])
+        finer = [shown('#georef-finer'), text('#georef-finer')]
+        page.click('#georef-finer')
+        until(page, '() => document.getElementById("permissions-panel")?.open === true', 10); time.sleep(0.3)
+        perm = page.evaluate('() => { const a = document.activeElement, f = a && a.closest("fieldset.perm"); return { key: f ? f.dataset.key : null, basemap: window.__georef.basemap, status: document.getElementById("georef-status").textContent }; }')
+        ext = len([u for u in asked if 'openfreemap' in u]) - ext0
+        page.keyboard.press('Escape'); until(page, '() => document.getElementById("permissions-panel").open === false', 10)
+        # No point to forget with: the map is forgotten at once, unasked (the control for the question above).
+        page.click('#georef-forget'); until(page, '() => window.__georef.phase === "empty"', 30); unasked = shown('#georef-forget-ask')
+        load()
+        by_numbers(100, 100); gone = shown('#georef-finer')
+        n0 = len(sent)
+        click_image(1000, 700); time.sleep(0.9); page.click('#georef-name-open'); until(page, '() => window.__georef.name.open === true', 10)
+        one = npg(); cancel()
+        by_numbers(1900, 200)
+        click_image(1000, 700); time.sleep(0.9); two = npg(); sent_two = len(sent) - n0
+        page.click('#georef-near-offer'); settled(); offered = npg(); sent_offered = len(sent) - n0
+        cancel()
+        return (ask[0].startswith('Forget grid.png and its') and ask[1] == 'georef-forget-keep' and ask[2]['name'] == 'grid.png'
+                and kept[0] == 'grid.png' and kept[1] == ask[2]['points'] and 'grid.png is kept' in kept[2] and kept[3] is False and kept[4] == 'georef-forget'
+                and finer == [True, 'Use a finer background map'] and (perm['key'] or '').startswith('basemap:') and perm['basemap'] == 'natural-earth' and 'allow it in Permissions, which is open' in perm['status'] and ext == 0
+                and unasked is False and gone is False
+                and one['hint'] and 'once two control points are placed' in one['hint'] and not one['box'] and not one['offer'] and one['ask'] is None
+                and sent_two == 0 and two['offer'] and not two['box'] and sent_offered == 1 and offered['box'] and len(offered['items']) >= 1 and dialogs == [] and not errors), {
+            'forget asked': ask, 'kept': kept, 'finer': [finer, perm, ext], 'one point': [one.get('hint'), one.get('offer')], 'two points': [sent_two, two.get('offer'), sent_offered], 'dialogs': dialogs, 'errors': errors}
+    attempt('Georeference: "Forget this map" asks first, in the page, when there are control points ("Keep this map" has the focus, and Enter keeps everything), and forgets at once when there are none; with no control point the next-step line offers a finer background map, which opens Permissions at that map\'s entry and asks nothing of its site; with one control point a click sends nothing and the form says why; with two nothing is sent until "Show places near here" is pressed', few_points)
+
+    def undo_and_card():
+        by_numbers(1800, 1400); by_numbers(200, 1300)
+        before = [p['pixel'] for p in gs()['points']]
+        page.click('#georef-points tr[data-point="2"] button[data-act="remove"]'); fitted(3)
+        gone = [[p['pixel'] for p in gs()['points']], shown('#georef-undo'), text('#georef-undo'), shown('#georef-put-back')]
+        page.click('#georef-undo-go'); s = fitted(4)
+        back = [[p['pixel'] for p in s['points']], shown('#georef-undo'), text('#georef-status'), page.evaluate('() => document.activeElement?.getAttribute("aria-label")')]
+        # A deletion followed by another change: there is nothing to put back any more.
+        page.click('#georef-points tr[data-point="4"] button[data-act="remove"]'); fitted(3); by_numbers(200, 1300); stale = shown('#georef-undo')
+        # Left with a map in hand: the tool's card says it is still kept; forgotten, the card says nothing.
+        page.click('#georef-leave'); until(page, '() => document.getElementById("georef").hidden', 10)
+        card = text('#toolbox .tool:has(.tool-link[href="#georef"]) .tool-kept')
+        page.click('#toolbox .tool-link[href="#georef"]'); fitted(4, 60)
+        page.click('#georef-forget'); page.click('#georef-forget-go'); until(page, '() => window.__georef.phase === "empty"', 30)
+        page.click('#georef-leave'); until(page, '() => document.getElementById("georef").hidden', 10)
+        none = page.evaluate('() => document.querySelectorAll("#toolbox .tool-kept").length')
+        return (len(before) == 4 and gone[0] == [before[0], before[2], before[3]] and gone[1] and gone[2].startswith('Point 2 deleted.') and 'Put it back' in gone[2] and not gone[3]
+                and back[0] == before and not back[1] and 'Point 2 is back as it was' in back[2] and back[3] == 'Delete: point 2' and stale is False
+                and card == 'A map is still kept in this browser: grid.png, with 4 control points. Choose this tool to go on with it.' and none == 0 and dialogs == []), {'deleted': gone, 'put back': back, 'card': card, 'card after forgetting': none}
+    attempt('Georeference: a control point deleted can be put back as it was, by "Put it back" beside what was said, until the next change; and after the tool is left with a map in hand its card says the map is still kept in this browser, which it no longer says once the map is forgotten', undo_and_card)
+
     ctx.close()
 
 # ---- The map image's own JPEG as a GeoTIFF, and the sidecars for GDAL (src/engine/georef/geotiff.js) ----
@@ -16256,7 +16690,7 @@ def georef_geotiff_checks(pw, url, tmp):
     def opened(file):
         page.goto('about:blank'); page.goto((NOTOOLS if PROVE else base) + ('' if PROVE else '#georef'))
         until(page, '() => window.__georef && (window.__georef.phase === "empty" || window.__georef.phase === "ready")', 90)
-        if gs().get('image'): page.click('#georef-forget'); until(page, '() => window.__georef.phase === "empty"', 20)
+        if gs().get('image'): georef_forget(page); until(page, '() => window.__georef.phase === "empty"', 20)
         page.set_input_files('#georef-file', str(file))
         until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image && window.__georef.gis && window.__georef.gis.wrap !== "checking" && window.__georef.gis.bands !== null', 60)
         page.set_input_files('#georef-import', str(four))
@@ -16416,7 +16850,7 @@ def georef_gt_checks(pw, url, tmp):
     def opened(file, csv_file, fit='helmert'):
         page.goto('about:blank'); page.goto((NOTOOLS if PROVE else base) + ('' if PROVE else '#georef'))
         until(page, '() => window.__georef && (window.__georef.phase === "empty" || window.__georef.phase === "ready")', 90)
-        if gs().get('image'): page.click('#georef-forget'); until(page, '() => window.__georef.phase === "empty"', 20)
+        if gs().get('image'): georef_forget(page); until(page, '() => window.__georef.phase === "empty"', 20)
         page.set_input_files('#georef-file', str(file))
         until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image', 60)
         until(page, '() => window.__georef.mapReadyCount >= 1 && window.__georef_map.isStyleLoaded()', 60)
@@ -16803,7 +17237,7 @@ def georef_warp_checks(pw, url, tmp):
     def opened(file=png):
         page.goto('about:blank'); page.goto((NOTOOLS if PROVE else base) + ('' if PROVE else '#georef'))
         until(page, '() => window.__georef && (window.__georef.phase === "empty" || window.__georef.phase === "ready")', 90)
-        if gs().get('image'): page.click('#georef-forget'); until(page, '() => window.__georef.phase === "empty"', 20)
+        if gs().get('image'): georef_forget(page); until(page, '() => window.__georef.phase === "empty"', 20)
         page.set_input_files('#georef-file', str(file))
         until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image', 60)
         until(page, '() => window.__georef.mapReadyCount >= 1 && window.__georef_map.isStyleLoaded()', 60)
