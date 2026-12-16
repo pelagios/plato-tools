@@ -15754,6 +15754,61 @@ def georef_checks(pw, url, tmp):
             'kept at first': had, 'after a load with working data kept': on, 'after the reload for a permission, not kept': reloaded, 'the flag after it': flag, 'after an ordinary load, not kept': off}
     attempt('Georeference: with "Keep my working data between visits" off, the map and its points are let go by the page as it starts, without the tool being opened or loaded; they are left when working data is kept, and on the one load that follows the reload for a permission', honours_setting)
 
+    # ---- A file carrying a camera's orientation note (EXIF 1 to 8): the tool's pixels are the file's STORED pixels ----
+    # Measured: Chromium, Firefox and WebKit all turn a JPEG or PNG as its note asks even when createImageBitmap is told
+    # { imageOrientation: 'none' } (a WebP's note none of them follows), so the tool turns it back (src/georef/orientation.js).
+    # The stored picture is the same for every file made here (a red block at its top left, a green one at its top right, a blue bar
+    # along its bottom left, 480 by 320); only the note differs. A browser that had turned it would show the red block elsewhere.
+    OW, OH = 480, 320
+    def oriented_files():
+        from PIL import Image, ImageDraw
+        d = tmp / 'georef-orient'; d.mkdir(exist_ok=True)
+        def base():
+            im = Image.new('RGB', (OW, OH), (235, 235, 235)); g = ImageDraw.Draw(im)
+            g.rectangle([0, 0, 63, 63], fill=(255, 0, 0)); g.rectangle([OW - 32, 0, OW - 1, 31], fill=(0, 160, 0)); g.rectangle([0, OH - 16, 127, OH - 1], fill=(0, 0, 255))
+            return im
+        out = []
+        for n in range(1, 9):
+            ex = Image.Exif(); ex[0x0112] = n
+            for ext, kw in (('jpg', dict(quality=95, subsampling=0)), ('png', {}), ('webp', dict(lossless=True))):
+                f = d / f'o{n}-{ext}.{ext}'; base().save(f, exif=ex.tobytes(), **kw); out.append((n, ext, f))
+        return out
+    OPIX = """() => { const i = document.getElementById("georef-img"); const c = document.createElement("canvas"); c.width = i.naturalWidth; c.height = i.naturalHeight;
+      const g = c.getContext("2d"); g.drawImage(i, 0, 0); const at = (fx, fy) => Array.from(g.getImageData(Math.round(fx * (c.width - 1)), Math.round(fy * (c.height - 1)), 1, 1).data.slice(0, 3));
+      const say = (p) => (p[0] > 200 && p[1] < 60 && p[2] < 60 ? "red" : p[2] > 200 && p[0] < 60 ? "blue" : p[1] > 120 && p[0] < 60 ? "green" : "grey");
+      return { size: [c.width, c.height], red: say(at(0.03, 0.04)), green: say(at(0.98, 0.04)), blue: say(at(0.03, 0.99)), centre: say(at(0.5, 0.5)) }; }"""
+    def orientation_works():
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base)
+        wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
+        page.click('#toolbox .tool-link[href="#georef"]')
+        until(page, '() => window.__georef && window.__georef.phase === "empty"', 60)
+        seen, bad = [], []
+        for n, ext, f in oriented_files():
+            if ext == 'webp' and n not in (1, 6): continue
+            page.set_input_files('#georef-file', str(f))
+            until(page, 'name => window.__georef.phase === "ready" && window.__georef.image && window.__georef.image.name === name', 60, f.name)
+            s = gs(); pix = page.evaluate(OPIX); note = gp()
+            page.click('#georef-zoom-fit'); page.locator('#georef-image-view').scroll_into_view_if_needed()
+            sx, sy = page.evaluate('([x, y, w, h]) => { const r = document.getElementById("georef-img").getBoundingClientRect(); return [r.left + (x / w) * r.width, r.top + (y / h) * r.height]; }', [32, 32, OW, OH])
+            page.mouse.click(sx, sy)
+            until(page, '() => !!window.__georef.pending.pixel', 10)
+            px = gs()['pending']['pixel']
+            img = s['image']
+            ok = (img['width'] == OW and img['height'] == OH and img['previewWidth'] == OW and pix == {'size': [OW, OH], 'red': 'red', 'green': 'green', 'blue': 'blue', 'centre': 'grey'}
+                  and abs(px[0] - 32) < 4 and abs(px[1] - 32) < 4
+                  and ((n == 1) == (img['orientation'] is None)) and (img['orientation'] in (None, n)))
+            seen.append([f.name, img['width'], img['height'], img['orientation'], pix['red'], [round(px[0]), round(px[1])]])
+            if not ok: bad.append(seen[-1])
+        # The page says so in words when a note was there, and not when there was none.
+        page.set_input_files('#georef-file', str(tmp / 'georef-orient' / 'o6-jpg.jpg'))
+        until(page, 'name => window.__georef.image && window.__georef.image.name === name && window.__georef.phase === "ready"', 60, 'o6-jpg.jpg')
+        said = page.evaluate('() => { const e = document.getElementById("georef-turned"); return e && !e.hidden ? e.textContent : null; }')
+        page.set_input_files('#georef-file', str(tmp / 'georef-orient' / 'o1-jpg.jpg'))
+        until(page, 'name => window.__georef.image && window.__georef.image.name === name && window.__georef.phase === "ready"', 60, 'o1-jpg.jpg')
+        quiet = page.evaluate('() => { const e = document.getElementById("georef-turned"); return !e || e.hidden; }')
+        return (not bad and len(seen) == 8 * 2 + 2 and bool(said) and 'a quarter turn clockwise' in said and 'as its pixels are stored' in said and quiet), {'bad': bad, 'seen': seen, 'said': said, 'quiet': quiet}
+    attempt('Georeference: a JPEG or PNG carrying any of the 8 EXIF orientations (and a WebP with 1 and 6) is read as its pixels are stored: 480 by 320, the red block at the stored top left whatever the note, a click there is pixel (32, 32), and the page says in words when a note was there', orientation_works)
+
     ctx.close()
     georef_warp_checks(pw, url, tmp)
 
