@@ -16296,6 +16296,37 @@ def georef_gt_checks(pw, url, tmp):
         return all(o['ok'] for o in out.values()) and len(out) == 3 and converted_differs and not errors, out
     attempt('Georeference, GeoTIFF written again: a PNG with gAMA 1.0, a PNG with an AdobeRGB iCCP profile and a JPEG with an AdobeRGB profile (kept in test/fixtures/georef/colour) are written with the stored pixel values, not the ones a browser converts them to (PNG exactly, the JPEG to within 3)', colour_kept)
 
+    def tiff_sources():
+        """A TIFF picked as the image (uncompressed, LZW, and an RGBA one): the tool reads it itself (tiff-bitmap.js), and the GeoTIFF maker's worker must too."""
+        src = np.array(Image.open(png).convert('RGB'))
+        rgba_tif = files / 'gt-alpha-raw.tif'; Image.fromarray(arr, 'RGBA').save(rgba_tif, compression='raw')
+        out = {}
+        for f in ('grid-raw.tif', 'grid-lzw.tif'):
+            opened(files / f, four)
+            ty = gs()['image']['type']
+            s, asked = make()
+            name, b = download()
+            t, img, distinct = tiled_tiff(b); r = gs()['geotiff']['result']
+            out[f] = {'type': ty, 'name': name, 'phase': s['geotiff']['phase'], 'samples': r and r['samples'], 'equal': bool(img.shape == src.shape and np.array_equal(img, src)), 'problem': s['geotiff']['problem']}
+        opened(rgba_tif, small)
+        s, asked = make(); name, b = download(); t, img, distinct = tiled_tiff(b); r = gs()['geotiff']['result']
+        out['rgba'] = {'type': gs()['image']['type'], 'samples': r and r['samples'], 'alpha_equal': bool(img.shape == arr.shape and np.array_equal(img[..., 3], arr[..., 3])), 'opaque_equal': bool(img.shape == arr.shape and np.array_equal(img[arr[..., 3] == 255], arr[arr[..., 3] == 255])), 'phase': s['geotiff']['phase']}
+        # The bent sheet from the LZW TIFF, north up: every disc where the control points put it.
+        opened(files / 'grid-lzw.tif', bent20, 'thinPlateSpline')
+        s, asked = make(); name, b = download(); t, img, distinct = tiled_tiff(b)
+        res = t[33550][0]; ox, oy = t[33922][3], t[33922][4]; found = []
+        for (dx, dy) in mid:
+            mx, my = merc(georef_bent(dx, dy)); ex, ey = (mx - ox) / res, (oy - my) / res
+            w = img[int(ey) - 14:int(ey) + 15, int(ex) - 14:int(ex) + 15]; m_ = (w[..., 3] > 200) & (w[..., 0] > 125) & (w[..., 1] < 85) & (w[..., 2] < 85)
+            if m_.sum() < 40: found.append(None); continue
+            yy_, xx_ = np.nonzero(m_); found.append(round(math.hypot(xx_.mean() + int(ex) - 14 + 0.5 - ex, yy_.mean() + int(ey) - 14 + 0.5 - ey), 2))
+        out['warped'] = {'phase': gs()['geotiff']['phase'], 'discs': found}
+        ok = (all(out[f]['type'] == 'image/tiff' and out[f]['phase'] == 'done' and out[f]['samples'] == 3 and out[f]['equal'] and out[f]['name'] == f[:-4] + '-rewritten.tif' for f in ('grid-raw.tif', 'grid-lzw.tif'))
+              and out['rgba']['type'] == 'image/tiff' and out['rgba']['phase'] == 'done' and out['rgba']['samples'] == 4 and out['rgba']['alpha_equal'] and out['rgba']['opaque_equal']
+              and out['warped']['phase'] == 'done' and len(found) == 20 and all(d is not None and d < 0.5 for d in found))
+        return ok and not errors, out
+    attempt('Georeference, GeoTIFF written again from a TIFF picked as the image: uncompressed and LZW give the picture\'s own pixels exactly; a TIFF with an alpha band is written with four bands, its alpha equal and its opaque pixels equal; and the bent sheet from the LZW TIFF, north up, has every disc within half a pixel', tiff_sources)
+
     def warped():
         opened(png, bent20, 'thinPlateSpline')
         g = gp(); s0 = gs()
