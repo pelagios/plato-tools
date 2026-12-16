@@ -1269,6 +1269,7 @@ let replacing = null;   // the image offered in place of the one in hand, while 
 /**
  * An image offered as the map (chosen, dropped, or fetched from Wikimedia Commons). With no control points in hand it is taken at
  * once. With some, taking it would remove them (they are counted in the pixels of the image in hand), so it is asked first, in the
+let restoring = Promise.resolve();   // what was kept in this browser being taken up again as the tool starts (mountGeoref): until it has ended, `image` does not yet say whether there is a map in hand
  * page: the points can be saved, the map kept, or replaced. A file that is not an image at all is not asked about: take() refuses
  * it in words, and the map in hand stays. Gives what take() gives; false when the map in hand was kept.
  */
@@ -1277,6 +1278,8 @@ async function offer(file, source = null) {
   if (!image || !work.points.length) return take(file, null, source);
   let head = null;
   try { head = new Uint8Array(await file.slice(0, 12).arrayBuffer()); } catch { head = null; }
+  // A map kept in this browser is still being read back (after a reload, say): whether there are control points to lose is not known until it has been.
+  await restoring;
   if (!kindOf(head) && !typeOf(file)) return take(file, null, source);
   if (!image || !work.points.length) return take(file, null, source);
   answerReplace(false, { quiet: true });   // another was offered while this one's first bytes were read: the later one is asked about
@@ -1443,7 +1446,7 @@ export function mountGeoref(rootEl, given = {}) {
   permissions.onChange?.(() => { if (!permissions.keepWorkingData() && !image) store.forget(); if (naming.open) renderName(); basemapPermissionChanged(); });
   // Whether this load follows a reload for a permission: the page read the flag as it started (src/lib/georef-kept.js), and says; with no page, it is read here.
   const reloaded = typeof host.reloaded === 'boolean' ? host.reloaded : takeReloadFlag();
-  const started = (async () => {
+  const started = restoring = (async () => {
     // What the page let go as it started (working data not kept) is gone before anything is read or kept here.
     await Promise.resolve(host.forgotten).catch(() => {});
     // The user keeps no working data between visits: what was kept goes, unless this load is the reload a permission asked for.
