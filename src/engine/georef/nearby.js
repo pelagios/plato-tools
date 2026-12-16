@@ -15,6 +15,7 @@
 import { groundMetres } from './index.js';
 import { candidatesOf, isModernSource, sourceName } from './name-route.js';
 import { normaliseScope } from '../krisis/scope.js';
+import { roughKm } from '../words.js';
 
 /** Places listed at once, the nearest first; "show more" adds as many again. */
 export const NEAR_SHOWN = 8;
@@ -126,6 +127,49 @@ export function standingOf(record) {
 }
 const MODERN_ORDER = ['gn', 'wd', 'osm', 'osm_misc'];   // whose name heads a card: GeoNames first, then the other modern sources
 
+/** Whether a name is written in Latin letters (it has letters, and none of another script). */
+export const isLatin = (s) => /\p{L}/u.test(s) && !/(?![\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}])\p{L}/u.test(s);
+/** A title as compared for who else writes it: folded, and spaces apart ("Kings Worthy" is "Kingsworthy"). */
+const titleKey = (s) => foldName(s).replace(/ /g, '');
+
+/**
+ * The name that heads a card, from the record `head` (the modern one, groupNear) and all the place's `members`, as { name, from }: `from` the
+ * record whose own name it is, or null for one of the alternative names. A record's name is not always English or even Latin: WHG titles
+ * GeoNames' Yarmouth "Ярмут" and its Southampton "Saŭtamptono", and no record says what language a name is in (only `name` and `alt_names`,
+ * plain strings). So it is judged by the script, and by what the other records of the place write:
+ * - `head`'s name stands when it is in Latin letters, unless no other record writes it while two or more write one other name that `head` lists
+ *   among its own alternative names;
+ * - a name in other letters gives way to the Latin name most records write of those `head` itself lists, else of any (the earlier in
+ *   modern-first order when level), else to
+ *   an alternative name in Latin letters (plain ASCII first, then the most records', then the shortest); with neither, it stands.
+ */
+export function headName(head, members) {
+  const ranked = [...members].sort((a, b) => Number(b.modern) - Number(a.modern));
+  const titles = new Map();
+  for (const m of ranked) {
+    if (!isLatin(m.name)) continue;
+    const k = titleKey(m.name);
+    if (!titles.has(k)) titles.set(k, { name: m.name, from: m, count: 0 });
+    titles.get(k).count++;
+  }
+  const most = (list) => list.reduce((a, b) => (!a || b.count > a.count ? b : a), null);
+  const own = new Set((head.altNames || []).map(titleKey)), listed = [...titles].filter(([k]) => own.has(k)).map(([, t]) => t);
+  if (isLatin(head.name)) {
+    if (titles.get(titleKey(head.name)).count > 1) return { name: head.name, from: head };
+    return most(listed.filter((t) => t.count > 1)) ?? { name: head.name, from: head };
+  }
+  // (A group can hold a neighbour with a longer name, a castle beside its town: what `head` itself lists comes first.)
+  if (titles.size) return most(listed) ?? most([...titles.values()]);
+  // Only alternative names are left. The gazetteer gives each in lower case too: a form with a capital is the one to show.
+  const alts = new Map();
+  for (const m of ranked) for (const name of new Set((m.altNames || []).filter((a) => isLatin(a) && a !== a.toLowerCase()).map((a) => a.trim()))) {
+    if (!alts.has(name)) alts.set(name, { name, from: null, count: 0 });
+    alts.get(name).count++;
+  }
+  const ascii = (s) => Number(/^[\x20-\x7e]+$/.test(s));
+  return [...alts.values()].sort((a, b) => ascii(b.name) - ascii(a.name) || b.count - a.count || a.name.length - b.name.length || a.name.localeCompare(b.name))[0] ?? { name: head.name, from: head };
+}
+
 /** However unsure the fit, records further apart than this are not taken for one place (a loose fit's sigma can be tens of km, and joining runs on from record to record). */
 export const NEAR_SAME_MAX_KM = 3;
 /**
@@ -140,9 +184,9 @@ export const NEAR_ALIAS_KM = 1;
  * The records as places, nearest first: records are one place when they lie within max(1 km, sigma), and never more than NEAR_SAME_MAX_KM, of each other
  * and have the same name, folded, or share a name among their alternative names. Each place is
  * { id, name, nameFrom, spellings, km, members, sources, names, likely }: `members` its records, those of the historical
- * gazetteers first and then the large modern sources, each group nearest first, every one with its own `km` from the seed
+ * gazetteers first and then the large modern sources, each group those named in Latin letters first and then nearest first, every one with its own `km` from the seed
  * (null with no point); `id` is the first member's, the record a card shows and its buttons use; `name` the modern name where
- * a modern source has the place (GeoNames first, then the others; `nameFrom` that source's namespace), else the first member's;
+ * a modern source has the place (GeoNames first, then the others), else the first member's, as headName() makes it readable (`nameFrom` the modern source whose own name it is, else null);
  * `spellings` what the historical gazetteers write where it differs from `name`, each once ({ name, source }); `km` the nearest
  * member's; `sources` the members' sources, named, each once, in the members' order; `names` every name, folded, for filterNear().
  *
@@ -177,17 +221,18 @@ export function groupNear(records, seed) {
   const far = (v) => (v === null ? Infinity : v), margin = nearMarginKm(seed);
   const modernRank = (m) => { const i = MODERN_ORDER.indexOf(m.source); return i < 0 ? MODERN_ORDER.length : i; };
   const places = [...groups.values()].map((rs) => {
-    const members = rs.sort((a, b) => Number(a.modern) - Number(b.modern) || far(a.km) - far(b.km) || String(a.id).localeCompare(String(b.id)));
+    const members = rs.sort((a, b) => Number(a.modern) - Number(b.modern) || Number(isLatin(b.name)) - Number(isLatin(a.name)) || far(a.km) - far(b.km) || String(a.id).localeCompare(String(b.id)));
     const names = new Set(); for (const m of members) for (const n of m.folded) names.add(n);
     const km = Math.min(...members.map((m) => far(m.km)));
     // The name that heads the card: the modern one, where a modern source has the place; what the historical gazetteers write beside it.
     const at0 = members[0].coords;   // the record the card's buttons use
     const head = members.filter((m) => m.modern && (m === members[0] || (at0 && m.coords && groundMetres(at0, m.coords) <= NEAR_ALIAS_KM * 1000))).sort((a, b) => modernRank(a) - modernRank(b) || far(a.km) - far(b.km) || String(a.id).localeCompare(String(b.id)))[0] ?? members[0];
-    const spellings = [], seen = new Set([head.name]);
+    const title = headName(head, members);
+    const spellings = [], seen = new Set([title.name]);
     for (const m of members) if (!m.modern && !seen.has(m.name)) { seen.add(m.name); spellings.push({ name: m.name, source: sourceName(m.source) || 'the gazetteer’s own records' }); }
     const standing = members.some((m) => standingOf(m) === 'town') ? 'town' : members.some((m) => standingOf(m) === 'village') ? 'village' : new Set(members.map((m) => m.source ?? '')).size > 1 ? 'several' : null;
     return {
-      id: members[0].id, name: head.name, nameFrom: head.modern ? head.source : null, spellings, km: Number.isFinite(km) ? km : null, names: [...names],
+      id: members[0].id, name: title.name, nameFrom: title.from?.modern ? title.from.source : null, spellings, km: Number.isFinite(km) ? km : null, names: [...names],
       sources: [...new Set(members.map((m) => sourceName(m.source) || 'the gazetteer’s own records'))],
       likely: Number.isFinite(km) && km <= margin ? standing : null,
       members: members.map(({ folded, ...m }) => m),
@@ -210,7 +255,7 @@ export function filterNear(places, ...typed) {
  */
 export function nearNote({ point, radiusKm, points, identity = false } = {}) {
   if (!Array.isArray(point) || !(radiusKm > 0)) return null;
-  const found = `it was among the places the gazetteer holds within ${radiusKm} km of ${point[0]}, ${point[1]} (longitude, latitude), where the fit so far${points ? ` (${points} control points)` : ''} put this place.`;
+  const found = `it was among the places the gazetteer holds within ${roughKm(radiusKm)} of ${point[0]}, ${point[1]} (longitude, latitude), where the fit so far${points ? ` (${points} control points)` : ''} put this place.`;
   // `identity`: only the name and the identifier are the gazetteer's; the position was marked by hand on the world map.
   return identity ? `Named by position, not by a search for its name: ${found} Only its name and identifier come from the gazetteer; its position was marked by hand.`
     : `Found by position, not by a search for its name: ${found} Its position agrees with that fit because the fit found it, so it does not test the fit.`;

@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nearQueries, nearRadiusKm, NEAR_LIMIT, NEAR_HISTORICAL, NEAR_MIN_KM, NEAR_MAX_KM, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, kindWord, sourceName, candidatesOf, namedPoint } from '../src/engine/georef/name-route.js';
-import { NEAR_SHOWN, NEAR_SAME_MAX_KM, NEAR_ALIAS_KM, NEAR_LIKELY_MIN_KM, nearMarginKm, standingOf, truncated, foldName, nearAnswer, reachKm, NEAR_ORDER_SLACK_M, inScope, groupNear, filterNear, nearNote, createNearCache } from '../src/engine/georef/nearby.js';
+import { NEAR_SHOWN, NEAR_SAME_MAX_KM, NEAR_ALIAS_KM, NEAR_LIKELY_MIN_KM, nearMarginKm, standingOf, truncated, foldName, nearAnswer, reachKm, NEAR_ORDER_SLACK_M, inScope, groupNear, filterNear, nearNote, createNearCache, isLatin, headName } from '../src/engine/georef/nearby.js';
+import { roughKm } from '../src/engine/words.js';
 import { controlPoint, pointsCsv, readPointsCsv } from '../src/engine/georef/author.js';
 import { createLookup, memoryLedger, WHG_ENDPOINT } from '../src/engine/gazetteer/index.js';
 import { georefPrefs, prefsOf, PREFS, SHOW_CHOICES } from '../src/georef/store.js';
@@ -126,9 +127,9 @@ test('a cut-off list in order of distance is complete out to its furthest record
   assert.ok(reachKm([rc('place:gn:1', 1), rc('place:gn:2', null)], at) > 0.9);
   assert.equal(reachKm([rc('place:gn:2', null), rc('place:gn:1', 1)], at), null);
   assert.equal(reachKm([rc('place:gn:2', null)], at), null);
-  assert.match(W.name.near.found(14, 8, 0.83, false, true), /^14 places within about 0\.83 km, 8 shown\.$/);
-  assert.match(W.name.near.found(14, 8, 12, false, false), /^14 places within 12 km/);
-  assert.match(nearNote({ point: at, radiusKm: a.radiusKm, points: 4 }), new RegExp(`within ${a.radiusKm} km of -1\\.308, 51\\.063`));
+  assert.match(W.name.near.found(14, 8, 0.83, false), /^14 places within about 830 m, 8 shown\.$/);
+  assert.match(W.name.near.found(14, 8, 12, false), /^14 places within about 12 km/);
+  assert.match(nearNote({ point: at, radiusKm: a.radiusKm, points: 4 }), new RegExp(`within ${roughKm(a.radiusKm)} of -1\\.308, 51\\.063`));
 });
 
 test('records are one place when they have the same name, or share an alternative name, within max(1 km, sigma); places are listed nearest first, the historical gazetteers’ records before the modern ones', () => {
@@ -181,7 +182,7 @@ test('records are one place when they have the same name, or share an alternativ
 
 test('a point made from a place found near the click says so in its note, through the CSV and back; and the page warns that such a position confirms the fit with itself', () => {
   const note = nearNote({ point: [-1.308, 51.063], radiusKm: 5, points: 4 });
-  assert.match(note, /^Found by position, not by a search for its name: it was among the places the gazetteer holds within 5 km of -1\.308, 51\.063 \(longitude, latitude\), where the fit so far \(4 control points\) put this place\./);
+  assert.match(note, /^Found by position, not by a search for its name: it was among the places the gazetteer holds within about 5 km of -1\.308, 51\.063 \(longitude, latitude\), where the fit so far \(4 control points\) put this place\./);
   assert.match(note, /it does not test the fit\.$/);
   assert.equal(nearNote({ point: null, radiusKm: 5 }), null);
   // Kept as the name's identity only, the position marked by hand: the note says that, and does not say the position is the fit's.
@@ -204,8 +205,8 @@ test('a click is one request, and the page says so', () => {
   assert.match(W.name.near.ask(5000), /Each click spends one of the 5,000 requests/);
   assert.doesNotMatch(W.name.near.ask(5000), /or two|closer in/);
   assert.match(W.name.near.switch, /each click spends one request and sends/);
-  assert.match(W.name.near.cut(0.83), /sends the nearest first, so this list reaches about 0\.83 km/);
-  assert.match(W.name.near.everyCapped(3), /could not be listed.*within 3 km.*what it left out may be nearer.*The list is as it was/);
+  assert.match(W.name.near.cut(3.86), /sends the nearest first, so this list reaches about 4 km/);
+  assert.match(W.name.near.everyCapped(3), /could not be listed.*within about 3 km.*what it left out may be nearer.*The list is as it was/);
   assert.doesNotMatch(W.name.near.everyCapped(3), /nearest/);
 });
 
@@ -309,7 +310,7 @@ test('the likely places come first within the fit’s margin of error: towns, vi
   const odiham = places[0];
   assert.deepEqual([odiham.name, odiham.nameFrom, odiham.id, odiham.members.map((m) => m.id), odiham.spellings], ['Odiham', 'gn', 'place:tgn:2', ['place:tgn:2', 'place:iv:2', 'place:gn:2'], [{ name: 'ODIHAM', source: 'Index Villaris' }]]);
   assert.equal(places.reduce((n, p) => n + p.members.length, 0), a.records.length, 'nothing is dropped');
-  assert.match(W.name.near.ordered(4.2, true), /Towns, villages and places in two sources or more come first where they are within 4\.2 km.*then the rest by distance/);
+  assert.match(W.name.near.ordered(4.2, true), /Towns, villages and places in two sources or more come first where they are within about 4 km.*then the rest by distance/);
   assert.equal(W.name.near.ordered(4.2, false), 'In order of distance.');
   assert.doesNotMatch(W.name.near.found(169, 8, 12, false), /nearest/, 'a list in this order is not called the nearest');
 });
@@ -326,4 +327,38 @@ test('a neighbour that lists a place’s name is not taken for it: no card is he
   // What still chains through records of the card's own name does not rename it: the modern record is too far from the one the card uses.
   const chained = groupNear([r('place:iv:1', 'Newton', 0), r('place:tgn:2', 'Newton', 2.5, ['Newtown']), r('place:gn:3', 'Newtown', 3.2)], { ...SEED, sigmaKm: 3 });
   assert.deepEqual(chained.map((p) => [p.name, p.id, p.members.length]), [['Newton', 'place:iv:1', 3]]);
+});
+
+test('a list cut or capped short of how far out the fit may be never gives its own reach as that uncertainty', () => {
+  for (const likely of [true, false]) {
+    const said = W.name.near.ordered(33, likely, 3.86);
+    assert.match(said, /The list reaches about 4 km, and the fit may be out by more than that\.$/);
+    assert.doesNotMatch(said, /which is how far out|3\.86/);
+  }
+  assert.match(W.name.near.ordered(2, true, 12), /within about 2 km, which is how far out the fit may be/);
+  assert.doesNotMatch(W.name.near.ordered(2, true, 12), /more than that/);
+  assert.match(W.name.near.none(3.86, 33), /within about 4 km of where the fit so far puts your click, and the fit may be out by more than that\./);
+  assert.doesNotMatch(W.name.near.none(12, 2), /more than that/);
+  assert.match(nearNote({ point: [-1.308, 51.063], radiusKm: 3.86, points: 4 }), /within about 4 km of/);
+  assert.deepEqual([roughKm(0.004), roughKm(0.83), roughKm(0.999), roughKm(12)], ['about 10 m', 'about 830 m', 'about 1 km', 'about 12 km']);
+});
+
+test('a card is headed by a Latin-script name, English where the records of the place show it (WHG titles GeoNames records “Ярмут” and “Saŭtamptono”)', () => {
+  const at = [-1.404, 50.904];
+  const r = (id, name, altNames = []) => ({ id, name, altNames, coords: at, source: id.split(':')[1], modern: /:(gn|wd|osm):/.test(id) });
+  const head = (records) => { const [p] = groupNear(records, { lonLat: at, sigmaKm: 1 }); return [p.name, p.nameFrom, p.names]; };
+  const soton = [r('place:gn:1', 'Saŭtamptono', ['Southampton', 'southampton', 'saŭtamptono', 'Саутгемптон']), r('place:tgn:2', 'Southampton'), r('place:iv:3', 'SOUTHAMP.', ['Southampton'])];
+  assert.equal(head([...soton, r('place:tm:4', 'Southampton')])[0], 'Southampton');
+  assert.ok(head([...soton, r('place:tm:4', 'Southampton')])[2].includes(foldName('Саутгемптон')), 'the other names are still searched by typing');
+  const yar = r('place:gn:5', 'Ярмут', ['Yarmouth på Isle of Wight', 'Yarmouth', 'ярмут', 'yarmouth']);
+  assert.deepEqual(head([yar, r('place:osm:6', 'Yarmouth')]).slice(0, 2), ['Yarmouth', 'osm']);
+  // Alone: an alternative name in Latin letters.
+  assert.deepEqual(head([yar]).slice(0, 2), ['Yarmouth', null]);
+  // A neighbour with a longer name, written by more records, does not take the town's head.
+  assert.equal(headName(yar, [yar, r('place:tgn:7', 'Yarmouth', []), r('place:wd:8', 'Yarmouth Castle'), r('place:iv:9', 'Yarmouth Castle')]).name, 'Yarmouth');
+  // Controls: a modern name that others write, or that nothing outvotes, stands; so does one in other letters with no Latin name at all.
+  assert.equal(head([r('place:gn:1', 'Kings Worthy'), r('place:iv:2', 'Kingsworthy', ['Kings Worthy']), r('place:tm:3', 'Kingsworthy', ['Kings Worthy'])])[0], 'Kings Worthy');
+  assert.equal(head([r('place:gn:1', 'Saŭtamptono', ['Southampton'])])[0], 'Saŭtamptono', 'nothing says which name is English: it stands');
+  assert.equal(head([r('place:gn:1', 'Ярмут')])[0], 'Ярмут');
+  assert.deepEqual(['Saŭtamptono', 'Hawaiʻi', 'Ярмут', '1680'].map(isLatin), [true, true, false, false]);
 });

@@ -16305,6 +16305,11 @@ def georef_ux_checks(pw, url, tmp):
     ctx.close()
 
 # ---- The tool's layout, the places near a click, and the smaller things of December 2026 (src/georef/app.js, src/engine/georef/nearby.js) ----
+def georef_rough(km):
+    """A distance as the page says it (words.js, roughKm)."""
+    return f'about {int(km + 0.5):,} km' if km >= 0.995 else f'about {max(10, int(km * 100 + 0.5) * 10)} m'
+
+
 def georef_layout_checks(pw, url, tmp):
     base = url.rstrip('/') + '/'
     files = georef_image(tmp); png = files / 'grid.png'
@@ -16515,7 +16520,7 @@ def georef_layout_checks(pw, url, tmp):
                 # The order: within the fit's margin (2 km here) the town first, then the place two sources hold, then the rest by distance (the town is third by distance, the other eighth).
                 and s['near']['marginKm'] == 2 and [(x['name'], x['likely']) for x in places[:3]] == [('Kings Worthy', 'town'), ('Abbots Barton', 'several'), ('Overseas', None)] and kms[2:] == sorted(kms[2:]) and kms[0] > kms[2] and kms[1] > kms[7]
                 and sorted(kms).index(kms[0]) == 2 and all(x['likely'] is None for x in places[2:])
-                and 'Towns, villages and places in two sources or more come first where they are within 2 km' in (p['orderLine'] or '') and 'then the rest by distance' in p['orderLine'] and 'nearest' not in p['said']
+                and 'Towns, villages and places in two sources or more come first where they are within about 2 km' in (p['orderLine'] or '') and 'then the rest by distance' in p['orderLine'] and 'nearest' not in p['said']
                 # The card: headed by the modern name (GeoNames'), with what the historical gazetteer writes beside it; its distance, position and buttons are those of the record it names.
                 and kings.get('nameFrom') == 'gn' and kings.get('spellings') == ['Kingsworthy'] and kings.get('id') == 'place:tgn:7' and card.get('name') == 'Kings Worthy' and 'Written Kingsworthy (Index Villaris)' in card.get('text', '') and 'From Getty TGN: longitude' in card.get('text', '')
                 and p['labels'][0][1] == 'Keep the name Kings Worthy, and click its position on the world map myself'
@@ -16585,12 +16590,12 @@ def georef_layout_checks(pw, url, tmp):
         m = len(sent); click_image(830, 340); settled(); time.sleep(0.5); capped = npg(); cs = gs()['near']; req_c = sent[m:]
         near['cap'] = 0; near['jumbled'] = False; cancel()
         return (at_once == [0, 'waiting'] and first == 1 and s['near']['phase'] == 'found' and a['form'] and a['box'] and len(a['items']) == 8 and f != 'georef-name-label' and not f.startswith('georef-token')
-                and s['near']['cut'] is False and 'about' not in a['said'] and s['near']['radiusKm'] <= 12
+                and s['near']['cut'] is False and s['near']['radiusKm'] <= 12 and f"within {georef_rough(s['near']['radiusKm'])}" in a['said']
                 and cached == 1 and len(again['items']) == 8
-                and len(req_h) == 1 and hs['phase'] == 'found' and hs['cut'] is True and 0.7 < reach < 0.76 and reach < r and f'within about {reach:g} km' in cut['said']
-                and f'reaches about {reach:g} km and no further' in (cut['note'] or '') and len(cut['items']) == 8 and hs['marginKm'] > reach and f'within {reach:g} km, which is how far out the fit may be' in (cut['orderLine'] or '')
+                and len(req_h) == 1 and hs['phase'] == 'found' and hs['cut'] is True and 0.7 < reach < 0.76 and reach < r and f'within {georef_rough(reach)}' in cut['said']
+                and f'reaches {georef_rough(reach)} and no further' in (cut['note'] or '') and len(cut['items']) == 8 and hs['marginKm'] > reach and f'The list reaches {georef_rough(reach)}, and the fit may be out by more than that.' in (cut['orderLine'] or '') and 'which is how far out' not in cut['orderLine']
                 and 'one more request' in (cut['note'] or '') and len(req_e) == 1 and len(req_e[0]) == 1 and req_e[0][0]['radius'] == r and es['cut'] is False and es['radiusKm'] == r
-                and kr['cut'] is True and kr['radiusKm'] < 1 and f"within {kr['radiusKm']:g} km of " in note
+                and kr['cut'] is True and kr['radiusKm'] < 1 and f"within {georef_rough(kr['radiusKm'])} of " in note
                 and len(req_f) == 1 and len(req_f[0]) == 1 and ss_['every'] is False and ss_['everyFailed']['kind'] == 'capped'
                 and [i['id'] for i in stood['items']] == [i['id'] for i in kept['items']] and len(stood['items']) >= 1 and stood['said'] == kept['said'] and not stood['every']
                 and 'Every kind of place could not be listed' in (stood['told'] or '') and 'The list is as it was' in stood['told'] and 'nearest' not in stood['told'] and 'one more request' not in (stood['note'] or '')
@@ -16678,7 +16683,7 @@ def georef_layout_checks(pw, url, tmp):
         page.keyboard.press('Escape'); time.sleep(0.3); page.keyboard.press('Escape'); time.sleep(0.3); left = [gs()['pending'], len(gs()['points'])]   # the form the click opened, then the point
         page.check('input[name="georef-show"][value="both"]'); time.sleep(0.4)
         return (sent_re == 0 and re['near']['phase'] == 'idle' and re['name']['open'] is False and re['pending']['identity'] is not None and re['pending']['pixel'] is not None
-                and new['origin'] == 'clicked' and new['note'].startswith('Named by position, not by a search for its name') and f'within {r0:g} km of {p0[0]}, {p0[1]}' in new['note'] and new['note'].endswith('its position was marked by hand.')
+                and new['origin'] == 'clicked' and new['note'].startswith('Named by position, not by a search for its name') and f'within {georef_rough(r0)} of {p0[0]}, {p0[1]}' in new['note'] and new['note'].endswith('its position was marked by hand.')
                 and other == [0, 'idle', False] and p_after == {'show': 'both', 'nearby': 'no'} and yes_again == 1
                 and q1 is False and e1['replace'] is None and e1['image']['name'] == 'grid.png' and e1['pending']['pixel'] is not None and e1['name']['open'] is True
                 and q2 is False and e2['pending']['pixel'] is not None and e2['name']['open'] is True

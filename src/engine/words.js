@@ -1,6 +1,8 @@
 // What the tools say about a run, in the browser (src/app.js) and in the terminal (bin/), so that
 // both give the same messages in the same words.
 import { conservation } from './hermes/figures-text.js';
+/** A distance said roundly: "about 4 km"; under 1 km, "about 800 m" (to the nearest 10 m, and never "about 0 m"). */
+export const roughKm = (km) => (km >= 0.995 ? `about ${Math.round(km).toLocaleString('en-GB')} km` : `about ${Math.max(10, Math.round(km * 100) * 10)} m`);
 export function fmtBytes(n) { return n > 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n > 1e3 ? Math.round(n / 1e3) + ' KB' : n + ' bytes'; }
 export function fmtTime(ms) { const s = Math.round(ms / 1000); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; }
 export const FORMAT_NAMES = { tables: 'PLATO spreadsheet tables', 'plato-json': 'a PLATO JSON document', 'plato-jsonl': 'PLATO JSON Lines', ntriples: 'RDF (N-Triples)', nquads: 'RDF (N-Quads)', turtle: 'RDF (Turtle)', lpf: 'a Linked Places Format FeatureCollection', 'lpf-seq': 'a Linked Places Format sequence', 'w3c-annotations': 'W3C Web Annotations (as Recogito exports them)' };
@@ -2345,16 +2347,24 @@ export const GEOREF_WORDS = {
       needs: 'Places near a click are offered once the World Historical Gazetteer is allowed and has your token.',
       heading: 'Places near where the fit puts your click',
       waiting: 'Looking for places near where the fit puts your click…',
-      found: (n, shown, km, typed, cut) => `${n === 1 ? 'One place' : `${n.toLocaleString('en-GB')} places`}${typed ? ' with that in its name' : ''} within ${cut ? 'about ' : ''}${km} km${shown < n ? `, ${shown} shown` : ''}.`,
-      // How the list is ordered, in one line (nearby.js, groupNear): `km` how far out the fit may be (nearMarginKm), `likely` whether any place listed was put first for what it is.
-      ordered: (km, likely) => (likely ? `Towns, villages and places in two sources or more come first where they are within ${km} km, which is how far out the fit may be; then the rest by distance.` : 'In order of distance.'),
+      found: (n, shown, km, typed) => `${n === 1 ? 'One place' : `${n.toLocaleString('en-GB')} places`}${typed ? ' with that in its name' : ''} within ${roughKm(km)}${shown < n ? `, ${shown} shown` : ''}.`,
+      // How the list is ordered, in one line (nearby.js, groupNear): `margin` how far out the fit may be (nearMarginKm), `reach` how far out the
+      // list goes (cut off by the gazetteer, or capped at the widest disc asked for), `likely` whether any place listed was put first for what it is.
+      // A list that does not go out as far as the margin never gives its own reach as the fit's uncertainty.
+      ordered: (margin, likely, reach = Infinity) => {
+        const short = margin > reach;
+        const order = !likely ? 'In order of distance.'
+          : short ? 'Towns, villages and places in two sources or more come first, then the rest by distance.'
+            : `Towns, villages and places in two sources or more come first where they are within ${roughKm(margin)}, which is how far out the fit may be; then the rest by distance.`;
+        return short ? `${order} The list reaches ${roughKm(reach)}, and the fit may be out by more than that.` : order;
+      },
       // On a card of several records: what the historical gazetteers write, and whose record the card's distance, position and buttons are.
       spelt: (spellings) => `Written ${spellings.map((s) => `${s.name} (${s.source})`).join(', ')}`,
       whereOf: (source, name, c) => `From ${source}${name ? ` (“${name}”)` : ''}: longitude ${c[0]}, latitude ${c[1]}`,
       onMap: 'The places shown are marked on the world map by their numbers, in square marks with a broken edge, where the map shows that part of the world; the round marks are your control points.',
       // What stands under "About this list": the list's order, the notes of how it was asked for, and the warning in full.
       about: 'About this list',
-      order: 'These are the places the gazetteer holds round where the fit so far puts your click. The order is a rule of thumb, no measure of how likely each is: a town is known for one only where Getty TGN, OpenHistoricalMap or Index Villaris says so (GeoNames calls a town, a village and many a suburb alike a populated place). A card is headed by the modern name, where a modern source has the place; its distance, its position and its buttons are those of the one record it names (“From …”), and its other records are under it. None is chosen for you: choose the one the map draws, or none.',
+      order: 'These are the places the gazetteer holds round where the fit so far puts your click. The order is a rule of thumb, no measure of how likely each is: a town is known for one only where Getty TGN, OpenHistoricalMap or Index Villaris says so (GeoNames calls a town, a village and many a suburb alike a populated place). A card is headed by the modern name, where a modern source has the place, or by another of its records’ names where that one is not in the Latin alphabet or no other record writes it (a gazetteer does not say what language a name is in); its distance, its position and its buttons are those of the one record it names (“From …”), and its other records are under it. None is chosen for you: choose the one the map draws, or none.',
       selfShort: 'A position taken from this list confirms the fit with itself, and is no check on it.',
       // On a card, where the words above it have said what they do; each button's full name is its label for a screen reader (name.useLabel and the others).
       use: 'Use its position', keep: 'Keep the name', show: 'Show on map',
@@ -2364,13 +2374,13 @@ export const GEOREF_WORDS = {
       goOther: 'Places near here: what was found',
       noneTypedNoScope: 'None of the places near your click has that in its name. Nothing was sent: what you type only narrows this list until a Scope is set (“Set the Scope”, below).',
       filterNoScope: 'What you type narrows this list, here in your browser, and nothing is sent. To look a name up in the gazetteer itself, set a Scope first (“Set the Scope”, below).',
-      everyCapped: (km) => `Every kind of place could not be listed: within ${km} km the gazetteer holds more of them than it sends in one answer, and what it left out may be nearer than what it sent. The list is as it was.`,
+      everyCapped: (km) => `Every kind of place could not be listed: within ${roughKm(km)} the gazetteer holds more of them than it sends in one answer, and what it left out may be nearer than what it sent. The list is as it was.`,
       everyProblem: 'Every kind of place could not be fetched. The list is as it was.',
       askClosed: 'The question about places near a click was closed without an answer, and nothing was sent. “Show places near here” asks it again.',
       noneTyped: 'None of the places near your click has that in its name. The gazetteer is asked for the name itself when you pause, or press Enter.',
-      none: (km) => `The gazetteer holds no such place within ${km} km of where the fit so far puts your click. Type its name, or click the world map yourself.`,
-      capped: (km) => `There are too many places here to list the nearest: within ${km} km the gazetteer holds more than it sends in one answer, and what it left out may be nearer than what it sent. Type the name instead.`,
-      cut: (km) => `The gazetteer holds more places here than it sends in one answer. It sends the nearest first, so this list reaches about ${km} km and no further.`,
+      none: (km, margin = 0) => `The gazetteer holds no such place within ${roughKm(km)} of where the fit so far puts your click${margin > km ? ', and the fit may be out by more than that' : ''}. Type its name, or click the world map yourself.`,
+      capped: (km) => `There are too many places here to list the nearest: within ${roughKm(km)} the gazetteer holds more than it sends in one answer, and what it left out may be nearer than what it sent. Type the name instead.`,
+      cut: (km) => `The gazetteer holds more places here than it sends in one answer. It sends the nearest first, so this list reaches ${roughKm(km)} and no further.`,
       outside: (n, what) => `${n === 1 ? 'One place' : `${n.toLocaleString('en-GB')} places`} outside your Scope’s ${what === 'area' ? 'drawn area' : 'countries'} ${n === 1 ? 'is' : 'are'} left out.`,
       away: (km) => (km === null ? 'no position given' : km < 1 ? 'less than 1 km away' : `about ${Math.round(km).toLocaleString('en-GB')} km away`),
       sources: (names) => `${names.length === 1 ? 'Source' : 'Sources'}: ${names.join(', ')}`,
@@ -2379,7 +2389,7 @@ export const GEOREF_WORDS = {
       every: 'Show every kind of place',
       askSaid: 'Places near this click can be looked up: a question about that is under the next-step line. Nothing has been sent.',
       everyNote: 'Only settlements (from GeoNames) and places in historical gazetteers are listed. “Show every kind of place” asks again, with no such limit: one more request.',
-      everyShown: (km) => `Every kind of place the gazetteer holds within ${km} km is listed.`,
+      everyShown: (km) => `Every kind of place the gazetteer holds within ${roughKm(km)} is listed.`,
       problem: 'The places near your click could not be fetched. This is not “no place here”: type the name, or click the world map yourself.',
       added: (n, name) => `Point ${n} added at the gazetteer’s position for ${name}, which was found near where the fit put your click: its note says so, and it does not test the fit.`,
     },

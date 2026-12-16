@@ -3563,7 +3563,11 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
     fault's box (grown by half its size or one and a half times the points' spacing) and round the
     points there; for a bend too sharp, the largest weight left on a point there (a spline's second
     derivative is unbounded at a control point, in proportion to its weight, which is what the mesh
-    cannot follow). The one that helps most is left out. (3) When nothing is seen wrong there, the
+    cannot follow). The one that helps most is left out. When none of the
+    three cures a fold or even lessens it, the rest of those near the fault and then the others
+    (nearest first, `OMIT_WIDE` = 40 in all at a step) are tried too. For the last point that may be
+    left out (`omitLimit`) every trial that may cure (for a fold, one with nothing seen turned) is put
+    to the judge in turn, the first three first, within `OMIT_JUDGES`. (3) When nothing is seen wrong there, the
     points left are fitted by Allmaps and judged; a new fault goes back to 2. (4) Each point left out,
     the last first, is tried back in and judged: it stays out only if the fit is at fault with it.
     The same points give the same answer: no clock is read.
@@ -3581,7 +3585,8 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
     (before 180 to 340 ms, to refuse), 150 points 170 to 300 ms, and 2.5 s in one scene where the fault was a bend too sharp and the judge was asked twice (before 230 to 800 ms), 300 points
     0.6 to 1.2 s (before 0.5 to 1.5 s); it is often quicker than the refusal was, because the measured
     mesh of a folded fit is not made. Not cured (a tenth of the points wrong, the search given up):
-    150 points 1.2 to 3.1 s, 300 points 3.1 to 7.9 s, of which the longest single piece without a
+    150 points 1.2 to 3.1 s, 300 points 3.1 to 7.9 s (with the wider trials, in three uncured
+    scenes of 300 points, 3.9 to 5.4 s against 2.9 to 5.5 s without them), of which the longest single piece without a
     pause is one measured mesh (up to 1.7 s at 300 points, which the page already spent). `pause` is
     awaited between pieces, so the page answers in between, and a newer change gives the search up
     (`cancelled`: the page's `fitSeq`).
@@ -3905,7 +3910,8 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   `nearby.js`). Within `nearMarginKm(seed)` (`max(2 km, sigma)`, to a tenth) a place is `likely`:
   `'town'`, `'village'` (any member's `standingOf`) or `'several'` (two namespaces or more); the list is
   towns, villages, several, each by distance, then every other place by distance, with all beyond the
-  margin (their `likely` is null). `#georef-near-order` says it in one line (`W.name.near.ordered`).
+  margin (their `likely` is null). `#georef-near-order` says it in one line (`W.name.near.ordered`); where the list's reach is less than the margin it says the reach and that the
+  fit may be out by more. Distances are said by `roughKm` (words.js).
   Measured on two live answers at 12 km (the audit's clicks near Odiham and Basingstoke): each town is
   first, at a sigma of 2.5, 4.2 and 8.4 km; by distance they were 4th and 10th. **What the records
   carry**: `place_types` only. TGN gives AAT concepts (300008375 towns, 300008372 villages, 300008389
@@ -3916,7 +3922,12 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   lower is not a town (in England it is any parish). The grouping is unchanged, and a loose fit still
   joins neighbours that share an alternative name (Greywell with Odiham at sigma 4.2).
 - **A card's name** (`place.name`, `nameFrom`, `spellings`): the nearest GeoNames member's name, else
-  Wikidata's, else OpenStreetMap's, else the first member's; `spellings` are the historical members'
+  Wikidata's, else OpenStreetMap's, else the first member's, then `headName()`: WHG titles some GeoNames
+  records in another language or script ("Ярмут", "Saŭtamptono"; seen 16 December 2026), and a record
+  carries only `name` and `alt_names`, with no language. A name in other letters gives way to the Latin
+  title most members write (those the record lists first), else to a Latin alternative name; a Latin
+  title no other member writes gives way to one that two or more write and the record lists. Within a
+  class, members named in Latin letters come first. `spellings` are the historical members'
   names that differ from it. `place.id`, the card's distance, its position and its buttons are still
   `members[0]`'s (historical gazetteers first), which the card names (`W.name.near.whereOf`); the
   buttons' labels and the point made use that record's own name, so a group that joins two places

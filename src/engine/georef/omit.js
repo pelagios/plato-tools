@@ -25,7 +25,9 @@
 //      The first OMIT_TRY of them are each tried out of the fit, and what is still wrong near the fault is measured
 //      (for a fold: how many places are still turned over, on a grid over the fault and round the points there; for a
 //      bend too sharp to draw: the largest weight left on a point there, which is what makes the bend). The one whose
-//      leaving out helps most is left out (the largest leave-one-out miss when they are level).
+//      leaving out helps most is left out (the largest leave-one-out miss when they are level). When none of them
+//      cures or lessens a fold, the rest near it and then others are tried the same way (OMIT_WIDE in all). The last
+//      point that may be left out must cure: every one that may is put to the judge in turn, within OMIT_JUDGES.
 //   3. When nothing is seen wrong there any more, the fit of the points left is made and looked at as in 1. A new
 //      fault: back to 2.
 //   4. Each point left out, the last first, is then tried back in, and stays out only if the fit is at fault with it.
@@ -46,6 +48,8 @@ export const OMIT_KEEP = SPLINE_FEW;
 export const OMIT_SHARE = 0.2, OMIT_MOST = 10;
 /** How many of the points near a fault are looked at, at least; and how many of them (those the others agree with least) are each tried. */
 export const OMIT_NEAR = 8, OMIT_TRY = 3;
+/** At most how many points are tried out of the fit at one step when those first OMIT_TRY are not enough (the rest of those near the fault, then others, nearest first). */
+export const OMIT_WIDE = 40;
 /** How many times the judge (the fit itself and its measured mesh) is asked about a fit with points left out, before the search gives up. */
 export const OMIT_JUDGES = 4;
 /** Cells across and down of the plain grid a fit is first looked at by; and of the grid over a fault that a trial is measured on. */
@@ -247,16 +251,38 @@ export async function soundFit(points, opts = {}, { pause = null, cancelled = ()
   const out = [];
   while (fault && out.length < most) {
     // The points near the fault, those the others agree with least first; each of the first few tried out of the fit.
-    const near = kept.map((i) => ({ i, d: fromBox(points[i].pixel, fault.box), loo: own.loo(i) })).sort((a, b) => a.d - b.d || a.i - b.i);
-    const cands = near.filter((c, at) => c.d === 0 || at < OMIT_NEAR).sort((a, b) => b.loo - a.loo || a.i - b.i).slice(0, OMIT_TRY);
-    let best = null;
-    for (const c of cands) {
-      const w = own.without(c.i);
-      if (!w) continue;
-      const m = measure(fault, w, c.i);
-      if (!best || m.level < best.level) best = { ...c, w, ...m };
-    }
+    const byDistance = kept.map((i) => ({ i, d: fromBox(points[i].pixel, fault.box), loo: own.loo(i) })).sort((a, b) => a.d - b.d || a.i - b.i);
+    const isNear = (c, at) => c.d === 0 || at < OMIT_NEAR, worst = (a, b) => b.loo - a.loo || a.i - b.i;
+    // Those near the fault, the worst first, then the others, the nearest first.
+    const order = [...byDistance.filter(isNear).sort(worst), ...byDistance.filter((c, at) => !isNear(c, at))];
+    const tried = [];
+    const attempt = (c) => { const w = own.without(c.i); if (w) tried.push({ ...c, w, ...measure(fault, w, c.i) }); };
+    order.slice(0, OMIT_TRY).forEach(attempt);
+    const last = out.length === most - 1, fold = fault.kind === 'fold';
+    const least = () => tried.reduce((m, c) => (!m || c.level < m.level ? c : m), null);
+    // None of the first few cures the fold or even lessens it (or this is the last point that may be left out, and
+    // none of them cures it; or the bend, which only the judge can tell of): the others are tried too.
+    const now = fold ? measure(fault, own.weights(), -1).level : Infinity;
+    const enough = () => { const m = least(); return !!m && (m.level === 0 || (!last && m.level < now)); };
+    if (last || (fold && !enough())) for (const c of order.slice(OMIT_TRY, OMIT_WIDE)) { if (!last && enough()) break; attempt(c); }
+    let best = least();
     if (!best) return whole(first.mesh, 'none');
+    if (last) {
+      // The last point that may be left out: each that may cure the fault is put to the judge in turn, the first few before the rest.
+      const first3 = new Set(order.slice(0, OMIT_TRY).map((c) => c.i));
+      const may = tried.filter((c) => !fold || c.level === 0).sort((a, b) => Number(first3.has(b.i)) - Number(first3.has(a.i)) || (first3.has(a.i) ? a.level - b.level : 0));
+      for (const c of may) {
+        if (judges >= OMIT_JUDGES) break;
+        const rest = kept.filter((i) => i !== c.i), f = await fitOf(rest);
+        if (!f) continue;
+        judges++;
+        if (await breathe()) return null;
+        const j = judge(f);
+        if (await breathe()) return null;
+        if (!j.fault) { found = { kept: rest, mesh: j.mesh }; out.push(c.i); break; }
+      }
+      break;
+    }
     own.drop(best.i, best.w); out.push(best.i); kept = kept.filter((i) => i !== best.i);
     // Still folded there: the next point, near what is left of the fold.
     if (fault.kind === 'fold' && best.level > 0) { fault = { kind: 'fold', box: best.box }; continue; }

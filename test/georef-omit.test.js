@@ -268,3 +268,16 @@ test('the points left out are kept and said to be left out wherever points are w
   assert.equal(WORDS.table.omitted, 'left out of the fit');
   assert.ok(rms(f.metres.filter((_, i) => i !== o)) < 0.01);
 });
+
+test('a fold one point cures is cured, when none of the three nearby points the others agree with least is it (eight points, one of them put wrongly beside another)', async () => {
+  // A county map: seven sound points, and an eighth put 40 pixels from the second and several km wrong. Only one of eight may be left out.
+  const points = [[745, 825, -1.404, 50.904], [775, 575, -1.314, 51.063], [1010, 915, -1.09, 50.8], [650, 385, -1.48, 51.208], [395, 1080, -1.78, 50.734], [890, 268, -1.087, 51.266], [1075, 605, -0.937, 51.004], [815, 575, -1.367216, 51.068737]]
+    .map(([x, y, lon, lat]) => ({ pixel: [x, y], geo: [lon, lat], origin: 'entered' }));
+  const sheet = { width: 1636, height: 1263, fit: 'thinPlateSpline' };
+  assert.equal(omitLimit(points.length), 1);
+  const got = await soundFit(points, sheet);
+  assert.equal(got.gaveUp, null); assert.equal(got.fold, null);
+  assert.ok(got.fit.omitted.length === 1 && [1, 7].includes(got.fit.omitted[0]), `left out: ${got.fit.omitted}`);
+  assert.equal(turnedOver(got.fit, { round: usedPoints(points, got.fit).map((p) => p.pixel) }).turned, 0, 'no fold, looked for independently');
+  assert.deepEqual((await soundFit(points, sheet)).fit.omitted, got.fit.omitted, 'the same points, the same answer');
+});

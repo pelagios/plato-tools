@@ -1000,8 +1000,8 @@ function renderName() {
     const typed = [$('name-label').value, $('name-modern').value], anyTyped = typed.some((t) => t.trim());
     const places = near.phase === 'found' ? filterNear(near.places, ...typed) : [], inSightNear = places.slice(0, near.shown), km = near.radiusKm;
     nearListed = places.length;
-    const saidNear = near.phase === 'waiting' || near.phase === 'asking' ? N.waiting : near.phase === 'found' ? (places.length ? N.found(places.length, inSightNear.length, km, anyTyped, near.cut) : where ? N.noneTyped : N.noneTypedNoScope)
-      : near.phase === 'none' ? N.none(km) : near.phase === 'capped' ? N.capped(km) : ['quota', 'auth', 'permission'].includes(near.problem) ? W.name.problem[near.problem] : N.problem;
+    const saidNear = near.phase === 'waiting' || near.phase === 'asking' ? N.waiting : near.phase === 'found' ? (places.length ? N.found(places.length, inSightNear.length, km, anyTyped) : where ? N.noneTyped : N.noneTypedNoScope)
+      : near.phase === 'none' ? N.none(km, nearMarginKm(near.seed)) : near.phase === 'capped' ? N.capped(km) : ['quota', 'auth', 'permission'].includes(near.problem) ? W.name.problem[near.problem] : N.problem;
     $('near-said').textContent = saidNear;
     $('near-said').classList.toggle('warn', ['none', 'capped', 'problem'].includes(near.phase));
     const settled = near.phase === 'found' || near.phase === 'none', busy = near.phase === 'asking' || near.phase === 'waiting';
@@ -1015,7 +1015,7 @@ function renderName() {
       settled ? (near.every ? N.everyShown(km) : near.everyFailed ? '' : N.everyNote) : ''].filter(Boolean).join(' ');
     $('near-note').textContent = notes; $('near-note').hidden = !notes;
     // How the list is ordered, in one line, in sight.
-    $('near-order').textContent = places.length ? N.ordered(Math.min(nearMarginKm(near.seed), near.radiusKm ?? Infinity), places.some((p) => p.likely)) : ''; $('near-order').hidden = !places.length;
+    $('near-order').textContent = places.length ? N.ordered(nearMarginKm(near.seed), places.some((p) => p.likely), near.radiusKm ?? Infinity) : ''; $('near-order').hidden = !places.length;
     $('near-about-order').hidden = near.phase !== 'found'; $('near-self').hidden = !places.length; $('near-on-map').hidden = !places.length || !mapApi || mapApi.none;
     $('near-about').hidden = busy || !(notes || near.phase === 'found');
     $('near-found').replaceChildren(...inSightNear.map((place) => {
