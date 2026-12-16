@@ -93,7 +93,7 @@ export async function sha256Hex(blob) {
 export function outputNames(name) {
   const stem = String(name || 'map').replace(/\.[a-z0-9]+$/i, '') || 'map';
   const ext = worldFileExtension(name);
-  return { csv: `${stem}-control-points.csv`, record: `${stem}-georeference.json`, world: `${stem}${ext}`, worldExtension: ext, prj: `${stem}.prj`, corners: `${stem}-corners.json`, dataset: `${stem}-control-points.plato.json`, lpf: `${stem}-control-points.lpf.geojson` };
+  return { csv: `${stem}-control-points.csv`, record: `${stem}-georeference.json`, world: `${stem}${ext}`, worldExtension: ext, prj: `${stem}.prj`, corners: `${stem}-corners.json`, dataset: `${stem}-control-points.plato.json`, lpf: `${stem}-control-points.lpf.geojson`, tiles: `${stem}.pmtiles` };
 }
 
 /**

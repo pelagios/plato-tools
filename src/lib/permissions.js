@@ -257,6 +257,9 @@ export function transformRequest(subjects, { onBlocked } = {}) {
     // Chora's shaded relief (src/chora/relief.js): a protocol of the page's own, whose tiles it reads from this site's
     // own relief file and nowhere else. Only that protocol, and only an address of tiles.
     if (/^plato-relief:\/\/\d+\/\d+\/\d+$/.test(url)) return { url };
+    // The map-image tool's own web map tiles (src/georef/tiles-view.js): a protocol of the page's own, whose tiles it reads
+    // from the file it has just written in this browser's private storage, and nowhere else. Only a tile address of it.
+    if (/^plato-georef:\/\/\d+\/\d+\/\d+$/.test(url)) return { url };
     let origin;
     try { origin = new URL(url, location.href).origin; } catch { origin = 'null'; }
     if (origin === location.origin) return { url };

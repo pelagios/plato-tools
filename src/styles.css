@@ -1144,6 +1144,17 @@ section.georef { padding: .75rem .9rem .9rem; container-type: inline-size; }
 .georef-acts { white-space: nowrap; }
 .georef-outputs { border-top: 1px solid var(--line); margin-top: .6rem; padding-top: .2rem; }
 .georef-outputs h3 { margin: .5rem 0 .2rem; font-size: 1rem; }
+/* Where a fit that bends folds the image over on itself (src/engine/georef/warp.js, foldOver). */
+.georef-mark.fold { background: #a1261b; border-radius: 3px; }
+.georef-flags li.georef-fold { color: var(--err); font-weight: 600; }
+/* "Make web map tiles" (src/georef/tiles-panel.js): below the text outputs, apart from them. */
+.georef-tiles { border-top: 1px solid var(--line); margin-top: .8rem; padding-top: .2rem; }
+.georef-tiles h3 { margin: .5rem 0 .2rem; font-size: 1rem; }
+.georef-tiles fieldset { border: 0; padding: 0; margin: .4rem 0; }
+.georef-tiles fieldset label { display: block; }
+.georef-tiles-estimate, .georef-tiles-said, .georef-tiles-done { margin: .3rem 0; }
+.georef-tiles-said:empty { display: none; }
+.georef-tiles-code { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 6px; padding: .4rem .6rem; font-size: .85rem; }
 .georef-out-buttons { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0; }
 .georef-dataset { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin: .4rem 0; }
 .georef-cand-best { border: 1px solid var(--line); border-radius: 4px; padding: 0 .35rem; font-size: .85em; white-space: nowrap; }

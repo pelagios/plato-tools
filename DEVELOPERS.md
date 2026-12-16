@@ -3111,8 +3111,11 @@ the page loads as it starts.
   loading it (`src/lib/georef-kept.js`, called from `src/app.js` as the kept file's `keptAtStart` is),
   unless that load is the reload for a permission (`sessionStorage` `plato-tools.georef.reloading`, set
   by the tool's `onBeforeReload`, read once by the page and passed to the tool as `reloaded`).
-- **The world map** is Chora's `createMap`. The image is drawn as a MapLibre `image` source at the four
-  corners `cornersOf()` gives, which is exact for the two fits offered (both are affine in Web Mercator).
+- **The world map** is Chora's `createMap`. For Helmert and affine the image is drawn as a MapLibre
+  `image` source at the four corners `cornersOf()` gives, which is exact for them (both are affine in
+  Web Mercator). For a thin plate spline it is NOT (four corners are two triangles): see "The thin plate
+  spline, the warp and the web map tiles" below. `window.__georef.overlay.kind` says which is drawn:
+  `image`, `warped` or `tiles`.
   The marks on both panes are the page's own elements, placed by the view's transform and by
   `map.project`.
 - **The background map** is chosen as Chora's is, from Chora's basemaps (`src/chora/basemaps.js`:
@@ -3436,6 +3439,165 @@ download in Chora does the map's step). Neither takes nor gives a hand-off: ther
 georeference until something takes one. The tracker's link opens the tool at `#georef`. The workflow is
 titled by what it does: Methodos's files do not spell the tool's name, and read it from the page's mark
 where they say it.
+
+**The thin plate spline, the warp and the web map tiles** (slice 2 of the plan, 13.3; the browser spike
+that measured it is the plan's 14.9 on the branch `pilot-tool-gaps`). Unit tests: `test/georef-warp.test.js`;
+browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of `georef_checks`.
+
+- **A third fit.** `FIT_CHOICES.thinPlateSpline` (`author.js`; from 3 points; `STRAIGHT` lists the two that
+  are affine). `fitPoints` returns `mercator(pixel)` for every fit, and `affine: null` for the spline. Its
+  misses at its own points are nothing by construction (they are still measured: what is left is rounding),
+  so `assess()` names no point to doubt from them; its flags say plainly what the fit does (it passes
+  through every point and hides a bad one by bending the map), name the point with the largest
+  leave-one-out figure, and warn below `SPLINE_FEW` (6) points. `worldFile` and `cornerSnippet` refuse a
+  fit with no affine (a `DataError`); the page does not offer them, nor the `.prj`, and says why. The
+  record carries `affine: null` and `looRmsMetres`.
+- **Leave-one-out for the spline, from one fit.** Fitting again without each point is n fits of n points:
+  50 points 35 ms, 100 points 272 ms, 200 points 2.7 s, on every change, on the page's own thread. For an
+  interpolating spline the answer is known from the one fit (Rippa 1999, equation 8, which holds with a
+  polynomial part): with A the spline's whole system `[K P; Pᵀ 0]` and w its weights, the miss at point i
+  when it is left out is `w_i / (A⁻¹)_ii`, in each axis (`splineLeftOut` in `author.js`; one inverse of
+  n + 3 rows: 200 points about 20 ms). The test holds it to the fit-again figures (`brute: true`), to
+  5 mm or half a percent. Helmert and affine are fitted again, as before. `MAX_POINTS` (300) is the
+  most control points a map may have: `checkPoints` refuses more, and `readPointsCsv` reads nothing of
+  a file with more, both in words.
+- **The forward mesh** (`src/engine/georef/warp.js`, no imports, pure): `forwardMesh(f)` cuts the image into
+  triangles and pushes every corner through the fit's own forward transformation. The backward
+  transformation of the fitting library is never used: it is not the inverse of the forward one. A
+  straight fit is ONE cell, two triangles, which are exact (and what makes the slow browsers bearable).
+  A fit that bends is MEASURED, not trusted to a fixed grid: it starts as `BENT_MESH` (32) cells each
+  way, each a fan of eight triangles about its centre, and a cell is cut in four wherever its triangles
+  are further from the fit than `MESH_TOLERANCE` (a quarter of an image pixel on the ground, which is
+  at most half an output pixel at the most detailed zoom ever offered), looked at half way along each
+  of the fan's eight lines and at every control point inside the cell (`f.pixels`); again and again,
+  to at most `MESH_DEPTH` (7) cuts and `MESH_CELLS` (20,000) cells. A cell beside smaller ones takes
+  their corners into its fan, so no gap opens between them. `mesh.worst` is the furthest it found
+  (output pixels at that zoom) and goes into the file's metadata; `mesh.short` is set when the limits
+  were met first, and then the page says where and by how much and makes no tiles (`GEOREF_WORDS.
+  spline.short`). Why: a fixed 64-cell grid was within half a pixel of a gentle bend and 5 to 13 output
+  pixels from the fit at its own control points when two of them were close together and at odds (the
+  review of 16 December 2026: 60 px apart, one 30 px off, on a sheet of 15,000 px), while the page and
+  the file's metadata said the fit passed through every point. The tests hold the measured mesh to half
+  a pixel on those scenes, at the control points, round the pair and over the sheet, and show the fixed
+  one failing. Everything drawn (the tiles, and what the world map shows of a spline) is drawn from
+  this one mesh by `drawTriangle`, whose clip is grown as the spike grew it (`GROW`: scaled about the
+  triangle's centre by 1 + 0.75 / its inner radius; without it seams of see-through pixels appear).
+  `window.__georef.mesh`: n, cells, triangles, depth, worst, short.
+- **The fold-over check**: `foldOver(mesh)`. A sound map turns every triangle the one way round, and
+  that way is taken from the control points themselves (`mesh.sound`: the sign of their best straight
+  map), not from which way most triangles turn, so that a fold over more than half of the image is
+  still called the fold (`most`, `share`: the folded part of the image, by area) and a mirrored map is
+  not one. Triangles turned the other way, or flat, are folded; and because a fold between two close
+  control points can be smaller than any triangle of a grid, the fit's OWN turning (the sign of its
+  Jacobian, by a small step) is looked at near every control point: at it, half way to its nearest
+  neighbour and on a ring a third of the way there (`mesh.turned`). The measured mesh, cut fine where
+  the fit is sharp, shows such a fold in its triangles as well. The page adds the control points
+  nearest the fold (`foldWith`, from the points the fit was made of), says it in the flags and in the
+  panel, marks it "!" on the image (`.georef-mark.fold`), and makes no tiles; the record, the points
+  and the dataset are still written, and the words say so. A straight fit cannot fold.
+  `window.__georef.fold`.
+- **What the world map shows of a spline** (`makeWarped` in `src/georef/app.js`; `previewPlan`): the copy
+  shown (at most 3,840 px) warped through the same mesh into a picture whose sides run east and north
+  over the fit's whole footprint, at most 4,096 px on its long side, given to MapLibre as a `canvas`
+  source at that picture's corners. Drawn 256 triangles at a time, yielding when 12 ms have passed, so
+  that a slow browser does not freeze. It is drawn ONCE for a fit: a change of opacity or a style loaded
+  again comes through `drawOverlay` and does not begin it again (`warping`, `window.__georef.warps`).
+  When it cannot be drawn (no canvas of that size, or the fit made no mesh) the fit's line says so
+  (`spline.notDrawn`) and does not stay on "being drawn". `window.__georef.overlay` is then
+  `{ kind: 'warped', corners, fitCorners, size }`.
+- **The tiles** (`src/engine/georef/tiler.js`, the order of work with its drawing, storage and hashing
+  given from outside so that it runs in Node's tests; `src/georef/tiler.worker.js`, which gives it
+  canvases and OPFS). EPSG:3857, 256 px, PNG or WebP (quality 0.8; a browser that answers a WebP request
+  with a PNG is refused, since the header would lie), see-through outside the map. The page fits and
+  hands the worker the MESH, so the worker loads neither Allmaps nor `words.js` (37.5 kB built). The image
+  is decoded once (`imageOrientation: 'none'`), from the copy kept in OPFS when it is whole, else the
+  file handed over. `tilePlan(mesh, z)` gives each triangle to exactly the tiles it touches, row by row
+  (no empty tile in a turned map's corners), and counts every zoom down to 0; the count said before
+  starting is therefore the count made. Tiles are made depth first, a tile above the most detailed zoom
+  composed from its four children; each is encoded, its SHA-256 taken, and its bytes appended to the
+  run's spool file at once, so the archive is never held in memory.
+- **Zoom and the cap.** `zoomChoice`: the zoom offered first is the whole zoom nearest the image's own
+  detail; the most that may be asked is the first whole zoom above it (never more than twice the
+  image's detail), and never above `ZOOM_LIMIT` (22). `MAX_TILES` is 12,000 in one file (the spike's
+  8,915-tile run took 136 s): over it the page refuses before anything starts and says to choose a
+  lower zoom. `window.__georef_maxTiles` (a number) LOWERS the cap, never raises it: it is there so that
+  the refusal can be checked with a small image. `estimate()` multiplies the count by what the spike
+  measured of a tile (`MEASURED`: 86 kB and 6 ms for PNG, 8.5 kB and 9 ms for WebP, on a generated sheet
+  of noisy paper in Chromium on a desktop): a rough guide, and the page says it is.
+- **The PMTiles writer** (`src/engine/georef/pmtiles-writer.js`, from the spike's): `layoutPMTiles` takes
+  the tiles' lengths and keys (no bytes) and gives everything before the tile data and the order the
+  data must follow in; `buildPMTiles` is the same for tiles held in memory. Tile ids are pmtiles'
+  `zxyToTileId`; the data is clustered; identical tiles are written once; directories are gzipped, with
+  leaf directories when the root would not fit 16,384 bytes; the header carries the map's bounds, a
+  centre and the zooms; the metadata is `tilesMetadata()` (`author.js`): the tool, the licence and the
+  credit the person gave (asked before the first file, as for the record), the fit, the count of
+  control points, the RMS miss and the leave-one-out RMS, and the mesh (its triangles, and how near the
+  fit they were found to be).
+- **The gate** (`verifyArchive`): after writing, the handle the archive was written through is CLOSED and
+  the file opened again from the folder, read only, as any reader would open it. EVERY tile is then
+  read back through pmtiles' own reader and its SHA-256 compared with the one taken when it was
+  encoded; the header's count, kind, zooms, bounds and centre and the metadata are held to what was
+  written (`expect`). Any difference removes the file and nothing is offered (the spike found that the
+  official `pmtiles verify` passes an archive with one byte changed inside a tile). The unit test flips
+  one byte and sees that tile, and only it, refused.
+- **Whose file it is** (two tabs, and what a visit leaves). Each run's two files carry the run's own id
+  (`runFiles`: `georef-map/tiles-<id>.pmtiles` and `.spool`), and the tab that made them holds a Web
+  Lock of that id for as long as it offers them. So one tab never writes over or removes another's;
+  and what `sweepOld` removes when the tool next takes an image (the reload included) is only a file
+  whose lock nobody holds, and the two names an earlier build wrote: the page then says that tiles
+  left by an earlier visit were removed, and how much (`tiles.leftover`). With no Web Locks a file is
+  swept only when it is over a day old. A map changed or forgotten in another tab still takes the
+  whole folder, so the file offered is not trusted to be there: the worker records the SHA-256 of its
+  first `HEAD_SPAN` (16,384) bytes, which are the header and the root directory, and `offered()` opens
+  the file again and compares its length and that checksum before it is saved and before it is shown.
+  A file that is not there as it was made is said to be gone and is withdrawn; "it is still in this
+  browser's storage" is said only after that check has passed. A cancel that cannot remove its files
+  at once (a worker just stopped may hold them) says so, and when they go, instead of "nothing was
+  kept". `take()` stops a run and lets its files go BEFORE the new image takes the folder.
+- **Room.** Before a run `navigator.storage.estimate()` is asked: with less left than twice the size
+  guessed (the spool, then the archive) the run is not begun, and both figures are said
+  (`problem.room`). A full disk met all the same is a short write, which ends the run with `no-room`.
+- **The panel** (`src/georef/tiles-panel.js`; words in `GEOREF_WORDS.tiles` and `.spline`): the kind of
+  tile, the most detailed zoom, the estimate, Start and Cancel, progress in a live region, a "this
+  browser is slow at this" line when the first twenty tiles take over 25 times `MEASURED`, the result,
+  the download (`saveBlob`, the tool's own save), and how to put the file on a page. Cancel is
+  `worker.terminate()`, then the removal of what was half written. `start()` asks everything again
+  itself, whatever the button showed (a fold, a mesh that falls short, too many tiles, too little
+  room), and the browser checks press the button made to answer to see that it does. A file is the
+  file of ONE fit and one licence: a change of either withdraws it and stops a run in hand (at the
+  end of a run the fit is held to the points as they are then, `fitIsOf`). Nothing made is taken up
+  again after a reload. `window.__georef.tiles`: phase, format, zoom, cap, choice, estimate, over,
+  progress, slow, result (with `file` and `head`), files, left, viewing, problem, said, ended.
+- **Seeing the file on the world map** (`src/georef/tiles-view.js`, imported when asked for): the archive
+  is read from OPFS by pmtiles' `FileSource` and served to MapLibre through `plato-georef://z/x/y`,
+  which has its own line in `permissions.transformRequest` (a tile address of it only; the test refuses
+  nine other addresses). `plato-relief://` is not reused: it reads one fixed file and tones its tiles.
+  The tiles' source and layer (`georef-tiles`) are written in that one file (`add`, `remove`), which
+  `drawOverlay` calls; they take the image's place and the page says which is shown.
+- **What a browser needs, and what is not known.** A worker with `OffscreenCanvas`, `createImageBitmap`,
+  `convertToBlob`, and OPFS with `createSyncAccessHandle`. Checked in Chromium by every check of
+  `georef_warp_checks`, and in Firefox by its last one (a Helmert fit and a bent sheet, each made, read
+  back, saved and read by the harness; Playwright's builds of both). In Playwright's WebKit build the sync access handle is refused and the tool says so in words
+  (`no-storage`); the spike measured WebKit's drawing at about 100 times slower. Real Safari and iOS
+  have not been tried: the page says "Tested in Chromium and Firefox" and claims nothing else. There is
+  no in-memory fallback for a browser without OPFS, and no GeoTIFF (the plan's slice 4).
+- **At real size, measured once** (16 December 2026; Chromium, Playwright's headless build, this desktop;
+  a Helmert fit of five control points placed by rule, not read from the map; the zoom nearest the
+  image's own detail; the whole run from "Make the tiles" to the file offered, read-back included;
+  memory is the browser's resident memory at its peak, summed over its processes and, in brackets, its
+  largest process). A real scan, a county map of 6,544 by 5,054 px (33.1 MP, a 58.6 MB PNG): 1,061
+  tiles to zoom 13; PNG 6.1 s, 122.1 MB, 1.87 GB (0.83); WebP 9.1 s, 7.8 MB, 1.81 GB (0.82). A made
+  sheet of noisy paper, 11,500 by 8,600 px (98.9 MP, a 42 MB JPEG): 1,826 tiles to zoom 12; PNG 9.8 s,
+  202.4 MB, 2.16 GB (1.14); WebP 17.1 s, 22.5 MB, 2.11 GB (1.15). In all four every tile was read back
+  and matched, the count said beforehand was the count made, the file saved was the file checked, and
+  the page's longest gap between frames was 50 ms. The sizes guessed beforehand were 91 and 9 MB, and
+  157 and 15.5 MB: the PNG of the real scan came out a third larger than the guess, which the page now
+  says can happen. Not measured: a thin plate spline at these sizes, the zoom above the nearest, Firefox
+  at these sizes, any phone.
+- **Size of what the page loads**: nothing of this is in the page's own start but the words (`words.js`
+  is in the start-up chunk, as all the page's words are) and a few lines of CSS. The tool's chunk holds
+  `warp.js` and the panel; the worker and `tiles-view.js` are chunks of their own, fetched when tiles
+  are first made and first shown.
 
 ### The shaded relief
 

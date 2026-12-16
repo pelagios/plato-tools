@@ -1916,6 +1916,8 @@ export const WIKIDATA_WORDS = {
 // The tool's own name is TOOL_NAME in src/engine/georef/author.js, and is not written here.
 const georefCount = (n) => `${n} control point${n === 1 ? '' : 's'}`;
 /** Candidates kept in view after the first ones listed, because their names match best (propose.js, shownOf). */
+/** A length of time in words: seconds below a minute and a half, minutes above. */
+const georefTime = (seconds) => (seconds < 90 ? plural(Math.max(1, Math.round(seconds)), 'second') : plural(Math.round(seconds / 60), 'minute'));
 const georefPinned = (n) => (n > 0 ? ` and, after them, ${n === 1 ? 'one more whose name matches' : `${n} more whose names match`} as well as any` : '');
 const georefNumber = (n) => Number(n).toLocaleString('en-GB');
 const georefMegapixels = (w, h) => { const mp = (w * h) / 1e6; return mp < 10 ? String(Math.round(mp * 10) / 10) : georefNumber(Math.round(mp)); };
@@ -2217,5 +2219,77 @@ export const GEOREF_WORDS = {
     bestName: 'best name match',
     pinned: 'kept in view: its name matches as well as any',
     addedProposed: (n, name) => `Point ${n} added at the gazetteer’s position for ${name}, which the fit so far had moved up the list: it is recorded as proposed. If the image now sits badly, that point is the first to doubt: place it again by clicking.`,
+  },  // The fit that bends (a thin plate spline), and the fold-over check (src/engine/georef/warp.js, foldOver).
+  spline: {
+    fitted: ({ fit, n }) => `${fit}, from ${georefCount(n)}: it passes through every one of them, so it misses none, which says nothing of how good they are. For each point read “Left out, the others miss it by”.`,
+    shown: 'The image is drawn on the world map bent as this fit bends it.',
+    drawing: 'The bent image is being drawn for the world map…',
+    noStraight: 'A world file, its projection file and four corners can say only a fit that keeps straight lines straight (Helmert or Affine). This fit bends the map, so they are not offered: the bent map is saved as web map tiles, below, and the control points and the record say the fit itself.',
+    notDrawn: 'The bent image could not be drawn for the world map in this browser; the numbers above are still the fit’s.',
+    // `near`: the numbers (from 1) of the control points nearest the folded part, the nearest first.
+    fold: ({ triangles, of, places, pixel, part, near, most }) => {
+      const at = `around pixel ${Math.round(pixel[0]).toLocaleString('en-GB')}, ${Math.round(pixel[1]).toLocaleString('en-GB')}`;
+      const points = near?.length ? ` (the nearest control point${near.length === 1 ? ` is point ${near[0]}` : `s are points ${near.slice(0, -1).join(', ')} and ${near[near.length - 1]}`})` : '';
+      const where = most ? `This fit folds the map over on itself over more than half of the image, most of all ${at}${points}` : `This fit folds the map over on itself in ${part} of the image, ${at}${points}`;
+      const how = triangles ? `${triangles.toLocaleString('en-GB')} of the ${of.toLocaleString('en-GB')} small triangles the image is drawn in come out turned over`
+        : `the fit turns the map over between control points there, in ${places === 1 ? 'a place' : 'places'} smaller than the triangles the image is drawn in`;
+      return `${where}: ${how}. A folded map cannot be drawn truly, so web map tiles are not made from it; the control points, the record and the dataset can still be saved, and say the fit as it is, fold and all. The place is marked “!” on the image. A control point near it is most likely in the wrong place on one of the two maps: place it again or delete it, or use Helmert or Affine, which cannot fold.`;
+    },
+    short: ({ error, pixel, near, cells }) => `This fit bends the map too sharply to be drawn truly around pixel ${Math.round(pixel[0]).toLocaleString('en-GB')}, ${Math.round(pixel[1]).toLocaleString('en-GB')}${near?.length ? ` (near point ${near[0]})` : ''}: cut into ${cells.toLocaleString('en-GB')} pieces, the most this tool uses, the drawing would still be about ${error < 10 ? error.toFixed(1) : Math.round(error).toLocaleString('en-GB')} pixels from the fit there, and the most allowed is half a pixel. So web map tiles are not made from it. Two control points close together that disagree bend a map like this: place one of them again or delete it, or use Helmert or Affine.`,
+  },
+  // The web map tiles (src/georef/tiles-panel.js; the worker src/georef/tiler.worker.js; the plan's 13.3, slice 2).
+  tiles: {
+    heading: 'Make web map tiles',
+    lede: 'The image, drawn where the fit puts it and cut into the small square pictures (tiles) a web map is made of, in one file: a PMTiles archive, in Web Mercator, see-through outside the map. It is made in this browser, from the image as you gave it, and nothing is sent anywhere. Tested in Chromium (Chrome, Edge) and Firefox; other browsers, Safari among them, have not been tested and may be very slow, or fail.',
+    needFit: 'Offered once the image is fitted.',
+    format: 'Kind of tile',
+    png: 'PNG (exact: the safe choice)',
+    webp: 'WebP (about a tenth of the size on a test sheet, but lossy: fine lines soften, and thin coloured lines lose their colour)',
+    zoom: 'Most detailed zoom',
+    zoomOption: (z, metres, own) => `Zoom ${z}: about ${metres < 10 ? metres.toFixed(1) : Math.round(metres).toLocaleString('en-GB')} m to a pixel${own ? ' (nearest the image’s own detail)' : ''}`,
+    zoomNote: (max) => `No zoom above ${max} is offered for this image: beyond it the tiles would be drawn at more than twice the image’s own detail, which adds size and no detail.`,
+    estimate: ({ tiles, bytes, seconds, z, exact }) => `${exact ? '' : 'About '}${tiles.toLocaleString('en-GB')} tiles, from zoom 0 to zoom ${z}; roughly ${fmtBytes(bytes)} and roughly ${georefTime(seconds)} on a desktop computer. The size is a guess from a test sheet of noisy paper: a clean drawing makes a much smaller file, and a scan of an old map in PNG can make one a third larger (one of 33 megapixels did). While it is made, about as much again is needed in this browser’s storage.`,
+    over: ({ tiles, cap, exact }) => `That is ${exact ? '' : 'about '}${tiles.toLocaleString('en-GB')} tiles, and the most this tool makes in one file is ${cap.toLocaleString('en-GB')}: more than that takes too long in a browser. Choose a lower “Most detailed zoom”: each step down makes about a quarter as many.`,
+    start: 'Make the tiles', cancel: 'Cancel',
+    licenceFirst: 'The image’s licence is written into the file, so it is asked first.',
+    progress: {
+      start: 'Starting…',
+      decode: 'Reading the image…',
+      draw: (done, total) => `Drawing and writing the tiles: ${done.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')}.`,
+      write: 'Putting the file together…',
+      check: (done, total) => `Checking the file: every tile is read back, ${done.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')}.`,
+    },
+    slow: 'This browser is slow at this: its first tiles took many times longer than in the browsers the tool was tested in (Chromium and Firefox). It may still finish. You can cancel, and use one of those.',
+    cancelled: 'Cancelled: nothing of the tiles was kept.',
+    cancelledLeft: 'Cancelled. What had been written could not be removed from this browser’s storage just now; it is removed the next time this tool is opened.',
+    leftover: (bytes) => `Tiles left in this browser’s storage by an earlier visit (${fmtBytes(bytes)}) have been removed: tiles are not kept from one visit to the next. Make them again if you want them.`,
+    gone: 'The file is no longer in this browser’s storage as it was made (this map may have been changed or forgotten in another tab), so it is not offered. Make the tiles again.',
+    done: ({ name, tiles, size, minZoom, maxZoom, seconds, format }) => `${name} is made: ${tiles.toLocaleString('en-GB')} ${format === 'webp' ? 'WebP' : 'PNG'} tiles, zoom ${minZoom} to zoom ${maxZoom}, ${fmtBytes(size)}, in ${georefTime(seconds)}. Checked: every tile was read back from the file and is the tile that was drawn.`,
+    download: 'Save the PMTiles file',
+    own: 'The file is your own copy. It is on this computer only: in this browser’s private storage until you save it, and it goes from there when you forget this map, make the tiles again, or change the fit.',
+    see: 'See the web map tiles on the world map',
+    seeImage: 'Show the image itself again',
+    showingTiles: 'The world map now shows the web map tiles, read from the file just written, in place of the image itself.',
+    showingImage: 'The world map shows the image itself again, not the tiles.',
+    stale: 'The control points or the fit have changed since those tiles were made, so they are no longer offered. Make them again.',
+    staleLicence: 'The image’s licence has changed since those tiles were made, and it is written inside their file, so they are no longer offered. Make them again.',
+    howTo: 'How to put the file on a web page',
+    howToWords: 'Put the file on any web host that answers requests for part of a file (most do; GitHub Pages does). A page then draws it with MapLibre GL JS and the pmtiles library, which reads only the tiles in view:',
+    // The file's name as it is written in an address (a space, an apostrophe or a quotation mark in it would end the text of the example early).
+    howToCode: (name) => `maplibregl.addProtocol('pmtiles', new pmtiles.Protocol().tile);\nmap.addSource('old-map', { type: 'raster', url: 'pmtiles://https://YOUR-SITE/${encodeURIComponent(name).replace(/'/g, '%27')}', tileSize: 256 });\nmap.addLayer({ id: 'old-map', type: 'raster', source: 'old-map' });`,
+    howToCredit: 'The licence and the credit you gave for the image are written inside the file (its metadata), with the fit, how many control points it was made from and how far it misses them.',
+    problem: {
+      'no-storage': 'This browser would not give the tool a file in its private storage to write the tiles to (a private window often will not), so they were not made.',
+      'no-room': 'This browser has no room left for the tiles, so nothing was kept of them: free some of the storage it allows this site, or choose WebP or a lower zoom, which make a smaller file.',
+      decode: 'This browser could not read the whole image to draw it; it may be too large for this computer’s memory. Nothing was written.',
+      'no-webp': 'This browser cannot make WebP tiles, so nothing was written. Choose PNG.',
+      room: ({ need, free }) => `The tiles were not started: they may need about ${fmtBytes(need)} of this browser’s storage while they are made (twice the size guessed above), and it says it has about ${fmtBytes(free)} left for this site. Choose WebP or a lower “Most detailed zoom”, which make a smaller file, or free some of this site’s storage.`,
+      verifyWhole: 'The file was written and then opened again and read back, and what it says of itself (its count of tiles, its bounds or its metadata) was not what was written. It has been removed and is not offered. Try again; if it happens again, this browser’s storage is at fault.',
+      verify: (n) => `The file was written, opened again and read back, and ${n === 1 ? 'one tile was' : `${n.toLocaleString('en-GB')} tiles were`} not as drawn. It has been removed and is not offered: a file that is wrong in part is worse than none. Try again; if it happens again, this browser’s storage is at fault.`,
+      plan: 'There are too many tiles to make at this zoom. Choose a lower “Most detailed zoom”.',
+      failed: (why) => `The tiles could not be made (${why}). Nothing was kept of them.`,
+      fitGone: 'The tiles were not made: the control points have changed and do not make a fit as they are now.',
+      save: (why) => `The file could not be saved (${why}). It is still in this browser’s storage, as it was made: try again.`,
+    },
   },
 };
