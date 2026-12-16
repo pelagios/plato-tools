@@ -47,7 +47,7 @@ export function workOf(v, about) {
     try { points.push(controlPoint(p, about)); } catch { /* not a control point: left out */ }
   }
   return {
-    fit: Object.hasOwn(FIT_CHOICES, v.fit) ? v.fit : 'helmert', points, licence: licenceOf(v.licence),
+    fit: Object.hasOwn(FIT_CHOICES, v.fit) ? v.fit : 'helmert', points, licence: licenceOf(v.licence, about.source ?? null),
     opacity: typeof v.opacity === 'number' && v.opacity >= 0 && v.opacity <= 1 ? v.opacity : 0.7,
   };
 }

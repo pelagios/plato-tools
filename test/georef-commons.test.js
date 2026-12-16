@@ -5,6 +5,11 @@
 // prop=imageinfo, iiprop=url|size|mime|extmetadata|sha1|timestamp, iiurlwidth=3840), as recorded in the plan's
 // spike S1 and MediaWiki's documentation. Their VALUES are made up (titles, sizes, fingerprints, page ids): none
 // was fetched from Commons and none describes a real file. No test here asks anything of any site.
+//
+// The third site, thumb.wikimedia.org, IS measured: on 16 December 2026 a separate research pass read the
+// imageinfo answers for 145 real TIFF files on Commons, and the thumburl of every one of the 145 was on
+// thumb.wikimedia.org (the originals on upload.wikimedia.org). That is why the permission names three sites, and
+// why the share-alike TIFF's fixture has its copy there. (A JPEG's or a PNG's copy was not part of that measure.)
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,7 +25,7 @@ import { res } from './engine.js';
 import { explainSchema } from '../src/engine/pipeline.js';
 import { MAX_PIXELS, licenceFromForm, licenceOf } from '../src/georef/image.js';
 import { aboutOf } from '../src/georef/store.js';
-import { SITES, PERMISSION, COPY_WIDTH, MAX_BYTES, MIN_WAIT, MAX_WAIT, parseTitle, pageAddress, infoAddress, apiUserAgent, textOf, siteAddress, webAddress, licenceFrom, readInfo, choiceOf,
+import { SITES, PERMISSION, COPY_WIDTH, MAX_BYTES, MIN_WAIT, MAX_WAIT, BACK_OFF, PATIENCE, sameSize, parseTitle, pageAddress, infoAddress, apiUserAgent, textOf, siteAddress, webAddress, licenceFrom, readInfo, choiceOf,
   fileNameFor, sourceFor, sourceOf, licenceOffered, licenceConfirmed, waitSeconds, createCommonsClient, CommonsProblem, sha1Hex } from '../src/engine/georef/commons.js';
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/georef-commons/${name}.json`, import.meta.url), 'utf8'));
@@ -30,12 +35,28 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 // ---- What was typed ------------------------------------------------------------------------------
 test('a file is named by its title or by the address of its page on Commons; anything else is refused for what it is', () => {
   const title = 'File:Saxton Hertfordshire (1577).jpg';
-  for (const typed of [title, '  file:Saxton_Hertfordshire_(1577).jpg ', 'Image:Saxton Hertfordshire (1577).jpg', 'saxton Hertfordshire (1577).jpg',
+  for (const typed of [title, '  file:Saxton_Hertfordshire_(1577).jpg ', 'Image:Saxton Hertfordshire (1577).jpg', 'Saxton Hertfordshire (1577).jpg',
+    // an address without its scheme, and a place within the page, which is no part of the name
+    'commons.wikimedia.org/wiki/File:Saxton_Hertfordshire_(1577).jpg', '//commons.wikimedia.org/wiki/File:Saxton_Hertfordshire_(1577).jpg', 'commons.m.wikimedia.org/wiki/File:Saxton_Hertfordshire_%281577%29.jpg',
+    'File:Saxton Hertfordshire (1577).jpg#Summary', 'https://commons.wikimedia.org/wiki/File:Saxton_Hertfordshire_(1577).jpg#filelinks', 'commons.wikimedia.org/wiki/File:Saxton_Hertfordshire_(1577).jpg#Licensing',
     'https://commons.wikimedia.org/wiki/File:Saxton_Hertfordshire_%281577%29.jpg', 'https://commons.m.wikimedia.org/wiki/File:Saxton_Hertfordshire_(1577).jpg?uselang=en-gb',
     'https://commons.wikimedia.org/w/index.php?title=File:Saxton_Hertfordshire_(1577).jpg&action=info', 'https://commons.wikimedia.org/wiki/Category:Maps#/media/File:Saxton_Hertfordshire_(1577).jpg']) {
     assert.deepEqual(parseTitle(typed), { title }, typed);
   }
   assert.deepEqual(parseTitle('File:Ünïcode — карта.PNG'), { title: 'File:Ünïcode — карта.PNG' });
+  // The letters are left as typed: the first is made a capital by Commons, by its own rules, not here (where "ß" would become "SS", and a letter beyond the basic plane be cut in half).
+  assert.deepEqual(parseTitle('saxton Hertfordshire (1577).jpg'), { title: 'File:saxton Hertfordshire (1577).jpg' });
+  assert.deepEqual(parseTitle('File:ßtraße.jpg'), { title: 'File:ßtraße.jpg' });
+  assert.deepEqual(parseTitle('File:𐐨bc.png'), { title: 'File:𐐨bc.png' });
+  assert.equal([...parseTitle('File:𐐨bc.png').title].length, 'File:'.length + 7, 'the control: its first letter is one letter still');
+  // What is shown and recorded is the title Commons answers with, whatever was typed to ask.
+  const asked = fixture('public-domain'); Object.values(asked.query.pages)[0].title = 'File:Straße 𐐀.jpg'; asked.query.normalized = [{ from: 'File:straße_𐐀.jpg', to: 'File:Straße 𐐀.jpg' }];
+  assert.equal(readInfo(asked).file.title, 'File:Straße 𐐀.jpg'); assert.equal(readInfo(asked).file.page, 'https://commons.wikimedia.org/wiki/File:Stra%C3%9Fe_%F0%90%90%80.jpg');
+  // Another language's word for the namespace is not taken for "File:" (whether Commons' API takes it is not verified): it is no file, and the words say which word to use.
+  for (const typed of ['Datei:Karte.jpg', 'Fichier:Carte.jpg', 'https://commons.wikimedia.org/wiki/Datei:Karte.jpg']) assert.equal(parseTitle(typed).error, 'notFile', typed);
+  assert.match(W.commons.typed.notFile, /begins “File:” \(that word, whatever language the page is shown in\)/);
+  assert.equal(parseTitle('commons.wikimedia.org.evil.example/wiki/File:X.jpg').error, 'notFile', 'not Commons\' address: no address at all, and never asked of that site');
+  assert.equal(parseTitle('#Summary').error, 'empty');
   assert.equal(parseTitle('   ').error, 'empty');
   for (const typed of ['https://en.wikipedia.org/wiki/File:X.jpg', 'https://commons.wikimedia.org.evil.example/wiki/File:X.jpg', 'https://upload.wikimedia.org/wikipedia/commons/a/ab/X.jpg', 'ftp://commons.wikimedia.org/wiki/File:X.jpg'])
     assert.equal(parseTitle(typed).error, 'elsewhere', typed);
@@ -75,6 +96,25 @@ test('HTML from a file\'s page becomes plain text: tags, scripts and styles go, 
   assert.equal(textOf(null), ''); assert.equal(textOf(17), '17');
 });
 
+test('what a file\'s page does not show is not read from it: an element hidden by its style, by "hidden" or by aria-hidden goes with all inside it', () => {
+  // The review's probe: the author as Commons' Creator template writes it, with a sort key and a line for QuickStatements, both hidden on the page.
+  const probe = '<td>Christopher Saxton</td><td><span style="display:none">Saxton, Christopher</span></td><div style="display: none;">creator QS:P170,Q123</div>';
+  assert.equal(textOf(probe), 'Christopher Saxton');
+  assert.equal(textOf(probe.replace(/display: ?none;?/g, 'color:red')), 'Christopher Saxton Saxton, Christopher creator QS:P170,Q123', 'the control: shown, the same words are read');
+  for (const [html, want] of [
+    ['A <span hidden>B</span> C', 'A C'], ['A <span aria-hidden="true">B</span> C', 'A C'], ['A <span aria-hidden="false">B</span> C', 'A B C'],
+    ['A <span style="visibility:hidden">B</span> C', 'A C'], ['A <span style=\'DISPLAY : NONE !important\'>B</span> C', 'A C'], ['A <span style="color:red;display:none">B</span> C', 'A C'],
+    ['A <span style="display:&#110;one">B</span> C', 'A C'], ['A <span style=display:none>B</span> C', 'A C'],
+    ['A <div style="display:none">B <span>C <b>D</b></span> E</div> F', 'A F'],                    // all inside it, however deep
+    ['A <span style="display:none">B <span>C</span> D</span> E', 'A E'],                           // an inner element of the same name does not end it
+    ['A <span style="display:inline">B</span> C', 'A B C'], ['A <span class="display:none">B</span> C', 'A B C'], ['A <span data-style="display:none">B</span> C', 'A B C'],
+    ['A <span title="x > y" style="display:none">B</span> C', 'A C'],                              // a ">" inside an attribute does not end the tag
+    ['A <br style="display:none"> B', 'A B'], ['A <img hidden src="x"> B', 'A B'],                 // an element with no contents hides nothing after it
+    ['A <span style="display:none">B', 'A'],                                                       // left open: what follows is doubtful, and is left out
+    ['A <template>B</template><noscript>C</noscript> D', 'A D'], ['Ware <img src=x onerror="y()"', 'Ware'],
+  ]) assert.equal(textOf(html), want, html);
+});
+
 test('a public-domain JPEG: its facts, its author and credit as text, and that Commons says it is in the public domain', () => {
   const f = found('public-domain');
   assert.equal(f.title, 'File:Saxton Hertfordshire 1577.jpg');
@@ -97,7 +137,7 @@ test('a share-alike TIFF, an attribution licence of Commons\' own, and a file th
   assert.equal(sa.copy.url.startsWith('https://thumb.wikimedia.org/'), true, 'the smaller copy is on the third site');
   assert.equal(sa.copy.mime, 'image/jpeg', 'a TIFF\'s smaller copy is a JPEG (told from its address when the API does not say)');
   const sw = found('attribution-swisstopo');
-  assert.deepEqual([sw.licence, sw.licenceUrl, sw.termsId, sw.publicDomain, sw.shareAlike, sw.attributionRequired, sw.flagged], ['Attribution-Swisstopo', null, null, false, false, true, 'unknown']);
+  assert.deepEqual([sw.licence, sw.licenceUrl, sw.termsId, sw.publicDomain, sw.shareAlike, sw.attributionRequired, sw.flagged, sw.restricted, sw.attribution], ['Attribution-Swisstopo', null, null, false, false, true, 'unknown', null, null]);
   assert.equal(sw.author, 'Bundesamt für Landestopografie swisstopo');
   const none = found('no-extmetadata');
   assert.deepEqual([none.licence, none.licenceUrl, none.publicDomain, none.shareAlike, none.attributionRequired, none.flagged, none.author, none.credit, none.description], [null, null, false, false, null, 'missing', null, null, null]);
@@ -113,7 +153,60 @@ test('a share-alike TIFF, an attribution licence of Commons\' own, and a file th
   assert.match(W.commons.licence.shareAlike('CC BY-SA 3.0 igo'), /CC BY-SA 3\.0 igo which is share-alike: what is made from the image .* is a derivative of it and must be shared alike, under the same terms/);
   assert.match(read('src/engine/chora/export/licence.js'), /which is share-alike: what is made from it must be shared alike/, 'the licence gate\'s own words, which those follow');
   assert.match(W.commons.licence.publicDomain, /no credit is required, but .* is recommended/);
+  assert.match(W.commons.licence.publicDomain, /can be in the public domain in one country and not in another/);
   assert.match(W.commons.licence.attribution, /name its author and its licence, with a link to the licence’s text/);
+});
+
+test('public domain only by Commons\' own exact marks; a licence that forbids commercial use or anything made from the image is flagged in plain words; the licensor\'s own line of credit is the credit offered', () => {
+  const of = (o) => licenceFrom(Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value }])));
+  // Exactly these say public domain.
+  for (const em of [{ LicenseShortName: 'Public domain', License: 'pd' }, { LicenseShortName: 'Public domain' }, { LicenseShortName: 'PD-old-100', License: 'pd-old-100' }, { LicenseShortName: 'CC0', License: 'cc0' },
+    { LicenseShortName: 'CC0 1.0' }, { LicenseShortName: 'Anything', License: 'cc-zero' }, { LicenseShortName: 'PDM', LicenseUrl: 'https://creativecommons.org/publicdomain/mark/1.0/' },
+    { LicenseShortName: 'x', LicenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/deed.en' }]) {
+    const l = of(em); assert.equal(l.publicDomain, true, JSON.stringify(em)); assert.equal(l.flagged, null); assert.equal(l.restricted, null);
+  }
+  // And nothing that merely begins like one, or sounds like one.
+  for (const em of [{ LicenseShortName: 'Public domain in the United States only', License: 'copyrighted' }, { LicenseShortName: 'Public domain?' }, { LicenseShortName: 'CC0-like', License: 'cc0-like' },
+    { LicenseShortName: 'PD', License: 'pdf' }, { LicenseShortName: 'No restrictions', License: 'pd?' }, { LicenseShortName: 'Copyrighted free use', License: 'cc-by-4.0' }, { LicenseShortName: 'pd-old' }]) {
+    assert.equal(of(em).publicDomain, false, JSON.stringify(em));
+  }
+  // Commons gives no address for "Public domain", and none is made up: the name is offered, with no address to confirm.
+  const pd = sourceFor(found('public-domain'), false);
+  assert.deepEqual([pd.stated.licence, pd.stated.url, pd.stated.publicDomain], ['Public domain', null, true]);
+  assert.equal('url' in licenceConfirmed(licenceFromForm('Public domain', 'x'), pd), false);
+  // A licence that restricts: by its address, by Commons' code for it, by its name; all rights reserved by its name.
+  for (const [em, what] of [[{ LicenseShortName: 'CC BY-NC 4.0', LicenseUrl: 'https://creativecommons.org/licenses/by-nc/4.0/' }, 'nc'], [{ LicenseShortName: 'CC BY-ND 4.0', LicenseUrl: 'https://creativecommons.org/licenses/by-nd/4.0/' }, 'nd'],
+    [{ LicenseShortName: 'CC BY-NC-ND 3.0', License: 'cc-by-nc-nd-3.0' }, 'nc-nd'], [{ LicenseShortName: 'CC BY-NC-SA 2.0' }, 'nc'], [{ LicenseShortName: 'Attribution-NoDerivs' }, 'nd'], [{ LicenseShortName: 'All rights reserved' }, 'reserved']]) {
+    const l = of(em);
+    assert.deepEqual([l.restricted, l.flagged, l.publicDomain], [what, 'restricted', false], JSON.stringify(em));
+    const file = { ...found('cc-by-sa-igo'), ...l }, source = sourceFor(file, true);
+    assert.deepEqual([source.stated.restricted, source.stated.flagged], [what, 'restricted']);
+    assert.equal(licenceOffered(source).licence, '', 'never put in the field for the user');
+    assert.match(W.commons.licence.said(source.stated), /A map placed on the world, warped or cut into tiles is a derivative of the image/);
+  }
+  assert.deepEqual([of({ LicenseShortName: 'CC BY-SA 4.0', LicenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', License: 'cc-by-sa-4.0' }).restricted, of({ LicenseShortName: 'CC BY 4.0', License: 'cc-by-4.0' }).restricted], [null, null], 'the control: a free licence is not');
+  assert.equal(licenceOffered(sourceFor(found('cc-by-sa-igo'), true)).licence, 'CC BY-SA 3.0 igo', 'the control: one that is not flagged is offered');
+  assert.match(W.commons.licence.restricted('CC BY-ND 4.0', 'nd'), /“CC BY-ND 4\.0”, which allows nothing to be made from the image\. .* this licence may not allow it to be made or shared at all\. Read the terms on the file’s page/);
+  assert.match(W.commons.licence.restricted('CC BY-NC 4.0', 'nc'), /which allows no commercial use\. .* it may be made, but neither it nor the image may be used commercially/);
+  assert.match(W.commons.licence.restricted('All rights reserved', 'reserved'), /which reserves all rights/);
+  // A restriction forged out of storage's record of a source is still a restriction, and public domain is not believed beside it.
+  const forged = sourceOf({ ...JSON.parse(JSON.stringify(pd)), stated: { ...pd.stated, restricted: 'nd', flagged: null } });
+  assert.deepEqual([forged.stated.flagged, forged.stated.publicDomain], ['restricted', false]);
+  // Several licences: Commons' answer names one, and that is always said, on the facts and above the licence form.
+  assert.match(W.commons.facts.several, /may be offered under more than one licence\. Commons’ answer names one only, which is the one shown here: the file’s page lists them all\./);
+  assert.equal(W.commons.licence.said(pd.stated).endsWith(W.commons.facts.several), true);
+  // The credit the licensor asks for (extmetadata's Attribution): read as text, kept, shown, and the credit offered in place of the author's name.
+  const em = { ...Object.values(fixture('attribution-swisstopo').query.pages)[0].imageinfo[0].extmetadata, Attribution: { value: '<span>&#169; <a href="//www.swisstopo.admin.ch/">Bundesamt f&#252;r Landestopografie swisstopo</a></span><span style="display:none">swisstopo, CH</span>' } };
+  const credited = licenceFrom(em);
+  assert.equal(credited.attribution, '© Bundesamt für Landestopografie swisstopo');
+  assert.equal(licenceFrom({ ...em, Attribution: undefined }).attribution, null, 'the control: none given, none read');
+  const withIt = sourceFor({ ...found('attribution-swisstopo'), ...credited }, true), without = sourceFor(found('attribution-swisstopo'), true);
+  assert.equal(withIt.stated.attribution, '© Bundesamt für Landestopografie swisstopo'); assert.equal(without.stated.attribution, null);
+  assert.equal(licenceOffered(withIt).attribution, '© Bundesamt für Landestopografie swisstopo'); assert.equal(licenceOffered(without).attribution, 'Bundesamt für Landestopografie swisstopo');
+  assert.deepEqual(sourceOf(JSON.parse(JSON.stringify(withIt))), withIt, 'kept and read back');
+  assert.match(W.commons.licence.said(withIt.stated), /author Bundesamt für Landestopografie swisstopo; the credit its licensor asks for: © Bundesamt für Landestopografie swisstopo\. This tool has not checked it/);
+  assert.doesNotMatch(W.commons.licence.said(without.stated), /the credit its licensor asks for/);
+  assert.match(W.commons.facts.attribution('© X'), /The credit its licensor asks for, as Commons gives it: © X\. This is the credit offered to you/);
 });
 
 test('HTML in an author, a credit and a description comes out as text, with nothing of a script or a handler left as a tag', () => {
@@ -127,7 +220,7 @@ test('HTML in an author, a credit and a description comes out as text, with noth
 });
 
 test('no such file, a title that is not one, and an answer that is not a description are told apart; an address elsewhere is never taken', () => {
-  assert.deepEqual(readInfo(fixture('missing')), { kind: 'missing' });
+  assert.deepEqual(readInfo(fixture('missing')), { kind: 'missing', title: 'File:No such map.png' });
   assert.deepEqual(readInfo(fixture('invalid')), { kind: 'invalid' });
   assert.deepEqual(readInfo(fixture('error')), { kind: 'unanswered', why: 'maxlag' });
   for (const odd of [null, [], 'x', {}, { query: {} }, { query: { pages: {} } }]) assert.equal(readInfo(odd).kind, 'unanswered');
@@ -147,9 +240,15 @@ test('no such file, a title that is not one, and an answer that is not a descrip
   }
   assert.ok(found('public-domain').copy, 'the control: unchanged, it is offered');
   // formatversion=2 writes the pages as a list, and "missing" as true: read the same.
-  assert.deepEqual(readInfo({ query: { pages: [{ ns: 6, title: 'File:X.png', missing: true }] } }), { kind: 'missing' });
+  assert.deepEqual(readInfo({ query: { pages: [{ ns: 6, title: 'File:X.png', missing: true }] } }), { kind: 'missing', title: 'File:X.png' });
   assert.equal(siteAddress('https://thumb.wikimedia.org/x.jpg'), 'https://thumb.wikimedia.org/x.jpg'); assert.equal(siteAddress('https://thumb.wikimedia.org:8443/x.jpg'), null);
   assert.equal(webAddress('https://creativecommons.org/licenses/by/4.0/'), 'https://creativecommons.org/licenses/by/4.0/'); assert.equal(webAddress('data:text/html,x'), null); assert.equal(webAddress(`https://x.example/${'a'.repeat(300)}`), null);
+  // An address is written as the browser reads it, never as the characters given: the review's probe has a quote and a tag in it.
+  const probe = webAddress('https://creativecommons.org/licenses/by-sa/4.0"><script>');
+  assert.equal(probe, 'https://creativecommons.org/licenses/by-sa/4.0%22%3E%3Cscript%3E'); assert.doesNotMatch(probe, /["<>]/);
+  assert.match('https://creativecommons.org/licenses/by-sa/4.0"><script>', /["<>]/, 'the control: what was given has them');
+  assert.equal(webAddress('HTTPS://CreativeCommons.org/licenses/by/4.0/'), 'https://creativecommons.org/licenses/by/4.0/');
+  assert.equal(licenceFrom({ LicenseShortName: { value: 'X' }, LicenseUrl: { value: 'https://creativecommons.org/licenses/by-sa/4.0"><script>' } }).licenceUrl, probe);
 });
 
 test('what is fetched is decided before any download: the original when the tool can use it; else why not, with the smaller copy only where it is one', () => {
@@ -162,8 +261,20 @@ test('what is fetched is decided before any download: the original when the tool
   assert.deepEqual(choiceOf({ ...pd, bytes: MAX_BYTES }, limits), { original: true }, 'at the bound it is taken');
   assert.deepEqual(choiceOf({ ...pd, width: 10000, height: 10000 }, limits), { original: true }, 'at 100 megapixels it is taken');
   assert.deepEqual(choiceOf({ ...pd, width: 10001, height: 10000 }, limits), { original: false, why: 'pixels', copy: true });
-  // A copy that is not smaller (Commons serves an enlarged one for a small original) is no lower-resolution copy.
-  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', width: 3000, height: 2000 }, limits), { original: false, why: 'tiff', copy: false });
+  // A copy that is larger than the original is no copy of it. A TIFF's copy of the original's own size is: a JPEG of all its pixels, the one way this version can use it.
+  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', width: 3000, height: 2000 }, limits), { original: false, why: 'tiff', copy: false }, 'a copy 3,840 wide of a TIFF 3,000 wide');
+  const small = { ...pd, mime: 'image/tiff', width: 3000, height: 2000, copy: { ...pd.copy, width: 3000, height: 2000 } };
+  assert.deepEqual(choiceOf(small, limits), { original: false, why: 'tiff', copy: true });
+  assert.equal(sameSize(small.copy, small), true); assert.equal(sameSize(pd.copy, pd), false);
+  assert.equal(fileNameFor({ ...small, title: 'File:Small sheet.tif' }, true, 'image/jpeg'), 'Small sheet-copy.jpg', 'not called lower-resolution');
+  assert.match(W.commons.choice.copySame('image/jpeg'), /a JPEG image of the original’s own size in pixels/); assert.doesNotMatch(W.commons.choice.copySame('image/jpeg'), /lower-resolution/);
+  assert.match(W.commons.choice.copy('image/jpeg'), /lower-resolution/, 'the control: the smaller copy is called so');
+  // Of anything but a TIFF, a copy of the same size is the original over again, and is not offered.
+  assert.deepEqual(choiceOf({ ...pd, bytes: MAX_BYTES + 1, copy: { ...pd.copy, width: pd.width, height: pd.height } }, limits), { original: false, why: 'bytes', copy: false });
+  // The copy's own pixels are counted before it is downloaded: one over the bound is not offered (Commons may say a copy is far larger than the tool takes).
+  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', width: 20000, height: 60000, copy: { ...pd.copy, width: 3840, height: 30000 } }, limits), { original: false, why: 'tiff', copy: false }, '115 megapixels of copy');
+  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', width: 20000, height: 60000, copy: { ...pd.copy, width: 3840, height: 26000 } }, limits), { original: false, why: 'tiff', copy: true }, 'the control: within the bound it is');
+  assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', width: 12000, height: 12000, copy: { ...pd.copy, width: 12000, height: 12000 } }, limits), { original: false, why: 'tiff', copy: false }, 'a TIFF\'s full-size copy over the bound');
   assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', copy: null }, limits), { original: false, why: 'tiff', copy: false });
   assert.deepEqual(choiceOf({ ...pd, mime: 'image/tiff', copy: { ...pd.copy, mime: 'image/gif' } }, limits), { original: false, why: 'tiff', copy: false });
   for (const mime of ['image/svg+xml', 'image/gif', 'image/vnd.djvu', 'image/x-xcf']) assert.deepEqual(choiceOf({ ...pd, mime }, limits), { original: false, why: 'kind', copy: false }, mime);
@@ -184,13 +295,13 @@ test('where the image came from is recorded, and read back only as what it is: t
   const sa = found('cc-by-sa-igo'), s = sourceFor(sa, true);
   assert.deepEqual(s, { kind: 'commons', title: 'File:Carte du Monde UNESCO.tif', page: 'https://commons.wikimedia.org/wiki/File:Carte_du_Monde_UNESCO.tif', sha1: '7c'.repeat(20), timestamp: '2019-06-11T08:00:01Z',
     copy: 'thumbnail', original: { width: 28800, height: 20280, bytes: 895123456, mime: 'image/tiff' },
-    stated: { licence: 'CC BY-SA 3.0 igo', url: 'https://creativecommons.org/licenses/by-sa/3.0/igo/deed.en', author: 'UNESCO', credit: 'Own work', attributionRequired: true, publicDomain: false, shareAlike: true, flagged: null } });
+    stated: { licence: 'CC BY-SA 3.0 igo', url: 'https://creativecommons.org/licenses/by-sa/3.0/igo/deed.en', author: 'UNESCO', credit: 'Own work', attribution: null, attributionRequired: true, publicDomain: false, shareAlike: true, restricted: null, flagged: null } });
   assert.equal(sourceFor(found('public-domain'), false).copy, 'original');
   assert.deepEqual(sourceOf(JSON.parse(JSON.stringify(s))), s, 'read back as it was written');
   assert.equal(sourceOf({ ...s, page: 'https://evil.example/' }).page, s.page, 'a page written in storage is not believed');
   assert.equal(sourceOf({ ...s, stated: { ...s.stated, url: 'javascript:alert(1)', author: 'x'.repeat(400), flagged: 'maybe' } }).stated.url, null);
   assert.equal(sourceOf({ ...s, stated: { ...s.stated, author: 'x'.repeat(400) } }).stated.author, null);
-  for (const bad of [null, {}, { ...s, kind: 'local' }, { ...s, title: 'Category:X' }, { ...s, title: 'File:carte.tif' }, { ...s, copy: 'both' }, { ...s, original: { ...s.original, width: -1 } }, { ...s, original: null }]) assert.equal(sourceOf(bad), null);
+  for (const bad of [null, {}, { ...s, kind: 'local' }, { ...s, title: 'Category:X' }, { ...s, title: 'File:Carte_du_Monde.tif' }, { ...s, title: 'file:Carte.tif' }, { ...s, title: 'File:Carte.tif#x' }, { ...s, copy: 'both' }, { ...s, original: { ...s.original, width: -1 } }, { ...s, original: null }]) assert.equal(sourceOf(bad), null);
   // In the image's description as it is kept (about.json): there when it is one, absent otherwise, and never a reason to lose the image.
   const about = { kept: 1, name: 'x.jpg', size: 5, type: 'image/jpeg', sha256: 'ab'.repeat(32), width: 10, height: 10, chosen: '2026-12-16T10:00:00.000Z' };
   assert.deepEqual(aboutOf({ ...about, source: s }).source, s);
@@ -198,7 +309,9 @@ test('where the image came from is recorded, and read back only as what it is: t
   assert.equal('source' in aboutOf(about), false);
   // The words under the image's name: an original says so; a copy says the points are on the copy and the original cannot be used.
   assert.equal(W.commons.line(sourceFor(found('public-domain'), false)), 'From Wikimedia Commons: File:Saxton Hertfordshire 1577.jpg, the original file.');
-  const line = W.commons.line(s);
+  const line = W.commons.line(s, { width: 3840, height: 2704 });
+  const full = W.commons.line(s, { width: 28800, height: 20280 });
+  assert.match(full, /a copy of File:Carte du Monde UNESCO\.tif that Commons made, of the original’s own size in pixels\. Every output refers to this copy/); assert.doesNotMatch(full, /lower-resolution/);
   for (const said of [/a lower-resolution copy of File:Carte du Monde UNESCO\.tif/, /whose original is 28,800 by 20,280 pixels/, /Your control points are on this copy’s pixels/, /every output refers to the copy/, /full-resolution original cannot be used in this version/]) assert.match(line, said);
 });
 
@@ -218,6 +331,16 @@ test('the licence Commons gave is offered to confirm, never taken unasked; confi
   const kept = licenceConfirmed(given, sa);
   assert.deepEqual(licenceOf(JSON.parse(JSON.stringify(kept))), kept);
   assert.deepEqual(licenceOf({ ...kept, url: 'javascript:alert(1)' }), given);
+  // Read back from storage, an address is believed only if it is a licence's that these tools know, or the very one Commons gave for this image.
+  assert.deepEqual(licenceOf({ ...kept, url: 'https://evil.example/licence' }), given, 'an address of anywhere else is dropped, the licence kept');
+  assert.deepEqual(licenceOf({ ...kept, url: 'https://evil.example/licence' }, sa), given, 'whatever the image\'s source');
+  assert.deepEqual(licenceOf({ ...kept, url: 'https://creativecommons.org/licenses/by/4.0/' }), { ...given, url: 'https://creativecommons.org/licenses/by/4.0/' }, 'the control: a known licence\'s address stands');
+  const own = sourceOf({ ...JSON.parse(JSON.stringify(sw)), stated: { ...sw.stated, url: 'https://www.swisstopo.admin.ch/en/terms' } });
+  const ownGiven = { licence: 'Attribution-Swisstopo', attribution: 'swisstopo', url: 'https://www.swisstopo.admin.ch/en/terms' };
+  assert.deepEqual(licenceOf(ownGiven, own), ownGiven, 'the address Commons gave for this image stands, known or not');
+  assert.deepEqual(licenceOf(ownGiven, sa), { licence: 'Attribution-Swisstopo', attribution: 'swisstopo' }, 'and not for another image');
+  assert.deepEqual(licenceOf(ownGiven), { licence: 'Attribution-Swisstopo', attribution: 'swisstopo' }, 'nor for a file of the user\'s own');
+  assert.match(read('src/georef/store.js'), /licence: licenceOf\(v\.licence, about\.source \?\? null\)/, 'the store reads it back with the image\'s source beside it');
   assert.match(W.licence.line(kept), /CC BY-SA 3\.0 igo \(https:\/\/creativecommons\.org\/licenses\/by-sa\/3\.0\/igo\/deed\.en\), credit UNESCO\./);
   const ask = W.commons.licence.ask({ licence: sa.stated.licence, url: sa.stated.url, author: sa.stated.author });
   assert.match(ask, /Wikimedia Commons gives this for the file: licence CC BY-SA 3\.0 igo \(https:[^)]+\); author UNESCO\. This tool has not checked it\. Read the file’s page, then confirm it here, or correct it\./);
@@ -291,15 +414,96 @@ test('the question is asked once for a file, by GET, the tool named in Api-User-
   assert.equal((await second.info('File:Another.jpg')).kind, 'found');
   assert.deepEqual(b.asked.map((x) => Object.keys(x.headers)), [['Api-User-Agent'], [], []], 'and not tried with it again');
   assert.equal(second.counts().agent, 'dropped');
-  // No network at all: with it, then without it, and that is all; the header is tried again next time, since nothing showed it was the cause.
-  const c = fake([refusedBy('network')]), third = createCommonsClient({ fetch: c.fetch, agent: 'x/1 (y)' });
-  await assert.rejects(third.info('File:X.jpg'), (e) => e instanceof CommonsProblem && e.kind === 'network');
-  assert.equal(c.asked.length, 2); assert.equal(third.counts().agent, null);
   // With no name to give, none is sent.
   const d = fake([() => answerOf(pd)]);
   await createCommonsClient({ fetch: d.fetch }).info('File:X.jpg');
   assert.deepEqual(d.asked[0].headers, {});
-  for (const x of [...a.asked, ...b.asked, ...c.asked, ...d.asked]) { assert.equal(x.method, 'GET'); assert.doesNotMatch(JSON.stringify(x), /authorization|cookie|token|body/i); }
+  // Every request ever handed over: a GET, given nothing but its method, its signal and (the question alone) that one header.
+  const all = [...a.asked, ...b.asked, ...d.asked];
+  assert.equal(all.length, 5);
+  for (const x of all) { assert.equal(x.method, 'GET'); assert.deepEqual(x.keys.filter((k) => !['headers', 'method', 'signal'].includes(k)), []); assert.deepEqual(Object.keys(x.headers).filter((k) => k !== 'Api-User-Agent'), []); }
+  // The control: the same record shows a body, a credential or another header when one is given.
+  const control = fake([() => answerOf(pd)]);
+  await control.fetch('https://commons.wikimedia.org/w/api.php', { method: 'POST', body: 'x', credentials: 'include', headers: { Authorization: 'y' } });
+  assert.deepEqual(control.asked[0].keys.filter((k) => !['headers', 'method', 'signal'].includes(k)), ['body', 'credentials']); assert.deepEqual(Object.keys(control.asked[0].headers), ['Authorization']);
+});
+
+test('a failure of the network sends no second request, except the first question ever asked with the header, once; what became of the header is remembered, and a pause follows every failure', async () => {
+  const pd = fixture('public-domain');
+  let clock = 5_000_000;
+  const make = (answers, kept = {}) => { const f = fake(answers), store = { v: kept.v ?? null }; return { ...f, store, client: createCommonsClient({ fetch: f.fetch, agent: 'x/1 (y)', now: () => clock, memory: { read: () => store.v, write: (v) => { store.v = JSON.parse(JSON.stringify(v)); } } }) }; };
+  // No network at all, at the first question ever: with the header, then once without it, and that is all; a pause follows, and nothing is sent within it.
+  const c = make([refusedBy('network')]);
+  await assert.rejects(c.client.info('File:X.jpg'), (e) => e instanceof CommonsProblem && e.kind === 'network' && e.wait === 5);
+  assert.deepEqual(c.asked.map((x) => Object.keys(x.headers)), [['Api-User-Agent'], []]); assert.equal(c.client.counts().agent, 'unsure', 'nothing was learnt of the header');
+  await assert.rejects(c.client.info('File:X.jpg'), (e) => e.kind === 'wait' && e.wait === 5); assert.equal(c.asked.length, 2, 'within the pause nothing is sent');
+  // After it: ONE request, with the header, and no second one when it fails too; the header is then given up, and the pause is longer.
+  clock += 5000;
+  await assert.rejects(c.client.info('File:X.jpg'), (e) => e.kind === 'network' && e.wait === 15);
+  assert.deepEqual(c.asked.slice(2).map((x) => Object.keys(x.headers)), [['Api-User-Agent']]); assert.equal(c.client.counts().agent, 'dropped');
+  clock += 15000;
+  await assert.rejects(c.client.info('File:X.jpg'), (e) => e.kind === 'network' && e.wait === 60);
+  assert.deepEqual(c.asked.slice(3).map((x) => Object.keys(x.headers)), [[]], 'one request, without it');
+  clock += 60000;
+  await assert.rejects(c.client.info('File:X.jpg'), (e) => e.kind === 'network' && e.wait === 60, 'sixty seconds is the longest');
+  assert.deepEqual(BACK_OFF, [5, 15, 60]); assert.equal(c.asked.length, 5);
+  assert.deepEqual(c.store.v, { notBefore: clock + 60000, strikes: 3, header: 'dropped' }, 'kept for the tab');
+  // Once a question with the header HAS been answered, a failure is the network's (or a refusal the page is not let read): no second request.
+  const e = make([() => answerOf(pd), refusedBy('network')]);
+  assert.equal((await e.client.info('File:A.jpg')).kind, 'found'); assert.equal(e.client.counts().agent, 'sent');
+  await assert.rejects(e.client.info('File:B.jpg'), (x) => x.kind === 'network' && x.wait === 5);
+  assert.equal(e.asked.length, 2, 'the question, and the one that failed: not a third'); assert.equal(e.client.counts().agent, 'sent');
+  // A reload (a new client on the same memory) neither ends the pause nor tries the header afresh.
+  const again = fake([refusedBy('network')]), reloaded = createCommonsClient({ fetch: again.fetch, agent: 'x/1 (y)', now: () => clock, memory: { read: () => e.store.v, write: (v) => { e.store.v = v; } } });
+  await assert.rejects(reloaded.info('File:B.jpg'), (x) => x.kind === 'wait' && x.wait === 5); assert.equal(again.asked.length, 0, 'the pause outlives the page');
+  clock += 5000;
+  await assert.rejects(reloaded.info('File:B.jpg'), (x) => x.kind === 'network' && x.wait === 15, 'and the count of failures with it');
+  assert.equal(again.asked.length, 1, 'the control: after the pause it is sent, once, the header remembered as sent');
+  const fresh = fake([refusedBy('network')]);
+  await assert.rejects(createCommonsClient({ fetch: fresh.fetch, agent: 'x/1 (y)', now: () => clock }).info('File:B.jpg'), (x) => x.kind === 'network');
+  assert.equal(fresh.asked.length, 2, 'the control: with nothing remembered it is the first question ever, and is asked twice');
+  // What the tab kept is believed only as far as it can be true: no pause longer than the longest, and nothing that is not a number.
+  for (const [kept, left] of [[{ notBefore: clock + 9e9, strikes: 99, header: 'sent' }, MAX_WAIT], [{ notBefore: 'soon', strikes: -3, header: 'maybe' }, 0], ['{', 0], [null, 0]]) {
+    const g = make([() => answerOf(pd)], { v: kept });
+    if (left) { await assert.rejects(g.client.info('File:A.jpg'), (x) => x.kind === 'wait' && x.wait === left); assert.equal(g.client.counts().agent, 'sent'); }
+    else { assert.equal((await g.client.info('File:A.jpg')).kind, 'found', JSON.stringify(kept)); assert.equal(g.asked.length, 1); }
+  }
+  // A request that is answered starts the count of failures again.
+  const h = make([refusedBy('network'), refusedBy('network'), () => answerOf(pd), refusedBy('network')]);
+  await assert.rejects(h.client.info('File:A.jpg'), (x) => x.wait === 5); clock += 5000;
+  assert.equal((await h.client.info('File:A.jpg')).kind, 'found'); assert.equal(h.store.v.strikes, 0);
+  await assert.rejects(h.client.info('File:B.jpg'), (x) => x.kind === 'network' && x.wait === 5);
+  assert.match(W.commons.problem.network(15), /could not be reached, so nothing was fetched\. .* turning requests away for a while, which looks the same from here, so nothing more is asked of it for 15 seconds; then try again\./);
+});
+
+test('a question that hangs is given up after half a minute, or when it is cancelled, and never holds up the next one', async () => {
+  assert.equal(PATIENCE, 30000);
+  const pd = fixture('public-domain');
+  let hung = 0;
+  const never = () => { hung += 1; return new Promise(() => {}); };          // a fetch that neither answers nor heeds its signal
+  const a = fake([never, () => answerOf(pd)]), client = createCommonsClient({ fetch: a.fetch, patience: 40 });
+  const t0 = Date.now();
+  await assert.rejects(client.info('File:Slow.jpg'), (e) => e instanceof CommonsProblem && e.kind === 'timeout' && e.wait === 5);
+  assert.ok(Date.now() - t0 < 5000); assert.equal(hung, 1);
+  assert.equal(a.asked[0].keys.includes('signal'), true, 'the fetch is told to stop, too');
+  // The pause that follows is like any failure's; after it the next question goes (the queue was not left waiting on the first).
+  let clock = Date.now();
+  const b = fake([never, () => answerOf(pd)]), second = createCommonsClient({ fetch: b.fetch, patience: 40, now: () => clock });
+  await assert.rejects(second.info('File:Slow.jpg'), (e) => e.kind === 'timeout');
+  clock += 5000;
+  assert.equal((await second.info('File:Saxton Hertfordshire 1577.jpg')).kind, 'found', 'the control: the same client answers the next question');
+  // Cancelled by the caller: at once, with no pause (nothing failed), and the next question goes.
+  const stop = new AbortController(), c = fake([never, () => answerOf(pd)]), third = createCommonsClient({ fetch: c.fetch });
+  const going = third.info('File:Slow.jpg', { signal: stop.signal }), next = third.info('File:Saxton Hertfordshire 1577.jpg');
+  setTimeout(() => stop.abort(), 10);
+  await assert.rejects(going, (e) => e.kind === 'cancelled' && e.wait === undefined);
+  assert.equal((await next).kind, 'found', 'the one queued behind it is asked');
+  assert.equal(c.asked.length, 2);
+  // An answer that begins and never ends is given up the same way.
+  const d = fake([() => ({ status: 200, headers: new Headers(), json: () => new Promise(() => {}) })]);
+  await assert.rejects(createCommonsClient({ fetch: d.fetch, patience: 40 }).info('File:Slow.jpg'), (e) => e.kind === 'timeout');
+  assert.match(W.commons.problem.timeout(5), /did not answer in half a minute, so the question was given up .* for 5 seconds; then try again\./);
+  assert.equal(W.commons.stop, 'Cancel the question'); assert.match(W.commons.problem.stopped, /the question was given up, and nothing was fetched/);
 });
 
 test('nothing is sent that the permission refuses, and each refusal has its own words; a missing file and an error from the API are not kept as answers of the wrong kind', async () => {
@@ -310,8 +514,8 @@ test('nothing is sent that the permission refuses, and each refusal has its own 
   }
   for (const kind of ['permission', 'never', 'reload', 'unprotected']) assert.match(W.commons.problem[kind], /^Nothing was asked of Wikimedia Commons/);
   const a = fake([() => answerOf(fixture('missing')), () => answerOf(fixture('error')), () => answerOf(fixture('public-domain'))]), client = createCommonsClient({ fetch: a.fetch });
-  assert.deepEqual(await client.info('File:No such map.png'), { kind: 'missing' });
-  assert.deepEqual(await client.info('File:No such map.png'), { kind: 'missing' }); assert.equal(a.asked.length, 1, '"no such file" is an answer, and is kept');
+  assert.deepEqual(await client.info('File:No such map.png'), { kind: 'missing', title: 'File:No such map.png' });
+  assert.deepEqual(await client.info('File:No such map.png'), { kind: 'missing', title: 'File:No such map.png' }); assert.equal(a.asked.length, 1, '"no such file" is an answer, and is kept');
   assert.equal((await client.info('File:Saxton Hertfordshire 1577.jpg')).kind, 'unanswered');
   assert.equal((await client.info('File:Saxton Hertfordshire 1577.jpg')).kind, 'found', 'an answer that was none is asked again');
   assert.equal(a.asked.length, 3);
@@ -319,10 +523,10 @@ test('nothing is sent that the permission refuses, and each refusal has its own 
   assert.match(W.commons.problem.unanswered, /does not mean there is no such file/);
 });
 
-test('a 429 is honoured: its Retry-After (or five seconds) passes before anything more is sent; other refusals say what they are', async () => {
-  assert.equal(waitSeconds('7'), 7); assert.equal(waitSeconds('2'), MIN_WAIT); assert.equal(waitSeconds(null), MIN_WAIT); assert.equal(waitSeconds(''), MIN_WAIT); assert.equal(waitSeconds('soon'), MIN_WAIT);
-  assert.equal(waitSeconds('999999'), MAX_WAIT); assert.equal(MIN_WAIT, 5);
+test('a 429 is honoured: its Retry-After when a page can read it, else a pause that grows (5, 15, 60 seconds), passes before anything more is sent; other refusals say what they are', async () => {
+  assert.equal(waitSeconds('7'), 7); assert.equal(waitSeconds('2'), MIN_WAIT); assert.equal(waitSeconds('999999'), MAX_WAIT); assert.equal(MIN_WAIT, 5);
   assert.equal(waitSeconds('Wed, 16 Dec 2026 10:00:30 GMT', Date.parse('2026-12-16T10:00:00Z')), 30);
+  for (const none of [null, '', 'soon', undefined]) assert.equal(waitSeconds(none), null, 'none that can be read: the pause is not this function\'s to give');
   let clock = 1_000_000;
   const a = fake([() => answerOf('slow down', { status: 429, headers: { 'Retry-After': '7' } }), () => answerOf(fixture('public-domain'))]);
   const client = createCommonsClient({ fetch: a.fetch, now: () => clock });
@@ -333,9 +537,19 @@ test('a 429 is honoured: its Retry-After (or five seconds) passes before anythin
   assert.equal(a.asked.length, 1, 'nothing was sent during the pause');
   clock += 4000;
   assert.equal((await client.info('File:X.jpg')).kind, 'found'); assert.equal(a.asked.length, 2, 'the control: after it, the question goes');
-  // A 429 whose Retry-After a page cannot read (the header not exposed): five seconds.
-  const b = fake([() => answerOf('', { status: 429 })]);
-  await assert.rejects(createCommonsClient({ fetch: b.fetch }).info('File:X.jpg'), (e) => e.kind === 'rate' && e.wait === 5);
+  // A 429 whose Retry-After a page cannot read (Commons sends it, but does not expose it to other sites): not the seconds it asked, which
+  // are unknown here, but 5, then 15, then 60 for refusals running together; an answer starts the count again.
+  const b = fake([() => answerOf('', { status: 429 }), () => answerOf('', { status: 429 }), () => answerOf('', { status: 429 }), () => answerOf('', { status: 429 }), () => answerOf(fixture('public-domain')), () => answerOf('', { status: 429 })]);
+  const unread = createCommonsClient({ fetch: b.fetch, now: () => clock });
+  for (const wait of [5, 15, 60, 60]) {
+    await assert.rejects(unread.info('File:X.jpg'), (e) => e.kind === 'rate' && e.wait === wait, `${wait} seconds`);
+    clock += (wait - 1) * 1000;
+    await assert.rejects(unread.info('File:X.jpg'), (e) => e.kind === 'wait' && e.wait === 1, 'a second before its end, nothing is sent');
+    clock += 1000;
+  }
+  assert.equal(b.asked.length, 4);
+  assert.equal((await unread.info('File:X.jpg')).kind, 'found');
+  await assert.rejects(unread.info('File:Y.jpg'), (e) => e.kind === 'rate' && e.wait === 5, 'after an answer, five seconds again');
   assert.match(W.commons.problem.rate(7), /asked for a pause \(429\)\. Nothing more is asked of it for 7 seconds; then try again\./);
   assert.match(W.commons.problem.wait(4), /4 seconds of it are left\. Nothing was sent/); assert.match(W.commons.problem.wait(1), /1 second of it is left/);
   for (const [status, kind] of [[403, 'refused'], [404, 'gone'], [500, 'server'], [503, 'server'], [301, 'server']]) {
@@ -343,7 +557,8 @@ test('a 429 is honoured: its Retry-After (or five seconds) passes before anythin
     if (status === 301) c.fetch = async () => ({ status: 301, headers: new Headers() });
     await assert.rejects(createCommonsClient({ fetch: c.fetch }).info('File:X.jpg'), (e) => e instanceof CommonsProblem && e.kind === kind && e.status === status, String(status));
   }
-  for (const k of ['refused', 'gone', 'network', 'address', 'changed', 'cancelled', 'invalid']) assert.equal(typeof W.commons.problem[k], 'string', k);
+  for (const k of ['refused', 'gone', 'address', 'changed', 'cancelled', 'stopped', 'invalid']) assert.equal(typeof W.commons.problem[k], 'string', k);
+  for (const k of ['network', 'timeout', 'rate', 'wait']) assert.match(W.commons.problem[k](5), /\b5 seconds\b/, k);
   assert.match(W.commons.problem.server(502), /\(502\).*does not mean there is no such file/);
   // A 503 that names a pause is one too.
   const d = fake([() => answerOf('', { status: 503, headers: { 'Retry-After': '20' } })]);
@@ -359,10 +574,15 @@ test('a download is one plain GET, read as it arrives with its progress, stopped
   assert.deepEqual(new Uint8Array(await blob.arrayBuffer()), bytes); assert.equal(blob.type, 'image/png');
   assert.deepEqual(seen, [[25000, 100000], [50000, 100000], [75000, 100000], [100000, 100000]]);
   assert.deepEqual(a.asked[0], { url: URL1, method: 'GET', headers: {}, keys: ['method', 'signal'] }, 'no header of the tool\'s own: a plain request, which a browser sends without asking first');
-  assert.equal(await client.download(URL1), blob); assert.equal(a.asked.length, 1, 'the same file is not fetched twice');
   assert.equal(await sha1Hex(blob), createHash('sha1').update(bytes).digest('hex'), 'its fingerprint is SHA-1 as Node gives it, to set beside the one Commons gave');
-  await client.download('https://thumb.wikimedia.org/other.jpg'); assert.equal(a.asked.length, 2, 'the control: another file is fetched');
-  assert.deepEqual(client.counts(), { info: 0, downloads: 2, agent: null });
+  // Nothing is kept by the download itself: only what the caller has checked, and says to keep, answers the next one.
+  const twice = await client.download(URL1); assert.notEqual(twice, blob); assert.equal(a.asked.length, 2, 'unchecked, it is fetched again');
+  client.keep(URL1, blob);
+  assert.equal(await client.download(URL1), blob); assert.equal(a.asked.length, 2, 'checked and kept, the same file is not fetched twice');
+  await client.download('https://thumb.wikimedia.org/other.jpg'); assert.equal(a.asked.length, 3, 'the control: another file is fetched');
+  client.forget(URL1); await client.download(URL1); assert.equal(a.asked.length, 4, 'forgotten, it is fetched again');
+  client.keep('https://example.org/x.png', blob); await assert.rejects(client.download('https://example.org/x.png'), (e) => e.kind === 'address', 'nothing is kept for an address elsewhere');
+  assert.deepEqual(client.counts(), { info: 0, downloads: 4, agent: null });
   // Larger than the bound: stopped by what it says of itself before a byte is read, or as soon as it has sent too much.
   const b = fake([() => new Response(body(), { status: 200, headers: { 'Content-Length': '100000' } }), () => new Response(body(), { status: 200 })]), second = createCommonsClient({ fetch: b.fetch });
   await assert.rejects(second.download(URL1, { maxBytes: 60000 }), (e) => e.kind === 'tooLarge' && e.bytes === 100000);
@@ -370,7 +590,7 @@ test('a download is one plain GET, read as it arrives with its progress, stopped
   assert.match(W.commons.problem.tooLarge(MAX_BYTES), /larger than the 200 MB this tool fetches/);
   // Cut short: fewer bytes than it said.
   const c = fake([() => new Response(bytes.slice(0, 500), { status: 200, headers: { 'Content-Length': '100000' } })]);
-  await assert.rejects(createCommonsClient({ fetch: c.fetch }).download(URL1), (e) => e.kind === 'network');
+  await assert.rejects(createCommonsClient({ fetch: c.fetch }).download(URL1), (e) => e.kind === 'network' && e.wait === 5);
   // Cancelled while it arrives.
   const stop = new AbortController();
   const slow = new ReadableStream({ start(ctl) { ctl.enqueue(bytes.slice(0, 10)); stop.signal.addEventListener('abort', () => ctl.error(new DOMException('stopped', 'AbortError'))); } });
@@ -381,6 +601,56 @@ test('a download is one plain GET, read as it arrives with its progress, stopped
   const e = fake([() => answerOf('x', { status: 404 })]), fifth = createCommonsClient({ fetch: e.fetch });
   await assert.rejects(fifth.download('https://example.org/x.png'), (x) => x.kind === 'address'); assert.equal(e.asked.length, 0);
   await assert.rejects(fifth.download(URL1), (x) => x.kind === 'gone'); assert.equal(e.asked.length, 1);
+});
+
+test('a file that is not the one Commons described is never kept, and neither is the answer that described it: the next look-up asks again', async () => {
+  const bytes = new Uint8Array(4000).map((_, i) => (i * 7) % 251), sha1 = createHash('sha1').update(bytes).digest('hex');
+  const info = () => { const j = fixture('public-domain'), i = Object.values(j.query.pages)[0].imageinfo[0]; i.size = 4000; i.sha1 = sha1; return j; };
+  const title = 'File:Saxton Hertfordshire 1577.jpg', body = (n) => new ReadableStream({ start(c) { c.enqueue(bytes.slice(0, n)); c.close(); } });
+  // Cut short with no Content-Length to show it: the size Commons gave for the file is what it is held to.
+  const a = fake([() => answerOf(info()), () => new Response(body(2500), { status: 200 }), () => answerOf(info()), () => new Response(body(4000), { status: 200 }), () => answerOf(info())]), client = createCommonsClient({ fetch: a.fetch });
+  const first = (await client.info(title)).file;
+  assert.equal((await client.info(title)).file, first); assert.equal(a.asked.length, 1, 'the control: an answer is kept');
+  await assert.rejects(client.download(first.url, { expected: first.bytes }), (e) => e instanceof CommonsProblem && e.kind === 'changed' && e.bytes === 2500);
+  const second = (await client.info(title)).file;
+  assert.equal(a.asked.length, 3, 'the answer was dropped with it: asked again'); assert.notEqual(second, first);
+  // Whole this time: returned, and still not kept until the caller has checked it.
+  const blob = await client.download(second.url, { expected: second.bytes });
+  assert.equal(blob.size, 4000); assert.equal(await sha1Hex(blob), second.sha1);
+  // The caller's own check fails (the fingerprint): it says so, and both the bytes and the answer go.
+  client.keep(second.url, blob); client.forget(second.url);
+  assert.equal((await client.info(title)).kind, 'found'); assert.equal(a.asked.length, 5, 'asked again after forget()');
+  // Longer than Commons said is not that file either; and a 404 for the image drops the answer that gave its address.
+  const b = fake([() => answerOf(info()), () => new Response(body(4000), { status: 200 }), () => answerOf(info()), () => answerOf('gone', { status: 404 }), () => answerOf(info())]), other = createCommonsClient({ fetch: b.fetch });
+  const f = (await other.info(title)).file;
+  await assert.rejects(other.download(f.url, { expected: 3999 }), (e) => e.kind === 'changed' && e.bytes === 4000);
+  const g = (await other.info(title)).file; assert.equal(b.asked.length, 3); assert.notEqual(g, f);
+  await assert.rejects(other.download(g.url), (e) => e.kind === 'gone');
+  assert.equal((await other.info(title)).kind, 'found'); assert.equal(b.asked.length, 5, 'after a 404 for the image, the file is asked about again');
+  assert.match(W.commons.problem.changed, /its size or its fingerprint differs.* nothing of it was kept\..* look it up again, which asks Commons afresh/);
+});
+
+test('forgetting the map drops every answer and the bytes kept, and leaves a pause standing', async () => {
+  let clock = 2_000_000;
+  const bytes = new Uint8Array(10), URL1 = 'https://upload.wikimedia.org/wikipedia/commons/a/a4/Saxton_Hertfordshire_1577.jpg', title = 'File:Saxton Hertfordshire 1577.jpg';
+  const a = fake([() => answerOf(fixture('public-domain')), () => new Response(bytes, { status: 200 }), () => answerOf(fixture('public-domain')), () => new Response(bytes, { status: 200 }), () => answerOf('', { status: 429 })]);
+  const client = createCommonsClient({ fetch: a.fetch, now: () => clock });
+  await client.info(title); const blob = await client.download(URL1); client.keep(URL1, blob);
+  await client.info(title); assert.equal(await client.download(URL1), blob); assert.equal(a.asked.length, 2, 'the control: until then both are kept');
+  // Asked by the title as typed, the answer is also kept under the title Commons gave: both go.
+  client.clear();
+  await client.info(title); assert.equal(a.asked.length, 3, 'the answer was dropped');
+  assert.notEqual(await client.download(URL1), blob); assert.equal(a.asked.length, 4, 'and the bytes');
+  await assert.rejects(client.info('File:Other.jpg'), (e) => e.kind === 'rate');
+  client.clear();
+  await assert.rejects(client.info('File:Other.jpg'), (e) => e.kind === 'wait', 'a pause Commons asked for is not forgotten with the map');
+  const ui = read('src/georef/commons-ui.js');
+  assert.match(ui, /function reset\([^)]*\) \{\n\s+seq \+= 1; flight\?\.abort\(\); flight = null; client\.clear\(\);/, 'the form\'s reset, which "Forget this map" calls, clears the client');
+  assert.match(read('src/georef/app.js'), /commons\?\.reset\(\);/);
+  // The form keeps the original only once its size and fingerprint are checked, and never a copy.
+  assert.match(ui, /if \(!copy\) \{\n\s+if \(blob\.size !== of\.bytes \|\| \(of\.sha1 && \(await sha1Hex\(blob\)\) !== of\.sha1\)\) throw new CommonsProblem\('changed'\);\n\s+client\.keep\(from\.url, blob\);/);
+  assert.equal([...ui.matchAll(/client\.keep\(/g)].length, 1, 'kept in that one place');
+  assert.match(ui, /if \(stale\) client\.forget\(from\.url\);/);
 });
 
 // ---- The permission ----------------------------------------------------------------------------------
@@ -412,6 +682,16 @@ test('Commons is one permission among "Historical maps", on three sites, each in
   for (const s of SITES) { assert.ok(directive('connect-src').includes(s), `connect-src ${s}`); assert.ok(directive('img-src').includes(s), `img-src ${s}`); assert.equal(directive('script-src').includes(s), false); }
   // The command line's --allow-host commons names the service, as it does Allmaps.
   assert.deepEqual(core.fromFlags({ allowHost: ['commons'] }), { grants: { 'iiif:commons': { state: 'allowed' } }, refused: [] });
+  // No command of the command line asks Commons anything: the grant that flag makes there is harmless, since it allows Commons' three
+  // sites and nothing else. A command checks the one permission it asks under (the Wikidata commands: gazetteer:wikidata), which this is not.
+  const flagged = core.fromFlags({ allowHost: ['commons'], hostCategory: 'gazetteer' }).grants;
+  assert.equal(core.check(flagged, 'iiif', 'commons'), 'allowed', 'the control: it allows what it names');
+  for (const [c, sub] of [['gazetteer', 'wikidata'], ['gazetteer', 'whg'], ['gazetteer', 'https://commons.wikimedia.org'], ['allmaps', 'allmaps'], ['iiif', 'https://example.org'], ['collaborate', 'whg'], ['llm', 'anthropic']])
+    assert.notEqual(core.check(flagged, c, sub), 'allowed', `${c}:${sub}`);
+  assert.deepEqual(core.allowedOrigins(core.normalise(flagged), []), [...SITES].sort());
+  const cli = read('bin/plato-tools.mjs');
+  assert.doesNotMatch(cli, /wikimedia|georef\/commons|'iiif'/i, 'the command line has no code that asks Commons, or that asks under "iiif" at all');
+  assert.match(cli, /core\.check\(grants, 'gazetteer'/, 'the control: it does check the permission it asks under');
 
   // The client, on the page's own fetch: undecided, nothing is sent; allowed but not yet in the policy, nothing is sent; then it goes, with no cookies and no redirect followed.
   const client = createCommonsClient({ agent: apiUserAgent('1.0.0'), fetch: (url, init) => permissions.fetch(url, { cat: PERMISSION[0], subj: PERMISSION[1], ...init }) });
@@ -439,6 +719,16 @@ test('the form\'s module asks only through the permission, writes what Commons s
   assert.match(engine, /method: 'GET'/); assert.equal([...engine.matchAll(/method: '([A-Z]+)'/g)].every((m) => m[1] === 'GET'), true);
   assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\stitle=|setAttribute\('title'|\.title\s*=[^=]/, 'what Commons says is never put in the page as HTML, and nothing has a title attribute');
   assert.match(ui, /e\.textContent = text/, 'the control: it is put there as text');
+  // The tool's page has two places where words from Commons are written (above the licence form, and under the image's name): each as text.
+  // Its own uses of innerHTML are its own markup, and none of them is given anything of an image's source.
+  assert.match(page, /\$\('licence-from'\)\.textContent = s \? W\.commons\.licence\.said\(s\) : '';/);
+  assert.match(page, /\$\('image-line'\)\.textContent = \[[^\n]*W\.commons\.line\(a\.source, a\)/);
+  const sinks = page.split('\n').filter((l) => /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|setAttribute\('title'/.test(l));
+  assert.ok(sinks.length >= 2, 'the control: the search finds the page\'s own uses of innerHTML');
+  for (const l of sinks) assert.doesNotMatch(l, /commons|\.source|stated|licence-from|image-line|licenceOffered|about\b/i, l.trim().slice(0, 120));
+  assert.equal([...page.matchAll(/W\.commons\.[a-zA-Z.]+\(/g)].length, 2, 'and those two are the only places the page writes Commons\' words');
+  // What the licence form's two fields are given of it is given as their values, which are text.
+  assert.match(page, /\$\('licence-text'\)\.value = /); assert.match(page, /\$\('licence-credit'\)\.value = /);
   assert.doesNotMatch(ui + page, /https?:\/\//, 'no address of any site is written in the page\'s modules: Commons\' are the engine\'s to know');
   assert.match(engine, /https:\/\/commons\.wikimedia\.org/, 'the control: that search finds one where there is one');
   assert.doesNotMatch(engine + ui, /Special:FilePath\/|Special:Redirect/, 'the redirecting address is never built');

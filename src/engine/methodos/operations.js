@@ -6,7 +6,9 @@
 //   takes       its inputs, each a list of the hand-off types it accepts (handoffs.js), and whether
 //               it may be left out;
 //   gives       its outputs, each of one type;
-//   permissions the (category, subject) pairs of src/lib/permissions.js it needs, if any;
+//   permissions the (category, subject) pairs of src/lib/permissions.js it may ask under, if any (a subject in <…> is
+//               known only once the user has chosen it); a description: the tools' own "Needs permission" lines ask,
+//               and nothing reads this list to allow anything;
 //   cancel      'keeps-partial' when what it had done when cancelled is kept, else 'all-or-nothing':
 //               the runner then names what it had written (`discarded`), and removing it is the
 //               host's (the page's, as it removes a stopped conversion's file now); stopping the
@@ -83,9 +85,15 @@ export const OPERATIONS = Object.fromEntries([
   // A map image placed on the world map (the recipe "georeference-a-map"; src/georef/app.js, at #georef): the image is
   // chosen in that tool and kept by it, with its control points, in this browser; nothing is handed to this step and it hands
   // nothing on, since nothing yet takes a georeference (no hand-off type until something does). It is done by saying so, once
-  // the image is fitted. It asks another site only where the user places a point by its name (the World Historical
-  // Gazetteer, in the tool's own "Needs permission" line): clicking both maps asks nothing of anyone.
-  op({ key: 'georeference', title: 'Place a map image on the world map', tool: null, kind: 'interactive', networked: true, permissions: [['gazetteer', 'whg']],
+  // the image is fitted. Clicking both maps on a file of the user's own, over this site's own background, asks nothing of anyone.
+  // `permissions` lists every other site the step CAN ask, each only if the user chooses what needs it, and each asked in the
+  // tool's own "Needs permission" line, never by the workflow: the World Historical Gazetteer, for a point placed by its name;
+  // Wikimedia Commons, for a map named there as the image (src/engine/georef/commons.js, PERMISSION); and the provider of a
+  // background map chosen in place of this site's own (basemap:<provider>, known only once one is chosen, as Chora's is).
+  // Nothing reads this list to ask or to allow anything: no code but the tests does (test/methodos-georeference.test.js holds
+  // it to what the tool's modules really ask under). It is the operation's description of itself, as `trace`'s is.
+  op({ key: 'georeference', title: 'Place a map image on the world map', tool: null, kind: 'interactive', networked: true,
+    permissions: [['gazetteer', 'whg'], ['iiif', 'commons'], ['basemap', '<provider>']],
     waitsFor: 'you to choose the map image in the tool, and to mark places on it and on the world map (or find them by name) until the image is fitted',
     takes: {}, gives: {} }),
   // The georeference's files, saved from the tool to the user's own computer (the control points, the record, the world file

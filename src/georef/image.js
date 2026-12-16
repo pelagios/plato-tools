@@ -4,6 +4,7 @@
 import { GEOREF_WORDS as W } from '../engine/words.js';
 import { worldFileExtension } from '../engine/georef/author.js';
 import { webAddress } from '../engine/georef/commons.js';
+import { licenceTerms } from '../engine/agora/licence.js';
 
 /** The most pixels an image may have (about 100 megapixels), and the longest side of the copy shown. */
 export const MAX_PIXELS = 100e6, PREVIEW_MAX = 3840;
@@ -107,11 +108,18 @@ export function licenceFromForm(licence, attribution = '', url = null) {
   const u = webAddress(url);
   return { licence: l, ...(a ? { attribution: a } : {}), ...(u ? { url: u } : {}) };
 }
-/** A licence read back from storage, checked as the form checks it; null if it is not one. */
-export function licenceOf(v) {
+/**
+ * A licence read back from storage, checked as the form checks it; null if it is not one. Storage can be written by any
+ * page of this site, so the address of the licence's text is believed only when it is one of a licence these tools know
+ * (src/engine/agora/licence.js) or is the very address Wikimedia Commons gave for this image (`source`: the image's
+ * source as kept with it, commons.js sourceOf); any other is dropped, and the licence kept without it.
+ */
+export function licenceOf(v, source = null) {
   if (!v || typeof v !== 'object' || typeof v.licence !== 'string') return null;
   const got = licenceFromForm(v.licence, typeof v.attribution === 'string' ? v.attribution : '', typeof v.url === 'string' ? v.url : null);
-  return got.error ? null : got;
+  if (got.error) return null;
+  if (got.url && !licenceTerms(got.url) && got.url !== (source?.stated?.url ?? null)) delete got.url;
+  return got;
 }
 
 // ---- The view of the image: { s, tx, ty }, the copy shown drawn at s times its size, its top left corner

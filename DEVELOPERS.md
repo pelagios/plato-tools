@@ -3160,7 +3160,11 @@ and knows nothing else of it.
 
 - **The permission is `iiif:commons`**, a named service of the existing `iiif` category ("Historical
   maps"), on three sites declared in the `REGISTRY`: `commons.wikimedia.org` (the API, and the file's page),
-  `upload.wikimedia.org` (the originals) and `thumb.wikimedia.org` (the smaller copies Commons makes). No
+  `upload.wikimedia.org` (the originals) and `thumb.wikimedia.org` (the smaller copies Commons makes). The
+  third site is measured, not assumed: on 16 December 2026 a separate research pass read the `imageinfo`
+  answers of 145 real TIFF files on Commons, and the `thumburl` of every one of the 145 was on
+  `thumb.wikimedia.org` (that measure was of TIFFs; a JPEG's or PNG's copy was not part of it, and
+  `siteAddress` takes a copy on any of the three). No
   new category: the category's heading fits, and its words (`CATEGORY_WORDS.iiif.learns`) were given one
   more sentence for what Commons learns, which a IIIF server's words did not say (which file, that it was
   fetched, the tool's name; that nothing is written there). `policyFor` puts the three in `connect-src` and
@@ -3168,6 +3172,13 @@ and knows nothing else of it.
   (`permissions.needs`); allowing it reloads the page, and the name typed is back afterwards
   (`sessionStorage`, `plato-tools.georef.commons`: the words typed, for the tab, removed once the image is
   taken or the map forgotten). Nothing is asked by typing or by the reload: only "Look it up" asks.
+  What is typed is parsed only to build the question (`parseTitle`): an address may come without its
+  `https://`, a `#…` at its end is left off, and its letters are left exactly as typed (MediaWiki makes
+  the first a capital by its own rules; doing it here would turn "ß" into "SS" and cut an astral letter
+  in half). The title shown, linked to and recorded is the one the API answers with (`page.title`). Only
+  `File:` and `Image:` are taken as the prefix: whether the API also resolves another language's word for
+  the namespace (`Datei:`) is not verified, so such a name is refused as "not a file", in words that say
+  which word to use.
 - **What is asked, in order.** (1) "Look it up": ONE question, `GET
   https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|size|mime|extmetadata|sha1|timestamp&iiurlwidth=3840&redirects=1&titles=File:…`
   (`infoAddress`; `origin=*` is in the address, as the API requires of a request without cookies;
@@ -3175,7 +3186,9 @@ and knows nothing else of it.
   the address of the smaller copy, and a renamed file followed by the API itself). (2) What Commons says
   is shown, as text, with a link to the file's page: pixels, file size, kind, licence, author, credit,
   description. Nothing is downloaded. (3) Only "Use this map" or "Use the lower-resolution copy" fetches
-  the image, once, with a progress bar and Cancel. All of it goes through `permissions.fetch` (no
+  the image, once, with a progress bar and Cancel. The question itself can be cancelled too ("Cancel the
+  question"), and is given up after 30 seconds (`PATIENCE`) whatever the fetch does, so one that hangs
+  never holds up the queue. All of it goes through `permissions.fetch` (no
   cookies, no redirect followed, only the three sites): `Special:FilePath` is never used, since it
   answers with a redirect; the addresses are the ones `imageinfo` gives, and one that is not on the three
   sites is not taken (`siteAddress`).
@@ -3183,10 +3196,18 @@ and knows nothing else of it.
   it is a JPEG, PNG or WebP of at most the tool's 100 megapixels (`MAX_PIXELS`) and at most `MAX_BYTES`,
   200 MB (the bound chosen here: Commons' originals run from 0.1 MB to 2.4 GB, and the file is held in
   memory while it arrives and while its fingerprint is taken). The original that arrives is checked
-  against the size and the SHA-1 Commons gave for it, and is not used if either differs. For a TIFF, or
+  against the size and the SHA-1 Commons gave for it, and is not used if either differs (`changed`: a
+  transfer cut short with no `Content-Length` to show it is caught by the size). Only an original that
+  has PASSED that check is kept in memory (`client.keep`, for a second "Use this map" on the same page); a
+  copy has no fingerprint to check and is never kept. On `changed` or a 404 the answer that described the
+  file is dropped with it (`client.forget`), so the next look-up asks Commons afresh; "Forget this map"
+  drops every answer and the kept bytes (`client.clear`, from the form's `reset`). For a TIFF, or
   an original over either bound, only the copy Commons makes at 3,840 pixels wide is offered, as a
-  clearly stated lower-resolution copy (at most `MAX_COPY_BYTES`, 60 MB), and only when it is in fact
-  smaller; the words say that the points are placed on the copy's pixels, that every output refers to the
+  clearly stated lower-resolution copy (at most `MAX_COPY_BYTES`, 60 MB): only when it is smaller than
+  the original (of a TIFF, no larger: a TIFF of 3,000 pixels has a JPEG copy of its full 3,000, offered
+  as "a copy of the original's own size", `sameSize`, not as a lower-resolution one), and only when the
+  copy's own width times height, as Commons gives them, is within `MAX_PIXELS`, checked before anything
+  is downloaded. The words say that the points are placed on the copy's pixels, that every output refers to the
   copy, and that the full-resolution original cannot be used in this version (TIFF decoding is a later
   addition). The copy's size is read from the decoded image, never from the API's `thumbwidth`, which can
   differ from what is served. Anything that is not an image, and an image whose "smaller copy" would be a
@@ -3199,7 +3220,7 @@ and knows nothing else of it.
   author). It is written in the georeference record (`image.source`) and said in the PLATO dataset's
   Source (`citation`), and under the image's name on the page for as long as it is worked on.
 - **The licence** is read from `extmetadata` (`licenceFrom`: `LicenseShortName`, `LicenseUrl`, `License`,
-  `AttributionRequired`, `Artist`, `Credit`) and never guessed: no licence named is flagged `missing`; one
+  `AttributionRequired`, `Artist`, `Credit`, `Attribution`) and never guessed: no licence named is flagged `missing`; one
   whose address is not in the tools' own table (`src/engine/agora/licence.js`, `licenceTerms`) and which
   Commons does not call public domain is flagged `unknown` (`Attribution-Swisstopo`), named as Commons
   names it, and NOT put in the licence field for the user. It is shown before the download and is
@@ -3212,38 +3233,81 @@ and knows nothing else of it.
   domain: the page says credit is not required and is recommended, and the author is offered as the
   credit. Share-alike: the page says, after the licence gate's own words
   (`src/engine/chora/export/licence.js`), that what is made from the image is a derivative and must be
-  shared alike, under the same terms. The tool's own outputs are text files that describe the image and
+  shared alike, under the same terms.
+  `Attribution` is the line of credit the licensor asks for: when the page gives one it is shown, kept
+  (`stated.attribution`) and offered as the credit in place of the author's name. Public domain is only
+  what Commons says by an exact mark (the code `pd` or `pd-…`, `cc0`, `cc-zero`; the short name "Public
+  domain" or "CC0"; CC0's or the Public Domain Mark's address), never a name that merely begins so; the
+  words add that a work can be in the public domain in one country and not another. Commons gives no
+  address for "Public domain" and none is made up (`stated.url` stays null): the Public Domain Mark's
+  address is written in a dataset only from what the USER states in the licence form, as for a file of
+  their own. A licence that forbids commercial use or derivatives, or reserves all rights (by its
+  address, Commons' code or its name), is flagged `restricted`, with plain words that a warped map is a
+  derivative, and is not put in the licence field. A file may be offered under several licences and the
+  answer names one (no field of `extmetadata` known to this code lists the rest; not verified against a
+  real multi-licensed file): the page always says so, on the facts and above the licence form. Read back
+  from storage, the address of a licence's text is believed only if it is a known licence's
+  (`licenceTerms`) or the very address Commons gave for that image (`licenceOf(v, source)` in
+  `src/georef/image.js`); any other is dropped. `webAddress` writes an address as `URL` reads it (its
+  `href`), never as the characters given. The tool's own outputs are text files that describe the image and
   do not contain it, so nothing is refused here: the statement is for what the user makes with them.
 - **The rules the requests keep to** (Wikimedia's policy pages as read on 16 December 2026;
   `createCommonsClient`): one request at a time (three at once is the most allowed); GET only; the answer
   about a file kept in memory for the session (`missing` and `invalid` are answers too; an answer that was
-  none is asked again); the last image fetched is kept in memory, so the same file is not downloaded twice
-  running; a 429 (or a 503 that names a pause) stops everything for its `Retry-After`, or five seconds
-  when a page cannot read that header, and a request made sooner is refused in the page (`wait`), not
-  sent. A browser cannot set `User-Agent`, so the API question carries `Api-User-Agent:
-  Georeference-a-map/<version> (https://github.com/pelagios/plato-tools)` (`apiUserAgent`, from `TOOL_NAME`
-  and `package.json`; never a name or an email address). That header makes the browser ask Commons first
-  whether it may be sent (a CORS preflight); if the request fails, it is asked once more without the
-  header and the header is not sent again in the session (`counts().agent`: `sent` or `dropped`).
+  none is asked again). **Pauses.** A 429 (or a 503 that names a pause) stops everything for its
+  `Retry-After` when a page can read it. A page of another site can read that header only if Commons
+  exposes it (`Access-Control-Expose-Headers`), which is not verified: when it cannot be read the pause is
+  `BACK_OFF`'s, 5 seconds, then 15, then 60 for refusals running together (an answered request starts the
+  count again). A 429 or 5xx sent without `Access-Control-Allow-Origin` reaches a page as a failure of the
+  network, indistinguishable from no connection, so the same pause follows EVERY network failure and
+  every question given up, and the words say so. A request made within a pause is refused in the page
+  (`wait`), not sent. The pause is kept for the tab (`sessionStorage`,
+  `plato-tools.georef.commons-pause`: `notBefore`, `strikes`, `header`, read back only as far as it can
+  be true, at most an hour), so a reload does not end it. **The header.** A browser cannot set
+  `User-Agent`, so the API question carries `Api-User-Agent`: the tool's name (`TOOL_NAME`, its spaces as
+  hyphens), `/`, the version from `package.json`, and the repository's address in brackets
+  (`apiUserAgent`; never a name or an email address). That header makes the browser ask Commons first
+  whether it may be sent (a CORS preflight). Only the FIRST question ever asked with it, if it fails as
+  the network does, is asked once more at once without it: answered, the header is `dropped` for the tab;
+  failed too, nothing was learnt (`unsure`), the next question goes with the header again with no second
+  request, and a failure then drops it. Once a question with the header has been answered (`sent`) no
+  failure ever sends a second request (`counts().agent`).
   **Whether Commons accepts that header from a browser is NOT verified**: no request has been made to
   Commons from this code. The image requests carry no header of the tool's own, so that they stay
   "simple" requests which a browser sends without a preflight (whether the image servers answer one is
   not known).
 - **Safety.** What a file's page says (author, credit, description) is HTML from the web: `textOf` takes
-  the tags out, and the form writes it with `textContent` only (no `innerHTML` in `commons-ui.js`;
-  `test/georef-commons.test.js` holds it to that). Nothing is written to Commons; no request has
+  the tags out, with the contents of every element whose own tag says it is not shown (`hidden`,
+  `aria-hidden="true"`, a style of `display:none` or `visibility:hidden`): Commons' templates write a
+  sort key and a QuickStatements line that way, which are no part of what a person reads. Nothing is told
+  from a class (what a class hides is the stylesheet's to say, and none is guessed at). The form writes
+  it with `textContent` only (no `innerHTML` in `commons-ui.js`), and so do the two places in
+  `src/georef/app.js` that show Commons' words (above the licence form, under the image's name);
+  `test/georef-commons.test.js` holds all three to that. Nothing is written to Commons; no request has
   credentials, a body or a token.
 - **Not verified, and to check by hand before it is announced**: a real answer from Commons in a browser
   (the fixtures have the shape of real answers and made-up values); the `Api-User-Agent` preflight;
   whether a 429 from Wikimedia's front end carries `Access-Control-Allow-Origin` at all (without it the
-  browser reports only a failed request, and the page says "could not be reached", with a hint that
-  Commons may be turning requests away) and whether its `Retry-After` is exposed to a page; a large
+  browser reports only a failed request, and the page says "could not be reached", that Commons may be
+  turning requests away, and the pause it then keeps) and whether its `Retry-After` is exposed to a page;
+  whether the API resolves a localised namespace prefix; what `extmetadata` gives for a file with several
+  licences, and whether any class on a file's page hides text that `textOf` therefore still reads; a large
   original (100 MB and more) on a real connection and a small computer; Safari.
 - **State for the checks**: `window.__georef.commons` (`phase`, `title`, `problem`, `wait`, `file`,
   `choice`, `progress`, `settled`, `requests`) and `window.__georef.image.source`. Browser checks: the
   "from Commons" checks of `georef_checks`, where Commons is a stand-in (`ctx.route` on the three sites,
   every request counted). Playwright answers a preflight itself when a route is set, so the fallback
-  without the header is tested in Node only.
+  without the header is tested in Node only. The stand-in's 429 sends `Retry-After` WITHOUT exposing it,
+  as a page of another site gets it unless Commons says otherwise (the page then keeps its own 5 seconds);
+  a second title exposes it, to check that an exposed one is kept to, and that the pause outlives a reload.
+- **The command line.** `--allow-host commons` names the service, as `--allow-host allmaps` does
+  (`fromFlags` takes any id of the `REGISTRY`), and no command asks Commons anything: the grant allows
+  Commons' three sites and nothing a command checks (`test/georef-commons.test.js`). It was left in for
+  that reason and so that the flag reads the same for every service.
+- **In a workflow** the `georeference` operation (`src/engine/methodos/operations.js`) declares what the
+  step CAN ask: `gazetteer:whg`, `iiif:commons`, `basemap:<provider>`. Nothing reads that list to ask or
+  allow anything (only the tests do; `test/methodos-georeference.test.js` holds it to what the tool's
+  modules ask under): each is asked in the tool's own "Needs permission" line.
 
 **The name route** (the plan's 4.3 and 14.2; "Name it", offered once a place is clicked on the image)
 finds the place in the World Historical Gazetteer by name in place of a click on the world map. Its pure

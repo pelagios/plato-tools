@@ -1067,6 +1067,8 @@ section.georef { padding: .75rem .9rem .9rem; container-type: inline-size; }
 .georef-commons-said:empty { display: none; }
 .georef-commons-facts { border-top: 1px solid var(--line); margin-top: .5rem; }
 .georef-commons-acts, .georef-commons-progress { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; }
+/* The rule above gives it a display of its own, which would show it even when it has the hidden attribute. */
+.georef-commons-progress[hidden], .georef-commons-acts[hidden] { display: none; }
 .georef-commons-progress progress { width: min(18rem, 100%); }
 .georef-image-line, .georef-next { margin: .5rem 0; }
 .georef-next { padding: .35rem .6rem; border-left: 4px solid var(--accent); background: var(--card); }

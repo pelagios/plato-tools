@@ -293,7 +293,7 @@ function showWork() {
   $('work').hidden = !has; $('choose').classList.toggle('georef-has-image', has);
   if (!has) { publish(); return; }
   const a = image.about;
-  $('image-line').textContent = [W.imageLine({ ...a, shown: image.pw === a.width ? null : [image.pw, image.ph] }), a.source ? W.commons.line(a.source) : ''].filter(Boolean).join(' ');
+  $('image-line').textContent = [W.imageLine({ ...a, shown: image.pw === a.width ? null : [image.pw, image.ph] }), a.source ? W.commons.line(a.source, a) : ''].filter(Boolean).join(' ');
   const how = orientationWords(image.orientation), turnedLine = $('turned');
   turnedLine.hidden = !how; turnedLine.textContent = how ? W.turned(how) : '';
   const img = $('img');
@@ -952,8 +952,7 @@ async function saveDataset() {
 function askLicence() {
   // An image from Wikimedia Commons: what Commons gave is said, and offered in the fields, for the user to confirm or correct. Never taken unasked.
   const l = work.licence, s = image.about.source?.stated ?? null, from = l ? null : licenceOffered(image.about.source);
-  $('licence-from').textContent = s ? [W.commons.licence.ask({ licence: s.licence, url: s.url, author: s.author }), s.flagged === 'missing' ? W.commons.licence.missing : s.flagged === 'unknown' ? W.commons.licence.unknown(s.licence) : '',
-    s.publicDomain ? W.commons.licence.publicDomain : '', s.shareAlike ? W.commons.licence.shareAlike(s.licence) : ''].filter(Boolean).join(' ') : '';
+  $('licence-from').textContent = s ? W.commons.licence.said(s) : '';
   $('licence-from').hidden = !s;
   $('licence-text').value = l ? (l.licence !== W.licence.publicDomainValue || s ? l.licence : '') : from?.licence || '';
   $('licence-credit').value = l ? l.attribution || '' : from?.attribution || '';

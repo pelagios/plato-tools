@@ -5,11 +5,13 @@
 // has a presence beside it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { HAVE, WANT, choose, questionsFor, answersFor, answered, plan, baseAsked, feedbackUrl } from '../src/engine/methodos/interview.js';
 import { RECIPES, OPERATIONS, runner, checkRecipe, digest } from '../src/engine/methodos/index.js';
 import { TYPES } from '../src/engine/methodos/handoffs.js';
 import { TOOL_NAME } from '../src/engine/georef/author.js';
+import { PERMISSION as COMMONS_PERMISSION } from '../src/engine/georef/commons.js';
+import { CATEGORIES, REGISTRY } from '../src/lib/permissions-core.js';
 
 const R = RECIPES['georeference-a-map'];
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -34,7 +36,22 @@ test('the operations: interactive, with no tool name of their own, taking nothin
     assert.deepEqual(op.takes, {}); assert.deepEqual(op.gives, {});
     assert.doesNotMatch(op.waitsFor, /step \d/i);
   }
-  assert.deepEqual(place.permissions, [['gazetteer', 'whg']], 'only for a point placed by its name');
+  // What it CAN ask, each only when the user chooses what needs it: WHG for a point placed by its name, Wikimedia Commons for a
+  // map named there, a background map's provider when one on another site is chosen. Held here to what the tool's own modules ask under.
+  assert.deepEqual(place.permissions, [['gazetteer', 'whg'], ['iiif', 'commons'], ['basemap', '<provider>']]);
+  const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  const tool = src('georef/app.js') + src('georef/commons-ui.js');
+  assert.deepEqual([...COMMONS_PERMISSION], place.permissions[1]);
+  assert.match(tool, /permissions\.needs\(needs, cat, subj\)/, 'Commons is asked in the tool\'s own line');
+  const named = new Set([...tool.matchAll(/permissions\.(?:needs|allowed|fetch)\([^)]*?'([a-z]+)', '([a-z]+)'/g)].map((m) => `${m[1]}:${m[2]}`));
+  assert.deepEqual([...named], ['gazetteer:whg'], 'every permission the tool names outright is declared (Commons\' is the engine\'s PERMISSION, a basemap\'s is whichever is chosen)');
+  assert.match(tool, /for \(const \[c, subj\] of basemaps\.subjectsOf\(want\)\)/, 'the basemap\'s provider is known only once one is chosen');
+  for (const [cat, subj] of place.permissions) { assert.ok(Object.hasOwn(CATEGORIES, cat), cat); if (!subj.startsWith('<')) assert.ok(Object.hasOwn(REGISTRY[cat], subj), `${cat}:${subj}`); }
+  assert.ok(CATEGORIES.basemap.sites, 'a background\'s provider may be a site');
+  const comment = src('engine/methodos/operations.js');
+  assert.match(comment, /Nothing reads this list to ask or to allow anything/); assert.doesNotMatch(comment, /It asks another site only where the user places a point by its name/);
+  for (const f of ['methodos/page.js', 'methodos/seams.js', 'engine/methodos/adapters.js', 'engine/methodos/runner.js'].filter((x) => existsSync(new URL(`../src/${x}`, import.meta.url))))
+    assert.doesNotMatch(src(f), /\bop\.permissions\b|\.permissions\s*\.(map|some|every|filter|forEach|length)|OPERATIONS\[[^\]]+\]\.permissions/, `${f} does not read an operation's permissions`);
   assert.equal(place.networked, true);
   assert.deepEqual(save.permissions, []); assert.equal(save.networked, false);
   assert.match(place.waitsFor, /mark places on it and on the world map \(or find them by name\) until the image is fitted/);
