@@ -3730,7 +3730,10 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   `sizeChanged`, not by a media query: the section is a container); below that its label is hidden and
   the image is shown unless the world map was chosen. The choice, and the answer about nearby places,
   are in `localStorage` under `plato-tools.georef.prefs` (`georefPrefs` in `src/georef/store.js`, which
-  checks what it reads back). `window.__georef.show` is `{ view, choice, wide, visit }`.
+  checks what it reads back). `georefPrefs` holds no copy: every `read()` is of the storage and `set()`
+  merges into what the storage says now, so an answer withdrawn in another tab is not sent under, nor
+  written back, by a tab that last saw "yes"; `askNear` reads it before sending, and a `storage` event
+  gives up a request waiting or in flight. `window.__georef.show` is `{ view, choice, wide, visit }`.
 - **A hidden MapLibre map has no size.** After a pane is shown again `layout()` runs at once and on the
   next frame, and resizes the map only when `.georef-mapwrap` has a size (`mapSized`); a
   `ResizeObserver` on the root, the image's view and the map's wrap calls `sizeChanged`. `showWhole`
@@ -3756,7 +3759,8 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   km. The query string is empty; `planQueries` is not used, as it drops nameless places. No Scope is
   needed and none is sent: `inScope` applies a Scope's countries or drawn area to the answer (a
   containing place cannot be applied in the page, and is not). `groupNear` joins records that share a
-  folded name or alternative name within `max(1 km, sigma)` (union-find), lists places by distance, and
+  folded name or alternative name within `max(1 km, sigma)`, never more than `NEAR_SAME_MAX_KM` (3),
+  by union-find, lists places by distance (a card says how far the record it shows is), and
   puts historical gazetteers' records first within a place. `window.__georef.near` has the phase, what
   was sent and the places.
 - **What was measured against WHG** (16 December 2026, one request; earlier probes in the plan): the
@@ -3772,8 +3776,11 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   (`#georef-near-ask`) and sends nothing; the answer is remembered, and `#georef-near-on` in the name
   form changes it. Automatic from `NEAR_AUTO_POINTS` (3) control points, `NEAR_PAUSE_MS` after the
   click; at two, `#georef-near-offer` asks; with fewer, a note. One in flight: `stopNear` aborts it on
-  another click, on a name's own search (`askName`) and when the form closes. Requests are counted with
-  the name route's.
+  another click, on a name's own search (`askName`) and when the form closes; `host.onRefused` aborts
+  it as it does a name's. Requests are counted with the name route's. The question is also said in the
+  status line (`W.name.near.askSaid`), and takes no focus. With a name already kept for the point
+  (`pending.identity`) a click on the image asks nothing. "Show every kind of place" sends one request
+  at half the radius of the list shown, and is not halved again.
 - **What a point made from it says.** "Use the gazetteer's position" gives `origin: 'proposed'` and
   `nearNote()` as the note (CSV, record, dataset); kept as an identity only, with the position clicked,
   the note says the position was marked by hand. The card's first button is the identity one, the
@@ -3786,7 +3793,9 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   `kindWord` in `name-route.js` gives a kind in plain words (GeoNames feature codes by a table, then by
   class); codes with no word are in `kindCodes` and are said to be codes. The table has a "Name" column
   only when a point has a name. Escape: the forget question, a visit, the name form, then the point in
-  hand. `georefCardKept` in `src/app.js` writes the card's line from `georef.summary()` on leaving.
+  hand; before those, an open question about another image is answered (kept) and the licence form
+  closed. "Place again" with only the world map shown is a visit to the image, ended by the click there.
+  `georefCardKept` in `src/app.js` writes the card's line from `georef.summary()` on leaving.
 - **The checks**: `test/georef-nearby.test.js`; `georef_layout_checks` in `e2e/app_test.py` (a stand-in
   gazetteer; nothing reaches WHG).
 

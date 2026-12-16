@@ -16370,7 +16370,8 @@ def georef_layout_checks(pw, url, tmp):
         gn = ([mk('place:gn:1', 'Kings Worthy', off(c, 0.6), P), mk('place:gn:2', 'Headbourne Worthy', off(c, -0.9, 0.5), P), mk('place:gn:3', 'Abbots Barton', off(c, 0.2, -1.2), [{'identifier': 'PPLX', 'label': 'P'}]),
                mk('place:gn:4', 'Overseas', off(c, 0.1, 0.1), P, ccodes=['US'])] + [mk(f'place:gn:{10 + i}', f'Hamlet {i}', off(c, 0.3 + 0.15 * i, 0.2 * i), P) for i in range(9)])
         hist = [mk('place:iv:IV1', 'Kingsworthy', off(c, 0.7, 0.1), [{'identifier': 'settlement', 'label': 'indexvillaris'}], alt_names=['Kings Worthy']),
-                mk('place:tgn:7', 'Kings Worthy', off(c, 0.5), [{'identifier': 'aat:300008347', 'label': 'tgn'}]), mk('place:pl:9', 'Venta Belgarum', off(c, -1.5), [{'identifier': 'settlement', 'label': 'pleiades'}])]
+                mk('place:tgn:7', 'Kings Worthy', off(c, 0.5), [{'identifier': 'aat:300008347', 'label': 'tgn'}]), mk('place:pl:9', 'Venta Belgarum', off(c, -1.5), [{'identifier': 'settlement', 'label': 'pleiades'}]),
+                mk('place:iv:IV3', 'Abbots Barton', off(c, 0.2, -1.9), [{'identifier': 'settlement', 'label': 'indexvillaris'}])]   # 0.7 km from GeoNames' record of the name, and further from the click
         every = gn + hist + [mk('place:wd:Q1', 'St Mary’s Church', off(c, 0.05), [{'identifier': 'Q16970', 'label': 'wikidata'}])]
         got = gn if q.get('fclasses') else hist if q.get('namespaces') else every
         return [r for r in got if georef_metres(c, r['repr_point']) / 1000 <= q['radius']]
@@ -16431,7 +16432,7 @@ def georef_layout_checks(pw, url, tmp):
         n0 = len(sent)
         click_image(1000, 700)
         until(page, '() => window.__georef.near.phase === "ask"', 10); time.sleep(0.9)      # longer than the pause before a request
-        first = npg(); s1 = gs()['near']; sent_asking = len(sent) - n0
+        first = npg(); s1 = gs()['near']; sent_asking = len(sent) - n0; f_ask = focus()
         page.click('#georef-near-no')
         until(page, '() => window.__georef.near.pref === "no"', 10); time.sleep(0.7)
         no = npg(); p_no = prefs(); f_no = focus(); sent_no = len(sent) - n0
@@ -16446,6 +16447,8 @@ def georef_layout_checks(pw, url, tmp):
         lon, lat = truth(*gs()['pending']['pixel'])
         q = req[0] if req else [{}]
         return (first['ask'] and 'spends one of the 5,000 requests a day' in first['ask'] and 'sends that position (never your image) to the gazetteer' in first['ask'] and s1['pref'] is None and sent_asking == 0 and not first['form']
+                # The question is said in the status line (which is read out), and the focus is not taken from where the click left it.
+                and 'a question about that is under the next-step line' in first['status'] and 'Nothing has been sent' in first['status'] and not (f_ask or '').startswith('georef-near')
                 and no['ask'] is None and p_no == {'show': 'both', 'nearby': 'no'} and sent_no == 0 and 'Places near a click will not be offered' in no['status'] and f_no == 'georef-next'
                 and quiet['ask'] is None and not quiet['offer'] and not quiet['form'] and sent_quiet == 0
                 and off_['on'] is False and off_['hint'] is None and not off_['box']
@@ -16453,8 +16456,8 @@ def georef_layout_checks(pw, url, tmp):
                 and all(x['query'] == '' and x['type'] == 'Place' and x['limit'] == 500 and abs(x['lng'] - lon) < 0.002 and abs(x['lat'] - lat) < 0.002 and x['radius'] == s_on['radiusKm'] and 2 <= x['radius'] <= 25 for x in q)
                 and q[0].get('fclasses') == ['P'] and 'namespaces' not in q[0] and 'tgn' in q[1].get('namespaces', []) and not {'gn', 'wd', 'osm'} & set(q[1]['namespaces']) and 'fclasses' not in q[1]
                 and not any(k in x for x in q for k in ('countries', 'bounds', 'contained_in')) and on['box'] and len(on['items']) == 8), {
-            'asked': first.get('ask'), 'sent while asking': sent_asking, 'no': [no.get('status'), p_no, f_no, sent_no], 'another click': [quiet.get('offer'), sent_quiet], 'switched on': [p_on, s_on.get('phase'), len(on.get('items', []))], 'sent': req}
-    attempt('Georeference, places near a click: the first click that could ask is answered by ONE question in the page (what it costs, what it sends), and nothing is sent while it stands; "No" is remembered and nothing is sent then or at the next click; the switch in the name form turns it on, remembered, and ONE request of two lists goes to the stand-in: GeoNames\' settlements, and the historical gazetteers, on one disc round where the fit puts the click', near_asked_once)
+            'asked': first.get('ask'), 'status while asking': [first.get('status'), f_ask], 'sent while asking': sent_asking, 'no': [no.get('status'), p_no, f_no, sent_no], 'another click': [quiet.get('offer'), sent_quiet], 'switched on': [p_on, s_on.get('phase'), len(on.get('items', []))], 'sent': req}
+    attempt('Georeference, places near a click: the first click that could ask is answered by ONE question in the page (what it costs, what it sends), and nothing is sent while it stands, the status line says the question is there and the focus is not moved; "No" is remembered and nothing is sent then or at the next click; the switch in the name form turns it on, remembered, and ONE request of two lists goes to the stand-in: GeoNames\' settlements, and the historical gazetteers, on one disc round where the fit puts the click', near_asked_once)
 
     def near_listed():
         p = npg(); s = gs(); places = s['near']['places']; kms = [x['km'] for x in places]
@@ -16466,7 +16469,10 @@ def georef_layout_checks(pw, url, tmp):
         page.fill('#georef-name-label', 'worthy'); time.sleep(0.15); typed = npg(); sent_typing = len(sent) - n0
         page.fill('#georef-name-label', ''); time.sleep(0.15); cleared = npg()
         page.click('#georef-near-more'); time.sleep(0.2); more = npg()
-        return (s['near']['dropped'] == 0 and len(places) == 14 and kms == sorted(kms) and [i['id'] for i in p['items']] == [x['id'] for x in places[:8]]
+        # A card says how far the record it SHOWS is (the historical gazetteer's, 1.9 km off), not how far the place's nearest record is (GeoNames', 1.2 km).
+        abbots = next((x for x in places if 'place:iv:IV3' in x['members']), {}); abbots_card = next((i for i in more['items'] if i['id'] == 'place:iv:IV3'), {})
+        return (abbots.get('members') == ['place:iv:IV3', 'place:gn:3'] and 1.1 < abbots['km'] < 1.3 and 'About 2 km from where the fit puts your click' in abbots_card.get('text', '') and 'latitude' in abbots_card.get('text', '')
+                and s['near']['dropped'] == 0 and len(places) == 14 and kms == sorted(kms) and [i['id'] for i in p['items']] == [x['id'] for x in places[:8]]
                 and sorted(kings.get('members', [])) == ['place:gn:1', 'place:iv:IV1', 'place:tgn:7'] and kings['members'][-1] == 'place:gn:1' and kings['sources'][-1] == 'GeoNames' and set(kings['sources']) == {'Getty TGN', 'Index Villaris', 'GeoNames'}
                 and card.get('others') == '2 other records of this place' and 'km from where the fit puts your click' in card.get('text', '')
                 and '14 places within' in p['said'] and 'the nearest 8 shown' in p['said'] and 'none is chosen for you' in p['said'] and p['more'] == 'Show 6 more'
@@ -16476,8 +16482,8 @@ def georef_layout_checks(pw, url, tmp):
                 and any('Kind of place: populated place' in i['text'] for i in p['items']) and 'Kind of place: inhabited places' in card.get('text', '') + ''.join(i['text'] for i in p['items']) and not p['codes']
                 and [i['name'] for i in typed['items']] and all('worthy' in i['text'].lower() for i in typed['items']) and len(typed['items']) == 2 and 'with that in its name' in typed['said'] and sent_typing == 0
                 and len(cleared['items']) == 8 and len(more['items']) == 14 and more['more'] is None), {
-            'places': [(x['name'], x['km'], x['sources']) for x in places], 'said': p.get('said'), 'warning': p.get('warning'), 'card': card, 'typed': [i['name'] for i in typed['items']], 'sent while typing': sent_typing, 'codes': p.get('codes')}
-    attempt('Georeference, places near a click: records of one place (the same name, or a shared alternative name, close by) are one card that lists its sources, the historical gazetteers first, the others to be opened; the cards are in order of distance, 8 shown, each saying how far it is from where the fit puts the click; kinds are in plain words ("populated place"), never a code; the page warns that such a position confirms the fit with itself; nothing is chosen or added; typing filters the list with nothing sent', near_listed)
+            'places': [(x['name'], x['km'], x['sources']) for x in places], 'said': p.get('said'), 'warning': p.get('warning'), 'card': card, 'typed': [i['name'] for i in typed['items']], 'a card whose first record is not the nearest': [abbots, abbots_card.get('text')], 'sent while typing': sent_typing, 'codes': p.get('codes')}
+    attempt('Georeference, places near a click: records of one place (the same name, or a shared alternative name, close by) are one card that lists its sources, the historical gazetteers first, the others to be opened; the cards are in order of distance, 8 shown, each saying how far the record it shows is from where the fit puts the click; kinds are in plain words ("populated place"), never a code; the page warns that such a position confirms the fit with itself; nothing is chosen or added; typing filters the list with nothing sent', near_listed)
 
     def near_used():
         before = gs(); n = len(before['points']); pixel = before['pending']['pixel']
@@ -16506,6 +16512,9 @@ def georef_layout_checks(pw, url, tmp):
         # A list as long as the gazetteer's limit was cut off: asked once more at half the radius, and said.
         cancel(); near['cap'] = 1
         click_image(900, 400); settled(); halved = npg(); hs = gs()['near']; req_h = sent[n0 + first:]; r = req_h[0][0]['radius'] if req_h else None
+        # "Show every kind of place" after a halved answer: the ONE request its note promised, at half the radius of the list shown.
+        m2 = len(sent); page.click('#georef-near-every')
+        until(page, '() => window.__georef.near.every === true && ["found", "none", "capped", "problem"].includes(window.__georef.near.phase)', 20); req_e = sent[m2:]
         # Still cut off at half: nothing is listed, and the page says to type the name.
         cancel(); near['cap'] = 2
         m = len(sent); click_image(1300, 1000); settled(); capped = npg(); cs = gs()['near']; req_c = sent[m:]; rc = req_c[0][0]['radius'] if req_c else None
@@ -16513,9 +16522,10 @@ def georef_layout_checks(pw, url, tmp):
         return (at_once == [0, 'waiting'] and first == 1 and s['near']['phase'] == 'found' and a['form'] and a['box'] and len(a['items']) == 8 and f != 'georef-name-label' and not f.startswith('georef-token')
                 and cached == 1 and len(again['items']) == 8
                 and [q[0]['radius'] for q in req_h] == [r, r / 2] and hs['phase'] == 'found' and hs['was'] == r and hs['radiusKm'] == r / 2 and 'it was asked again within' in (halved['note'] or '') and len(halved['items']) >= 1
+                and f'within {r / 4:g} km: one more request' in (halved['note'] or '') and len(req_e) == 1 and len(req_e[0]) == 1 and req_e[0][0]['radius'] == r / 4
                 and [q[0]['radius'] for q in req_c] == [rc, rc / 2] and cs['phase'] == 'capped' and capped['items'] == [] and 'too many places here to list the nearest' in capped['said'] and 'Type the name instead' in capped['said'] and capped['warning'] is None), {
-            'at the click': at_once, 'requests': first, 'focus': f, 'requests after the same click again': cached, 'halved': [[q[0]['radius'] for q in req_h], hs.get('phase'), halved.get('note')], 'capped': [[q[0]['radius'] for q in req_c], cs.get('phase'), capped.get('said')]}
-    attempt('Georeference, places near a click: with "yes" remembered and three control points or more, they are asked for a moment after the click (not at it), the form opening without taking the focus; the same place clicked again is answered from memory with no second request; a list cut off at the gazetteer\'s limit is asked once more at half the radius, which the page says; cut off again, nothing is listed and the page says to type the name', near_automatic)
+            'at the click': at_once, 'requests': first, 'focus': f, 'requests after the same click again': cached, 'halved': [[q[0]['radius'] for q in req_h], hs.get('phase'), halved.get('note')], 'every kind after it': [[q['radius'] for q in x] for x in req_e], 'capped': [[q[0]['radius'] for q in req_c], cs.get('phase'), capped.get('said')]}
+    attempt('Georeference, places near a click: with "yes" remembered and three control points or more, they are asked for a moment after the click (not at it), the form opening without taking the focus; the same place clicked again is answered from memory with no second request; a list cut off at the gazetteer\'s limit is asked once more at half the radius, which the page says, and "Show every kind of place" then sends the one request its note promises, at half the radius of the list shown; cut off again, nothing is listed and the page says to type the name', near_automatic)
 
     def near_every_and_scope():
         click_image(700, 500); settled(); s0 = gs()['near']; n0 = len(sent)
@@ -16535,6 +16545,58 @@ def georef_layout_checks(pw, url, tmp):
                 and len(qs) == 1 and not any(k in x for x in qs[0] for k in ('countries', 'bounds', 'contained_in')) and 'outside' in (sc['note'] or '')), {
             'every sent': q, 'every note': e.get('note'), 'scope': [ss.get('applied'), ss.get('dropped'), sc.get('note')], 'scope sent': qs}
     attempt('Georeference, places near a click: "Show every kind of place" asks again with no filter at half the radius (one request of one list), and then lists what the default leaves out; a Scope of countries is applied to the answer in the page and is not sent: the record of another country is left out, and the page says one was', near_every_and_scope)
+
+    def near_kept_and_other_tab():
+        n = len(gs()['points'])
+        click_image(700, 500); settled(); p0 = gs()['near']['point']; r0 = gs()['near']['radiusKm']
+        page.click('#georef-near-found > li:first-child > .georef-cand-acts button[data-identity]')
+        until(page, '() => !!window.__georef.pending.identity', 10)
+        # The name is kept; the place is clicked again, elsewhere: nothing is asked, and the form does not open again.
+        n0 = len(sent); click_image(900, 600); time.sleep(0.9)
+        re = gs(); sent_re = len(sent) - n0
+        mb = rect('#georef-map'); page.mouse.click((mb[0] + mb[2]) / 2, (mb[1] + mb[3]) / 2)
+        new = fitted(n + 1)['points'][-1]
+        page.click(f'#georef-points tr[data-point="{n + 1}"] button[data-act="remove"]'); fitted(n)
+        # Another tab of this browser says "no" (written to the storage both read): this one, which last saw "yes", sends nothing at the next click,
+        # and does not put "yes" back when it changes which pane is shown.
+        page.evaluate('() => { const k = "plato-tools.georef.prefs"; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), nearby: "no" })); }')
+        m = len(sent); click_image(1100, 1100); time.sleep(0.9); other = [len(sent) - m, gs()['near']['phase'], gs()['name']['open']]
+        cancel()
+        page.check('input[name="georef-show"][value="image"]'); time.sleep(0.2); page.check('input[name="georef-show"][value="both"]'); time.sleep(0.3)
+        p_after = prefs()
+        page.evaluate('() => { const k = "plato-tools.georef.prefs"; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), nearby: "yes" })); }')
+        # The control: "yes" again, and the next click is asked about.
+        click_image(1100, 1100); settled(); yes_again = len(sent) - m
+        # Escape, with a question open about another image: that question is answered (the map is kept), and the point half placed and its form stay.
+        page.set_input_files('#georef-file', str(files / 'other.png'))
+        until(page, '() => !!window.__georef.replace', 15)
+        page.keyboard.press('Escape'); time.sleep(0.3)
+        e1 = gs(); q1 = shown('#georef-replace')
+        # Escape, with the licence form open: the form closes, and nothing else.
+        page.click('#georef-root button[data-out="record"]'); until(page, '() => !document.getElementById("georef-licence-form").hidden', 10)
+        page.focus('#georef-licence-text'); page.keyboard.press('Escape'); time.sleep(0.3)
+        e2 = gs(); q2 = shown('#georef-licence-form')
+        cancel()
+        # "Place again", with only the world map shown: the image is shown for the click, with the focus, and the world map comes back for the position.
+        page.check('input[name="georef-show"][value="world"]'); time.sleep(0.4)
+        page.click('#georef-points tr[data-point="1"] button[data-act="again"]')
+        until(page, '() => !!window.__georef.show.visit', 10); time.sleep(0.3)
+        again = [gs()['show'], focus(), text('#georef-next-words'), shown('#georef-visit-back')]
+        click_image(100, 100); time.sleep(0.4)
+        placed = [gs()['show'], gs()['pending']['pixel'] is not None, focus(), text('#georef-status')]
+        page.keyboard.press('Escape'); time.sleep(0.3); page.keyboard.press('Escape'); time.sleep(0.3); left = [gs()['pending'], len(gs()['points'])]   # the form the click opened, then the point
+        page.check('input[name="georef-show"][value="both"]'); time.sleep(0.4)
+        return (sent_re == 0 and re['near']['phase'] == 'idle' and re['name']['open'] is False and re['pending']['identity'] is not None and re['pending']['pixel'] is not None
+                and new['origin'] == 'clicked' and new['note'].startswith('Named by position, not by a search for its name') and f'within {r0:g} km of {p0[0]}, {p0[1]}' in new['note'] and new['note'].endswith('its position was marked by hand.')
+                and other == [0, 'idle', False] and p_after == {'show': 'both', 'nearby': 'no'} and yes_again == 1
+                and q1 is False and e1['replace'] is None and e1['image']['name'] == 'grid.png' and e1['pending']['pixel'] is not None and e1['name']['open'] is True
+                and q2 is False and e2['pending']['pixel'] is not None and e2['name']['open'] is True
+                and again[0]['view'] == 'image' and again[0]['visit']['from'] == 'world' and again[1] == 'georef-image-view' and again[3] is True
+                and placed[0]['view'] == 'world' and placed[0]['visit'] is None and placed[1] and 'maplibregl-canvas' in placed[2] and 'The world map is shown again' in placed[3]
+                and left[0]['pixel'] is None and left[1] == n and dialogs == [] and not errors), {
+            'clicked again with a name kept': [sent_re, re['near']['phase'], re['name']['open']], 'note': new.get('note'), 'the disc': [p0, r0], 'after another tab said no': other, 'prefs after a change of pane': p_after, 'yes again': yes_again,
+            'Escape, replace question': [q1, e1.get('replace'), e1['pending'], e1['name']['open']], 'Escape, licence form': [q2, e2['pending'], e2['name']['open']], 'Place again': again, 'after its click': placed, 'Escape after it': left, 'origin': new.get('origin'), 'dialogs': dialogs, 'errors': errors}
+    attempt('Georeference, places near a click and the keyboard: with a name kept for the point, clicking the place again sends nothing and does not open the form again, and the point\'s note names the disc the name was found in; "no" said in another tab stops this one at its next click, and this one does not write "yes" back; Escape answers an open question about another image, or closes the licence form, and leaves the half-placed point and its form; "Place again" with only the world map shown shows the image, with the focus, and the world map again after the click', near_kept_and_other_tab)
 
     def single_pane():
         size(700)

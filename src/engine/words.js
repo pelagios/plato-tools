@@ -2352,6 +2352,7 @@ export const GEOREF_WORDS = {
       others: (n) => (n === 1 ? 'One other record of this place' : `${n} other records of this place`),
       selfConfirm: 'These places were found by the fit itself, round where it puts your click. A gazetteer’s position chosen from this list agrees with the fit because the fit found it: it confirms the fit with itself and is no check on it. Better to keep the name and click where the map draws the place.',
       every: 'Show every kind of place',
+      askSaid: 'Places near this click can be looked up: a question about that is under the next-step line. Nothing has been sent.',
       everyNote: (km) => `Only settlements (from GeoNames) and places in historical gazetteers are listed. “Show every kind of place” asks again, with no such limit, within ${km} km: one more request.`,
       everyShown: (km) => `Every kind of place the gazetteer holds within ${km} km is listed.`,
       problem: 'The places near your click could not be fetched. This is not “no place here”: type the name, or click the world map yourself.',
