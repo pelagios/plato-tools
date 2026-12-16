@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { place, clearOf } from '../src/lib/tooltip.js';
+import { place, clearOf, anchorOf } from '../src/lib/tooltip.js';
 
 const view = { width: 1000, height: 800 };
 const box = (left, top, w = 40, h = 20) => ({ left, top, right: left + w, bottom: top + h });
@@ -99,4 +99,20 @@ test('the page scripts write no title attribute or SVG title, and say their tool
   const chora = all[files.findIndex((f) => f.pathname.endsWith('/chora/card.js'))];
   assert.match(chora, /class="status status-\$\{s\}" data-tip="\$\{esc\(STATUS_TITLES\[s\]\)\}"/);
   assert.match(chora, /<g data-tip="/);
+});
+
+test('a block of buttons taller than the room in the window: the tooltip is placed against its own button, not clamped over rows far from it', () => {
+  // A phone: the block's rows wrap until it is taller than the window, so the tooltip fits neither above nor below it.
+  const phone = { width: 390, height: 800 }, tall = { left: 10, right: 380, top: -120, bottom: 760 }, own = { left: 20, right: 180, top: 300, bottom: 340 }, t = { width: 300, height: 120 };
+  assert.equal(anchorOf(own, tall, t, phone), own, 'no room on either side of the block: the element\'s own box');
+  const p = place(anchorOf(own, tall, t, phone), t, phone, 'above');
+  assert.ok(p.top + t.height <= own.top || p.top >= own.bottom, 'the tooltip does not lie over its own button');
+  assert.ok(Math.min(Math.abs(p.top + t.height - own.top), Math.abs(p.top - own.bottom)) <= 8, 'and is next to it');
+  // The same placed against the block is clamped into the window, over rows far from the button: what the fallback is for.
+  const clamped = place(clearOf(own, tall), t, phone, 'above');
+  assert.ok(clamped.top + t.height > own.bottom + 200, 'the control: against the block it would be far from its button');
+  // The control: a block with room above it is still what the tooltip is placed against, clear of every row.
+  const low = { left: 10, right: 380, top: 250, bottom: 500 };
+  assert.deepEqual(anchorOf(own, low, t, phone), clearOf(own, low));
+  assert.equal(anchorOf(own, undefined, t, phone), own);
 });

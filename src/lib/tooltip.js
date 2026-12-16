@@ -63,6 +63,18 @@ const sideOf = (el) => el.getAttribute('data-tip-side') || el.closest('[data-tip
  * top to bottom, so that the tooltip is clear of every row of the block and covers none of its buttons. Pure, for the tests.
  */
 export const clearOf = (own, block) => (block ? { left: own.left, right: own.right, top: Math.min(own.top, block.top), bottom: Math.max(own.bottom, block.bottom) } : own);
+/**
+ * The box to place a tooltip of size `tip` against in a window of size `view`: clearOf()'s, when the tooltip fits above or below
+ * it; else the element's own. A block taller than the room left (on a phone its rows of buttons can be taller than the window)
+ * has room for the tooltip on neither side, and a tooltip clamped into the window would then lie over rows far from its
+ * button: placed against the button itself it is at least beside what it speaks of. Pure, for the tests.
+ */
+export function anchorOf(own, block, tip, view, gap = GAP, margin = MARGIN) {
+  if (!block) return own;
+  const box = clearOf(own, block);
+  const fits = tip.height <= box.top - gap - margin || tip.height <= view.height - box.bottom - gap - margin;
+  return fits ? box : own;
+}
 
 let installed = false, serial = 0;
 const tips = new Map();   // element with data-tip → its tooltip element
@@ -140,8 +152,9 @@ function position() {
   if (!open) return;
   const { el, node } = open;
   node.style.left = '0px'; node.style.top = '0px';   // measured where nothing narrows it
-  const r = clearOf(el.getBoundingClientRect(), el.closest('[data-tip-clear]')?.getBoundingClientRect());
-  const { left, top, side } = place(r, { width: node.offsetWidth, height: node.offsetHeight }, { width: document.documentElement.clientWidth, height: window.innerHeight }, sideOf(el));
+  const size = { width: node.offsetWidth, height: node.offsetHeight }, view = { width: document.documentElement.clientWidth, height: window.innerHeight };
+  const r = anchorOf(el.getBoundingClientRect(), el.closest('[data-tip-clear]')?.getBoundingClientRect(), size, view);
+  const { left, top, side } = place(r, size, view, sideOf(el));
   node.style.left = `${left}px`; node.style.top = `${top}px`; node.dataset.side = side;
 }
 
