@@ -115,3 +115,32 @@ export function georefStore({ root = () => navigator.storage.getDirectory(), est
     settled: () => queue,
   };
 }
+
+// ---- What the tool remembers of how it is used (not working data: two choices, in this browser's localStorage) ----
+// Which of the two panes is shown ('both' | 'image' | 'world', or null: not chosen, so the width decides), and whether
+// the places near a click are to be offered ('yes' | 'no', or null: not asked yet). Kept as the background map's
+// choice is (src/chora/basemaps.js): no file, no name, nothing of the map. What is read back is checked, as above.
+export const PREFS = 'plato-tools.georef.prefs';
+export const SHOW_CHOICES = ['both', 'image', 'world'];
+/** What the kept text says, checked: { show, nearby }, each null when not said or not one of its choices. */
+export function prefsOf(v) {
+  const o = v && typeof v === 'object' ? v : {};
+  return { show: SHOW_CHOICES.includes(o.show) ? o.show : null, nearby: o.nearby === 'yes' || o.nearby === 'no' ? o.nearby : null };
+}
+/** The choices kept: { read(), set(part) }. `storage()` can be replaced, for the tests; a browser that refuses storage keeps them for the page only. */
+export function georefPrefs({ storage = () => globalThis.localStorage } = {}) {
+  let held = null;
+  const read = () => {
+    if (held) return { ...held };
+    try { held = prefsOf(JSON.parse(storage().getItem(PREFS) ?? 'null')); } catch { held = prefsOf(null); }
+    return { ...held };
+  };
+  return {
+    read,
+    set(part) {
+      held = prefsOf({ ...read(), ...part });
+      try { storage().setItem(PREFS, JSON.stringify(held)); } catch { /* storage refused: kept for this page only */ }
+      return { ...held };
+    },
+  };
+}

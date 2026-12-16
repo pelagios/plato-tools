@@ -1,0 +1,148 @@
+// The places near a click, the pure part: what is made of the gazetteer's answer to nearQueries() (name-route.js).
+// With a fit, the place clicked on the image has a predicted position; the gazetteer's records round it are grouped
+// into places, put in order by distance, and offered before any name is typed. Nothing here sends anything, reads
+// storage or knows the page (src/georef/app.js asks, through the page's one lookup).
+//
+//   import { truncated, nearAnswer, inScope, groupNear, filterNear, nearNote, nearKey, createNearCache, NEAR_SHOWN } from './nearby.js'
+//
+// What the measurements said (WHG, December 2026) is built in. The answer to an empty query is in no order of
+// distance and every score is 0, so the order is made here, from each record's own point. An answer is cut off at
+// the limit with nothing to say so (the public answer has no `total`; if it gains one it is read), so a list as
+// long as its limit is treated as cut off: what was left out may be nearer than anything in it, and a cut-off
+// answer is never shown as "the nearest". Nothing is chosen for the user, and a place chosen from this list was
+// found BY the fit: its position agrees with the fit by construction, which the point's note says (nearNote).
+import { groundMetres } from './index.js';
+import { candidatesOf, isModernSource, sourceName } from './name-route.js';
+import { normaliseScope } from '../krisis/scope.js';
+
+/** Places listed at once, the nearest first; "show more" adds as many again. */
+export const NEAR_SHOWN = 8;
+
+/**
+ * Whether a list of the answer was cut off: by the gazetteer's own count where it gives one (`total` more than the
+ * list holds), else by the list being as long as was asked for.
+ */
+export const truncated = (list, limit) => (Number.isFinite(list?.total) ? list.total > (list?.length ?? 0) : (list?.length ?? 0) >= limit);
+
+/** A name folded for comparing: lower case, no accents, anything but letters and digits a space. */
+export const foldName = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/**
+ * What an answer to nearQueries() is: { kind: 'unanswered' } (a list refused or not searched: not "nothing here");
+ * { kind: 'capped' } (a list cut off: the nearest may be missing, so nothing is listed from it);
+ * { kind: 'found', records } (every record once, as candidatesOf() gives them, with `altNames`, `ccodes` and `modern`:
+ * from one of the large modern sources); { kind: 'none' }.
+ */
+export function nearAnswer(lists, plan) {
+  const all = Array.from(lists || []);
+  if (!all.length || all.some((l) => !l || l.unanswered || l.error != null)) return { kind: 'unanswered' };
+  if (all.some((l, i) => truncated(l, plan?.queries?.[i]?.limit ?? Infinity))) return { kind: 'capped' };
+  const raw = new Map();
+  for (const l of all) for (const c of l) if (!raw.has(c.id)) raw.set(c.id, c);
+  const records = candidatesOf(all).map(({ foundBy, ...c }) => {
+    const r = raw.get(c.id);
+    return { ...c, altNames: [...new Set((r?.altNames || []).filter((n) => typeof n === 'string' && n.trim()))], ccodes: Array.isArray(r?.ccodes) ? r.ccodes.map((x) => String(x).toUpperCase()) : null, modern: isModernSource(c.source) };
+  });
+  return records.length ? { kind: 'found', records } : { kind: 'none' };
+}
+
+const inRing = (p, ring) => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+/**
+ * The records the Scope's Where allows, where that can be told here: its countries (a record that names a country
+ * must name one of them; one that names none is kept, as its country is not known) and its drawn area (the record's
+ * point must be inside it; a record with no point is left out). A Scope that names a containing place cannot be
+ * applied here and leaves the records as they are, as does no Scope: { records, applied: 'countries' | 'area' | null, dropped }.
+ */
+export function inScope(records, scope) {
+  const where = normaliseScope(scope).where, all = records || [];
+  let kept = all, applied = null;
+  if (where.mode === 'countries') { applied = 'countries'; kept = all.filter((r) => !r.ccodes?.length || r.ccodes.some((c) => where.countries.includes(c))); }
+  else if (where.mode === 'area') {
+    const rings = where.area.coordinates;
+    applied = 'area'; kept = all.filter((r) => Array.isArray(r.coords) && inRing(r.coords, rings[0]) && !rings.slice(1).some((hole) => inRing(r.coords, hole)));
+  }
+  return { records: kept, applied, dropped: all.length - kept.length };
+}
+
+/**
+ * The records as places, nearest first: records are one place when they lie within max(1 km, sigma) of each other
+ * and have the same name, folded, or share a name among their alternative names. Each place is
+ * { id, name, km, members, sources, names }: `members` its records, those of the historical gazetteers first and
+ * then the large modern sources, each group nearest first, every one with its own `km` from the seed (null with no
+ * point); `id` and `name` are the first member's; `km` the nearest member's; `sources` the members' sources, named,
+ * each once, in the members' order; `names` every name, folded, for filterNear(). A record with no point is a place
+ * by itself, after the rest. Nothing is dropped: every record is a member of exactly one place.
+ */
+export function groupNear(records, seed) {
+  const within = Math.max(1, Number(seed?.sigmaKm) || 0) * 1000, at = seed?.lonLat;
+  const list = (records || []).map((r) => {
+    const names = new Set([r.name, ...(r.altNames || [])].map(foldName).filter(Boolean));
+    return { ...r, km: Array.isArray(r.coords) && Array.isArray(at) ? groundMetres(at, r.coords) / 1000 : null, folded: names };
+  });
+  const parent = list.map((_, i) => i);
+  const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  // By name first, so that only records that could be one place are measured against each other.
+  const byName = new Map();
+  list.forEach((r, i) => { for (const n of r.folded) { if (!byName.has(n)) byName.set(n, []); byName.get(n).push(i); } });
+  for (const same of byName.values()) {
+    for (let a = 0; a < same.length; a++) for (let b = a + 1; b < same.length; b++) {
+      const x = list[same[a]], y = list[same[b]];
+      if (find(same[a]) === find(same[b]) || !x.coords || !y.coords) continue;
+      if (groundMetres(x.coords, y.coords) <= within) parent[find(same[a])] = find(same[b]);
+    }
+  }
+  const groups = new Map();
+  list.forEach((r, i) => { const g = find(i); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
+  const far = (v) => (v === null ? Infinity : v);
+  const places = [...groups.values()].map((rs) => {
+    const members = rs.sort((a, b) => Number(a.modern) - Number(b.modern) || far(a.km) - far(b.km) || String(a.id).localeCompare(String(b.id)));
+    const names = new Set(); for (const m of members) for (const n of m.folded) names.add(n);
+    const km = Math.min(...members.map((m) => far(m.km)));
+    return {
+      id: members[0].id, name: members[0].name, km: Number.isFinite(km) ? km : null, names: [...names],
+      sources: [...new Set(members.map((m) => sourceName(m.source) || 'the gazetteer’s own records'))],
+      members: members.map(({ folded, ...m }) => m),
+    };
+  });
+  return places.sort((a, b) => far(a.km) - far(b.km) || a.name.localeCompare(b.name) || String(a.id).localeCompare(String(b.id)));
+}
+
+/** The places whose names (any member's, or an alternative name) contain what is typed, folded; all of them when nothing is typed. */
+export function filterNear(places, ...typed) {
+  const wanted = typed.map(foldName).filter(Boolean);
+  if (!wanted.length) return places || [];
+  return (places || []).filter((p) => wanted.some((w) => p.names.some((n) => n.includes(w))));
+}
+
+/**
+ * What a control point made from a place of this list says of how it was found, for its `note` (and so for the CSV,
+ * the record and the dataset): by position, round where the fit put it, and what that means for the fit.
+ */
+export function nearNote({ point, radiusKm, points, identity = false } = {}) {
+  if (!Array.isArray(point) || !(radiusKm > 0)) return null;
+  const found = `it was among the places the gazetteer holds within ${radiusKm} km of ${point[0]}, ${point[1]} (longitude, latitude), where the fit so far${points ? ` (${points} control points)` : ''} put this place.`;
+  // `identity`: only the name and the identifier are the gazetteer's; the position was marked by hand on the world map.
+  return identity ? `Named by position, not by a search for its name: ${found} Only its name and identifier come from the gazetteer; its position was marked by hand.`
+    : `Found by position, not by a search for its name: ${found} Its position agrees with that fit because the fit found it, so it does not test the fit.`;
+}
+
+/** What an answer is kept under: the queries exactly as sent (the rounded position, the radius, the filters and the limit). */
+export const nearKey = (plan) => plan?.key ?? null;
+
+/** Answers kept for the session, in memory only and never written anywhere, at most `max`, the oldest let go. */
+export function createNearCache(max = 100) {
+  const kept = new Map();
+  return {
+    get: (key) => kept.get(key) ?? null,
+    set(key, answer) { kept.delete(key); kept.set(key, answer); while (kept.size > max) kept.delete(kept.keys().next().value); },
+    clear: () => kept.clear(),
+    get size() { return kept.size; },
+  };
+}

@@ -1,0 +1,224 @@
+// The map-image tool: the places near a click (src/engine/georef/nearby.js, and nearQueries in name-route.js), the
+// choices the tool remembers (src/georef/store.js, georefPrefs), and the page's rules for both that can be read from
+// its source. A stand-in gazetteer answers here: nothing goes on the network. Every refusal or absence asserted has
+// a control beside it in the same test that succeeds or is present.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { nearQueries, nearRadiusKm, NEAR_LIMIT, NEAR_HISTORICAL, NEAR_MIN_KM, NEAR_MAX_KM, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, kindWord, sourceName, candidatesOf, namedPoint } from '../src/engine/georef/name-route.js';
+import { NEAR_SHOWN, truncated, foldName, nearAnswer, inScope, groupNear, filterNear, nearNote, createNearCache } from '../src/engine/georef/nearby.js';
+import { controlPoint, pointsCsv, readPointsCsv } from '../src/engine/georef/author.js';
+import { createLookup, memoryLedger, WHG_ENDPOINT } from '../src/engine/gazetteer/index.js';
+import { georefPrefs, prefsOf, PREFS, SHOW_CHOICES } from '../src/georef/store.js';
+import { GEOREF_WORDS as W } from '../src/engine/words.js';
+
+/** A stand-in WHG: `answer(query)` gives the body for one query of a request; every request's body is kept. */
+function fakeWhg(answer) {
+  const bodies = [];
+  const fetch = async (url, init = {}) => {
+    const body = JSON.parse(init.body); bodies.push(body);
+    const out = { attribution: null };
+    for (const [k, q] of Object.entries(body.queries)) out[k] = answer(q);
+    return new Response(JSON.stringify(out), { status: 200 });
+  };
+  return { bodies, lookup: createLookup({ endpoint: WHG_ENDPOINT, token: 'test-token', fetch, shared: false, locks: null, ledger: memoryLedger(), queryRate: null, entityRate: null, maxRetries: 0, sleep: async () => {} }) };
+}
+const rec = (id, name, point, more = {}) => ({ id, name, score: 0, match: false, description: 'Country: GB', ccodes: ['GB'], repr_point: point, namespace: id.split(':')[1], alt_names: [name.toLowerCase()], has_geom: false, ...more });
+const SEED = { lonLat: [-1.308, 51.0632], sigmaKm: 1.5, points: 4 };
+const east = (km, lat = 51.0632) => [-1.308 + km / (111.32 * Math.cos((lat * Math.PI) / 180)), lat];
+
+test('the queries for the places near a point: one request of two lists on one disc (GeoNames’ settlements, and the historical gazetteers), an empty name, the position to about 100 m', () => {
+  const plan = nearQueries({ point: [-1.30804567, 51.06321234], radiusKm: 6 });
+  assert.deepEqual(plan.order, ['settlements', 'gazetteers']);
+  assert.deepEqual(plan.queries.map((q) => [q.query, q.type, q.limit]), [['', 'Place', 500], ['', 'Place', 500]]);
+  assert.deepEqual(plan.queries[0].params, { lat: 51.063, lng: -1.308, radius: 6, fclasses: ['P'] });
+  assert.deepEqual(plan.queries[1].params, { lat: 51.063, lng: -1.308, radius: 6, namespaces: NEAR_HISTORICAL });
+  assert.deepEqual(plan.point, [-1.308, 51.063]); assert.equal(plan.radiusKm, 6);
+  // The historical gazetteers: none of the large modern sources, nor GB1900; those measured against WHG are among them.
+  for (const ns of ['gn', 'wd', 'osm', 'gb']) assert.ok(!NEAR_HISTORICAL.includes(ns), ns);
+  for (const ns of ['tgn', 'iv', 'whg', 'pl', 'tm']) assert.ok(NEAR_HISTORICAL.includes(ns), ns);
+  // The Scope's own sources, when it names some, in place of them; GeoNames' settlements only if GeoNames is one. Nothing else of the Scope is sent.
+  const scoped = nearQueries({ point: [-1.308, 51.0632], radiusKm: 6, scope: { where: { mode: 'countries', countries: ['GB'] }, sources: ['iv', 'tgn'], when: { start: 1500, end: 1700 } } });
+  assert.deepEqual(scoped.queries.map((q) => q.params), [{ lat: 51.063, lng: -1.308, radius: 6, namespaces: ['iv', 'tgn'] }]);
+  assert.deepEqual(nearQueries({ point: [-1.308, 51.0632], radiusKm: 6, scope: { sources: ['gn', 'iv'] } }).order, ['settlements', 'gazetteers']);
+  // Every kind of place: one list with no filter but the disc.
+  const every = nearQueries({ point: [-1.308, 51.0632], radiusKm: 3, every: true });
+  assert.deepEqual(every.queries.map((q) => q.params), [{ lat: 51.063, lng: -1.308, radius: 3 }]); assert.equal(every.every, true);
+  // The key is the queries as sent: the same to about 100 m, another for another radius or another filter.
+  assert.equal(nearQueries({ point: [-1.3081, 51.0631], radiusKm: 6 }).key, plan.key);
+  assert.notEqual(nearQueries({ point: [-1.308, 51.0632], radiusKm: 3 }).key, plan.key);
+  assert.notEqual(nearQueries({ point: [-1.31, 51.0632], radiusKm: 6 }).key, plan.key);
+  assert.notEqual(every.key, nearQueries({ point: [-1.308, 51.0632], radiusKm: 3 }).key);
+  // No point, or no radius: nothing to send.
+  for (const bad of [{ point: null, radiusKm: 5 }, { point: [NaN, 51], radiusKm: 5 }, { point: [-1.3, 51], radiusKm: 0 }, { point: [200, 51], radiusKm: 5 }]) assert.deepEqual(nearQueries(bad), { refused: 'point' });
+});
+
+test('the radius is three sigma of the fit’s guess, kept between 2 and 25 km; three control points ask unprompted, two by a button; about 400 ms after the click', () => {
+  assert.deepEqual([NEAR_MIN_KM, NEAR_MAX_KM, NEAR_LIMIT, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, NEAR_SHOWN], [2, 25, 500, 3, 2, 400, 8]);
+  assert.equal(nearRadiusKm({ sigmaKm: 0.2 }), 2);
+  assert.equal(nearRadiusKm({ sigmaKm: 1.5 }), 5);
+  assert.equal(nearRadiusKm({ sigmaKm: 2.1 }), 7, 'rounded up to a whole km');
+  assert.equal(nearRadiusKm({ sigmaKm: 40 }), 25);
+  assert.equal(nearRadiusKm(null), 2);
+});
+
+test('sent as planned through the lookup, and read back: an empty query string is sent, with the disc and the filters as top-level keys', async () => {
+  const whg = fakeWhg((q) => ({ result: q.fclasses ? [rec('place:gn:1', 'Crawley', east(2), { place_types: [{ identifier: 'PPL', label: 'P' }] })] : [rec('place:iv:IV1', 'Crawley', east(2.1), { place_types: [{ identifier: 'settlement', label: 'indexvillaris' }] })] }));
+  const plan = nearQueries({ point: SEED.lonLat, radiusKm: 5 });
+  const lists = await whg.lookup.reconcile(plan.queries);
+  assert.equal(whg.bodies.length, 1, 'one request');
+  assert.deepEqual(Object.values(whg.bodies[0].queries), [
+    { lat: 51.063, lng: -1.308, radius: 5, fclasses: ['P'], query: '', type: 'Place', limit: 500 },
+    { lat: 51.063, lng: -1.308, radius: 5, namespaces: NEAR_HISTORICAL, query: '', type: 'Place', limit: 500 }]);
+  const a = nearAnswer(lists, plan);
+  assert.equal(a.kind, 'found');
+  assert.deepEqual(a.records.map((r) => [r.id, r.source, r.modern, r.kinds, r.ccodes]), [['place:gn:1', 'gn', true, ['populated place'], ['GB']], ['place:iv:IV1', 'iv', false, ['settlement'], ['GB']]]);
+  assert.ok(a.records.every((r) => !('score' in r) && !('foundBy' in r)), 'no score is kept (every one is 0), nor which list found it');
+});
+
+test('a list as long as its limit was cut off, and nothing is listed from it: the nearest may be what was left out; a total, where the gazetteer gives one, decides instead', () => {
+  const list = (n, more = {}) => Object.assign(Array.from({ length: n }, (_, i) => ({ id: `place:gn:${i}`, name: `P${i}`, coords: [0, 0], namespace: 'gn', altNames: [], ccodes: null, raw: {} })), more);
+  assert.equal(truncated(list(500), 500), true);
+  assert.equal(truncated(list(499), 500), false, 'the control: one short of the limit is whole');
+  assert.equal(truncated(list(120, { total: 900 }), 500), true, 'the gazetteer says there are more than it sent');
+  assert.equal(truncated(list(500, { total: 500 }), 500), false, 'and a list of exactly its total is whole, though as long as the limit');
+  const plan = nearQueries({ point: SEED.lonLat, radiusKm: 5 });
+  assert.deepEqual(nearAnswer([list(3), list(500)], plan), { kind: 'capped' }, 'one list of the two cut off: nothing is listed');
+  assert.equal(nearAnswer([list(3), list(4)], plan).kind, 'found', 'the control');
+  assert.deepEqual(nearAnswer([list(0), list(0)], plan), { kind: 'none' });
+  // A list refused or not searched is not "nothing here".
+  assert.deepEqual(nearAnswer([list(3), Object.assign([], { unanswered: true })], plan), { kind: 'unanswered' });
+  assert.deepEqual(nearAnswer([], plan), { kind: 'unanswered' });
+  assert.match(W.name.near.capped(5), /too many places here to list the nearest.*what it left out may be nearer.*Type the name instead/);
+  assert.doesNotMatch(W.name.near.capped(5), /nearest \d|the nearest first/, 'a cut-off answer is never called the nearest');
+});
+
+test('records are one place when they have the same name, or share an alternative name, within max(1 km, sigma); places are listed nearest first, the historical gazetteers’ records before the modern ones', () => {
+  const lists = [[
+    rec('place:gn:10', 'Kings Worthy', east(3.0)),
+    rec('place:gn:11', 'Crawley', east(6.0)),
+    rec('place:gn:12', 'Crawley', east(0.5), { ccodes: ['US'] }),               // the same name, 5.5 km from the other: another place
+    rec('place:gn:13', 'Nowhere', null),
+  ], [
+    rec('place:iv:1', 'Kingsworthy', east(3.4), { alt_names: ['Kings Worthy', 'kingsworthy'] }),   // shares a name with gn:10, 0.4 km away
+    rec('place:tgn:2', 'Kings Worthy', east(4.2)),                              // 1.2 km from gn:10, 0.8 from iv:1: within sigma (1.5) of both
+    rec('place:iv:3', 'Crawley', east(6.3)),
+    rec('place:pl:4', 'Venta', east(1.0), { alt_names: ['Venta Belgarum'] }),
+    rec('place:iv:5', 'Kings Worthy', east(9.0)),                               // the same name, 6 km off: not the same place
+  ]].map((l) => l.map((c) => ({ ...c, altNames: c.alt_names, coords: c.repr_point, raw: c })));
+  const a = nearAnswer(lists, { queries: [{ limit: 500 }, { limit: 500 }] });
+  const places = groupNear(a.records, SEED);
+  assert.deepEqual(places.map((p) => [p.name, p.members.map((m) => m.id), p.km === null ? null : Math.round(p.km * 10) / 10]), [
+    ['Crawley', ['place:gn:12'], 0.5],
+    ['Venta', ['place:pl:4'], 1],
+    ['Kingsworthy', ['place:iv:1', 'place:tgn:2', 'place:gn:10'], 3],
+    ['Crawley', ['place:iv:3', 'place:gn:11'], 6],
+    ['Kings Worthy', ['place:iv:5'], 9],
+    ['Nowhere', ['place:gn:13'], null],
+  ]);
+  assert.deepEqual(places[2].sources, ['Index Villaris', 'Getty TGN', 'GeoNames'], 'the historical gazetteers first, each source once');
+  assert.equal(places.reduce((n, p) => n + p.members.length, 0), a.records.length, 'every record is a member of exactly one place: nothing is dropped');
+  // With a tighter fit (sigma under 1 km, so 1 km), the record 1.2 km off is joined only through the one between them; with that one gone it stands alone.
+  const tight = groupNear(a.records.filter((r) => r.id !== 'place:iv:1'), { ...SEED, sigmaKm: 0.3 });
+  assert.deepEqual(tight.filter((p) => p.name === 'Kings Worthy').map((p) => p.members.map((m) => m.id)), [['place:gn:10'], ['place:tgn:2'], ['place:iv:5']]);
+  // What is typed filters the list here: by any member's name or alternative name, folded.
+  assert.deepEqual(filterNear(places, 'kings w').map((p) => p.id), ['place:iv:1', 'place:iv:5']);
+  assert.deepEqual(filterNear(places, '', 'BELGARUM').map((p) => p.id), ['place:pl:4']);
+  assert.equal(filterNear(places, '  ', '').length, places.length, 'nothing typed: all of them');
+  assert.deepEqual(filterNear(places, 'zzz'), []);
+  assert.equal(foldName('  Saint-Étienne  d’Eau '), 'saint etienne d eau');
+  // The Scope's countries and drawn area are applied to the answer: another country's record goes; one that names no country stays.
+  const gb = inScope(a.records, { where: { mode: 'countries', countries: ['GB'] } });
+  assert.deepEqual([gb.applied, gb.dropped, gb.records.some((r) => r.id === 'place:gn:12')], ['countries', 1, false]);
+  assert.equal(inScope([{ ...a.records[0], ccodes: null }], { where: { mode: 'countries', countries: ['FR'] } }).records.length, 1, 'a record that names no country is kept');
+  const e = east(2)[0], w = east(4)[0];
+  const area = inScope(a.records, { where: { mode: 'area', area: { type: 'Polygon', coordinates: [[[e, 51.0], [w, 51.0], [w, 51.1], [e, 51.1], [e, 51.0]]] } } });
+  assert.deepEqual([area.applied, area.records.map((r) => r.id).sort()], ['area', ['place:gn:10', 'place:iv:1']]);
+  assert.deepEqual([inScope(a.records, null).applied, inScope(a.records, null).dropped], [null, 0], 'no Scope: nothing is left out');
+  assert.equal(inScope(a.records, { where: { mode: 'place', place: { id: 'gn:2647043', label: 'Hertfordshire' } } }).dropped, 0, 'a containing place cannot be applied here, and leaves them as they are');
+});
+
+test('a point made from a place found near the click says so in its note, through the CSV and back; and the page warns that such a position confirms the fit with itself', () => {
+  const note = nearNote({ point: [-1.308, 51.063], radiusKm: 5, points: 4 });
+  assert.match(note, /^Found by position, not by a search for its name: it was among the places the gazetteer holds within 5 km of -1\.308, 51\.063 \(longitude, latitude\), where the fit so far \(4 control points\) put this place\./);
+  assert.match(note, /it does not test the fit\.$/);
+  assert.equal(nearNote({ point: null, radiusKm: 5 }), null);
+  // Kept as the name's identity only, the position marked by hand: the note says that, and does not say the position is the fit's.
+  const byHand = nearNote({ point: [-1.308, 51.063], radiusKm: 5, points: 4, identity: true });
+  assert.match(byHand, /^Named by position, not by a search for its name: .*its position was marked by hand\.$/); assert.doesNotMatch(byHand, /does not test the fit/);
+  const c = { id: 'place:iv:1', iri: 'https://w3id.org/whg/id/place:iv:1', name: 'Kingsworthy', coords: [-1.2977, 51.0886] };
+  const p = controlPoint({ ...namedPoint(c, { pixel: [10, 20], label: '', name: '', note }), origin: 'proposed' }, { width: 100, height: 100 });
+  assert.equal(p.note, note); assert.equal(p.origin, 'proposed'); assert.equal(p.name, 'Kingsworthy'); assert.equal(p.id, c.iri);
+  const back = readPointsCsv(pointsCsv([p]), { width: 100, height: 100 });
+  assert.equal(back[0].note, note, 'the note is in the CSV, and is read back');
+  assert.match(W.name.near.selfConfirm, /confirms the fit with itself and is no check on it/);
+  assert.match(W.name.near.ask(5000), /spends one of the 5,000 requests a day.*sends that position \(never your image\) to the gazetteer.*remembered in this browser/);
+  assert.equal(W.name.near.away(0.4), 'Less than 1 km from where the fit puts your click.');
+  assert.equal(W.name.near.away(3.6), 'About 4 km from where the fit puts your click.');
+});
+
+test('kinds of place are said in plain words, never as a bare GeoNames code; a code with no word is not passed off as one', () => {
+  assert.equal(kindWord('gn:P.PPL'), 'populated place');
+  assert.equal(kindWord('gn:P.PPLX'), 'part of a populated place');
+  assert.equal(kindWord('gn:S.HTL'), 'hotel');
+  assert.equal(kindWord('gn:P.PPLZZ'), 'populated place', 'a code not listed, by its class');
+  assert.equal(kindWord('gn:T.XXXX'), 'hill, mountain or other landform');
+  assert.equal(kindWord('aat:300008347'), 'inhabited places');
+  assert.equal(kindWord('indexvillaris:settlement'), 'settlement');
+  assert.equal(kindWord('aat:300999999'), null); assert.equal(kindWord('wikidata:Q41176999'), null);
+  const [c] = candidatesOf([[{ id: 'place:gn:1', name: 'X', namespace: 'gn', coords: [0, 0], raw: { namespace: 'gn', place_types: [{ identifier: 'PPL', label: 'P' }, { identifier: 'aat:300999999', label: 'tgn' }] } }]]);
+  assert.deepEqual([c.kinds, c.kindCodes], [['populated place'], ['aat:300999999']]);
+  assert.equal(W.name.kind(c.kinds, c.kindCodes), 'Kind of place: populated place');
+  assert.equal(W.name.kind([], ['aat:300999999']), 'Kind of place: given only as a code (aat:300999999)');
+  assert.equal(W.name.kind([], []), 'Kind of place: not said');
+  assert.equal(sourceName('iv'), 'Index Villaris'); assert.equal(sourceName('zz'), 'zz');
+});
+
+test('answers are kept in memory by the queries as sent, the oldest let go', () => {
+  const cache = createNearCache(2);
+  cache.set('a', 1); cache.set('b', 2); cache.set('c', 3);
+  assert.deepEqual([cache.get('a'), cache.get('b'), cache.get('c'), cache.size], [null, 2, 3, 2]);
+});
+
+test('the tool remembers which pane is shown and whether to offer the places near a click, in this browser, and checks what it reads back', () => {
+  const kept = new Map(), storage = () => ({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) });
+  const prefs = georefPrefs({ storage });
+  assert.deepEqual(prefs.read(), { show: null, nearby: null }, 'nothing chosen yet: the width decides which pane, and the question has not been asked');
+  prefs.set({ show: 'image' }); prefs.set({ nearby: 'yes' });
+  assert.deepEqual(JSON.parse(kept.get(PREFS)), { show: 'image', nearby: 'yes' });
+  assert.deepEqual(georefPrefs({ storage }).read(), { show: 'image', nearby: 'yes' }, 'read back by another load');
+  assert.deepEqual(SHOW_CHOICES, ['both', 'image', 'world']);
+  // What another page of the origin could have written is not believed.
+  assert.deepEqual(prefsOf({ show: 'everything', nearby: true }), { show: null, nearby: null });
+  kept.set(PREFS, '{not json');
+  assert.deepEqual(georefPrefs({ storage }).read(), { show: null, nearby: null });
+  // A browser that refuses storage: kept for the page only, and nothing thrown.
+  const refused = georefPrefs({ storage: () => { throw new Error('denied'); } });
+  assert.deepEqual(refused.set({ nearby: 'no' }), { show: null, nearby: 'no' }); assert.deepEqual(refused.read(), { show: null, nearby: 'no' });
+});
+
+test('the page: the places near a click are asked for only when wanted, allowed and with a token; a name searched for, another click or the form closed gives the request up; nothing is chosen', () => {
+  const page = readFileSync(new URL('../src/georef/app.js', import.meta.url), 'utf8');
+  const fn = (name) => { const at = page.indexOf(`function ${name}(`); assert.ok(at > 0, name); return page.slice(at, page.indexOf('\n}\n', at)); };
+  // Asked only with the answer "yes" remembered, the gazetteer allowed and a token given; never while a name's own request is out.
+  assert.match(fn('askNear'), /if \(!nearReady\(\) \|\| prefs\.read\(\)\.nearby !== 'yes' \|\| nameFlight\) \{ idle\(\); return; \}/);
+  assert.match(page, /const nearReady = \(\) => whgAllowed\(\) && permissions\.token\.get\(\) !== null;/);
+  // After a click: nothing with "no", without permission or a token, or with fewer than three control points; the question once, before any request.
+  assert.match(fn('nearAfterClick'), /if \(pref === 'no' \|\| !nearReady\(\) \|\| seedPoints\(\)\.length < NEAR_AUTO_POINTS\) \{ render\(\); return; \}/);
+  assert.match(fn('nearAfterClick'), /if \(pref === null\) \{ near\.phase = 'ask'; near\.pixel = pending\.pixel; render\(\); return; \}/);
+  assert.ok(fn('nearAfterClick').indexOf("pref === null") < fn('nearAfterClick').indexOf('startNear()'), 'the question comes before the first request');
+  assert.match(fn('startNear'), /nearTimer = setTimeout\(\(\) => askNear\(\), NEAR_PAUSE_MS\)/);
+  // Given up by a name's search and by the form closing; another click begins again.
+  assert.match(fn('askName'), /stopNear\(\);/); assert.match(fn('closeName'), /stopNear\(\);/); assert.match(fn('nearAfterClick'), /^function nearAfterClick\(\) \{\n {2}clearNear\(\);/);
+  assert.match(fn('stopNear'), /nearFlight\?\.ctl\.abort\(\)/);
+  // A cut-off answer is asked once more at half the radius, and only once.
+  assert.match(fn('askNear'), /if \(answer\.kind === 'capped' && halvedFrom === null\) \{ askNear\(\{ every, halvedFrom: plan\.radiusKm, radius: plan\.radiusKm \/ 2 \}\); return; \}/);
+  // A point made from such a place is recorded as proposed, with the note; and the gazetteer's position is never the button to press.
+  assert.match(fn('useCandidate'), /c\.near \? \{ \.\.\.namedPoint\(c, \{ pixel: pending\.pixel, label: \$\('name-label'\)\.value, name: \$\('name-modern'\)\.value, note: nearNoteNow\(\) \}\), origin: 'proposed' \}/);
+  assert.match(fn('useCandidate'), /if \(!c\?\.coords \|\| scaleGate\(\) \|\| !pending\.pixel\) return;/, 'the scale gate applies unchanged');
+  assert.match(page, /li\.append\(actsOf\(\{ \.\.\.c, name: place\.name \}, 'identity'\)\);/);
+  assert.doesNotMatch(page, /\b(checked|selected|aria-selected|aria-pressed)\b[^\n]*near-found/, 'nothing in the list is chosen for the user');
+  // Nothing of an answer is written to storage: the cache is in memory.
+  assert.match(page, /const nearAnswers = createNearCache\(\);/);
+  assert.doesNotMatch(readFileSync(new URL('../src/engine/georef/nearby.js', import.meta.url), 'utf8'), /localStorage|sessionStorage|indexedDB|getDirectory|fetch\(/);
+});

@@ -706,6 +706,8 @@ function readResult(obj, q, iriOf, scrub) {
   if (unanswered) list.unanswered = true;
   if (error != null) list.error = scrub(error);
   if (scope) list.scope = scope;
+  // How many the service says there are in all, where it says (WHG's public answer did not, December 2026): more than the list holds means it was cut off.
+  if (isObject(obj) && typeof obj.total === 'number' && Number.isFinite(obj.total)) list.total = obj.total;
   return list;
 }
 

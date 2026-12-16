@@ -3,7 +3,8 @@
 // user chooses gives the control point its position, or only its identity.
 //
 //   import { NAME_LIMIT, SHOWN_AT_ONCE, MIN_CHARS, PAUSE_MS, hasWhere, nameQueries, candidatesOf, answerOf,
-//            namedPoint, identityOf, problemKind, createAnswerCache, discRadiusKm, widenOf, widenNote, MIN_DISC_KM } from './name-route.js'
+//            namedPoint, identityOf, problemKind, createAnswerCache, discRadiusKm, widenOf, widenNote, MIN_DISC_KM,
+//            nearQueries, nearRadiusKm, NEAR_LIMIT, NEAR_HISTORICAL, kindWord, sourceName } from './name-route.js'
 //
 // Nothing here sends anything, reads storage or knows the page. The queries are made as every lookup's are
 // (krisis/lookup.js, planQueries), so that the Scope (krisis/scope.js) reaches WHG as contained_in, bounds or
@@ -26,6 +27,7 @@
 import { planQueries, typesOf, failedClosed, MAX_RADIUS_KM } from '../krisis/lookup.js';
 import { normaliseScope } from '../krisis/scope.js';
 import { bundledAatLabel, typeWord } from '../krisis/kinds.js';
+import { BUNDLED_SOURCES } from '../krisis/scope-data.js';
 import { whgIri } from '../gazetteer/whg.js';
 
 /** Candidates asked for a name: WHG's window of name matches is about 200 (its gateway takes up to 500); the old 20 hid the right place for some labels. */
@@ -92,9 +94,76 @@ export function nameQueries({ label, name, scope, limit = NAME_LIMIT, widen = nu
   return { queries, order, key, ...(widen ? { widen } : {}) };
 }
 
+// ---- The places near a click (the page: src/georef/app.js; what is made of the answer: ./nearby.js) --------------
+// With a fit, a click on the image has a predicted position, and the gazetteer can be asked what it holds round it before
+// any name is typed. Measured against WHG (December 2026): an empty `query` is answered only with a spatial filter (a disc:
+// lat, lng, radius in km); the answer has no order by distance and every score is 0; at most 500 come back, cut off silently
+// (no `total` in the public answer, and `offset` is refused), so a full list may lack the nearest; `fclasses: ["P"]` gives
+// GeoNames' populated places alone, and `namespaces` the sources named. planQueries() leaves out a place with no name, so
+// the queries are made here.
+/** The most places asked for of one list, which is the most WHG gives: a list this long has been cut off. */
+export const NEAR_LIMIT = 500;
+/** The disc's radius: 3 sigma of the fit's guess, kept between these, in km. */
+export const NEAR_MIN_KM = 2, NEAR_MAX_KM = 25;
+/** Control points from which the places near a click are asked for unprompted, and from which a button offers them. */
+export const NEAR_AUTO_POINTS = 3, NEAR_MIN_POINTS = 2;
+/** Asked this long after the click (a second click meanwhile asks only for itself). */
+export const NEAR_PAUSE_MS = 400;
+// The sources that are not asked for as historical gazetteers: the three large modern ones (GeoNames is asked for its
+// settlements apart), GB1900's 1.2 million labels of one map series, and those whose records are areas, peoples or periods.
+const NOT_GAZETTEERS = new Set(['gn', 'wd', 'osm', 'osm_misc', 'gb', 'po', 'un', 'ukhc', 'clio', 'nl', 'dp', 'vob_lgd', 'vob_rd', 'vob_cty', 'vob_rc']);
+/** The historical gazetteers asked for by default (WHG's own sources and specialist gazetteers), as their namespaces. */
+export const NEAR_HISTORICAL = BUNDLED_SOURCES.map((s) => s.namespace).filter((ns) => !NOT_GAZETTEERS.has(ns)).sort();
+/** Whether a namespace is one of the large modern sources (listed after the historical gazetteers on a card). */
+export const isModernSource = (ns) => ns === 'gn' || ns === 'wd' || ns === 'osm' || ns === 'osm_misc';
+/** A source's name ("Index Villaris" for iv), else its namespace; WHG's own records with none are "the gazetteer's own records". */
+export const sourceName = (ns) => BUNDLED_SOURCES.find((s) => s.namespace === ns)?.name ?? ns ?? null;
+/** The radius of the disc for a seed ({ sigmaKm }), in whole km: 3 sigma, between NEAR_MIN_KM and NEAR_MAX_KM. */
+export const nearRadiusKm = (seed) => Math.min(NEAR_MAX_KM, Math.max(NEAR_MIN_KM, Math.ceil(3 * (Number(seed?.sigmaKm) || 0))));
+/**
+ * The queries for the places near `point` ([lon, lat], sent to three places of a degree: about 100 m) within `radiusKm`:
+ * { queries, order, key, point, radiusKm, every }, or { refused: 'point' }. They go to the lookup's reconcile() in one request.
+ * By default two lists on the one disc: GeoNames' populated places (`fclasses: ["P"]`; order 'settlements') and the historical
+ * gazetteers (`namespaces`; order 'gazetteers'), which are NEAR_HISTORICAL, or the Scope's own sources when it names some
+ * (GeoNames' settlements are then asked for only if GeoNames is one of them). `every`: one list with no filter but the disc
+ * (order 'every'), for "Show every kind of place". Nothing else of the Scope is sent: its Where is applied to the answer.
+ */
+export function nearQueries({ point, radiusKm, scope = null, every = false, limit = NEAR_LIMIT } = {}) {
+  if (!Array.isArray(point) || !point.slice(0, 2).every(Number.isFinite) || Math.abs(point[0]) > 180 || Math.abs(point[1]) > 90 || !(radiusKm > 0)) return { refused: 'point' };
+  const at = [Math.round(point[0] * 1000) / 1000, Math.round(point[1] * 1000) / 1000], radius = Math.round(radiusKm * 100) / 100;
+  const disc = { lat: at[1], lng: at[0], radius };
+  const own = normaliseScope(scope).sources;
+  const parts = every ? [['every', {}]]
+    : [...(!own.length || own.includes('gn') ? [['settlements', { fclasses: ['P'] }]] : []), ['gazetteers', { namespaces: own.length ? own : NEAR_HISTORICAL }]];
+  const queries = parts.map(([what, more]) => ({ key: [POINT, `near:${what}`], query: '', type: 'Place', limit, params: { ...disc, ...more } }));
+  return { queries, order: parts.map(([what]) => what), key: JSON.stringify(queries.map((q) => [q.limit, q.params])), point: at, radiusKm: radius, every: !!every };
+}
+
 const round7 = (v) => Math.round(v * 1e7) / 1e7;
-/** A kind of place in words where the data at hand names it, else its code. */
-const kindWord = (t) => bundledAatLabel(t) || typeWord(t) || t;
+// GeoNames' feature codes in plain words (its own descriptions, shortened), for the codes met near a click; any other
+// code is said by its class.
+const GN_WORDS = {
+  'P.PPL': 'populated place', 'P.PPLX': 'part of a populated place', 'P.PPLL': 'small populated place', 'P.PPLH': 'historical populated place', 'P.PPLQ': 'abandoned populated place',
+  'P.PPLW': 'destroyed populated place', 'P.PPLF': 'farm village', 'P.PPLS': 'populated places', 'P.PPLR': 'religious community', 'P.PPLC': 'capital city', 'P.PPLG': 'seat of government',
+  'P.PPLA': 'chief town of a first-order division', 'P.PPLA2': 'chief town of a second-order division', 'P.PPLA3': 'chief town of a third-order division', 'P.PPLA4': 'chief town of a fourth-order division', 'P.PPLA5': 'chief town of a fifth-order division',
+  'A.ADM1': 'first-order administrative division', 'A.ADM2': 'second-order administrative division', 'A.ADM3': 'third-order administrative division', 'A.ADM4': 'fourth-order administrative division', 'A.ADM5': 'fifth-order administrative division',
+  'A.ADMD': 'administrative division', 'A.PCLI': 'country', 'A.PRSH': 'parish',
+  'S.CH': 'church', 'S.CSTL': 'castle', 'S.HTL': 'hotel', 'S.FRM': 'farm', 'S.RSTN': 'railway station', 'S.ANS': 'archaeological site', 'S.HSP': 'hospital', 'S.MSTY': 'monastery', 'S.RUIN': 'ruin',
+  'S.BDG': 'bridge', 'S.MNMT': 'monument', 'S.SCH': 'school', 'S.MUS': 'museum', 'S.EST': 'estate', 'S.HSE': 'house', 'S.HSEC': 'country house', 'S.MLL': 'mill', 'S.FT': 'fort', 'S.PAL': 'palace', 'S.COMC': 'communication centre',
+  'T.HLL': 'hill', 'T.HLLS': 'hills', 'T.MT': 'mountain', 'T.MTS': 'mountains', 'T.PK': 'peak', 'T.ISL': 'island', 'T.VAL': 'valley', 'T.CAPE': 'cape', 'T.PT': 'point of land', 'T.BCH': 'beach',
+  'H.STM': 'stream', 'H.LK': 'lake', 'H.BAY': 'bay', 'H.CNL': 'canal', 'H.RSV': 'reservoir', 'H.HBR': 'harbour', 'L.RGN': 'region', 'L.PRK': 'park', 'L.AREA': 'area', 'L.LCTY': 'locality', 'V.FRST': 'forest',
+};
+const GN_CLASS_WORDS = { A: 'administrative division', H: 'water', L: 'area or region', P: 'populated place', R: 'road or railway', S: 'building or site', T: 'hill, mountain or other landform', U: 'undersea feature', V: 'forest or other vegetation' };
+/**
+ * A kind of place in plain words, where the data at hand names it: an AAT concept this repository bundles, a GeoNames
+ * feature code ("gn:P.PPL" is a populated place; a code not listed, its class), a source's own word. Null for what is
+ * only a code (an AAT number or a Wikidata class not in the tables): the page does not show a bare code as a kind.
+ */
+export function kindWord(t) {
+  const gn = /^gn:([A-Z])\.([A-Z0-9]+)$/.exec(typeof t === 'string' ? t.trim() : '');
+  if (gn) return GN_WORDS[`${gn[1]}.${gn[2]}`] ?? GN_CLASS_WORDS[gn[1]] ?? null;
+  return bundledAatLabel(t) || typeWord(t) || null;
+}
 
 /**
  * The candidates of an answer, as the page lists them: the first query's in the gazetteer's own order, then
@@ -113,7 +182,8 @@ export function candidatesOf(lists, order = [], { reorder = null } = {}) {
       at.set(c.id, out.length);
       out.push({
         id: c.id, iri: c.iri ?? whgIri(c.id), name: c.name || c.id, description: c.description || null,
-        kinds: typesOf(c).map(kindWord), source: c.namespace ?? null,
+        // In plain words, each once; `kindCodes` are those the data at hand has no word for (shown only when there is no word at all).
+        kinds: [...new Set(typesOf(c).map(kindWord).filter(Boolean))], kindCodes: typesOf(c).filter((t) => !kindWord(t)), source: c.namespace ?? null,
         coords: Array.isArray(c.coords) ? [round7(c.coords[0]), round7(c.coords[1])] : null, area: c.hasGeom === true, foundBy: by,
       });
     }
