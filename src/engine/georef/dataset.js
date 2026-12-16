@@ -124,7 +124,7 @@ export function controlPointDataset(points, { image, licence = null, fit = null,
       citations,
       ...(who ? { contributor: who } : {}),
       created: when,
-      notes: W.note({ n, total: points.length, image: source.title, tool: TOOL_NAME, version, pixel: p.pixel, width: size.width, height: size.height, origin, fit: fitted }),
+      notes: W.note({ n, total: points.length, image: source.title, tool: TOOL_NAME, version, pixel: p.pixel, width: size.width, height: size.height, origin, fit: fitted }) + (p.note ? ` ${p.note}` : ''),
     };
     return { '@id': id, label, attestations: [attestation],
       ...(record ? { identityRelations: [{ object: record, identityType: 'exactMatch', basis: W.basis({ tool: TOOL_NAME, source: p.source || null }) }] } : {}) };

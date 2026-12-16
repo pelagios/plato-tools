@@ -188,7 +188,7 @@ test('an origin is one of four, and a point that does not say (or says something
   // Old files that say clicked, named or proposed are read as they say; a new one that says entered, too; an empty or unknown origin is entered.
   const back = readPointsCsv('pixel_x,pixel_y,longitude,latitude,origin\n1,1,0,51,clicked\n2,2,0.1,51,named\n3,3,0.2,51,proposed\n4,4,0.3,51,entered\n5,5,0.4,51,\n6,6,0.5,51,traced\n');
   assert.deepEqual(back.map((p) => p.origin), ['clicked', 'named', 'proposed', 'entered', 'entered', 'entered']);
-  assert.match(pointsCsv([controlPoint({ pixel: [1, 1], geo: [0, 51] })]).split('\n')[1], /,entered$/);
+  assert.match(pointsCsv([controlPoint({ pixel: [1, 1], geo: [0, 51] })]).split('\n')[1], /,entered,$/);
 });
 
 test('a CSV row with an empty cell for a number is refused, by its row and column, and is not read as 0; mapX and mapY are not taken for pixels', () => {

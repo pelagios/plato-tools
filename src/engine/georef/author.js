@@ -64,6 +64,8 @@ export function controlPoint(p, { width, height } = {}) {
   const origin = ORIGINS.includes(p.origin) ? p.origin : 'entered';
   const out = { pixel: [px[0], px[1]], geo: [geo[0], geo[1]], origin };
   for (const k of ['label', 'name', 'id', 'source']) if (typeof p[k] === 'string' && p[k].trim()) out[k] = p[k].trim();
+  // How it was found, in words, when that is worth saying (a candidate of a search wider than the Scope: name-route.js widenNote).
+  if (typeof p.note === 'string' && p.note.trim()) out.note = p.note.trim().slice(0, 600);
   return out;
 }
 
@@ -369,11 +371,11 @@ export function cornerSnippet(f, url = 'MAP-IMAGE-ADDRESS') {
   return JSON.stringify({ type: 'image', url, coordinates: cornersOf(f).map((c) => c.map((v) => Number(v.toFixed(8)))) }, null, 2) + '\n';
 }
 
-const CSV_HEAD = ['pixel_x', 'pixel_y', 'longitude', 'latitude', 'label', 'name', 'identifier', 'source', 'origin'];
+const CSV_HEAD = ['pixel_x', 'pixel_y', 'longitude', 'latitude', 'label', 'name', 'identifier', 'source', 'origin', 'note'];
 const csvCell = (v) => { const s = v === undefined || v === null ? '' : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 /** The control points as CSV (a header, then one row each), the form this tool reads back. */
 export function pointsCsv(points) {
-  const rows = points.map((p) => [num(p.pixel[0]), num(p.pixel[1]), num(p.geo[0]), num(p.geo[1]), p.label, p.name, p.id, p.source, p.origin].map(csvCell).join(','));
+  const rows = points.map((p) => [num(p.pixel[0]), num(p.pixel[1]), num(p.geo[0]), num(p.geo[1]), p.label, p.name, p.id, p.source, p.origin, p.note].map(csvCell).join(','));
   return [CSV_HEAD.join(','), ...rows].join('\n') + '\n';
 }
 function csvRows(text) {
@@ -405,7 +407,7 @@ export function readPointsCsv(text, size = {}) {
   const ix = col('pixel_x', 'pixelx', 'x', 'sourcex', 'source_x'), iy = col('pixel_y', 'pixely', 'y', 'sourcey', 'source_y');
   const ilon = col('longitude', 'lon', 'lng', 'long', 'targetx', 'target_x', 'x_geo'), ilat = col('latitude', 'lat', 'targety', 'target_y', 'y_geo');
   if ([ix, iy, ilon, ilat].some((i) => i < 0)) throw new DataError('The control points file needs columns for the pixel (pixel_x, pixel_y) and the position (longitude, latitude).');
-  const opt = { label: col('label'), name: col('name'), id: col('identifier', 'id'), source: col('source'), origin: col('origin') };
+  const opt = { label: col('label'), name: col('name'), id: col('identifier', 'id'), source: col('source'), origin: col('origin'), note: col('note') };
   const needed = [[ix, 'pixel across'], [iy, 'pixel down'], [ilon, 'longitude'], [ilat, 'latitude']];
   return rows.slice(1).map((r, n) => {
     const get = (i) => (i >= 0 ? (r[i] ?? '').trim() : '');
@@ -441,7 +443,7 @@ export function georeferenceRecord(points, f, { image, licence, licenceUrl = nul
     crs: 'EPSG:3857',
     transformation: f.fit,
     controlPoints: points.map((p, i) => ({
-      pixel: p.pixel, geo: p.geo, label: p.label ?? null, name: p.name ?? null, identifier: p.id ?? null, source: p.source ?? null, origin: p.origin,
+      pixel: p.pixel, geo: p.geo, label: p.label ?? null, name: p.name ?? null, identifier: p.id ?? null, source: p.source ?? null, origin: p.origin, ...(p.note ? { note: p.note } : {}),
       residualMetres: round1(f.metres[i]),
     })),
     affine: f.affine,

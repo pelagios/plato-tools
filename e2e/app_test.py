@@ -14672,7 +14672,7 @@ def georef_checks(pw, url, tmp):
         page.set_input_files('#georef-import', str(out))
         until(page, 'r => window.__georef.points.length === 4 && !!window.__georef.result && Math.abs(window.__georef.result.rmsMetres - r) < 1e-6', 20, before['result']['rmsMetres'])
         after = gs(); p = gp()
-        return (bool(out) and rows[0] == ['pixel_x', 'pixel_y', 'longitude', 'latitude', 'label', 'name', 'identifier', 'source', 'origin'] and len(rows) == 5 and all(r[8] == 'clicked' for r in rows[1:])
+        return (bool(out) and rows[0] == ['pixel_x', 'pixel_y', 'longitude', 'latitude', 'label', 'name', 'identifier', 'source', 'origin', 'note'] and len(rows) == 5 and all(r[8] == 'clicked' for r in rows[1:])
                 and len(fewer['points']) == 3 and abs(fewer['result']['rmsMetres'] - before['result']['rmsMetres']) > 1e-6
                 and 'needs columns for the pixel' in (bad['importError'] or '') and len(still['points']) == 3
                 and after['points'] == before['points'] and after['result']['metres'] == before['result']['metres'] and after['result']['corners'] == before['result']['corners']
@@ -14801,7 +14801,8 @@ def georef_checks(pw, url, tmp):
     cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, content-type, accept, user-agent'}
     NAMED = {'hertford': (700, 500), 'ware': (1500, 900), 'wrong': (500, 900), 'stanstead': (1200, 400)}
     def east(pos, km): return [pos[0] + km / 111.32 / math.cos(math.radians(pos[1])), pos[1]]
-    def whg_answers(name):
+    def whg_answers(name, q=None):
+        q = q or {}
         t = lambda x, y: georef_truth(x, y, whg_scale['s'])
         c = lambda id_, nm, pos, **more: {'id': id_, 'name': nm, 'score': 100, 'match': False, 'description': 'Country: GB', 'ccodes': ['GB'], 'repr_point': [round(pos[0], 6), round(pos[1], 6)],
                                           'namespace': id_.split(':')[1], 'alt_names': [], 'has_geom': False, 'place_types': [{'identifier': 'aat:300008347', 'label': 'tgn'}], **more}
@@ -14811,6 +14812,13 @@ def georef_checks(pw, url, tmp):
         if name == 'Ware': return ([c('place:gn:2634723', 'Ware', east(t(*NAMED['ware']), 0.1)), c('place:tgn:7008153', 'Ware (district)', t(1400, 800), has_geom=True)]
                                    + [c(f'place:osm:n{5000 + i}', f'Ware {i}', t(100 + 100 * i, 300), score=60 - i) for i in range(12)])
         if name == 'Wareham': return [c('place:gn:9990009', 'Wareham', t(300, 300))]
+        # The fallback: nothing inside a Scope (countries, a containing place, an area); with no filter the far place (Paris) and the near one;
+        # within a disc only what lies inside it (so the disc's centre and radius are tested, not only that they were sent).
+        if name == 'Fernley':
+            near = c('place:gn:9990011', 'Fernley', east(t(*NAMED['hertford']), 0.2), score=90)
+            if q.get('countries') or q.get('contained_in') or q.get('bounds'): return []
+            if 'radius' in q: return [near] if georef_metres([q['lng'], q['lat']], near['repr_point']) / 1000 <= q['radius'] else []
+            return [c('place:gn:9990010', 'Fernley', [2.35, 48.85]), near]
         if name == 'Wrongham': return [c('place:gn:9990001', 'Wrongham', east(t(*NAMED['wrong']), 20))]
         # The fit-seeded proposals: the gazetteer's best match by name is 60 km away; the place the map draws, its name a little worse, is second.
         if name == 'Stanstead': return [c('place:gn:9990003', 'Stanstead', east(t(*NAMED['stanstead']), 60)), c('place:gn:9990002', 'Stanstead Abbots', east(t(*NAMED['stanstead']), 0.2), score=95)]
@@ -14823,7 +14831,7 @@ def georef_checks(pw, url, tmp):
             return route.fulfill(status=404, headers={**cors, 'Content-Type': 'application/json'}, body='{"detail": "Not found"}')
         body = json.loads(req.post_data or '{}')
         reconciles.append({'queries': body.get('queries'), 'authorised': req.all_headers().get('authorization') == 'Bearer ' + LOOKUP_TOKEN, 'token in body': LOOKUP_TOKEN in (req.post_data or '')})
-        out = {'attribution': LOOKUP_ATTRIBUTION, **{k: {'result': whg_answers(q['query'])} for k, q in (body.get('queries') or {}).items()}}
+        out = {'attribution': LOOKUP_ATTRIBUTION, **{k: {'result': whg_answers(q['query'], q)} for k, q in (body.get('queries') or {}).items()}}
         answer = dict(status=200, headers={**cors, 'Content-Type': 'application/json'}, body=json.dumps(out))
         if hold['name'] and any(q.get('query') == hold['name'] for q in (body.get('queries') or {}).values()): held.append((route, answer)); return
         route.fulfill(**answer)
@@ -15023,8 +15031,8 @@ def georef_checks(pw, url, tmp):
         page.set_input_files('#georef-import', str(out))
         until(page, 'r => window.__georef.points.length === 7 && !!window.__georef.result && Math.abs(window.__georef.result.rmsMetres - r) < 1e-9', 20, before['result']['rmsMetres'])
         after = gs()
-        return (bool(out) and len(rows) == 8 and rows[6][4:] == ['Hertforde', 'Hertford', 'https://w3id.org/whg/id/place:gn:2647042', 'WHG', 'named'] and rows[7][4:] == ['Ware', 'Ware', 'https://w3id.org/whg/id/place:gn:2634723', 'WHG', 'named']
-                and rows[1][4:] == ['', '', '', '', 'entered'] and len(fewer['points']) == 6 and abs(fewer['result']['rmsMetres'] - before['result']['rmsMetres']) > 1e-9
+        return (bool(out) and len(rows) == 8 and rows[6][4:] == ['Hertforde', 'Hertford', 'https://w3id.org/whg/id/place:gn:2647042', 'WHG', 'named', ''] and rows[7][4:] == ['Ware', 'Ware', 'https://w3id.org/whg/id/place:gn:2634723', 'WHG', 'named', '']
+                and rows[1][4:] == ['', '', '', '', 'entered', ''] and len(fewer['points']) == 6 and abs(fewer['result']['rmsMetres'] - before['result']['rmsMetres']) > 1e-9
                 and after['points'] == before['points'] and after['result']['metres'] == before['result']['metres'] and after['result']['corners'] == before['result']['corners']), {
             'file': name, 'rows': rows[6:], 'fewer': fewer.get('result', {}).get('rmsMetres'), 'before': before.get('result', {}).get('rmsMetres'), 'after': after.get('result', {}).get('rmsMetres')}
     attempt('Georeference, by name: the CSV carries each named point\'s label, name, identifier, source and origin (those of a point read from a file of numbers are empty, and its origin is entered); with a named point deleted the fit is another, and the CSV read back gives the same points and the same fit, to the last figure', name_csv)
@@ -15092,7 +15100,7 @@ def georef_checks(pw, url, tmp):
                 and 'Requests this tool has sent in this tab: at least %d (' % (n0 + 1) in (p['used'] or '')
                 and new['origin'] == 'proposed' and new['id'] == 'https://w3id.org/whg/id/place:gn:9990002' and new['source'] == 'WHG' and new['label'] == 'Stanstead' and georef_metres(new['geo'], near) < 1
                 and 'it is recorded as proposed' in (said or '')
-                and bool(out) and len(rows) == 10 and rows[9][4:] == ['Stanstead', 'Stanstead Abbots', 'https://w3id.org/whg/id/place:gn:9990002', 'WHG', 'proposed']
+                and bool(out) and len(rows) == 10 and rows[9][4:] == ['Stanstead', 'Stanstead Abbots', 'https://w3id.org/whg/id/place:gn:9990002', 'WHG', 'proposed', '']
                 and [r[8] for r in rows[1:]].count('named') == 3 and [r[8] for r in rows[1:]].count('proposed') == 1), {
             'sent': sent, 'seed': s.get('seed'), 'ids': ids, 'items': p.get('items'), 'said': p.get('said'), 'status': said, 'point': new, 'rows': rows[9:]}
     attempt('Georeference, proposals: with eight points placed, a name whose best match the gazetteer puts 60 km away and whose second, a little worse by name, it puts where the map draws the place, lists the nearer one first (one request, none more for the order); the best name match is still listed and marked, each says how far it is from where the fit puts the point, none is chosen and no score is shown; the one chosen, moved up by the fit, is recorded as proposed, in the page and in the CSV', name_proposed)
@@ -15166,6 +15174,48 @@ def georef_checks(pw, url, tmp):
                 and len(end['points']) == 9), {'requests': [r['queries'] for r in reconciles[at:]], 'phases': [asking.get('phase'), shown.get('phase'), stale.get('phase'), moved.get('phase')],
                                                'seeds': [first.get('seed'), stale.get('seed'), moved.get('seed')], 'pixel': pixel, 'km at the first pixel': {k: at_a.get(k) for k in (near_a, near_b)}, 'km at the second': {k: at_b.get(k) for k in (near_a, near_b)}}
     attempt('Georeference, proposals: an answer kept from before is shown while an older request for another name is still in flight; when that one comes back, stale, the list shown stays an answer; and another place clicked on the image then puts the list in order for that pixel (its distances are from the new place, and the page lists what the state holds), with no request', name_stale)
+
+    def name_widen():
+        # A name the Scope's own search does not find (the stand-in has it only outside the Scope): the page SAYS so and OFFERS two wider
+        # searches, runs neither by itself, and each is one click; the points that come of one say so in their note.
+        before = gs(); count = len(before['points']); at = len(reconciles)
+        WIDEN = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight);
+          return { box: v($('georef-name-widen')), wide: v($('georef-name-wide')) ? [$('georef-name-wide').textContent, $('georef-name-wide').disabled] : null,
+                   disc: v($('georef-name-disc')) ? [$('georef-name-disc').textContent, $('georef-name-disc').disabled] : null, said: v($('georef-name-widen-said')) ? $('georef-name-widen-said').textContent : null,
+                   offer: v($('georef-name-widen-offer')) ? $('georef-name-widen-offer').textContent : null }; }"""
+        open_name(*NAMED['hertford']); give_token_if_asked()
+        names('Fernley')
+        until(page, '() => window.__georef.name.phase === "answered" && window.__georef.name.kind === "none"', 20)
+        time.sleep(1.0)                                                            # longer than the pause after which a name is asked: nothing wider is run by itself
+        empty = nm(); empty_p = np(); empty_w = page.evaluate(WIDEN); sent_scoped = reconciles[at:]
+        with_countries = [list(r['queries'].values()) for r in sent_scoped]
+        page.click('#georef-name-wide')
+        until(page, '() => window.__georef.name.phase === "answered" && window.__georef.name.kind === "found" && !!window.__georef.name.widen && window.__georef.name.widen.kind === "wide"', 20)
+        wide = nm(); wide_p = np(); wide_w = page.evaluate(WIDEN); wide_sent = list(reconciles[at + 1]['queries'].values()) if len(reconciles) > at + 1 else None
+        by_id = {c['id']: c for c in wide['candidates']}
+        page.click('#georef-name-disc')
+        until(page, '() => window.__georef.name.phase === "answered" && window.__georef.name.kind === "found" && !!window.__georef.name.widen && window.__georef.name.widen.kind === "disc"', 20)
+        disc = nm(); disc_p = np(); disc_w = page.evaluate(WIDEN); disc_sent = list(reconciles[at + 2]['queries'].values()) if len(reconciles) > at + 2 else None
+        page.click('#georef-name-found > li:first-child button[data-use]')
+        added = fitted(count + 1); new = added['points'][-1]
+        page.locator(f'#georef-points tr[data-point="{count + 1}"] button[data-act="remove"]').click()
+        back = fitted(count)
+        if gs()['name']['open']: page.click('#georef-name-close'); until(page, '() => window.__georef.name.open === false', 10)
+        return (empty['kind'] == 'none' and empty['offer'] is True and empty['widen'] is None and 'no place of that name within your Scope' in (empty_p['said'] or '')
+                and empty_w['box'] and empty_w['wide'][0] == 'Search for this name with no Scope' and empty_w['wide'][1] is False and 'Search within' in empty_w['disc'][0] and empty_w['disc'][1] is False
+                and 'nothing is searched until you do' in empty_w['offer'] and len(sent_scoped) == 1 and with_countries == [[{'countries': ['GB'], 'query': 'Fernley', 'type': 'Place', 'limit': 200}]]
+                and wide_sent == [{'query': 'Fernley', 'type': 'Place', 'limit': 200}]                                    # no Scope key of any kind: not countries, contained_in, bounds, lat, lng or radius
+                and [c['id'] for c in wide['candidates'] if c['beyond']] == ['place:gn:9990010'] and not by_id['place:gn:9990011']['beyond'] and len(wide['candidates']) == 2
+                and wide_p['chosen'] == 0 and any(i['beyond'] for i in wide_p['items']) and 'much further than the fit expects' in ' '.join(i['proposal'] or '' for i in wide_p['items'])
+                and 'Searched with no Scope' in (wide_w['said'] or '') and wide_w['box'] and wide['offer'] is True
+                and len(disc_sent or []) == 1 and set(disc_sent[0]) == {'query', 'type', 'limit', 'lat', 'lng', 'radius'} and disc_sent[0]['radius'] >= 10
+                and disc['widen']['kind'] == 'disc' and disc['widen']['radiusKm'] == disc_sent[0]['radius'] and [c['id'] for c in disc['candidates']] == ['place:gn:9990011'] and disc_p['chosen'] == 0
+                and 'Searched within' in (disc_w['said'] or '') and len(reconciles) - at == 3
+                and new['note'].startswith('Found by a search wider than the Scope: the name was searched within') and 'Scope: GB' in new['note'] and new['origin'] in ('named', 'proposed') and new['source'] == 'WHG'
+                and len(back['points']) == count and all('note' not in pt for pt in back['points'])), {
+            'empty': empty_p.get('said'), 'offer': empty_w, 'scoped sent': with_countries, 'wide sent': wide_sent, 'wide candidates': [(c['id'], c['beyond']) for c in wide.get('candidates', [])],
+            'disc sent': disc_sent, 'disc': disc.get('widen'), 'disc candidates': [c['id'] for c in disc.get('candidates', [])], 'note': new.get('note'), 'requests': len(reconciles) - at}
+    attempt('Georeference, by name, widened: a name the Scope\'s search does not find is said so and two wider searches are offered, neither run by itself (a pause longer than the typing\'s sends nothing more); one click on "no Scope" sends the name with no Scope key at all, and the far place found is flagged as much further than the fit expects, shown and not chosen; one click on the disc sends lat, lng and radius (3 sigma, at least 10 km) and nothing of the Scope, answered only with what lies inside it; the point made from a widened candidate carries a note that it was found by a search wider than the Scope, with the Scope that was not used', name_widen)
 
     # ---- The control points as a PLATO dataset, and as Linked Places Format (src/engine/georef/dataset.js) ----
     def dataset_saved():

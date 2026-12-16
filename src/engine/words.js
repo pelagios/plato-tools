@@ -2216,6 +2216,18 @@ export const GEOREF_WORDS = {
     reloadLoses: 'The places the gazetteer found for the name you typed in the map tool: you would ask again.',
     // The fit-seeded proposals (src/engine/georef/propose.js; the sentence on each candidate is its proposalWords()).
     foundRanked: (n, shown, points, pinned = 0) => `${n.toLocaleString('en-GB')} places found${shown < n ? `, the first ${shown - pinned} shown${georefPinned(pinned)}` : ''}. With ${points} control points placed, those nearer to where the fit so far puts this point are listed higher; the gazetteer’s best match by name is marked wherever it falls. The order is a suggestion and no measure of how sure each is: choose the one the map draws, or none.`,
+    // The widened searches, offered when the Scope's own search found nothing (name-route.js widenOf; never run by themselves).
+    widenOffer: 'You can look wider, one search at a time, by pressing a button; nothing is searched until you do. A place found by a wider search is never chosen for you, and the point made from it says in its note that it was found by a search wider than the Scope.',
+    wideButton: 'Search for this name with no Scope',
+    wideNoFit: 'With fewer than two control points placed there is no fit to say where this place should fall, so places found may be anywhere in the world and none can be told from the rest by distance. Check each one against the map.',
+    wideFit: (points) => `The fit so far (${points} control points) puts the places found in order by distance from where this point should fall, and marks any that is much further than the fit expects.`,
+    discButton: (km) => (km ? `Search within ${km} km of where the fit puts it` : 'Search near where the fit puts it'),
+    discNeedsFit: 'A search near where the fit puts this place needs two control points or more.',
+    wideAsked: 'Searched with no Scope: the name was looked up anywhere in the gazetteer.',
+    discAsked: (km, point) => `Searched within ${km} km of ${point[0]}, ${point[1]} (longitude, latitude), where the fit so far puts this place. The Scope was not used.`,
+    widenNone: 'The wider search found nothing either, so no point was added.',
+    widenFailed: 'The gazetteer could not apply that search and answered with nothing, so no point was added.',
+    widened: 'Found by a search wider than the Scope.',
     bestName: 'best name match',
     pinned: 'kept in view: its name matches as well as any',
     addedProposed: (n, name) => `Point ${n} added at the gazetteer’s position for ${name}, which the fit so far had moved up the list: it is recorded as proposed. If the image now sits badly, that point is the first to doubt: place it again by clicking.`,
