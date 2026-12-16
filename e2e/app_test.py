@@ -15368,6 +15368,247 @@ def georef_checks(pw, url, tmp):
                 and after['image'] is None and after['points'] == [] and ap['section'] and not ap['work']
                 and not left['section'] and not left['body'] and left['toolbox'] and left['files'] and left['hash'] == '' and left['current'] is None), {'kept before': had, 'kept after': gone, 'after reload': after, 'left': left}
     attempt('Georeference: "Forget this map" removes the image and its points from the browser\'s storage, where they were, and a reload brings nothing back; "Leave" gives the page back, its steps and its tools', forgets_and_leaves)
+    # ---- A map named on Wikimedia Commons as the image (src/georef/commons-ui.js, src/engine/georef/commons.js; the plan's slice 3).
+    # Commons is a stand-in here (ctx.route on its three sites, each request it is sent kept in `commons_seen`), with the headers Commons
+    # sends (Access-Control-Allow-Origin: *, Accept-Ranges, Content-Range exposed): nothing reaches Wikimedia. The "original" is the grid
+    # above, a PNG; the "smaller copy" is a JPEG of it, 1,000 pixels wide, though the API says 3,840 (as Commons' own figure can differ).
+    COMMONS, UPLOAD, THUMB = 'https://commons.wikimedia.org', 'https://upload.wikimedia.org', 'https://thumb.wikimedia.org'
+    commons_seen, commons_preflights = [], []
+    CC = {'Access-Control-Allow-Origin': '*', 'Accept-Ranges': 'bytes', 'Access-Control-Expose-Headers': 'Age, Date, Content-Length, Content-Range, X-Content-Duration, X-Cache'}
+    def commons_copy():
+        from PIL import Image
+        out = files / 'grid-copy.jpg'
+        if not out.exists(): Image.open(png).convert('RGB').resize((1000, 750)).save(out, 'JPEG', quality=85)
+        return out
+    COPY_BYTES = commons_copy().read_bytes()
+    PNG_BYTES = png.read_bytes(); SHA1 = hashlib.sha1(PNG_BYTES).hexdigest()
+    HTML_ARTIST = ('<a href="javascript:alert(1)" onclick="window.__commons_xss = 1">Christopher <b>Saxton</b></a><script>window.__commons_xss = 1</script>'
+                   '<img src="x" onerror="window.__commons_xss = 1"> &lt;i&gt;of Ware&lt;/i&gt;')
+    def commons_info(title, hash_, w, h, size, mime, sha1, ext, copy_host=UPLOAD, copy_end=''):
+        u = title[5:].replace(' ', '_')
+        return {'batchcomplete': '', 'query': {'pages': {'4242': {'pageid': 4242, 'ns': 6, 'title': title, 'imagerepository': 'local', 'imageinfo': [{
+            'timestamp': '2020-02-02T02:02:02Z', 'size': size, 'width': w, 'height': h, 'url': f'{UPLOAD}/wikipedia/commons/{hash_[0]}/{hash_}/{u}',
+            'thumburl': f'{copy_host}/wikipedia/commons/thumb/{hash_[0]}/{hash_}/{u}/3840px-{u}{copy_end}', 'thumbwidth': 3840, 'thumbheight': round(h * 3840 / w),
+            'descriptionurl': f'{COMMONS}/wiki/File:{u}', 'sha1': sha1, 'mime': mime,
+            'extmetadata': {k: {'value': v, 'source': 'commons-desc-page'} for k, v in ext.items()}}]}}}}
+    COMMONS_FILES = {
+        'File:Grid map.png': commons_info('File:Grid map.png', 'a0', GEOREF_W, GEOREF_H, len(PNG_BYTES), 'image/png', SHA1, {
+            'LicenseShortName': 'Public domain', 'UsageTerms': 'Public domain', 'AttributionRequired': 'false', 'Copyrighted': 'False', 'License': 'pd', 'Artist': HTML_ARTIST,
+            'Credit': '<a rel="nofollow" href="https://example.org/">The County Record Office</a>', 'ImageDescription': 'A grid, <b>drawn</b> for the checks.'}),
+        'File:Grid sheet.tif': commons_info('File:Grid sheet.tif', 'b1', 12000, 9000, 250000000, 'image/tiff', '5a' * 20, {
+            'LicenseShortName': 'CC BY-SA 4.0', 'UsageTerms': 'Creative Commons Attribution-Share Alike 4.0', 'AttributionRequired': 'true', 'LicenseUrl': 'https://creativecommons.org/licenses/by-sa/4.0',
+            'Copyrighted': 'True', 'License': 'cc-by-sa-4.0', 'Artist': 'The Survey Office'}, copy_host=THUMB, copy_end='.jpg'),
+        'File:Huge map.jpg': commons_info('File:Huge map.jpg', 'c2', 20000, 15000, 180000000, 'image/jpeg', '6b' * 20, {
+            'LicenseShortName': 'Attribution-Swisstopo', 'UsageTerms': 'Attribution', 'AttributionRequired': 'true', 'Copyrighted': 'True', 'License': 'attribution', 'Artist': 'swisstopo'}),
+    }
+    COMMONS_STATUS = {'File:Forbidden.png': 403, 'File:Broken.png': 500}
+    def fake_commons(route):
+        req = route.request; u = urlparse(req.url); h = req.all_headers()
+        if req.method == 'OPTIONS':
+            commons_preflights.append(req.url)
+            return route.fulfill(status=204, headers={**CC, 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Allow-Headers': 'api-user-agent'})
+        q = urllib.parse.parse_qs(u.query, keep_blank_values=True)
+        commons_seen.append({'site': f'{u.scheme}://{u.netloc}', 'method': req.method, 'path': u.path, 'query': u.query, 'title': (q.get('titles') or [None])[0],
+                             'authorization': 'authorization' in h, 'cookie': 'cookie' in h, 'agent': h.get('api-user-agent'), 'body': bool(req.post_data)})
+        site = f'{u.scheme}://{u.netloc}'
+        if site == COMMONS and u.path == '/w/api.php':
+            title = (q.get('titles') or [''])[0]
+            if title == 'File:Offline.png': return route.abort('failed')
+            if title == 'File:Busy.png':
+                return route.fulfill(status=429, headers={**CC, 'Retry-After': '7', 'Access-Control-Expose-Headers': CC['Access-Control-Expose-Headers'] + ', Retry-After', 'Content-Type': 'text/plain'}, body='Too many requests')
+            if title in COMMONS_STATUS: return route.fulfill(status=COMMONS_STATUS[title], headers={**CC, 'Content-Type': 'text/plain'}, body='no')
+            body = COMMONS_FILES.get(title) or {'batchcomplete': '', 'query': {'pages': {'-1': {'ns': 6, 'title': title, 'missing': '', 'imagerepository': ''}}}}
+            return route.fulfill(status=200, headers={**CC, 'Content-Type': 'application/json; charset=utf-8'}, body=json.dumps(body))
+        if site == UPLOAD and u.path == '/wikipedia/commons/a/a0/Grid_map.png': return route.fulfill(status=200, headers={**CC, 'Content-Type': 'image/png'}, body=PNG_BYTES)
+        if site == THUMB and u.path == '/wikipedia/commons/thumb/b/b1/Grid_sheet.tif/3840px-Grid_sheet.tif.jpg': return route.fulfill(status=200, headers={**CC, 'Content-Type': 'image/jpeg'}, body=COPY_BYTES)
+        route.fulfill(status=404, headers={**CC, 'Content-Type': 'text/plain'}, body='Not found')
+    ctx.route(re.compile(r'^https://(commons|upload|thumb)\.wikimedia\.org/'), fake_commons)
+    COMMONS_PAGE = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), t = (id) => (v($(id)) ? $(id).textContent.trim() : null);
+      return { box: v($('georef-commons')), typed: $('georef-commons-title')?.value ?? null, find: v($('georef-commons-find')) && !$('georef-commons-find').disabled, needs: t('georef-commons-permission'),
+        problem: t('georef-commons-problem'), heading: t('georef-commons-facts-h'), page: v($('georef-commons-page')) ? [$('georef-commons-page').getAttribute('href'), $('georef-commons-page').rel, $('georef-commons-page').target] : null,
+        size: t('georef-commons-size'), licence: t('georef-commons-licence'), author: t('georef-commons-author'), credit: t('georef-commons-credit'), description: t('georef-commons-description'),
+        flags: [...document.querySelectorAll('#georef-commons-facts .georef-commons-flag')].map((p) => p.textContent), facts: v($('georef-commons-facts')) ? $('georef-commons-facts').textContent : null,
+        choice: t('georef-commons-choice'), copy: t('georef-commons-copy'), use: v($('georef-commons-use')), useCopy: v($('georef-commons-use-copy')),
+        injected: document.querySelectorAll('#georef-commons script, #georef-commons img, #georef-commons i, #georef-commons b, #georef-commons [onclick], #georef-commons a:not(#georef-commons-page)').length,
+        xss: typeof window.__commons_xss, titles: document.querySelectorAll('#georef [title]').length, imageLine: $('georef-image-line')?.textContent ?? null }; }"""
+    cpg = lambda: page.evaluate(COMMONS_PAGE) or {}
+    cst = lambda: (gs().get('commons') or {})
+    images_asked = lambda: [s for s in commons_seen if s['site'] in (UPLOAD, THUMB)]
+    commons_probe = lambda: page.evaluate("u => fetch(u).then((r) => r.status, () => 'stopped')", COMMONS + '/plato-tools-e2e-control')
+    def look_up(typed, phase='facts', timeout=20):
+        n = cst().get('settled', 0)                                                # each look-up that has ended, however it ended, is counted by the page
+        page.fill('#georef-commons-title', typed); page.click('#georef-commons-find')
+        until(page, '([n, p]) => window.__georef.commons.settled === n + 1 && window.__georef.commons.phase === p', timeout, [n, phase])
+        return cpg(), cst()
+    def policy_for(origins):
+        """The page's policy for these sites, as src/lib/permissions-core.js policyFor() writes it."""
+        sites = (' ' + ' '.join(origins)) if origins else ''
+        return '; '.join(["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "font-src 'self' data:", "img-src 'self' data: blob:" + sites, "connect-src 'self' blob:" + sites,
+                          "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'"])
+    THREE = [COMMONS, UPLOAD, THUMB]
+
+    def commons_waits():
+        typed = 'https://commons.wikimedia.org/wiki/File:Grid_map.png'
+        page.click('#toolbox .tool-link[href="#georef"]')
+        until(page, '() => window.__georef && window.__georef.phase === "empty" && !!window.__georef.commons && !document.getElementById("georef").hidden', 60)
+        first = cpg()
+        refused, s0 = look_up(typed, 'problem')
+        policy0 = page.evaluate('() => (window.__platoCsp || {}).origins || []')
+        stopped = commons_probe(); seen0 = list(commons_seen)                     # a request made straight from the page is stopped by its policy before it leaves
+        page.click('#georef-commons-permission button')
+        until(page, '() => { const p = document.getElementById("permissions-panel"); return !!p && !p.hidden && !!p.querySelector(\'fieldset.perm[data-key="iiif:commons"] input[value="allowed"]\'); }', 15)
+        panel = page.inner_text('#permissions-panel fieldset.perm[data-key="iiif:commons"]')
+        page.check('#permissions-panel fieldset.perm[data-key="iiif:commons"] input[value="allowed"]')
+        with page.expect_navigation(timeout=T(60) * 1000): page.click('#permissions-panel [data-reload]')
+        until(page, '() => window.__georef && window.__georef.phase === "empty" && !!window.__georef.commons', 90)
+        time.sleep(1.0)                                                            # longer than a question takes to be asked
+        back = cpg(); seen1 = list(commons_seen)                                   # the reload itself asks nothing: the name is back, and waits for "Look it up"
+        origins = page.evaluate('() => (window.__platoCsp || {}).origins || []')
+        meta = page.evaluate('() => document.querySelector(\'meta[http-equiv="Content-Security-Policy"]\')?.content ?? null')
+        reached = commons_probe()                                                  # the control for "stopped": the same request now reaches the stand-in
+        control = [s for s in commons_seen if s['path'] == '/plato-tools-e2e-control']
+        found, s1 = look_up(back['typed'] or '')
+        api = [s for s in commons_seen if s['path'] == '/w/api.php']
+        st['commons_api'] = len(api)
+        return (first['box'] and first['typed'] == '' and 'Needs permission' in (first['needs'] or '') and 'Wikimedia Commons' in first['needs']
+                and (refused['problem'] or '').startswith('Nothing was asked of Wikimedia Commons: it is not allowed yet.') and s0['problem'] == 'permission'
+                and not any(o in policy0 for o in THREE) and stopped == 'stopped' and seen0 == []
+                and 'Wikimedia Commons' in panel and 'commons.wikimedia.org' in panel and 'upload.wikimedia.org and thumb.wikimedia.org' in panel
+                and back['typed'] == typed and seen1 == [] and back['needs'] is None and back['heading'] is None
+                and all(o in origins for o in THREE) and meta == policy_for(origins) and reached == 404 and len(control) == 1
+                and found['heading'] == 'On Wikimedia Commons: File:Grid map.png' and len(api) == 1 and api[0]['method'] == 'GET' and api[0]['title'] == 'File:Grid map.png'
+                and re.search(r'(^|&)origin=\*(&|$)', api[0]['query']) and api[0]['authorization'] is False and api[0]['cookie'] is False and api[0]['body'] is False
+                and api[0]['agent'] == f"{GEOREF_NAME.replace(' ', '-')}/{json.loads((ROOT / 'package.json').read_text())['version']} (https://github.com/pelagios/plato-tools)"
+                and '@' not in api[0]['query'] + (api[0]['agent'] or '') and s1['requests']['agent'] == 'sent'), {
+            'at first': first, 'refused': refused.get('problem'), 'policy before': policy0, 'a request before it was allowed': stopped, 'the stand-in saw before': seen0, 'in the panel': panel,
+            'after the reload': {'typed': back.get('typed'), 'the stand-in saw': seen1}, 'policy': meta, 'the same request once allowed': reached, 'the question': api, 'preflights': commons_preflights}
+    attempt('Georeference, from Commons: the choose-image step offers a map by its file name on Wikimedia Commons, with its "Needs permission" line; looked up before the three sites are allowed, nothing is asked (a request made straight from the page is stopped too); allowed from that line, the page reloads with the name typed still there and asks nothing by itself, its policy is policyFor() of the sites allowed, Commons\' three among them for requests and for images; "Look it up" then sends ONE question, a GET to api.php with origin=* in its address, no Authorization, no cookie, and the tool\'s name in Api-User-Agent', commons_waits)
+
+    def commons_facts():
+        time.sleep(1.0)                                                            # longer than a download takes to begin
+        p = cpg(); s = cst(); f = s.get('file') or {}
+        return (p['heading'] == 'On Wikimedia Commons: File:Grid map.png' and p['page'] == [COMMONS + '/wiki/File:Grid_map.png', 'noopener noreferrer', '_blank']
+                and f'{GEOREF_W:,} by {GEOREF_H:,} pixels (about 3 megapixels)' in (p['size'] or '') and 'a PNG image' in p['size'] and ' kB' in p['size']
+                and p['licence'] == 'Licence, as Commons gives it: Public domain.' and any('Commons says it is in the public domain: no credit is required, but' in x and 'recommended' in x for x in p['flags'])
+                and p['author'] == 'Author, as Commons gives it: Christopher Saxton <i>of Ware</i>.' and p['credit'] == 'Source or credit, as Commons gives it: The County Record Office.'
+                and p['description'] == 'Described there as: A grid, drawn for the checks.' and p['injected'] == 0 and p['xss'] == 'undefined'
+                and 'This tool has not checked it, and you will be asked to confirm or correct the licence and the author' in (p['facts'] or '')
+                and p['use'] and not p['useCopy'] and 'fetches the original file from Wikimedia Commons' in (p['choice'] or '') and 'once' in p['choice']
+                and images_asked() == [] and not any(u.startswith((UPLOAD, THUMB)) for u in asked) and s['phase'] == 'facts' and s['requests']['downloads'] == 0
+                and f.get('sha1') == SHA1 and f.get('bytes') == len(PNG_BYTES) and gs()['image'] is None and p['titles'] == 0), {'page': p, 'state': s, 'images asked for': images_asked()}
+    attempt('Georeference, from Commons: what Commons says of the file is shown before anything is downloaded: its title with a link to its page, its pixels and file size, its licence (public domain, with credit recommended) and its author; an author written in HTML, with a script, an image and a handler in it, is shown as text and nothing of it is put in the page; no request has gone to the image servers, and only "Use this map" is offered', commons_facts)
+
+    def commons_used():
+        page.click('#georef-commons-use')
+        until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image', 60)
+        until(page, '() => window.__georef.mapReadyCount >= 1 && window.__georef_map.isStyleLoaded()', 60)
+        s = gs(); p = cpg(); k = kept(); got = list(images_asked())
+        place(400, 300); two = place(1600, 1100)
+        page.click('#georef-root button[data-out="record"]')
+        until(page, '() => !document.getElementById("georef-licence-form").hidden', 10)
+        form = page.evaluate('() => ({ from: document.getElementById("georef-licence-from").hidden ? null : document.getElementById("georef-licence-from").textContent, licence: document.getElementById("georef-licence-text").value, credit: document.getElementById("georef-licence-credit").value, focus: document.activeElement?.id })')
+        early = [u for u in (tmp / 'georef-files').glob('saved-Grid*')]            # asked first: no file yet
+        with page.expect_download(timeout=T(20) * 1000) as dl: page.click('#georef-licence-form button[type=submit]')
+        rec_file = tmp / 'georef-files' / 'saved-Grid-map-record.json'; dl.value.save_as(rec_file); rec = json.loads(rec_file.read_text())
+        line = gp()['licenceLine']
+        # The licence just given is written to the browser's storage a moment later: the reload waits until it is there (workKept may be true of the points alone).
+        until(page, 'async () => { try { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("georef-map"); return (await (await (await d.getFileHandle("work.json")).getFile()).text()).includes("Christopher"); } catch { return false; } }', 15)
+        page.reload()
+        until(page, '() => window.__georef && window.__georef.phase === "ready" && window.__georef.points.length === 2 && !!window.__georef.result', 90)
+        after = gs(); ap = cpg(); src = (s.get('image') or {}).get('source') or {}
+        parts = {
+            'the image is the file': bool(s['image']['name'] == 'Grid map.png' and s['image']['sha256'] == sha and [s['image']['width'], s['image']['height'], s['image']['type'], s['image']['size']] == [GEOREF_W, GEOREF_H, 'image/png', len(PNG_BYTES)]),
+            'its source': bool(src.get('kind') == 'commons' and src.get('title') == 'File:Grid map.png' and src.get('page') == COMMONS + '/wiki/File:Grid_map.png' and src.get('sha1') == SHA1 and src.get('copy') == 'original'),
+            'its version and original': bool(src.get('timestamp') == '2020-02-02T02:02:02Z' and src.get('original') == {'width': GEOREF_W, 'height': GEOREF_H, 'bytes': len(PNG_BYTES), 'mime': 'image/png'}),
+            'one plain GET to the image server': bool(len(got) == 1 and got[0]['site'] == UPLOAD and got[0]['method'] == 'GET' and got[0]['authorization'] is False and got[0]['cookie'] is False and got[0]['agent'] is None),
+            'kept': bool(bool(k) and k.get('image') == len(PNG_BYTES) and k.get('about.json', 0) > 0 and s['kept'] == 'kept' and not p['box']),
+            'said under its name': bool('From Wikimedia Commons: File:Grid map.png, the original file.' in (p['imageLine'] or '')),
+            'two points fitted': bool(len(two['points']) == 2 and two['result'] and two['result']['maxMetres'] < 1 and all(georef_metres(pt['geo'], georef_truth(*xy)) < 150 for pt, xy in zip(two['points'], [(400, 300), (1600, 1100)]))),
+            'the licence form': bool((form['from'] or '').startswith('Wikimedia Commons gives this for the file: licence Public domain; author Christopher Saxton <i>of Ware</i>. This tool has not checked it.')),
+            'offered not taken': bool('confirm it here, or correct it' in form['from'] and form['licence'] == 'Public domain' and form['credit'] == 'Christopher Saxton <i>of Ware</i>' and form['focus'] == 'georef-licence-text' and early == []),
+            'the record': bool(dl.value.suggested_filename == 'Grid map-georeference.json' and rec['image'] == {'name': 'Grid map.png', 'sha256': sha, 'width': GEOREF_W, 'height': GEOREF_H, 'source': src}),
+            'the record licence': bool(rec['licence'] == 'Public domain' and rec['attribution'] == 'Christopher Saxton <i>of Ware</i>' and len(rec['controlPoints']) == 2 and 'credit Christopher Saxton' in (line or '')),
+            'after the reload': bool(after['image']['sha256'] == sha and after['image'].get('source') == src and after['points'] == two['points'] and after['licence'] == {'licence': 'Public domain', 'attribution': 'Christopher Saxton <i>of Ware</i>'}),
+            'asks nothing more': bool('From Wikimedia Commons: File:Grid map.png, the original file.' in (ap['imageLine'] or '') and len(images_asked()) == 1 and len([x for x in commons_seen if x['path'] == '/w/api.php']) == st.get('commons_api')),
+            'no page error': not errors}
+        return all(parts.values()), {'not so': [k for k, v in parts.items() if not v], 'image': s.get('image'), 'kept': k, 'images asked for': got, 'the licence form': form, 'record': {k2: rec.get(k2) for k2 in ('image', 'licence', 'attribution')},
+                                  'after a reload': {'image': after.get('image'), 'points': len(after.get('points', [])), 'licence': after.get('licence')}, 'asked of Commons in all': len(commons_seen), 'page errors': errors}
+    attempt('Georeference, from Commons: "Use this map" fetches the original once, from the image server, by a GET with no Authorization, no cookie and no header of the tool\'s; it is then a map like any other: its bytes and fingerprint are the file\'s, it is kept in the browser\'s storage with where it came from (its title, its page, its version, "original"), two points are placed on it and fitted, the record asks the licence once with what Commons gave offered to confirm (not under the Enter key as "public domain"), and writes it with the source; a reload brings it all back and asks Commons nothing more', commons_used)
+
+    def forget_map():
+        page.click('#georef-forget')
+        until(page, '() => window.__georef.phase === "empty" && window.__georef.image === null && window.__georef.commons.phase === "idle"', 15)
+
+    def commons_tiff():
+        forget_map()
+        before = len(images_asked()); api0 = len([x for x in commons_seen if x['path'] == '/w/api.php'])
+        p, s = look_up('File:Grid sheet.tif')
+        time.sleep(0.8)
+        none_yet = len(images_asked()) - before
+        page.click('#georef-commons-use-copy')
+        until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image', 60)
+        g = gs(); w = cpg(); got = images_asked()[before:]; src = (g.get('image') or {}).get('source') or {}
+        natural = page.evaluate('() => document.getElementById("georef-img").naturalWidth')
+        return (p['heading'] == 'On Wikimedia Commons: File:Grid sheet.tif' and '12,000 by 9,000 pixels (about 108 megapixels), a file of 250 MB, a TIFF image.' in (p['size'] or '')
+                and p['licence'] == 'Licence, as Commons gives it: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0).'
+                and any('CC BY-SA 4.0 which is share-alike: what is made from the image' in x and 'is a derivative of it and must be shared alike, under the same terms' in x for x in p['flags'])
+                and any('It asks for credit' in x and 'a link to the licence’s text' in x for x in p['flags'])
+                and not p['use'] and p['useCopy'] and 'The original is a TIFF image, which this version of the tool cannot read (reading TIFF is a later addition), so the full-resolution original cannot be used in this version.' in (p['choice'] or '')
+                and all(x in (p['copy'] or '') for x in ('lower-resolution copy', 'a JPEG image about 3,840 pixels wide', 'your control points are placed on the copy’s own grid of pixels', 'the copy is the image that every output refers to', 'do not fit the full-resolution original'))
+                and none_yet == 0 and s['choice'] == {'original': False, 'why': 'tiff', 'copy': True} and len([x for x in commons_seen if x['path'] == '/w/api.php']) == api0 + 1
+                and len(got) == 1 and got[0]['site'] == THUMB and got[0]['method'] == 'GET' and got[0]['cookie'] is False and got[0]['authorization'] is False
+                and g['image']['name'] == 'Grid sheet-lower-resolution-copy.jpg' and g['image']['type'] == 'image/jpeg' and [g['image']['width'], g['image']['height']] == [1000, 750] and natural == 1000
+                and g['image']['sha256'] == hashlib.sha256(COPY_BYTES).hexdigest() and src.get('copy') == 'thumbnail' and src.get('title') == 'File:Grid sheet.tif'
+                and src.get('original') == {'width': 12000, 'height': 9000, 'bytes': 250000000, 'mime': 'image/tiff'} and (src.get('stated') or {}).get('shareAlike') is True
+                and all(x in (w['imageLine'] or '') for x in ('1,000 by 750 pixels', 'a lower-resolution copy of File:Grid sheet.tif', 'whose original is 12,000 by 9,000 pixels', 'Your control points are on this copy’s pixels', 'the full-resolution original cannot be used in this version'))
+                and not errors), {'page': p, 'choice': s.get('choice'), 'images asked for before the choice': none_yet, 'then': got, 'image': g.get('image'), 'line': w.get('imageLine'), 'page errors': errors}
+    attempt('Georeference, from Commons: a TIFF original is not offered at all; only its lower-resolution copy is, with the words that it is a copy, that the points are placed on its pixels, that every output refers to it and that the original cannot be used in this version; its share-alike licence is said, with what that asks; nothing is fetched until the copy is chosen, which then comes from the third site, and its size is read from the image itself (1,000 pixels across, where the API said 3,840)', commons_tiff)
+
+    def commons_too_big():
+        forget_map()
+        before = len(images_asked())
+        p, s = look_up('File:Huge map.jpg')
+        time.sleep(0.8)
+        return (p['heading'] == 'On Wikimedia Commons: File:Huge map.jpg' and '20,000 by 15,000 pixels (about 300 megapixels), a file of 180 MB, a JPEG image.' in (p['size'] or '')
+                and 'The original is about 300 megapixels, and the most this tool takes is about 100, so the full-resolution original cannot be used in this version. Nothing of it has been downloaded.' in (p['choice'] or '')
+                and not p['use'] and p['useCopy'] and s['choice'] == {'original': False, 'why': 'pixels', 'copy': True}
+                and p['licence'] == 'Licence, as Commons gives it: Attribution-Swisstopo.' and any('“Attribution-Swisstopo”, which is not one whose terms these tools know' in x and 'not guessed at' in x for x in p['flags'])
+                and len(images_asked()) == before and gs()['image'] is None), {'page': p, 'state': s, 'images asked for': images_asked()[before:]}
+    attempt('Georeference, from Commons: an original over the size the tool takes is refused from what Commons says of it, in plain words, before any of it is downloaded (the image servers are asked nothing; the control is that its lower-resolution copy is offered); and a licence these tools do not know is named as Commons names it and flagged, not guessed at', commons_too_big)
+
+    def commons_problems():
+        api = lambda: len([x for x in commons_seen if x['path'] == '/w/api.php'])
+        n0 = api()
+        missing, _ = look_up('File:No such map.png', 'problem')
+        typo, _ = look_up('https://en.wikipedia.org/wiki/File:Grid_map.png', 'problem'); n1 = api()
+        forbidden, _ = look_up('File:Forbidden.png', 'problem')
+        broken, _ = look_up('File:Broken.png', 'problem')
+        offline, _ = look_up('File:Offline.png', 'problem'); n2 = api()
+        again, _ = look_up('File:Grid map.png'); n3 = api()                         # the way back: the form is as ready as ever (asked again: the page was reloaded since, and answers are kept for a page's life)
+        cached, _ = look_up('File:Grid map.png'); n3b = api()                       # and not asked twice
+        busy, sb = look_up('File:Busy.png', 'problem'); n4 = api()
+        soon_, ss = look_up('File:Another map.png', 'problem'); n5 = api()           # within the pause: refused here, not sent
+        return ((missing['problem'] or '').startswith('Wikimedia Commons has no file called “File:No such map.png”.') and 'try again' in missing['problem'] and missing['find'] and missing['heading'] is None
+                and (typo['problem'] or '').startswith('That address is not on Wikimedia Commons.') and n1 == n0 + 1
+                and forbidden['problem'] == 'Wikimedia Commons refused the request (403), so nothing was fetched. Wait a little and try again.'
+                and (broken['problem'] or '').startswith('Wikimedia Commons did not answer as it should (500)') and 'does not mean there is no such file' in broken['problem']
+                and (offline['problem'] or '').startswith('Wikimedia Commons could not be reached, so nothing was fetched.') and offline['find'] and n2 == n1 + 3
+                and again['heading'] == 'On Wikimedia Commons: File:Grid map.png' and again['problem'] is None and n3 == n2 + 1 and cached['heading'] == again['heading'] and n3b == n3
+                and busy['problem'] == 'Wikimedia Commons asked for a pause (429). Nothing more is asked of it for 7 seconds; then try again.' and sb['wait'] == 7 and sb['problem'] == 'rate' and n4 == n3 + 1
+                and re.search(r'^Wikimedia Commons asked for a pause, and [1-7] seconds? of it (is|are) left\. Nothing was sent; try again then\.$', soon_['problem'] or '') and ss['problem'] == 'wait' and n5 == n4
+                and all(x['method'] == 'GET' and not x['body'] and not x['cookie'] and not x['authorization'] for x in commons_seen) and len(commons_seen) > 8 and cpg()['titles'] == 0 and not errors), {
+            'missing': missing.get('problem'), 'another site': typo.get('problem'), '403': forbidden.get('problem'), '500': broken.get('problem'), 'no network': offline.get('problem'), 'then a file that is there': again.get('heading'),
+            '429': busy.get('problem'), 'asked again at once': soon_.get('problem'), 'questions sent': [n0, n1, n2, n3, n4, n5], 'page errors': errors}
+    attempt('Georeference, from Commons: a file that is not there, an address of another site, a refusal (403), a server error (500) and no network each get their own plain words and leave the form ready to try again (a file that is there is then found); a 429 says the pause Commons asked for, 7 seconds, and a question asked within it is not sent; and every request the stand-in was ever sent was a GET with no body, no cookie and no Authorization', commons_problems)
+
+    # Left as the workflow below expects: the tool holds no map, and is left.
+    try:
+        if not PROVE:
+            if gs().get('image'): forget_map()
+            page.evaluate('() => { try { sessionStorage.removeItem("plato-tools.georef.commons"); } catch {} }')
+            page.click('#georef-leave'); until(page, '() => document.getElementById("georef").hidden', 10)
+    except Exception as e: print('  (after the Commons checks, the tool could not be left: ' + str(e).split('\n')[0][:160] + ')')
+
     def workflow():
         # The interview's "A map image" + "Place a map image on the world map": two steps, both done in the tool, which by now is left and holds no map.
         track = lambda: page.evaluate('''() => { const v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), t = document.getElementById('methodos-tracker'), a = document.getElementById('methodos-chora');

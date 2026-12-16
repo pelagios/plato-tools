@@ -3,6 +3,7 @@
 // the page, so that it is tested in Node (test/georef-page.test.js).
 import { GEOREF_WORDS as W } from '../engine/words.js';
 import { worldFileExtension } from '../engine/georef/author.js';
+import { webAddress } from '../engine/georef/commons.js';
 
 /** The most pixels an image may have (about 100 megapixels), and the longest side of the copy shown. */
 export const MAX_PIXELS = 100e6, PREVIEW_MAX = 3840;
@@ -94,17 +95,22 @@ export function outputNames(name) {
   return { csv: `${stem}-control-points.csv`, record: `${stem}-georeference.json`, world: `${stem}${ext}`, worldExtension: ext, prj: `${stem}.prj`, corners: `${stem}-corners.json`, dataset: `${stem}-control-points.plato.json`, lpf: `${stem}-control-points.lpf.geojson` };
 }
 
-/** The licence and credit from the form's two fields: { licence, attribution? }, or { error } in words. */
-export function licenceFromForm(licence, attribution = '') {
+/**
+ * The licence and credit from the form's two fields: { licence, attribution? }, or { error } in words. `url`: the address of the
+ * licence's text, kept with it (as { url }) only when it is a web address; it is given for a licence Wikimedia Commons named and the
+ * user confirmed (src/engine/georef/commons.js, licenceConfirmed), never typed.
+ */
+export function licenceFromForm(licence, attribution = '', url = null) {
   const l = String(licence ?? '').replace(/\s+/g, ' ').trim(), a = String(attribution ?? '').replace(/\s+/g, ' ').trim();
   if (!l) return { error: W.licence.need };
   if (l.length > 300 || a.length > 300) return { error: W.licence.long };
-  return a ? { licence: l, attribution: a } : { licence: l };
+  const u = webAddress(url);
+  return { licence: l, ...(a ? { attribution: a } : {}), ...(u ? { url: u } : {}) };
 }
 /** A licence read back from storage, checked as the form checks it; null if it is not one. */
 export function licenceOf(v) {
   if (!v || typeof v !== 'object' || typeof v.licence !== 'string') return null;
-  const got = licenceFromForm(v.licence, typeof v.attribution === 'string' ? v.attribution : '');
+  const got = licenceFromForm(v.licence, typeof v.attribution === 'string' ? v.attribution : '', typeof v.url === 'string' ? v.url : null);
   return got.error ? null : got;
 }
 

@@ -3150,6 +3150,101 @@ the page loads as it starts.
   on a synthetic grid drawn there with a known Helmert; the gazetteer is a stand-in there
   (`ctx.route`), which the name route's checks count the requests to.
 
+**A map from Wikimedia Commons** (slice 3 of the plan, its 4.2 and 4.7; the SOURCE only: nothing is uploaded,
+and no upload helper or `{{Map}}` text is written). On the choose-image step a map can be named by its
+`File:` title or the address of its page on `commons.wikimedia.org`, and the tool fetches it as the image.
+The pure part is `src/engine/georef/commons.js` (`test/georef-commons.test.js`); the form is
+`src/georef/commons-ui.js`, a chunk of its own loaded as the tool is mounted (`import('./commons-ui.js')`
+in `mountGeoref`), which mounts into `#georef-commons`. `src/georef/app.js` gives it `take(file, source)`
+and knows nothing else of it.
+
+- **The permission is `iiif:commons`**, a named service of the existing `iiif` category ("Historical
+  maps"), on three sites declared in the `REGISTRY`: `commons.wikimedia.org` (the API, and the file's page),
+  `upload.wikimedia.org` (the originals) and `thumb.wikimedia.org` (the smaller copies Commons makes). No
+  new category: the category's heading fits, and its words (`CATEGORY_WORDS.iiif.learns`) were given one
+  more sentence for what Commons learns, which a IIIF server's words did not say (which file, that it was
+  fetched, the tool's name; that nothing is written there). `policyFor` puts the three in `connect-src` and
+  `img-src` as it does any allowed site. The "Needs permission" line is on the choose-image step
+  (`permissions.needs`); allowing it reloads the page, and the name typed is back afterwards
+  (`sessionStorage`, `plato-tools.georef.commons`: the words typed, for the tab, removed once the image is
+  taken or the map forgotten). Nothing is asked by typing or by the reload: only "Look it up" asks.
+- **What is asked, in order.** (1) "Look it up": ONE question, `GET
+  https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|size|mime|extmetadata|sha1|timestamp&iiurlwidth=3840&redirects=1&titles=File:…`
+  (`infoAddress`; `origin=*` is in the address, as the API requires of a request without cookies;
+  `timestamp`, `iiurlwidth` and `redirects` were added to the parameters first decided: the version's date,
+  the address of the smaller copy, and a renamed file followed by the API itself). (2) What Commons says
+  is shown, as text, with a link to the file's page: pixels, file size, kind, licence, author, credit,
+  description. Nothing is downloaded. (3) Only "Use this map" or "Use the lower-resolution copy" fetches
+  the image, once, with a progress bar and Cancel. All of it goes through `permissions.fetch` (no
+  cookies, no redirect followed, only the three sites): `Special:FilePath` is never used, since it
+  answers with a redirect; the addresses are the ones `imageinfo` gives, and one that is not on the three
+  sites is not taken (`siteAddress`).
+- **What is fetched** (`choiceOf`, decided from what Commons says, before any download): the ORIGINAL when
+  it is a JPEG, PNG or WebP of at most the tool's 100 megapixels (`MAX_PIXELS`) and at most `MAX_BYTES`,
+  200 MB (the bound chosen here: Commons' originals run from 0.1 MB to 2.4 GB, and the file is held in
+  memory while it arrives and while its fingerprint is taken). The original that arrives is checked
+  against the size and the SHA-1 Commons gave for it, and is not used if either differs. For a TIFF, or
+  an original over either bound, only the copy Commons makes at 3,840 pixels wide is offered, as a
+  clearly stated lower-resolution copy (at most `MAX_COPY_BYTES`, 60 MB), and only when it is in fact
+  smaller; the words say that the points are placed on the copy's pixels, that every output refers to the
+  copy, and that the full-resolution original cannot be used in this version (TIFF decoding is a later
+  addition). The copy's size is read from the decoded image, never from the API's `thumbwidth`, which can
+  differ from what is served. Anything that is not an image, and an image whose "smaller copy" would be a
+  drawing of it (SVG, GIF, DjVu), is refused.
+- **Then it is a local file**: `take()` decodes it, takes its SHA-256, keeps it in OPFS with its points,
+  and everything after is as for a file chosen. Where it came from is kept in `about.json` as `source`
+  (`sourceFor`, checked on reading by `sourceOf`: `kind: 'commons'`, `title`, `page` (made from the title,
+  never read back), `sha1` and `timestamp` of the version, `copy: 'original' | 'thumbnail'`, the
+  original's `width`, `height`, `bytes` and `mime`, and `stated`: what Commons gave for the licence and
+  author). It is written in the georeference record (`image.source`) and said in the PLATO dataset's
+  Source (`citation`), and under the image's name on the page for as long as it is worked on.
+- **The licence** is read from `extmetadata` (`licenceFrom`: `LicenseShortName`, `LicenseUrl`, `License`,
+  `AttributionRequired`, `Artist`, `Credit`) and never guessed: no licence named is flagged `missing`; one
+  whose address is not in the tools' own table (`src/engine/agora/licence.js`, `licenceTerms`) and which
+  Commons does not call public domain is flagged `unknown` (`Attribution-Swisstopo`), named as Commons
+  names it, and NOT put in the licence field for the user. It is shown before the download and is
+  confirmed or corrected once, by the same form as a local file's, when the record or the dataset is
+  first written (`licenceOffered` fills the fields; the focus is on the licence, not on the one-click
+  "public domain"). Confirmed with its name unchanged, the address of its text is kept with it
+  (`licenceConfirmed`: `work.licence.url`), written as `licenceUrl` in the record and as the Source's
+  `licence` in the dataset, whose `citation` says "as Wikimedia Commons gives it for the file, confirmed by
+  the person who placed the image"; corrected, it is the user's statement and carries no address. Public
+  domain: the page says credit is not required and is recommended, and the author is offered as the
+  credit. Share-alike: the page says, after the licence gate's own words
+  (`src/engine/chora/export/licence.js`), that what is made from the image is a derivative and must be
+  shared alike, under the same terms. The tool's own outputs are text files that describe the image and
+  do not contain it, so nothing is refused here: the statement is for what the user makes with them.
+- **The rules the requests keep to** (Wikimedia's policy pages as read on 16 December 2026;
+  `createCommonsClient`): one request at a time (three at once is the most allowed); GET only; the answer
+  about a file kept in memory for the session (`missing` and `invalid` are answers too; an answer that was
+  none is asked again); the last image fetched is kept in memory, so the same file is not downloaded twice
+  running; a 429 (or a 503 that names a pause) stops everything for its `Retry-After`, or five seconds
+  when a page cannot read that header, and a request made sooner is refused in the page (`wait`), not
+  sent. A browser cannot set `User-Agent`, so the API question carries `Api-User-Agent:
+  Georeference-a-map/<version> (https://github.com/pelagios/plato-tools)` (`apiUserAgent`, from `TOOL_NAME`
+  and `package.json`; never a name or an email address). That header makes the browser ask Commons first
+  whether it may be sent (a CORS preflight); if the request fails, it is asked once more without the
+  header and the header is not sent again in the session (`counts().agent`: `sent` or `dropped`).
+  **Whether Commons accepts that header from a browser is NOT verified**: no request has been made to
+  Commons from this code. The image requests carry no header of the tool's own, so that they stay
+  "simple" requests which a browser sends without a preflight (whether the image servers answer one is
+  not known).
+- **Safety.** What a file's page says (author, credit, description) is HTML from the web: `textOf` takes
+  the tags out, and the form writes it with `textContent` only (no `innerHTML` in `commons-ui.js`;
+  `test/georef-commons.test.js` holds it to that). Nothing is written to Commons; no request has
+  credentials, a body or a token.
+- **Not verified, and to check by hand before it is announced**: a real answer from Commons in a browser
+  (the fixtures have the shape of real answers and made-up values); the `Api-User-Agent` preflight;
+  whether a 429 from Wikimedia's front end carries `Access-Control-Allow-Origin` at all (without it the
+  browser reports only a failed request, and the page says "could not be reached", with a hint that
+  Commons may be turning requests away) and whether its `Retry-After` is exposed to a page; a large
+  original (100 MB and more) on a real connection and a small computer; Safari.
+- **State for the checks**: `window.__georef.commons` (`phase`, `title`, `problem`, `wait`, `file`,
+  `choice`, `progress`, `settled`, `requests`) and `window.__georef.image.source`. Browser checks: the
+  "from Commons" checks of `georef_checks`, where Commons is a stand-in (`ctx.route` on the three sites,
+  every request counted). Playwright answers a preflight itself when a route is set, so the fallback
+  without the header is tested in Node only.
+
 **The name route** (the plan's 4.3 and 14.2; "Name it", offered once a place is clicked on the image)
 finds the place in the World Historical Gazetteer by name in place of a click on the world map. Its pure
 part is `src/engine/georef/name-route.js` (`test/georef-name-route.test.js`); the form is in
@@ -4465,7 +4560,7 @@ another site, and `src/lib/permissions-panel.js` the panel; its words are in
 
 - **A permission is (category, subject)**, categories by what the site learns: `basemap` (a provider
   of the `REGISTRY`, `openfreemap`, `osm`, `cawm`, `dare` or `carto`, each declaring every site it asks, or a pasted
-  basemap's site), `iiif` (a historical map's host), `allmaps` (the service), `gazetteer` (`whg`, or
+  basemap's site), `iiif` (a historical map's host, or `commons`: Wikimedia Commons, on three sites), `allmaps` (the service), `gazetteer` (`whg`, or
   another service's site), `linked` (a host), `collaborate` (`whg`: WHG's Workbench, which keeps the
   projects saved to it, whole, and lets whoever has a share link read them; a service only, apart from
   `gazetteer:whg`, though both are on whgazetteer.org), `llm` (a language-model service: `anthropic`, which is

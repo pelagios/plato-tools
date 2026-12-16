@@ -1,7 +1,8 @@
 // The map-image tool: the image and its control points, kept in this browser's private file storage
 // (OPFS) from the first click, so that a reload loses nothing (the page reloads when a permission is
 // allowed). One map at a time, in the folder 'georef-map': the image's bytes as 'image', then
-// 'about.json' ({ kept: 1, name, size, type, sha256, width, height, chosen }), written last so that a
+// 'about.json' ({ kept: 1, name, size, type, sha256, width, height, chosen, and, for an image fetched from
+// Wikimedia Commons, source: where it came from, src/engine/georef/commons.js }), written last so that a
 // half-written copy is never taken for one, and 'work.json' ({ kept: 1, sha256, fit, points, licence,
 // opacity }), written again at every change. Choosing another image replaces it; "Forget this map"
 // removes the folder. Nothing leaves the computer.
@@ -12,6 +13,7 @@
 // removal goes through one queue (after src/lib/kept-file.js), so that "Forget this map" is never
 // overtaken by a write still in flight.
 import { controlPoint, FIT_CHOICES } from '../engine/georef/author.js';
+import { sourceOf } from '../engine/georef/commons.js';
 import { MAX_PIXELS, TYPES, licenceOf } from './image.js';
 import { FOLDER } from '../lib/georef-kept.js';
 
@@ -24,13 +26,14 @@ const NAME = /^[^/\\\u0000-\u001f\u007f​-‏‪-‮⁦-⁩﻿]{1,255}$/;
 const nameOk = (n) => typeof n === 'string' && NAME.test(n) && /\S/.test(n) && n !== '.' && n !== '..';
 const whole = (v) => Number.isSafeInteger(v) && v > 0;
 
-/** What `about.json` says, checked: { name, size, type, sha256, width, height, chosen }, or null. */
+/** What `about.json` says, checked: { name, size, type, sha256, width, height, chosen, source? }, or null. `source` (an image from Wikimedia Commons) is there only when it is one (sourceOf). */
 export function aboutOf(v) {
   if (!v || typeof v !== 'object' || v.kept !== 1 || !nameOk(v.name) || !Number.isSafeInteger(v.size) || v.size < 0) return null;
   if (!Object.hasOwn(TYPES, v.type) || typeof v.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(v.sha256)) return null;
   if (!whole(v.width) || !whole(v.height) || v.width * v.height > MAX_PIXELS) return null;
   if (typeof v.chosen !== 'string' || Number.isNaN(Date.parse(v.chosen))) return null;
-  return { name: v.name, size: v.size, type: v.type, sha256: v.sha256, width: v.width, height: v.height, chosen: v.chosen };
+  const source = sourceOf(v.source);
+  return { name: v.name, size: v.size, type: v.type, sha256: v.sha256, width: v.width, height: v.height, chosen: v.chosen, ...(source ? { source } : {}) };
 }
 /**
  * What `work.json` says, checked against the image it is for: { fit, points, licence, opacity }. Work
@@ -60,15 +63,15 @@ export function georefStore({ root = () => navigator.storage.getDirectory(), est
   let sha = null;   // the image kept now: work for any other is not written
   return {
     /**
-     * Keep `file` (the image chosen) in place of what was kept, described by `about` ({ sha256, width,
-     * height }): 'kept', 'short' (the browser says it has not the room) or 'failed'. Only 'kept' leaves
+     * Keep `file` (the image chosen) in place of what was kept, described by `about` ({ type, sha256, width,
+     * height, source? }): 'kept', 'short' (the browser says it has not the room) or 'failed'. Only 'kept' leaves
      * anything; the image kept before is let go either way (it is not the one being worked on).
      */
     keepImage(file, about, now = new Date()) {
       return serial(async () => {
         sha = null;
         await remove();
-        const a = aboutOf({ kept: 1, name: file.name, size: file.size, type: about.type, sha256: about.sha256, width: about.width, height: about.height, chosen: now.toISOString() });
+        const a = aboutOf({ kept: 1, name: file.name, size: file.size, type: about.type, sha256: about.sha256, width: about.width, height: about.height, chosen: now.toISOString(), source: about.source });
         if (!a) return 'failed';
         let e = null;
         try { e = await estimate(); } catch { /* not said: tried */ }

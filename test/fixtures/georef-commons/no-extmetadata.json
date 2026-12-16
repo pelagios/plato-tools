@@ -1,0 +1,34 @@
+{
+ "batchcomplete": "",
+ "query": {
+  "pages": {
+   "11002299": {
+    "pageid": 11002299,
+    "ns": 6,
+    "title": "File:Sketch map.png",
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "timestamp": "2010-10-10T10:10:10Z",
+      "size": 345678,
+      "width": 1200,
+      "height": 900,
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Sketch_map.png/3840px-Sketch_map.png",
+      "thumbwidth": 3840,
+      "thumbheight": 2880,
+      "responsiveUrls": {
+       "1.5": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Sketch_map.png/3840px-Sketch_map.png",
+       "2": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Sketch_map.png/3840px-Sketch_map.png"
+      },
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/5b/Sketch_map.png",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Sketch_map.png",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1",
+      "sha1": "1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
+      "mime": "image/png",
+      "extmetadata": []
+     }
+    ]
+   }
+  }
+ }
+}

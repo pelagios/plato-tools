@@ -1,0 +1,107 @@
+{
+ "batchcomplete": "",
+ "query": {
+  "pages": {
+   "55667788": {
+    "pageid": 55667788,
+    "ns": 6,
+    "title": "File:Estate plan.jpg",
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "timestamp": "2015-03-02T11:22:33Z",
+      "size": 4500000,
+      "width": 5000,
+      "height": 4000,
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Estate_plan.jpg/3840px-Estate_plan.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": 3072,
+      "responsiveUrls": {
+       "1.5": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Estate_plan.jpg/3840px-Estate_plan.jpg",
+       "2": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/Estate_plan.jpg/3840px-Estate_plan.jpg"
+      },
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/d2/Estate_plan.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Estate_plan.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1",
+      "sha1": "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "DateTime": {
+        "value": "2015-03-02 11:22:33",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "CommonsMetadataExtension": {
+        "value": 1.2,
+        "source": "extension",
+        "hidden": ""
+       },
+       "Categories": {
+        "value": "Old maps of Hertfordshire|Maps by Christopher Saxton",
+        "source": "commons-categories",
+        "hidden": ""
+       },
+       "Assessments": {
+        "value": "",
+        "source": "commons-categories",
+        "hidden": ""
+       },
+       "ObjectName": {
+        "value": "Estate plan",
+        "source": "commons-desc-page"
+       },
+       "ImageDescription": {
+        "value": "A plan <script>window.__commons_xss = 1</script>of the estate <img src=x onerror=\"window.__commons_xss = 1\">",
+        "source": "commons-desc-page"
+       },
+       "Credit": {
+        "value": "Own &lt;work&gt; &amp; scan",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"javascript:alert(1)\" onclick=\"window.__commons_xss = 1\">Ann <b>Surveyor</b></a><script>window.__commons_xss = 1</script> <img src=\"x\" onerror=\"window.__commons_xss = 1\"> &lt;b&gt;of Ware&lt;/b&gt;",
+        "source": "commons-desc-page"
+       },
+       "LicenseShortName": {
+        "value": "CC BY 4.0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "UsageTerms": {
+        "value": "Creative Commons Attribution 4.0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by/4.0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Copyrighted": {
+        "value": "True",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "License": {
+        "value": "cc-by-4.0",
+        "source": "commons-templates",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

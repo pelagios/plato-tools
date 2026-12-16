@@ -7,7 +7,7 @@
 // A permission is (category, subject). The category is what the site learns:
 // - basemap: a basemap's provider (a REGISTRY id, or the site of a basemap you pasted), which sees
 //   which part of the world you look at;
-// - iiif: a historical map's server (a site), which sees which map you view, and where;
+// - iiif: a historical map's server (a site, or the REGISTRY's commons: Wikimedia Commons), which sees which map you view, and where;
 // - allmaps: Allmaps' annotation service (a REGISTRY id), which learns which map was looked for;
 // - gazetteer: a gazetteer's service (the REGISTRY's whg or wikidata, or another service's site), which
 //   sees the names you look up (Wikidata, the coordinates too: it is asked for items near a place's point);
@@ -42,7 +42,8 @@ export const REGISTRY = {
     dare: { origins: ['https://dh.gu.se'] },
     carto: { origins: ['https://basemaps.cartocdn.com', 'https://tiles.basemaps.cartocdn.com', 'https://tiles-a.basemaps.cartocdn.com', 'https://tiles-b.basemaps.cartocdn.com', 'https://tiles-c.basemaps.cartocdn.com', 'https://tiles-d.basemaps.cartocdn.com'] },
   },
-  iiif: {},
+  // Wikimedia Commons, asked for a map by its file name (src/engine/georef/commons.js): the API and the file's page; the original files; the smaller copies it makes.
+  iiif: { commons: { origins: ['https://commons.wikimedia.org', 'https://upload.wikimedia.org', 'https://thumb.wikimedia.org'] } },
   allmaps: { allmaps: { origins: ['https://annotations.allmaps.org'] } },
   // Wikidata's API (src/engine/krisis/wikidata-search.js): the search before an item is made, and the reads that bring its Q-id back.
   gazetteer: { whg: { origins: ['https://whgazetteer.org', 'https://www.whgazetteer.org'] }, wikidata: { origins: ['https://www.wikidata.org'] } },

@@ -1,0 +1,112 @@
+{
+ "batchcomplete": "",
+ "query": {
+  "normalized": [
+   {
+    "from": "File:Saxton_Hertfordshire_1577.jpg",
+    "to": "File:Saxton Hertfordshire 1577.jpg"
+   }
+  ],
+  "pages": {
+   "40112233": {
+    "pageid": 40112233,
+    "ns": 6,
+    "title": "File:Saxton Hertfordshire 1577.jpg",
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "timestamp": "2015-03-02T11:22:33Z",
+      "size": 11873045,
+      "width": 9000,
+      "height": 6262,
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Saxton_Hertfordshire_1577.jpg/3840px-Saxton_Hertfordshire_1577.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": 2672,
+      "responsiveUrls": {
+       "1.5": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Saxton_Hertfordshire_1577.jpg/3840px-Saxton_Hertfordshire_1577.jpg",
+       "2": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Saxton_Hertfordshire_1577.jpg/3840px-Saxton_Hertfordshire_1577.jpg"
+      },
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a4/Saxton_Hertfordshire_1577.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Saxton_Hertfordshire_1577.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1",
+      "sha1": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "DateTime": {
+        "value": "2015-03-02 11:22:33",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "CommonsMetadataExtension": {
+        "value": 1.2,
+        "source": "extension",
+        "hidden": ""
+       },
+       "Categories": {
+        "value": "Old maps of Hertfordshire|Maps by Christopher Saxton",
+        "source": "commons-categories",
+        "hidden": ""
+       },
+       "Assessments": {
+        "value": "",
+        "source": "commons-categories",
+        "hidden": ""
+       },
+       "ObjectName": {
+        "value": "Saxton Hertfordshire 1577",
+        "source": "commons-desc-page"
+       },
+       "ImageDescription": {
+        "value": "<i>Hartfordiae comitatus</i>: the county of Hertfordshire, surveyed by Christopher Saxton, 1577.",
+        "source": "commons-desc-page"
+       },
+       "DateTimeOriginal": {
+        "value": "1577",
+        "source": "commons-desc-page"
+       },
+       "Credit": {
+        "value": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.bl.uk/collection-items/saxton\">British Library</a>, Royal MS. 18. D.III",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/Creator:Christopher_Saxton\" title=\"Creator:Christopher Saxton\">Christopher Saxton</a> (c.&#160;1540&#8211;c.&#160;1610)",
+        "source": "commons-desc-page"
+       },
+       "LicenseShortName": {
+        "value": "Public domain",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "UsageTerms": {
+        "value": "Public domain",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "false",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Copyrighted": {
+        "value": "False",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "License": {
+        "value": "pd",
+        "source": "commons-templates",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

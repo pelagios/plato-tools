@@ -343,15 +343,18 @@ export function readPointsCsv(text, size = {}) {
  * on a IIIF server cannot honestly be). Plain data; nothing in it is a secret. `f` must be the fit of exactly
  * these points (fitIsOf): a fit of others is refused with a DataError, and nothing is made.
  */
-export function georeferenceRecord(points, f, { image, licence, attribution, when = new Date().toISOString(), version = '' } = {}) {
+export function georeferenceRecord(points, f, { image, licence, licenceUrl = null, attribution, when = new Date().toISOString(), version = '' } = {}) {
   if (!fitIsOf(f, points)) throw notOfThese();
   const corners = cornersOf(f);
   return {
     type: 'PlatoGeoreferenceRecord',
     tool: `${TOOL_NAME}${version ? ` (PLATO Tools ${version})` : ''}`,
     created: when,
-    image: { name: image?.name ?? null, sha256: image?.sha256 ?? null, width: f.width, height: f.height },
+    // `source`: where an image fetched from Wikimedia Commons came from (commons.js, sourceFor): its file, its page, the version, and whether
+    // this is the original or a smaller copy (the width and height here are always those of the image the points are on).
+    image: { name: image?.name ?? null, sha256: image?.sha256 ?? null, width: f.width, height: f.height, ...(image?.source ? { source: image.source } : {}) },
     licence: licence ?? null,
+    ...(licenceUrl ? { licenceUrl } : {}),
     attribution: attribution ?? null,
     crs: 'EPSG:3857',
     transformation: f.fit,

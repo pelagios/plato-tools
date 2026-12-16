@@ -1917,6 +1917,11 @@ export const WIKIDATA_WORDS = {
 const georefCount = (n) => `${n} control point${n === 1 ? '' : 's'}`;
 /** Candidates kept in view after the first ones listed, because their names match best (propose.js, shownOf). */
 const georefPinned = (n) => (n > 0 ? ` and, after them, ${n === 1 ? 'one more whose name matches' : `${n} more whose names match`} as well as any` : '');
+const georefNumber = (n) => Number(n).toLocaleString('en-GB');
+const georefMegapixels = (w, h) => { const mp = (w * h) / 1e6; return mp < 10 ? String(Math.round(mp * 10) / 10) : georefNumber(Math.round(mp)); };
+/** A file's size in megabytes (millions of bytes), or kilobytes when it is under a tenth of one. */
+const georefBytes = (b) => (b < 1e5 ? `${Math.max(1, Math.round(b / 1000))} kB` : b < 1e7 ? `${(b / 1e6).toFixed(1)} MB` : `${georefNumber(Math.round(b / 1e6))} MB`);
+const georefKind = (mime) => ({ 'image/jpeg': 'a JPEG image', 'image/png': 'a PNG image', 'image/webp': 'a WebP image', 'image/tiff': 'a TIFF image', 'image/svg+xml': 'an SVG drawing', 'image/gif': 'a GIF image', 'image/vnd.djvu': 'a DjVu document' })[mime] || `a file of the kind ${mime}`;
 export const GEOREF_WORDS = {
   loading: 'Loading the tool…',
   lede: 'Mark places you can find both on a scan or photograph of a map and on the world map, and the image is turned, scaled and moved to fit them. The image is read in your browser and is sent nowhere.',
@@ -2019,7 +2024,8 @@ export const GEOREF_WORDS = {
     title: (image) => `Control points of ${image}`,
     description: ({ image, n, tool }) => `The ${n === 1 ? 'one control point' : `${n} control points`} by which the image “${image}” was placed on the world map in PLATO tools (${tool}): each a place marked on the image and in the world. The image is cited by the SHA-256 of its bytes; each citation’s locator is the whole pixel the point falls in, and the notes give its exact position. The addresses are temporary until a base address is given at publishing.`,
     label: (n) => `Control point ${n}`,
-    licenceStated: ({ licence, attribution }) => `Licence as stated by the person who placed the image: ${licence}.${attribution ? ` Credit: ${attribution}.` : ''}`,
+    // `url`: the address of the licence's text; `commons`: the licence is the one Wikimedia Commons gave for the file, confirmed by the person (src/engine/georef/commons.js).
+    licenceStated: ({ licence, attribution, url = null, commons = false }) => `Licence ${commons ? 'as Wikimedia Commons gives it for the file, confirmed by the person who placed the image' : 'as stated by the person who placed the image'}: ${licence}${url ? ` (${url})` : ''}.${attribution ? ` Credit: ${attribution}.` : ''}`,
     basis: ({ tool, source }) => `Chosen in PLATO tools (${tool}) as the place this control point marks${source ? `, from ${source === 'WHG' ? 'the World Historical Gazetteer' : source}` : ''}.`,
     origin: {
       clicked: 'Its position in the world was marked on the world map by the person placing the image (origin: clicked).',
@@ -2051,10 +2057,94 @@ export const GEOREF_WORDS = {
     use: 'Use this', cancel: 'Cancel',
     need: 'Say the licence, or choose “It is in the public domain”.',
     long: 'That is too long: at most 300 characters each.',
-    line: (l) => `The image’s licence: ${l.licence}${l.attribution ? `, credit ${l.attribution}` : ''}.`,
+    line: (l) => `The image’s licence: ${l.licence}${l.url ? ` (${l.url})` : ''}${l.attribution ? `, credit ${l.attribution}` : ''}.`,
     change: 'Change',
   },
   reloadLoses: 'The control point you have half placed in the map tool: you would click it again.',
+  // A map named on Wikimedia Commons as the image (src/engine/georef/commons.js, src/georef/commons-ui.js): the source only.
+  // Nothing is uploaded or written there. What Commons says of a file is shown as text, and is the user's to confirm.
+  commons: {
+    or: 'Or use a map that is on Wikimedia Commons',
+    label: 'Its file name there, or the address of its page (File:… or https://commons.wikimedia.org/wiki/File:…)',
+    find: 'Look it up',
+    note: 'Looking it up asks Wikimedia Commons about that one file: its size, its licence and its author. The image itself is fetched only if you then choose to use it. Commons sees which file you ask for, and your address on the internet, as any website does; nothing of yours is sent to it, and nothing is ever written or uploaded there. It needs this permission; allowing it reloads the page, and the name you typed is kept.',
+    asking: 'Asking Wikimedia Commons about the file…',
+    typed: {
+      empty: 'Type the file’s name on Wikimedia Commons, or paste the address of its page.',
+      elsewhere: 'That address is not on Wikimedia Commons. Open the file’s page on commons.wikimedia.org and paste its address, or type its name beginning “File:”.',
+      notFile: 'That is not a file on Wikimedia Commons: a file’s name begins “File:” and ends with its kind, such as .jpg or .png. Paste the address of the file’s own page.',
+      bad: 'That is not a name a file on Wikimedia Commons can have. Paste the address of the file’s page.',
+    },
+    problem: {
+      permission: 'Nothing was asked of Wikimedia Commons: it is not allowed yet. Allow it on the line above; the page then loads again, and the name you typed is kept.',
+      never: 'Nothing was asked of Wikimedia Commons: you have set it to Never in Permissions.',
+      reload: 'Nothing was asked of Wikimedia Commons: it was allowed after this page loaded. Reload the page (the line above offers it); the name you typed is kept.',
+      unprotected: 'Nothing was asked of Wikimedia Commons: this browser did not show that it enforces the page’s protection, so no other site is asked from this page.',
+      missing: (title) => `Wikimedia Commons has no file called “${title}”. Check the spelling (capital letters, and the ending such as .jpg, matter), or paste the address of the file’s page. You can try again.`,
+      invalid: 'Wikimedia Commons does not take that as a file’s name. Paste the address of the file’s page and try again.',
+      network: 'Wikimedia Commons could not be reached, so nothing was fetched. Check the connection and try again; if it goes on, Commons may be turning requests away for a while.',
+      refused: 'Wikimedia Commons refused the request (403), so nothing was fetched. Wait a little and try again.',
+      gone: 'Wikimedia Commons no longer has the image at the address it gave (404), so nothing was fetched. Look the file up again.',
+      rate: (seconds) => `Wikimedia Commons asked for a pause (429). Nothing more is asked of it for ${seconds} seconds; then try again.`,
+      wait: (seconds) => `Wikimedia Commons asked for a pause, and ${seconds} ${seconds === 1 ? 'second' : 'seconds'} of it ${seconds === 1 ? 'is' : 'are'} left. Nothing was sent; try again then.`,
+      server: (status) => `Wikimedia Commons did not answer as it should${status ? ` (${status})` : ''}, so nothing was fetched. Try again; this does not mean there is no such file.`,
+      unanswered: 'Wikimedia Commons answered, but not with a description of the file that this tool can read. Try again; this does not mean there is no such file.',
+      address: 'Wikimedia Commons gave an address for the image that is not on its own sites, so it was not fetched.',
+      tooLarge: (most) => `What Wikimedia Commons sent is larger than the ${georefBytes(most)} this tool fetches, so it was stopped and nothing was kept.`,
+      changed: 'What arrived is not the file Wikimedia Commons described (its fingerprint differs), so it was not used. The file may have been replaced a moment ago: look it up again.',
+      cancelled: 'Cancelled: nothing was kept.',
+    },
+    // What Commons says of the file, before anything is downloaded. Each line is shown as text.
+    facts: {
+      heading: (title) => `On Wikimedia Commons: ${title}`,
+      page: 'Its page on Wikimedia Commons',
+      pageNote: '(opens Commons in a new tab: a visit you make yourself)',
+      size: ({ width, height, bytes, mime }) => `${georefNumber(width)} by ${georefNumber(height)} pixels (about ${georefMegapixels(width, height)} megapixels), a file of ${georefBytes(bytes)}, ${georefKind(mime)}.`,
+      notPicture: ({ bytes, mime }) => `A file of ${georefBytes(bytes)}, which Commons says is ${mime}.`,
+      licence: (name, url) => `Licence, as Commons gives it: ${name}${url ? ` (${url})` : ''}.`,
+      author: (who) => `Author, as Commons gives it: ${who}.`,
+      noAuthor: 'Commons names no author for it.',
+      credit: (what) => `Source or credit, as Commons gives it: ${what}.`,
+      description: (what) => `Described there as: ${what}`,
+      unchecked: 'This is what the file’s page says. This tool has not checked it, and you will be asked to confirm or correct the licence and the author before a record of the georeference is written.',
+    },
+    licence: {
+      missing: 'Commons gives no licence for this file. None is guessed: read the file’s page, and say the licence yourself when you are asked.',
+      unknown: (name) => `Commons names its licence “${name}”, which is not one whose terms these tools know. They are not guessed at: read the terms on the file’s page, and say the licence yourself when you are asked.`,
+      publicDomain: 'Commons says it is in the public domain: no credit is required, but naming the author and where the image came from is good practice, and is recommended.',
+      attribution: 'It asks for credit: wherever the image, or anything made from it, is shown, name its author and its licence, with a link to the licence’s text. The record and the dataset written here carry them.',
+      // After the licence gate's own words (src/engine/chora/export/licence.js): "which is share-alike: what is made from it must be shared alike".
+      shareAlike: (id) => `It is under ${id || 'a licence'} which is share-alike: what is made from the image (the image placed on a map, warped or cut into tiles by this georeference) is a derivative of it and must be shared alike, under the same terms.`,
+      ask: ({ licence, url, author }) => `Wikimedia Commons gives this for the file: ${licence ? `licence ${licence}${url ? ` (${url})` : ''}` : 'no licence'}; ${author ? `author ${author}` : 'no author'}. This tool has not checked it. Read the file’s page, then confirm it here, or correct it.`,
+    },
+    choice: {
+      original: (bytes) => `“Use this map” fetches the original file from Wikimedia Commons (${georefBytes(bytes)}), once, and keeps it in this browser’s private storage with your control points, as a file of your own is kept. Nothing is sent back.`,
+      use: 'Use this map',
+      why: {
+        notImage: 'It is not an image, so it cannot be used here.',
+        kind: (mime) => `It is ${georefKind(mime)}, which this tool cannot read: it takes PNG, JPEG and WebP images. It cannot be used here.`,
+        tiff: 'The original is a TIFF image, which this version of the tool cannot read (reading TIFF is a later addition), so the full-resolution original cannot be used in this version.',
+        pixels: ({ width, height }) => `The original is about ${georefMegapixels(width, height)} megapixels, and the most this tool takes is about 100, so the full-resolution original cannot be used in this version. Nothing of it has been downloaded.`,
+        bytes: ({ bytes, most }) => `The original is a file of ${georefBytes(bytes)}, and the most this tool fetches is ${georefBytes(most)}, so the full-resolution original cannot be used in this version. Nothing of it has been downloaded.`,
+      },
+      copy: (mime) => `Commons can send a lower-resolution copy in its place: ${georefKind(mime)} about 3,840 pixels wide, which Commons makes from the original. If you choose it, your control points are placed on the copy’s own grid of pixels, and the copy is the image that every output refers to: the world file, the record and the dataset give the copy’s size and fingerprint, not the original’s, and do not fit the full-resolution original. Its exact size is read from the copy once it has arrived.`,
+      useCopy: 'Use the lower-resolution copy',
+      noCopy: 'Commons offers no smaller copy of it that this tool can read.',
+    },
+    progress: (got, total) => (total ? `Fetching from Wikimedia Commons: ${georefBytes(got)} of ${georefBytes(total)}.` : `Fetching from Wikimedia Commons: ${georefBytes(got)} so far.`),
+    cancel: 'Cancel',
+    checking: 'Checking what arrived…',
+    another: 'Look up another file',
+    // The image in use: where it came from, said under its name for as long as it is worked on.
+    line: (s) => (s.copy === 'thumbnail'
+      ? `From Wikimedia Commons: a lower-resolution copy of ${s.title}, whose original is ${georefNumber(s.original.width)} by ${georefNumber(s.original.height)} pixels. Your control points are on this copy’s pixels, every output refers to the copy, and the full-resolution original cannot be used in this version.`
+      : `From Wikimedia Commons: ${s.title}, the original file.`),
+    // In the PLATO dataset's source, beside the licence (src/engine/georef/dataset.js). `image`: { width, height }, the size of what was fetched.
+    cited: (s, image) => (s.copy === 'thumbnail'
+      ? `The image is a lower-resolution copy, ${image.width} by ${image.height} pixels, made by Wikimedia Commons from its file “${s.title}” (${s.page}), whose original is ${s.original.width} by ${s.original.height} pixels${s.timestamp ? `, in its version of ${s.timestamp}` : ''}${s.sha1 ? ` (SHA-1 of the original ${s.sha1})` : ''}; the pixel positions are the copy’s.`
+      : `The image is the file “${s.title}” on Wikimedia Commons (${s.page}), the original${s.timestamp ? `, in its version of ${s.timestamp}` : ''}${s.sha1 ? ` (SHA-1 ${s.sha1})` : ''}.`),
+    reloadLoses: 'The image being fetched from Wikimedia Commons in the map tool: you would fetch it again.',
+  },
   // The name route (docs/plans/georeference-a-map.md, 4.3 and 14.2): a place clicked on the image, then found by its name in the
   // World Historical Gazetteer, within a Scope. Nothing is chosen for the user, and a score is never shown.
   name: {

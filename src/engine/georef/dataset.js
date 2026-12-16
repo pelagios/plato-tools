@@ -13,6 +13,8 @@
 // point was made, are in the attestation's notes.
 //
 // The image is a local file with no address: its Source's @id is urn:sha256:<the SHA-256 of its bytes>.
+// One fetched from Wikimedia Commons (commons.js) is cited the same way, by the bytes the points are on; its file,
+// its page there and its version are said in the Source's citation, with the licence and the address of its text.
 // The places' addresses are minted as Chora mints a traced place's (chora/seed.js, mintPlaceId: place/<the
 // label as letters, digits and hyphens>) under the repository's stand-in base (agora/address.js,
 // STAND_IN_BASE: temporary by its own words, never published, rewritten to the real base at publishing), so
@@ -70,16 +72,23 @@ function imageSource(image, licence) {
   const l = typeof licence?.licence === 'string' ? licence.licence.trim() : '';
   // PLATO's licence is a web address: one given as an address is written as it is, "public domain" as the Public
   // Domain Mark's; anything else is words, and is kept in words (with the credit) where PLATO has a place for them.
+  // A licence Wikimedia Commons named, and the user confirmed, comes with the address of its text (licence.url).
+  const url = isWeb(licence?.url) ? licence.url : null, from = image?.source?.kind === 'commons' ? image.source : null;
   if (isWeb(l)) s.licence = l;
+  else if (url) s.licence = url;
   else if (l === GEOREF_WORDS.licence.publicDomainValue) s.licence = PUBLIC_DOMAIN_MARK;
-  if (l) s.citation = W.licenceStated({ licence: l, attribution: typeof licence.attribution === 'string' && licence.attribution.trim() ? licence.attribution.trim() : null });
+  const stated = l ? W.licenceStated({ licence: l, url: isWeb(l) ? null : url, commons: !!from && from.stated?.licence === l,
+    attribution: typeof licence.attribution === 'string' && licence.attribution.trim() ? licence.attribution.trim() : null }) : '';
+  // An image fetched from Commons says so: its file, its page, its version, and whether it is the original or a smaller copy.
+  const cited = [from ? GEOREF_WORDS.commons.cited(from, { width: image.width, height: image.height }) : '', stated].filter(Boolean).join(' ');
+  if (cited) s.citation = cited;
   return s;
 }
 
 /**
  * The control points as a PLATO place-centric document (a draft): one place for each point, in their order.
  * - points: the tool's control points ({ pixel, geo, label?, name?, id?, source?, origin });
- * - image: { name, sha256, width, height }; licence: { licence, attribution? } as the tool keeps it, or null;
+ * - image: { name, sha256, width, height, source? (an image from Wikimedia Commons: commons.js) }; licence: { licence, attribution?, url? } as the tool keeps it, or null;
  * - fit: what assess() gave ({ fit, metres, loo, of }) for exactly these points, or null when they are not fitted
  *   (a fit of other points, one made before a point was moved, say, is refused: its misses are not these points');
  * - contributor: { name, orcid? } when one is known (it is not required, and not asked for);

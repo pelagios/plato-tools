@@ -1,0 +1,102 @@
+{
+ "batchcomplete": "",
+ "query": {
+  "pages": {
+   "98005544": {
+    "pageid": 98005544,
+    "ns": 6,
+    "title": "File:Dufourkarte Blatt XII.png",
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "timestamp": "2021-01-20T16:45:00Z",
+      "size": 412345678,
+      "width": 40000,
+      "height": 25000,
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Dufourkarte_Blatt_XII.png/3840px-Dufourkarte_Blatt_XII.png",
+      "thumbwidth": 3840,
+      "thumbheight": 2400,
+      "responsiveUrls": {
+       "1.5": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Dufourkarte_Blatt_XII.png/3840px-Dufourkarte_Blatt_XII.png",
+       "2": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Dufourkarte_Blatt_XII.png/3840px-Dufourkarte_Blatt_XII.png"
+      },
+      "url": "https://upload.wikimedia.org/wikipedia/commons/0/0e/Dufourkarte_Blatt_XII.png",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Dufourkarte_Blatt_XII.png",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1",
+      "sha1": "9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a",
+      "mime": "image/png",
+      "extmetadata": {
+       "DateTime": {
+        "value": "2015-03-02 11:22:33",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "CommonsMetadataExtension": {
+        "value": 1.2,
+        "source": "extension",
+        "hidden": ""
+       },
+       "Categories": {
+        "value": "Old maps of Hertfordshire|Maps by Christopher Saxton",
+        "source": "commons-categories",
+        "hidden": ""
+       },
+       "Assessments": {
+        "value": "",
+        "source": "commons-categories",
+        "hidden": ""
+       },
+       "ObjectName": {
+        "value": "Dufourkarte Blatt XII",
+        "source": "commons-desc-page"
+       },
+       "ImageDescription": {
+        "value": "Topographische Karte der Schweiz, Blatt XII.",
+        "source": "commons-desc-page"
+       },
+       "Credit": {
+        "value": "<a rel=\"nofollow\" class=\"external free\" href=\"https://www.swisstopo.admin.ch\">https://www.swisstopo.admin.ch</a>",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "Bundesamt f\u00fcr Landestopografie swisstopo",
+        "source": "commons-desc-page"
+       },
+       "LicenseShortName": {
+        "value": "Attribution-Swisstopo",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "UsageTerms": {
+        "value": "Attribution",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Copyrighted": {
+        "value": "True",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "License": {
+        "value": "attribution",
+        "source": "commons-templates",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

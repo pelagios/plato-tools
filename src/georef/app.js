@@ -55,6 +55,7 @@ import { tokenFieldHtml, giveToken, rememberToken, forgetToken, noteInput } from
 import { version as toolsVersion } from '../../package.json';
 import { ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, fitView, zoomAt, panBy, toImage, toView, onImage, exifOrientation, orientationWords } from './image.js';
 import { georefStore } from './store.js';
+import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js';   // an image from Wikimedia Commons: what it gave, to confirm (the form is ./commons-ui.js, loaded at mount)
 import { fallbackOf, detailZoom, showZoom, creditOf, aboveBasemap, VILLAGE_ZOOM } from './basemap-choice.js';
 import { RELOADING, takeReloadFlag } from '../lib/georef-kept.js';   // sessionStorage: this load follows a reload for a permission (read by the page as it starts, or here)
 
@@ -65,6 +66,7 @@ const fitName = (k) => FIT_CHOICES[k].words.split(' (')[0];
 const round = (v, places) => Number(v.toFixed(places));
 
 let root = null, state = null, store = null, mapApi = null, shown = false, styleReady = false;
+let commons = null;    // the form for a map named on Wikimedia Commons (./commons-ui.js), once it has loaded
 let image = null;      // { file, about, url, pw, ph, own }: the image chosen, and the copy of it shown (its address, its size)
 let work = { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
 let pending = { pixel: null, geo: null }, redo = null;   // a point half placed (with `identity`, a gazetteer record chosen for it, its position still to click); the point being placed again (its index)
@@ -94,6 +96,7 @@ const html = () => `
       <span>${esc(W.choose[0])}<u>${esc(W.choose[1])}</u>${esc(W.choose[2])}</span>
       <small>${esc(W.chooseSmall)}</small>
     </label>
+    <div id="georef-commons" class="georef-commons"></div>
     <p class="note georef-whg-note">${esc(W.whgNote)}</p>
     <p id="georef-whg" class="georef-whg" hidden></p>
   </div>
@@ -195,6 +198,7 @@ const html = () => `
       <p id="georef-licence-line" class="georef-licence-line" hidden><span id="georef-licence-words"></span> <button type="button" id="georef-licence-change" class="link">${esc(W.licence.change)}</button></p>
       <form id="georef-licence-form" class="georef-licence" hidden>
         <p>${esc(W.licence.ask)}</p>
+        <p id="georef-licence-from" class="note" hidden></p>
         <p><button type="button" id="georef-licence-pd" class="primary">${esc(W.licence.publicDomain)}</button></p>
         <p>${esc(W.licence.or)}</p>
         <p class="georef-fields">
@@ -229,8 +233,11 @@ function publish() {
 const keep = () => { if (image) store.keepWork(image.about.sha256, work).then((ok) => { state.workKept = ok; }); };
 
 // ---- The image -------------------------------------------------------------------------------------
-/** Take `file` as the map image: checked, decoded once, its copy for the screen made, and kept. `restored`: what the store gave back. */
-async function take(file, restored = null) {
+/**
+ * Take `file` as the map image: checked, decoded once, its copy for the screen made, and kept. `restored`: what the store gave back.
+ * `source`: where a file fetched from Wikimedia Commons came from (commons.js, sourceFor), kept with its description. True once it is taken.
+ */
+async function take(file, restored = null, source = null) {
   const seq = ++taking, before = phase;
   const stop = (text) => { if (seq !== taking) return; phase = before; refuse(text); say(''); publish(); };
   refuse('');
@@ -265,10 +272,10 @@ async function take(file, restored = null) {
   // What the store gave back is the image it described, or it is not used.
   if (restored && (restored.about.sha256 !== sha256 || restored.about.width !== width || restored.about.height !== height)) { await store.forget(); phase = 'empty'; say(''); publish(); return; }
   let kept = 'kept';
-  if (!restored) kept = await store.keepImage(file, { type, sha256, width, height });
+  if (!restored) kept = await store.keepImage(file, { type, sha256, width, height, source });
   if (seq !== taking) return;
   if (image) URL.revokeObjectURL(image.url);
-  const about = restored ? restored.about : { name: file.name, size: file.size, type, sha256, width, height, chosen: new Date().toISOString() };
+  const about = restored ? restored.about : { name: file.name, size: file.size, type, sha256, width, height, chosen: new Date().toISOString(), ...(source ? { source } : {}) };
   image = { file, about, url: URL.createObjectURL(copy), pw: size.width, ph: size.height, orientation: turned ? orientation : null };
   work = restored ? restored.work : { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
   pending = { pixel: null, geo: null }; redo = null; putBack = null; fitted = null; problem = null; viewFitted = false; overlayUrl = null;
@@ -279,13 +286,14 @@ async function take(file, restored = null) {
   showWork();
   say(restored ? W.back(about.name, work.points.length) : W.read(about.name));
   await refit({ show: true });
+  return true;
 }
 function showWork() {
   const has = !!image;
   $('work').hidden = !has; $('choose').classList.toggle('georef-has-image', has);
   if (!has) { publish(); return; }
   const a = image.about;
-  $('image-line').textContent = W.imageLine({ ...a, shown: image.pw === a.width ? null : [image.pw, image.ph] });
+  $('image-line').textContent = [W.imageLine({ ...a, shown: image.pw === a.width ? null : [image.pw, image.ph] }), a.source ? W.commons.line(a.source) : ''].filter(Boolean).join(' ');
   const how = orientationWords(image.orientation), turnedLine = $('turned');
   turnedLine.hidden = !how; turnedLine.textContent = how ? W.turned(how) : '';
   const img = $('img');
@@ -885,7 +893,8 @@ async function output(kind) {
   else if (kind === 'prj') text = projectionFile();
   else if (kind === 'corners') { text = cornerSnippet(fit); type = 'application/json'; }
   else if (kind === 'record') {
-    text = JSON.stringify(georeferenceRecord(work.points, fit, { image: { name: image.about.name, sha256: image.about.sha256 }, licence: work.licence.licence, attribution: work.licence.attribution ?? null, version: toolsVersion }), null, 2) + '\n';
+    text = JSON.stringify(georeferenceRecord(work.points, fit, { image: { name: image.about.name, sha256: image.about.sha256, source: image.about.source ?? null }, licence: work.licence.licence, licenceUrl: work.licence.url ?? null,
+      attribution: work.licence.attribution ?? null, version: toolsVersion }), null, 2) + '\n';
     type = 'application/json';
   } else return;
   if (await saveText(text, names[kind], type)) {
@@ -915,7 +924,7 @@ async function saveDataset() {
     if (!image || !work.points.length) { said.hidden = true; state.dataset = { phase: 'idle' }; return; }
     let doc;
     try {
-      doc = controlPointDataset(work.points, { image: { name: image.about.name, sha256: image.about.sha256, width: image.about.width, height: image.about.height }, licence: work.licence, fit,
+      doc = controlPointDataset(work.points, { image: { name: image.about.name, sha256: image.about.sha256, width: image.about.width, height: image.about.height, source: image.about.source ?? null }, licence: work.licence, fit,
         contributor: rememberedContributor(), version: toolsVersion });
     } catch (e) { fail(W.dataset.refused(String(e?.message || e))); return; }
     let problems;
@@ -941,16 +950,20 @@ async function saveDataset() {
   } finally { datasetBusy = false; }
 }
 function askLicence() {
-  const l = work.licence;
-  $('licence-text').value = l && l.licence !== W.licence.publicDomainValue ? l.licence : '';
-  $('licence-credit').value = l?.attribution || '';
+  // An image from Wikimedia Commons: what Commons gave is said, and offered in the fields, for the user to confirm or correct. Never taken unasked.
+  const l = work.licence, s = image.about.source?.stated ?? null, from = l ? null : licenceOffered(image.about.source);
+  $('licence-from').textContent = s ? [W.commons.licence.ask({ licence: s.licence, url: s.url, author: s.author }), s.flagged === 'missing' ? W.commons.licence.missing : s.flagged === 'unknown' ? W.commons.licence.unknown(s.licence) : '',
+    s.publicDomain ? W.commons.licence.publicDomain : '', s.shareAlike ? W.commons.licence.shareAlike(s.licence) : ''].filter(Boolean).join(' ') : '';
+  $('licence-from').hidden = !s;
+  $('licence-text').value = l ? (l.licence !== W.licence.publicDomainValue || s ? l.licence : '') : from?.licence || '';
+  $('licence-credit').value = l ? l.attribution || '' : from?.attribution || '';
   $('licence-error').hidden = true;
   $('licence-form').hidden = false; $('licence-line').hidden = true;
-  $('licence-pd').focus();
+  $(s ? 'licence-text' : 'licence-pd').focus();   // what Commons gave is in the fields: the one-click "public domain" is not put under the Enter key
 }
 function licenceGiven(l) {
   if (l.error) { const e = $('licence-error'); e.textContent = l.error; e.hidden = false; return; }
-  work.licence = l; keep();
+  work.licence = licenceConfirmed(l, image.about.source); keep();
   $('licence-form').hidden = true;
   render();
   const waiting = afterLicence; afterLicence = null;
@@ -978,6 +991,7 @@ async function forget() {
   $('img').removeAttribute('src');
   $('licence-form').hidden = true;
   phase = 'empty'; state.kept = null; state.workKept = null;
+  commons?.reset();
   refuse(''); showWork(); say(W.forgotten);
   $('file').focus();
 }
@@ -985,7 +999,7 @@ async function forget() {
 // ---- The page's events -----------------------------------------------------------------------------
 function listen() {
   const drop = $('drop');
-  const chosen = (list) => { const files = [...list]; if (!files.length) return; take(files[0]).then(() => { if (files.length > 1 && phase === 'ready' && !state.error) refuse(W.oneImage); }); };
+  const chosen = (list) => { const files = [...list]; if (!files.length) return; commons?.cancel(); take(files[0]).then(() => { if (files.length > 1 && phase === 'ready' && !state.error) refuse(W.oneImage); }); };
   $('file').onchange = (e) => { chosen(e.target.files); e.target.value = ''; };
   drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
@@ -1080,6 +1094,9 @@ export function mountGeoref(rootEl, given = {}) {
   store = georefStore();
   root.innerHTML = html();
   listen();
+  // A map named on Wikimedia Commons, in place of a file chosen: its form, and every request it makes, are a module of their own.
+  import('./commons-ui.js').then((m) => { commons = m.mountCommons($('commons'), { state, version: toolsVersion, take: (file, source) => take(file, null, source) }); publish(); })
+    .catch((e) => { console.warn('The form for a map on Wikimedia Commons could not be loaded:', e?.message || e); });
   // The World Historical Gazetteer's permission, said where the image is chosen (the name route needs it), and again in the name route's form.
   try { permissions.needs($('whg'), 'gazetteer', 'whg'); } catch { /* no line: the note stands alone */ }
   // A request refused for want of permission stops the one in flight, with why (as Chora's adoption is told).

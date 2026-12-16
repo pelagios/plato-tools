@@ -7,7 +7,7 @@ export const PROMISE = 'Your files stay on your computer, and nothing is sent to
 /** Each category: its heading, and what a site of that kind learns. */
 export const CATEGORY_WORDS = {
   basemap: { heading: 'Background maps', learns: 'A background map’s provider sees which part of the world you look at, and your address on the internet, as any website does.' },
-  iiif: { heading: 'Historical maps', learns: 'A historical map’s server sees which map you view, and which parts of it; so does the site its description (its manifest) or its georeference is on. Tracing from a map asks its server for the part you click, in more detail.' },
+  iiif: { heading: 'Historical maps', learns: 'A historical map’s server sees which map you view, and which parts of it; so does the site its description (its manifest) or its georeference is on. Tracing from a map asks its server for the part you click, in more detail. Wikimedia Commons, asked for a map by its file name, sees which file that is and that it was fetched, and is told the name of the tool that asks; nothing is ever written or uploaded there.' },
   allmaps: { heading: 'Georeferences', learns: 'Allmaps learns which map a georeference was looked for. Opening a map in the Allmaps Editor sends Allmaps the map’s address.' },
   gazetteer: { heading: 'Gazetteers', learns: 'A gazetteer sees the names you look up in it, and their language where one is sent with them. Wikidata also sees the coordinates of each place searched before an item is made for it (it is asked for items near that point), and, when your new items are read back, the Wikidata user name you type.' },
   linked: { heading: 'Linked sites', learns: 'A site your data links to sees which of its pages you open.' },
@@ -24,6 +24,7 @@ export const SERVICE_NAMES = {
   // Its tiles are served by the University of Gothenburg, which sees the part of the world looked at.
   'basemap:dare': 'Digital Atlas of the Roman Empire',
   'basemap:carto': 'CARTO',
+  'iiif:commons': 'Wikimedia Commons',
   'allmaps:allmaps': 'Allmaps',
   'gazetteer:whg': 'World Historical Gazetteer',
   'gazetteer:wikidata': 'Wikidata',
@@ -34,6 +35,7 @@ export const SERVICE_NAMES = {
 /** How a service on more than two sites is named in short. */
 export const SITES_IN_SHORT = {
   'basemap:carto': 'CARTO’s map servers (basemaps.cartocdn.com and its tile servers)',
+  'iiif:commons': 'commons.wikimedia.org (which describes each file), and upload.wikimedia.org and thumb.wikimedia.org (which send the images)',
 };
 
 /** A permission's name for people: a known service's, else its site's host. */

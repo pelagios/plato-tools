@@ -1057,7 +1057,17 @@ section.georef { padding: .75rem .9rem .9rem; container-type: inline-size; }
 .georef-status { min-height: 1.4em; margin: .2rem 0; font-weight: 600; }
 .georef-drop.drop { padding: 1.1rem; }
 .georef-has-image .georef-drop.drop { padding: .5rem; }
-.georef-has-image .georef-drop small, .georef-has-image .georef-whg-note { display: none; }
+.georef-has-image .georef-drop small, .georef-has-image .georef-whg-note, .georef-has-image .georef-commons { display: none; }
+/* A map named on Wikimedia Commons (src/georef/commons-ui.js): its form, what Commons says of the file, and the fetch. */
+.georef-commons { margin: .7rem 0; padding: .2rem .8rem .5rem; border: 1px solid var(--line); border-radius: 6px; }
+.georef-commons:empty { display: none; }
+.georef-commons h3 { margin: .5rem 0 .2rem; font-size: 1rem; }
+.georef-commons p { margin: .3rem 0; overflow-wrap: anywhere; }
+.georef-commons-said { min-height: 1.4em; font-weight: 600; }
+.georef-commons-said:empty { display: none; }
+.georef-commons-facts { border-top: 1px solid var(--line); margin-top: .5rem; }
+.georef-commons-acts, .georef-commons-progress { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; }
+.georef-commons-progress progress { width: min(18rem, 100%); }
 .georef-image-line, .georef-next { margin: .5rem 0; }
 .georef-next { padding: .35rem .6rem; border-left: 4px solid var(--accent); background: var(--card); }
 .georef-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; }
