@@ -3095,11 +3095,18 @@ the page loads as it starts.
   Allmaps, misses and leave-one-out in metres, `assess()` and its plain-words flags, the text outputs)
   and `src/georef/image.js` (which images are taken, the 100-megapixel limit and what it says, the size
   of the copy shown, the view's pan and zoom, the files' names, the licence's form).
-- **The image** is a local PNG, JPEG or WebP. It is decoded once (`createImageBitmap`, with
-  `imageOrientation: 'none'`: as stored, a camera's EXIF note to show it turned not followed, because the
-  file's own grid is what a GIS reads; the `<img>` has `image-orientation: none`, and a JPEG that carries
-  such a note is shown from a copy drawn from those pixels and says so, `exifOrientation` in `image.js`),
-  which gives its size; over the limit it is refused with a size that would be taken; a copy of at most 3,840 pixels on
+- **The image** is a local PNG, JPEG or WebP. It is decoded once, **as stored**
+  (`decodeStored` in `src/georef/orientation.js`), because the file's own grid is what a GIS reads and
+  what the points, the world file and the tiles are counted in. `createImageBitmap(..., { imageOrientation:
+  'none' })` is NOT enough: measured in Chromium 158, Firefox 159 and WebKit 27, all three still turn a JPEG
+  or PNG as its EXIF note asks (a WebP's note none follows), and CSS `image-orientation: none` does not change
+  `naturalWidth` or what `drawImage` draws. So `exifOrientation` reads the note itself (a JPEG's APP1, a PNG's
+  `eXIf`, a WebP's `EXIF`, wherever the block lies), `followsNote` asks the browser once per kind, with a
+  two-pixel probe picture carrying orientation 6, whether it turned the picture, and if so the picture is
+  drawn back onto a canvas of the stored size with the inverse matrix (`showMatrix`, exact: no pixel changes).
+  A file with a note is shown from a copy drawn from those pixels, and the page says so (`W.turned`); the
+  record's `image.orientation` is the note, for information only (pixels are always the stored ones).
+  The decode gives the size; over the limit it is refused with a size that would be taken; a copy of at most 3,840 pixels on
   its long side is what is shown and what is drawn on the map. Positions are kept in the image's own
   pixels, measured from its top left corner (a click is measured from inside the view's border).
 - **What is kept** (`src/georef/store.js`): the image's bytes, its description and the work on it (the
@@ -3534,7 +3541,7 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
   canvases and OPFS). EPSG:3857, 256 px, PNG or WebP (quality 0.8; a browser that answers a WebP request
   with a PNG is refused, since the header would lie), see-through outside the map. The page fits and
   hands the worker the MESH, so the worker loads neither Allmaps nor `words.js` (37.5 kB built). The image
-  is decoded once (`imageOrientation: 'none'`), from the copy kept in OPFS when it is whole, else the
+  is decoded once, as stored (`decodeStored`, in the worker too), from the copy kept in OPFS when it is whole, else the
   file handed over. `tilePlan(mesh, z)` gives each triangle to exactly the tiles it touches, row by row
   (no empty tile in a turned map's corners), and counts every zoom down to 0; the count said before
   starting is therefore the count made. Tiles are made depth first, a tile above the most detailed zoom

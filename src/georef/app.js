@@ -18,8 +18,8 @@
 // The image is decoded once, to learn its size and to make the copy shown (at most 3,840 pixels on its
 // long side); positions are kept in the pixels of the image itself, measured from its top left corner.
 // It is decoded and shown AS STORED: a camera's note to show a photograph turned (EXIF orientation) is not
-// followed, here or on the world map, because the file's own grid is the one a GIS reads; when a JPEG carries
-// such a note the page says so (image.js, exifOrientation).
+// followed, here or on the world map, because the file's own grid is the one a GIS reads; when a JPEG, PNG or WebP carries
+// such a note the page says so (orientation.js: browsers turn the picture whatever they are told, so it is turned back).
 // The image and the control points are kept in the browser's private storage from the first click, so
 // that a reload (which allowing a permission asks for) loses nothing. window.__georef is the tool's
 // state, for the browser checks; window.__georef_map is the world map.
@@ -62,7 +62,8 @@ import { normaliseScope } from '../engine/krisis/scope.js';
 import { WHG_REQUESTS_A_DAY } from '../engine/krisis/lookup.js';
 import { tokenFieldHtml, giveToken, rememberToken, forgetToken, noteInput } from '../lib/token-field.js';
 import { version as toolsVersion } from '../../package.json';
-import { ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, fitView, zoomAt, panBy, toImage, toView, onImage, exifOrientation, orientationWords } from './image.js';
+import { ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, fitView, zoomAt, panBy, toImage, toView, onImage, orientationWords } from './image.js';
+import { decodeStored } from './orientation.js';
 import { georefStore } from './store.js';
 import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js';   // an image from Wikimedia Commons: what it gave, to confirm (the form is ./commons-ui.js, loaded at mount)
 import { forwardMesh, foldOver, previewPlan, drawMesh } from '../engine/georef/warp.js';
@@ -268,10 +269,9 @@ async function take(file, restored = null, source = null) {
   const type = typeOf(file);
   if (!type) { stop(W.notImage(file.name)); return; }
   phase = 'reading'; say(W.reading(file.name)); publish();
-  // Decoded as stored ('none'): without it a browser turns a photograph as its EXIF data asks, and the pixels would not be the file's.
+  // Decoded as stored (orientation.js): a browser turns a photograph as its EXIF note asks even when told not to, and the pixels would not be the file's.
   let bitmap, orientation = null;
-  try { bitmap = await createImageBitmap(file, { imageOrientation: 'none' }); } catch { stop(W.undecodable(file.name)); return; }
-  try { if (type === 'image/jpeg') orientation = exifOrientation(new Uint8Array(await file.slice(0, 262144).arrayBuffer())); } catch { orientation = null; }
+  try { ({ bitmap, orientation } = await decodeStored(file)); } catch { stop(W.undecodable(file.name)); return; }
   const turned = orientation !== null && orientation !== 1;
   const { width, height } = bitmap;
   const no = sizeRefusal(width, height);
