@@ -20,3 +20,17 @@ one holds the same picture: the sample of colour channel `c` at column `x`, row 
 A one-off cross-check, not kept: Pillow's libtiff wrote 600 by 500 pixel RGB pictures of noise (the LZW table
 filling and clearing many times) in strips of 37 and 101 rows, with and without the predictor, and in strips of 50 rows
 uncompressed; each was read to the byte.
+
+## `noise/`: LZW that uses the longer codes
+
+Grey pictures of two-level random noise (values 0 or 255, numpy seed 11), made by Pillow (libtiff), `tiff_lzw`, one strip, so that the
+code table fills. The widest code each reaches, and the number of Clear codes, were counted by a separate decoder written in Python
+(not the reader's). The expected pixels are given as the SHA-256 of the picture's bytes, row by row, as libtiff (Pillow) decodes them.
+
+| File | Size | Picture | Widest code | Clears | SHA-256 of the pixels |
+| --- | --- | --- | --- | --- | --- |
+| `noise-g100x80-lzw.tif` | 1,490 bytes | 100 by 80 | 11 bits | 1 (the first) | `017a8290222c3123a07f89c84da6ebae0e259d033ff7c63a4d5057b27f489a4c` |
+| `noise-g200x100-lzw.tif` | 3,300 bytes | 200 by 100 | 12 bits | 1 (the first) | `a91975fc902add10efb5617e5a83154c65eab5367ca4f2e7a933431338350915` |
+| `noise-g300x120-lzw.tif` | 5,704 bytes | 300 by 120 | 12 bits | 2 (the table was full and cleared once) | `0cc1dbea83c6af4f3bc9d220880ddbe9169747d005fb153ed963362486ac0624` |
+
+The last is over 5 KB: a table cannot be filled and cleared in less (4,094 codes of 12 bits are 6 KB).

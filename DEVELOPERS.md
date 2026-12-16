@@ -3645,23 +3645,32 @@ on 145 real TIFFs on Commons found geotiff.js wrong on big-endian files and UTIF
 90% of the files are uncompressed strips, 96% uncompressed or LZW). It is pure: bytes in, no DOM, no worker,
 no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test/tiff-writer.js`).
 
-- **What it reads.** Classic TIFF, either byte order (BigTIFF is refused in words); the largest image of the file
-  that is not marked reduced-resolution or a mask (NewSubfileType bits 0 and 2), so a thumbnail is never the
-  picture, wherever it is; compression 1 (none) and 5 (LZW, new style, with predictor 2), in strips or in tiles;
-  PlanarConfiguration 1; 8 bits a sample, 1 sample (grey; WhiteIsZero is inverted), 3 (RGB) or 4 (RGB plus the
-  alpha that ExtraSamples 1 or 2 names, kept as it is: not composited, an associated alpha not divided out; a
-  fourth sample of ExtraSamples 0 is not alpha, and is dropped). Refused, each with words in `GEOREF_WORDS.tiff.refuse`
-  (the codes are `TiffRefusal.code`): other compressions (JPEG, Deflate, PackBits, fax, ...), other than 8 bits,
-  a palette, CMYK, YCbCr, Lab, separate planes, signed or floating-point samples, predictor 3, old-style LZW,
-  over `maxPixels` (`DEFAULT_MAX_PIXELS`, the tool's 100 megapixels; a test holds the two equal), a file
-  cut short, strips or tiles that do not add up (`unitCount`), tiles over 64 MB, an LZW stream that does not decode.
+- **What it reads.** Classic TIFF, either byte order (BigTIFF is refused in words); the FIRST image of the file (TIFF 6.0), or the
+  first that is not marked reduced-resolution or a mask (NewSubfileType bits 0 and 2): later directories are never read, so a
+  damaged one cannot spoil it, and the largest is not preferred; compression 1 (none) and 5 (LZW, new style, with predictor 2), in
+  strips or in tiles; PlanarConfiguration 1; 8 bits a sample (one BitsPerSample value for every sample is read, as libtiff does),
+  1 sample (grey; WhiteIsZero is inverted), 3 (RGB) or 4 (RGB plus the alpha that ExtraSamples 1 or 2 names, kept as it is: not
+  composited, an associated (premultiplied) alpha not divided out, so its colours are as stored; a fourth sample of ExtraSamples 0 is
+  not alpha, and is dropped). Refused, each with words in `GEOREF_WORDS.tiff.refuse` (the codes are `TiffRefusal.code`): other
+  compressions, other than 8 bits, a palette, CMYK, YCbCr, Lab, separate planes, signed or floating-point samples, predictor 3,
+  old-style LZW (told as libtiff tells it: a first byte 0 and a second with its low bit set, so a new-style stream that begins with
+  the literal 0 and no Clear is refused as libtiff would misread it), over `maxPixels` (`DEFAULT_MAX_PIXELS`, the tool's 100 megapixels;
+  a test holds the two equal), a side over `MAX_SIDE`, 32,767 (the most a canvas can be in Chromium and Firefox; Safari's is 16,384,
+  where the browser's refusal is said as `memory`), a file cut short, strips or tiles that do not add up, a row of tiles over 64 MB, an
+  LZW stream that does not decode.
+- **Checked before anything is read or made** (`validateUnits`, at the end of `readTiffInfo`): every strip's and tile's place inside the
+  file; an uncompressed one's byte count at least its rows; an LZW one's byte count at most 1.5 times its output plus 16 and at
+  least a 4,096th of it (a code is at most 12 bits and gives between 1 and 4,096 bytes); all LZW counts together at most the file.
+  The canvas (`tiff-bitmap.js`) is made after that, so a file that cannot be read costs no memory.
 - **Rows, not an image.** `readTiffInfo(blob)` reads the header and directory only (a refusal for size or kind
   reads nothing of the picture); `readTiffRows(blob, info, onRows)` then gives RGBA in bands from the top,
   `onRows(y, count, rgba)`, the array REUSED for the next band. Only `blob.slice().arrayBuffer()` is used, so the
-  file is never in memory whole: an uncompressed strip is read `BAND_BYTES` (8 MB) at a time however long the strip
-  (some writers put the whole picture in one strip); an LZW strip is read compressed (its byte count) and
-  decoded in chunks of 1 MB into the same band assembler (`RowSink`), which undoes the predictor row by row; a
-  tile row is assembled from its tiles into one band. Memory is about one compressed strip, one band, and the output.
+  file is not in memory whole, with ONE exception: an uncompressed strip is read `BAND_BYTES` (8 MB) at a time however
+  long the strip (some writers put the whole picture in one strip), but an LZW strip is read compressed in one piece (its
+  byte count, checked above) and decoded in chunks of 1 MB into the same band assembler (`RowSink`), which undoes the
+  predictor row by row; so a file written as ONE LZW strip is read whole (its compressed size, up to 1.5 times the picture's and
+  in practice about half of it). A tile row is assembled from its tiles into one band (at most 64 MB). Memory is about one
+  compressed strip, one band, and the output.
 - **LZW** (`lzwDecode`) is a table decoder that stops at the strip's expected size (so a stream with more in it
   cannot make more output) and throws `corrupt` when the stream ends early or uses a code the table does not have;
   every code takes at least 9 input bits, so it always ends. It is checked against the TIFF 6.0 specification's
@@ -3675,7 +3684,10 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   `permissions.blobWorkerUrl`; no request is made), through the hook `decodeStored(file, { tiff })` in
   `src/georef/orientation.js`, so `take()` and the tile maker (`tiler.worker.js`, which decodes the kept
   file again, in its own worker, with `tiffToBitmap` directly) read a TIFF the way they read anything else. One
-  TIFF is read at a time: asking for another ends the first. **Memory**: the canvas is 4 bytes a pixel, so a
+  TIFF is read at a time, by `tiff-runner.js` (tested with a stand-in worker): asking for another, choosing any other file (take()
+  calls `cancelTiff()` first), or "Forget this map" terminates the worker, which frees the canvas at once; `take()` also checks
+  that it is still wanted right after the decode, before the preview, the JPEG and the hash. There is no cancel button for a long read.
+  The kind of a file is told by its first bytes (`kindOf`), not its name or type: a TIFF called map.png is a TIFF. **Memory**: the canvas is 4 bytes a pixel, so a
   100-megapixel RGB picture is 400 MB, plus the strip being read, over and above the file (which is also a Blob
   that the browser may keep on disk). `take()` then draws a copy at 3,840 pixels for the screen (always, for a
   TIFF: browsers but Safari show none; on white where it is see-through, as a JPEG). Where the browser will not

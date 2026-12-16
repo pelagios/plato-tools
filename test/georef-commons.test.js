@@ -590,8 +590,16 @@ test('a download is one plain GET, read as it arrives with its progress, stopped
   assert.equal(await client.download(URL1), blob); assert.equal(a.asked.length, 2, 'checked and kept, the same file is not fetched twice');
   await client.download('https://thumb.wikimedia.org/other.jpg'); assert.equal(a.asked.length, 3, 'the control: another file is fetched');
   client.forget(URL1); await client.download(URL1); assert.equal(a.asked.length, 4, 'forgotten, it is fetched again');
+  // release(): the kept bytes are let go (a TIFF the reader refused), and nothing else; the same file is then fetched again if asked for.
+  client.keep(URL1, blob); client.release('https://upload.wikimedia.org/other.png'); assert.equal(await client.download(URL1), blob, 'the control: another address released leaves it kept');
+  const n = a.asked.length; client.release(URL1); await client.download(URL1); assert.equal(a.asked.length, n + 1, 'released, it is fetched again');
+  // refused(file): a version the reader refused is remembered, by address and fingerprint, and survives clear() ("Look up another file" clears).
+  const of = { url: URL1, sha1: 'ab'.repeat(20) };
+  assert.equal(client.refused(of), false); client.refused(of, true);
+  assert.equal(client.refused(of), true); assert.equal(client.refused({ ...of, sha1: 'cd'.repeat(20) }), false, 'another version is not refused'); assert.equal(client.refused({ ...of, url: URL1 + 'x' }), false);
+  client.clear(); assert.equal(client.refused(of), true, 'it outlives clear()');
   client.keep('https://example.org/x.png', blob); await assert.rejects(client.download('https://example.org/x.png'), (e) => e.kind === 'address', 'nothing is kept for an address elsewhere');
-  assert.deepEqual(client.counts(), { info: 0, downloads: 4, agent: null });
+  assert.deepEqual(client.counts(), { info: 0, downloads: 5, agent: null });   // four, and the one that follows release()
   // Larger than the bound: stopped by what it says of itself before a byte is read, or as soon as it has sent too much.
   const b = fake([() => new Response(body(), { status: 200, headers: { 'Content-Length': '100000' } }), () => new Response(body(), { status: 200 })]), second = createCommonsClient({ fetch: b.fetch });
   await assert.rejects(second.download(URL1, { maxBytes: 60000 }), (e) => e.kind === 'tooLarge' && e.bytes === 100000);

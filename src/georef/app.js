@@ -64,8 +64,8 @@ import { WHG_REQUESTS_A_DAY } from '../engine/krisis/lookup.js';
 import { tokenFieldHtml, giveToken, rememberToken, forgetToken, noteInput } from '../lib/token-field.js';
 import { version as toolsVersion } from '../../package.json';
 import { ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, fitView, zoomAt, panBy, toImage, toView, onImage, orientationWords } from './image.js';
-import { decodeStored } from './orientation.js';
-import { tiffInWorker } from './tiff-page.js';
+import { decodeStored, kindOf } from './orientation.js';
+import { tiffInWorker, cancelTiff } from './tiff-page.js';
 import { georefStore } from './store.js';
 import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js';   // an image from Wikimedia Commons: what it gave, to confirm (the form is ./commons-ui.js, loaded at mount)
 import { forwardMesh, foldOver, previewPlan, drawMesh } from '../engine/georef/warp.js';
@@ -266,19 +266,28 @@ const keep = () => { if (image) store.keepWork(image.about.sha256, work).then((o
 // ---- The image -------------------------------------------------------------------------------------
 /**
  * Take `file` as the map image: checked, decoded once, its copy for the screen made, and kept. `restored`: what the store gave back.
- * `source`: where a file fetched from Wikimedia Commons came from (commons.js, sourceFor), kept with its description. True once it is taken.
+ * `source`: where a file fetched from Wikimedia Commons came from (commons.js, sourceFor), kept with its description. True once it is taken;
+ * 'refused' when the TIFF reader itself refused it (its words are said); false for any other reason it was not taken (another file was chosen
+ * meanwhile, the size, a file the browser cannot read).
  */
 async function take(file, restored = null, source = null) {
   const seq = ++taking, before = phase;
+  cancelTiff();                                        // a TIFF still being read for an earlier choice is ended, whatever this one is
   const stop = (text) => { if (seq !== taking) return; phase = before; refuse(text); say(''); publish(); };
   refuse('');
-  const type = typeOf(file);
+  // The kind is told by the file's first bytes, not its name or the type it came with (a TIFF called map.png is a TIFF); the name is believed only for a file whose bytes say nothing.
+  let head = null;
+  try { head = new Uint8Array(await file.slice(0, 12).arrayBuffer()); } catch { head = null; }
+  const type = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', tiff: 'image/tiff' }[kindOf(head)] ?? typeOf(file);
+  if (seq !== taking) return false;
   if (!type) { stop(W.notImage(file.name)); return; }
   phase = 'reading'; say(W.reading(file.name)); publish();
   // Decoded as stored (orientation.js): a browser turns a photograph as its EXIF note asks even when told not to, and the pixels would not be the file's.
   let bitmap, orientation = null;
   // A TIFF no browser reads is read by the tool's own reader, in a worker (tiff-page.js), and comes back as pixels as stored too; its words say why when it will not be taken.
-  try { ({ bitmap, orientation } = await decodeStored(file, { tiff: tiffInWorker, onProgress: (done, total) => { if (seq === taking) say(W.tiff.reading(file.name, done, total)); } })); } catch (e) { stop(e?.words || W.undecodable(file.name)); return; }
+  try { ({ bitmap, orientation } = await decodeStored(file, { tiff: tiffInWorker, onProgress: (done, total) => { if (seq === taking) say(W.tiff.reading(file.name, done, total)); } })); } catch (e) { stop(e?.words || W.undecodable(file.name)); return e?.tiffRefused ? 'refused' : false; }
+  // Another choice, or "Forget this map", came while it was read: the pixels are let go before anything is made of them.
+  if (seq !== taking) { bitmap.close(); return false; }
   const turned = orientation !== null && orientation !== 1;
   const { width, height } = bitmap;
   const no = sizeRefusal(width, height);
@@ -1205,7 +1214,7 @@ async function importCsv(file) {
   await refit({ show: true });
 }
 async function forget() {
-  taking++; fitSeq++;
+  taking++; fitSeq++; cancelTiff();
   await tiles.reset();   // a run in hand is stopped first: its files are in the folder about to be removed
   await store.forget();
   if (image) URL.revokeObjectURL(image.url);

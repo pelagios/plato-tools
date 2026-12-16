@@ -1,7 +1,9 @@
 // A TIFF's pixels as one ImageBitmap of the full size, for the map-image tool: the reader (src/engine/georef/tiff-read.js) gives the
 // rows a band at a time, and each band is drawn into an OffscreenCanvas of the image's size with putImageData, so that memory is
-// the canvas (4 bytes a pixel: a 100-megapixel picture is 400 MB) and one band, never the file's bytes whole and never a second copy
-// of the pixels. The canvas is handed over as a bitmap (transferToImageBitmap: moved, not copied). Run in a worker
+// the canvas (4 bytes a pixel: a 100-megapixel picture is 400 MB) and one band, never a second copy of the pixels. The file is never
+// read whole EXCEPT that an LZW strip is read compressed in one piece (a file written as one LZW strip is read whole: its compressed size,
+// at most 1.5 times the picture's, and in practice about half of it); an uncompressed strip is read 8 MB at a time. The canvas is made only
+// after the reader has checked every strip and tile against the file (readTiffInfo), so a file that cannot be read costs no memory. The canvas is handed over as a bitmap (transferToImageBitmap: moved, not copied). Run in a worker
 // (src/georef/tiff.worker.js, for the page) or in the tile maker's own worker (src/georef/tiler.worker.js, which decodes the kept image
 // again); it needs OffscreenCanvas and nothing of the page.
 import { readTiffInfo, readTiffRows, TiffRefusal } from '../engine/georef/tiff-read.js';

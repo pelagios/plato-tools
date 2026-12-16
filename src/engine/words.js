@@ -1965,7 +1965,9 @@ export const GEOREF_WORDS = {
         predictor: `It uses a predictor (code ${d.value}) that this tool cannot read. ${save}`,
         lzwOld: `Its LZW compression is of the old kind, from before TIFF 6.0, which this tool cannot read. ${save}`,
         unitCount: `The TIFF’s own description does not add up: it has ${d.found} of the ${d.expected} ${d.what} it should have. The file is damaged. Fetch or copy it again.`,
-        tileSize: 'The TIFF is made of tiles too large to be read here.',
+        tileSize: 'The TIFF is made of tiles too large to be read here (a row of them must fit in 64 MB).',
+        side: `This TIFF is ${georefNumber(d.width)} by ${georefNumber(d.height)} pixels, and a side of it is longer than the 32,767 pixels a browser can draw. Make a copy with no side longer than that, and choose it again.`,
+        bitsCount: `The TIFF’s own description does not add up: it lists the bits of ${d.bits} colour${d.bits === 1 ? '' : 's'} for ${d.samples}. The file is damaged.`,
         memory: `This browser could not make room for the picture (${georefNumber(d.width)} by ${georefNumber(d.height)} pixels is about ${georefBytes(d.width * d.height * 4)} of memory). Close other tabs and try again, or use a smaller copy.`,
         corrupt: 'The picture data in the TIFF is damaged: it does not decode to the size the file gives. Fetch or copy it again.',
       };
@@ -2181,7 +2183,7 @@ export const GEOREF_WORDS = {
         notImage: 'It is not an image, so it cannot be used here.',
         kind: (mime) => `It is ${georefKind(mime)}, which this tool cannot read: it takes PNG, JPEG, WebP and TIFF images. It cannot be used here.`,
         // A TIFF the tool's reader refused once it had arrived (the reason is in the line above this one): only the copy is left.
-        tiffRefused: 'The original is a TIFF that this tool’s reader could not take (the reason is above), so only the lower-resolution copy can be used.',
+        tiffRefused: 'The original is a TIFF that this tool’s reader could not take (it said why when the file was fetched), so only the lower-resolution copy can be used.',
         pixels: ({ width, height }) => `The original is about ${georefMegapixels(width, height)} megapixels, and the most this tool takes is about 100, so the full-resolution original cannot be used in this version. Nothing of it has been downloaded.`,
         bytes: ({ bytes, most }) => `The original is a file of ${georefBytes(bytes)}, and the most this tool fetches is ${georefBytes(most)}, so the full-resolution original cannot be used in this version. Nothing of it has been downloaded.`,
       },

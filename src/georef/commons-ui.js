@@ -154,6 +154,8 @@ export function mountCommons(root, host) {
     if (answer.kind !== 'found') { if (answer.title) title = answer.title; failed({ kind: answer.kind === 'invalid' ? 'invalid' : answer.kind === 'missing' ? 'missing' : 'unanswered' }, 'problem'); return; }
     file = answer.file; title = file.title;
     choice = choiceOf(file, { maxPixels: MAX_PIXELS, maxBytes: MAX_BYTES });
+    // A TIFF the reader has already refused in this page is not offered again (it would be fetched again to be refused again).
+    if (choice.original && choice.tiff && client.refused(file)) choice = { original: false, why: 'tiffRefused', copy: choice.copy };
     phase = 'facts'; say(''); drawFacts(); draw();
     facts.querySelector('h3').focus({ preventScroll: true });
   }
@@ -190,9 +192,9 @@ export function mountCommons(root, host) {
     const type = copy ? (USABLE.includes(blob.type) ? blob.type : from.mime) : of.mime;
     const taken = await host.take(new File([blob], fileNameFor(of, copy, type), { type }), sourceFor(of, copy));
     if (me !== seq) return;
-    if (taken) { reset({ keepSaid: true }); return; }
+    if (taken === true) { reset({ keepSaid: true }); return; }
     // The tool refused it, and has said why (its own error line). A TIFF its reader could not take is not read again, nor held: only the copy is left.
-    if (!copy && of.mime === 'image/tiff') { client.release(from.url); choice = { original: false, why: 'tiffRefused', copy: choice.copy }; drawFacts(); }
+    if (!copy && of.mime === 'image/tiff' && taken === 'refused') { client.release(from.url); client.refused(of, true); choice = { original: false, why: 'tiffRefused', copy: choice.copy }; drawFacts(); }
     phase = 'facts'; say(''); draw();
   }
   function cancel() {

@@ -22,9 +22,11 @@
 
 /** The tool's own cap on pixels (src/georef/image.js, MAX_PIXELS: a test holds the two equal); the default of `maxPixels`. */
 export const DEFAULT_MAX_PIXELS = 100e6;
-/** The most uncompressed bytes of a strip, or rows of one, held at once (8 MB), and the most of one tile or one row of tiles (256 MB). */
-export const BAND_BYTES = 8 * 1024 * 1024, MAX_TILE_BYTES = 64e6, MAX_TILE_ROW_BYTES = 256e6;
+/** The most uncompressed bytes of a strip, or rows of one, held at once (8 MB), and the most of one tile or one row of tiles (64 MB: a row of tiles is held whole, so a layout whose row is longer is refused). */
+export const BAND_BYTES = 8 * 1024 * 1024, MAX_TILE_BYTES = 64e6, MAX_TILE_ROW_BYTES = 64e6;
 const MAX_ENTRIES = 4096, MAX_IFDS = 64, MAX_OFFSETS = 8e6, MAX_ROW_BYTES = 64e6;
+/** The longest side taken, in pixels: the most a canvas can be in Chromium and Firefox (Safari's is 16,384; a side that long is refused there by the browser, in words, as 'memory'). */
+export const MAX_SIDE = 32767;
 
 /** A TIFF this reader will not read, or cannot: `code` says which (GEOREF_WORDS.tiff.refuse), `detail` the numbers the words use. */
 export class TiffRefusal extends Error {
@@ -92,19 +94,24 @@ export async function readTiffInfo(src, { maxPixels = DEFAULT_MAX_PIXELS } = {})
   if (magic !== 42) refuse('notTiff');
   // Every directory in the chain, each looked at once; the image is the largest of those not marked as a reduced copy or a mask.
   let at = hv.getUint32(4, little);
-  const seen = new Set(), dirs = [];
-  while (at && dirs.length < MAX_IFDS && !seen.has(at)) {
+  // TIFF 6.0: the first directory is the image. It is the first one not marked a reduced-resolution copy (NewSubfileType bit 0) or a mask
+  // (bit 2); the directories after it are never read, so one that is damaged cannot spoil it. (If every directory is marked, the first is taken.)
+  const seen = new Set();
+  let pick = null, first = null;
+  for (let n = 0; at && n < MAX_IFDS && !seen.has(at); n++) {
     seen.add(at);
-    let d;
-    try { d = await readDirectory(file, little, at); } catch (e) { if (dirs.length && e instanceof TiffRefusal) break; throw e; }   // a later directory that is damaged is not the image
-    const w = await one(file, little, d, TAG.width, 0), h = await one(file, little, d, TAG.length, 0), sub = await one(file, little, d, TAG.subfile, 0);
-    dirs.push({ d, w, h, sub, k: dirs.length });
-    at = d.next;
+    let one1;
+    try {
+      const d = await readDirectory(file, little, at);
+      one1 = { d, w: await one(file, little, d, TAG.width, 0), h: await one(file, little, d, TAG.length, 0), sub: await one(file, little, d, TAG.subfile, 0), k: n };
+    } catch (e) { if (first && e instanceof TiffRefusal) break; throw e; }   // a later directory that is damaged is not the image
+    first ??= one1;
+    if (!(one1.sub & 1) && !(one1.sub & 4)) { pick = one1; break; }
+    at = one1.d.next;
   }
-  const full = dirs.filter((x) => !(x.sub & 1) && !(x.sub & 4));
-  const pool = full.length ? full : dirs;
-  const pick = pool.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a), pool[0]);
+  pick ??= first;
   if (!pick || !(pick.w > 0) || !(pick.h > 0)) refuse('noImage');
+  if (pick.w > MAX_SIDE || pick.h > MAX_SIDE) refuse('side', { width: pick.w, height: pick.h });
   const d = pick.d, width = pick.w, height = pick.h;
   if (width * height > maxPixels) refuse('tooBig', { width, height });
 
@@ -114,10 +121,12 @@ export async function readTiffInfo(src, { maxPixels = DEFAULT_MAX_PIXELS } = {})
   const photometric = await one(file, little, d, TAG.photometric, -1), samples = await one(file, little, d, TAG.samples, 1);
   if (photometric === 3) refuse('palette');
   if (![0, 1, 2].includes(photometric)) refuse('photometric', { value: photometric });
-  const bits = (await values(file, little, d.entries.get(TAG.bits), 16)) ?? [1];
+  let bits = (await values(file, little, d.entries.get(TAG.bits), 16)) ?? [1];
+  if (bits.length === 1 && samples > 1) bits = Array(samples).fill(bits[0]);          // one value for every sample, as libtiff reads it
   if (bits.some((b) => b !== 8)) refuse('bits', { bits: bits.every((b) => b === bits[0]) ? bits[0] : bits.join(', ') });
   const grey = photometric < 2;
-  if (!(grey ? samples === 1 : samples === 3 || samples === 4) || bits.length !== samples) refuse('samples', { samples, photometric });
+  if (!(grey ? samples === 1 : samples === 3 || samples === 4)) refuse('samples', { samples, photometric });
+  if (bits.length !== samples) refuse('bitsCount', { bits: bits.length, samples });
   const format = (await values(file, little, d.entries.get(TAG.sampleFormat), 16)) ?? [1];
   if (format.some((f) => f !== 1)) refuse('format');
   const extra = (await values(file, little, d.entries.get(TAG.extra), 16)) ?? [];
@@ -145,9 +154,32 @@ export async function readTiffInfo(src, { maxPixels = DEFAULT_MAX_PIXELS } = {})
     if (!offsets || offsets.length !== n || (counts && counts.length !== n)) refuse('unitCount', { found: offsets?.length ?? 0, expected: n, what: 'strips' });
     // One strip with no byte count (some writers leave it out): it runs to the end of the file, which is as long as it can be.
     if (!counts && compression === 5 && n !== 1) refuse('unitCount', { found: 0, expected: n, what: 'strip byte counts' });
-    Object.assign(info, { rowsPerStrip: rps, offsets, counts: counts ?? (compression === 5 ? [file.size - offsets[0]] : null) });
+    Object.assign(info, { rowsPerStrip: rps, offsets, counts: counts ?? (compression === 5 ? [Math.min(file.size - offsets[0], Math.floor(Math.min(rps, height) * rowBytes * 1.5) + 16)] : null) });
   }
+  validateUnits(info, file.size);
   return info;
+}
+
+/** The uncompressed bytes of strip or tile k. */
+const expectedOf = (info, k) => (info.tiled ? info.tileWidth * info.tileLength * info.samples : Math.min(info.rowsPerStrip, info.height - k * info.rowsPerStrip) * info.rowBytes);
+/**
+ * Every strip's or tile's place and size checked against the file, BEFORE anything is allocated or read: where it lies must be inside
+ * the file; an uncompressed one must be as long as its rows say; an LZW one must have a byte count that its output can come from
+ * (a code is at most 12 bits and gives at least a byte, and at most 4,096), and all together they cannot be longer than the file.
+ */
+function validateUnits(info, size) {
+  let total = 0;
+  for (let k = 0; k < info.offsets.length; k++) {
+    const need = expectedOf(info, k), at = info.offsets[k], count = info.counts?.[k];
+    if (info.compression === 1) {
+      if (at + need > size || (count !== undefined && count < need)) refuse('cut');
+    } else {
+      if (!(count > 0) || at + count > size) refuse('cut');
+      if (count > need * 1.5 + 16 || need > count * 4096 + 64) refuse('corrupt', { why: 'count' });
+      total += count;
+      if (total > size) refuse('cut');
+    }
+  }
 }
 
 // ---- LZW ----------------------------------------------------------------------------------------------

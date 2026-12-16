@@ -15707,18 +15707,25 @@ def georef_checks(pw, url, tmp):
         until(page, '() => window.__georef.commons.phase === "facts" && !!window.__georef.commons.choice && window.__georef.commons.choice.why === "tiffRefused"', 120)
         p2 = cpg(); e = gp().get('error') or ''; s2 = gs(); c2 = cst()
         ups1 = len([u for u in images_asked() if u['site'] == UPLOAD])
+        # "Look up another file" and the same title again: the refusal is remembered, so the original is not offered, and not fetched a second time.
+        page.click('#georef-commons-another')
+        until(page, '() => window.__georef.commons.phase === "idle"', 10)
+        p3, s3 = look_up('File:Packed scan.tif')
+        ups2 = len([u for u in images_asked() if u['site'] == UPLOAD])
+        again = {'use': p3['use'], 'useCopy': p3['useCopy'], 'choice': s3['choice'], 'words': (p3['choice'] or '')[:120]}
         page.click('#georef-commons-use-copy')
         until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image', 120)
         g = gs(); got = images_asked()[before:]; src = (g.get('image') or {}).get('source') or {}; q = page.evaluate(TPIX)
         return (p['use'] and p['useCopy'] and s['choice'] == {'original': True, 'tiff': True, 'copy': True} and ups1 - ups0 == 1
                 and 'compressed as Deflate (zip)' in e and 'it reads a TIFF with no compression or with LZW compression' in e and s2['image'] is None and s2['phase'] == 'empty'
                 and c2['phase'] == 'facts' and c2['choice'] == {'original': False, 'why': 'tiffRefused', 'copy': True}
+                and ups2 == ups1 and not again['use'] and again['useCopy'] and again['choice'] == {'original': False, 'why': 'tiffRefused', 'copy': True} and 'could not take' in again['words']
                 and not p2['use'] and p2['useCopy'] and 'could not take' in (p2['choice'] or '') and 'only the lower-resolution copy can be used' in p2['choice']
                 and len(got) == 2 and [x['site'] for x in got] == [UPLOAD, THUMB]
                 and g['image']['name'] == 'Packed scan-copy.jpg' and g['image']['type'] == 'image/jpeg' and [g['image']['width'], g['image']['height']] == [1000, 750]
                 and src.get('copy') == 'thumbnail' and (src.get('original') or {}).get('mime') == 'image/tiff' and not errors), {
-            'error': e[:300], 'choice after': c2.get('choice'), 'buttons after': [p2['use'], p2['useCopy']], 'words after': (p2['choice'] or '')[:200], 'asked': [(x['site'], x['path']) for x in got], 'ups': [ups0, ups1], 'image': g.get('image'), 'source': src, 'page errors': errors}
-    attempt('Georeference, from Commons: a TIFF original the tool\'s reader cannot take (Deflate-compressed) is fetched once, refused in words that name the compression and say what is read, and is not read again; the form then has only the lower-resolution copy (the original\'s button is gone, and the form says why), which is fetched and used; the original is fetched exactly once in all', diagnosed(commons_tiff_refused))
+            'error': e[:300], 'choice after': c2.get('choice'), 'buttons after': [p2['use'], p2['useCopy']], 'words after': (p2['choice'] or '')[:200], 'asked': [(x['site'], x['path']) for x in got], 'ups': [ups0, ups1, ups2], 'again': again, 'image': g.get('image'), 'source': src, 'page errors': errors}
+    attempt('Georeference, from Commons: a TIFF original the tool\'s reader cannot take (Deflate-compressed) is fetched once, refused in words that name the compression and say what is read, and is not read again, nor fetched again when the same file is looked up once more; the form then has only the lower-resolution copy (the original\'s button is gone, and the form says why), which is fetched and used; the original is fetched exactly once in all', diagnosed(commons_tiff_refused))
 
     def commons_too_big():
         forget_map()
@@ -15960,7 +15967,16 @@ def georef_checks(pw, url, tmp):
             until(page, '() => !!window.__georef.pending.pixel', 10)
             seen[name] = {'image': img, 'pix': q, 'click': gs()['pending']['pixel']}
             page.click('#georef-cancel')
-        shas = {n: hashlib.sha256((files / n).read_bytes()).hexdigest() for n in seen}
+        # A TIFF under another name (map.png, map.jpg) is a TIFF: told by its bytes, kept and recorded as one.
+        for alias in ('map.png', 'map.jpg'):
+            (files / alias).write_bytes((files / 'grid-raw.tif').read_bytes())
+            page.set_input_files('#georef-file', str(files / alias))
+            until(page, 'name => window.__georef.phase === "ready" && window.__georef.image && window.__georef.image.name === name', 120, alias)
+            seen[alias] = {'image': gs()['image'], 'pix': page.evaluate(TPIX), 'click': None}
+        page.set_input_files('#georef-file', str(files / 'grid-lzw.tif'))
+        until(page, 'name => window.__georef.phase === "ready" && window.__georef.image && window.__georef.image.name === name', 120, 'grid-lzw.tif')
+        shas = {n: hashlib.sha256((files / n).read_bytes()).hexdigest() for n in ('grid.png', 'grid-raw.tif', 'grid-lzw.tif')}
+        shas['map.png'] = shas['map.jpg'] = shas['grid-raw.tif']
         base_click = seen['grid.png']['click']
         # Kept as the TIFF, and read again after a reload (the reader runs on the kept file).
         k = kept()
@@ -15972,10 +15988,11 @@ def georef_checks(pw, url, tmp):
                 and all(pix_ok(v['pix']) for v in seen.values())
                 and all([v['image']['width'], v['image']['height']] == [GEOREF_W, GEOREF_H] and v['image']['sha256'] == shas[n] and v['image']['orientation'] is None for n, v in seen.items())
                 and seen['grid-raw.tif']['image']['type'] == 'image/tiff' and seen['grid-lzw.tif']['image']['type'] == 'image/tiff' and seen['grid.png']['image']['type'] == 'image/png'
-                and all(v['click'] == base_click for v in seen.values()) and abs(base_click[0] - 1700) < 3 and abs(base_click[1] - 1200) < 3
+                and all(v['click'] == base_click for v in seen.values() if v['click'])
+                and all(seen[a]['image']['type'] == 'image/tiff' and seen[a]['image']['size'] == (files / 'grid-raw.tif').stat().st_size for a in ('map.png', 'map.jpg')) and abs(base_click[0] - 1700) < 3 and abs(base_click[1] - 1200) < 3
                 and bool(k) and k.get('image') == (files / 'grid-lzw.tif').stat().st_size and back['name'] == 'grid-lzw.tif' and back['sha256'] == shas['grid-lzw.tif'] and pix_ok(q2) and turned and not errors), {
             'accept': accept, 'seen': seen, 'kept': k, 'after the reload': back, 'pixels after': q2, 'page errors': errors}
-    attempt('Georeference: a TIFF chosen with the file picker (uncompressed, and LZW, made by libtiff) is read by the tool itself: the picker lists TIFF; each is the same 2,000 by 1,500 pixels as the PNG of the same picture, shows the same disc, ground and line crossing, has the file\'s own SHA-256, and a click at the same place on the image is the same pixel as on the PNG; it is kept as the TIFF and read again after a reload', diagnosed(tiff_picker))
+    attempt('Georeference: a TIFF chosen with the file picker (uncompressed, and LZW, made by libtiff) is read by the tool itself: the picker lists TIFF; each (and the uncompressed one under the names map.png and map.jpg, which are told to be TIFFs by their bytes) is the same 2,000 by 1,500 pixels as the PNG of the same picture, shows the same disc, ground and line crossing, has the file\'s own SHA-256, and a click at the same place on the image is the same pixel as on the PNG; it is kept as the TIFF and read again after a reload', diagnosed(tiff_picker))
 
     def tiff_refusals():
         from PIL import Image

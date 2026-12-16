@@ -465,6 +465,7 @@ export function createCommonsClient({ fetch, agent = null, now = () => Date.now(
     answered();
     return r;
   };
+  const turnedDown = new Set();
   const forget = (url) => {
     if (kept?.url === url) kept = null;
     for (const [k, a] of answers) if (a.kind === 'found' && (a.file.url === url || a.file.copy?.url === url)) answers.delete(k);
@@ -552,6 +553,8 @@ export function createCommonsClient({ fetch, agent = null, now = () => Date.now(
     keep(url, blob) { if (siteAddress(url) && blob) kept = { url, blob }; },
     /** The blob kept for this address is let go (a TIFF the tool could not read: it is not read again, and need not be held). The answer is kept. */
     release(url) { if (kept?.url === url) kept = null; },
+    /** `refused(file)`: whether the tool's reader has refused this version of this original (its address and fingerprint) in this page; `refused(file, true)`: it has. It outlives `clear()` ("Look up another file" clears, and the same file looked up again must not be fetched again to be refused again). */
+    refused(file, set = false) { const key = `${file?.url}\n${file?.sha1}`; if (set) { turnedDown.add(key); return true; } return turnedDown.has(key); },
     forget,
     clear() { answers.clear(); kept = null; },
     counts: () => ({ ...sent, agent: header }),
