@@ -21,6 +21,7 @@
 // folder); its header, its directory and every distinct tile are read back and held to what was written (verifyTiff).
 import { TILE, GROW, SLOW_FACTOR, MEASURED_TIFF, tilePlan, keyOf, drawMesh } from '../engine/georef/warp.js';
 import { decodeStored } from './orientation.js';
+import { tiffToBitmap } from './tiff-bitmap.js';
 import { writeTiledTiff, verifyTiff, warpedBudget, tiffBudget, checkBudget, checkFlatInput, utf8Length, TiffRefusal } from '../engine/georef/tiff-tiles.js';
 
 const fail = (kind, message, more = {}) => Object.assign(new Error(message), { kind, ...more });
@@ -57,7 +58,7 @@ async function run(p) {
   let file = p.file;
   if (p.stored) { try { const kept = await (await dir.getFileHandle('image')).getFile(); if (kept.size === p.size) file = kept; } catch { /* the file handed over is used */ } }
   let bmp;
-  try { bmp = (await decodeStored(file)).bitmap; } catch (e) { throw fail('decode', String(e?.message || e)); }
+  try { bmp = (await decodeStored(file, { tiff: tiffToBitmap })).bitmap; } catch (e) { throw fail('decode', String(e?.message || e)); }
   const canvas = new OffscreenCanvas(TILE, TILE), g = canvas.getContext('2d', { willReadFrequently: true });
   const pixels = () => new Uint8Array(g.getImageData(0, 0, TILE, TILE).data.buffer);   // unassociated RGBA, as the canvas gives it
 
