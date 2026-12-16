@@ -127,20 +127,26 @@ export function prefsOf(v) {
   const o = v && typeof v === 'object' ? v : {};
   return { show: SHOW_CHOICES.includes(o.show) ? o.show : null, nearby: o.nearby === 'yes' || o.nearby === 'no' ? o.nearby : null };
 }
-/** The choices kept: { read(), set(part) }. `storage()` can be replaced, for the tests; a browser that refuses storage keeps them for the page only. */
+/**
+ * The choices kept: { read(), set(part) }. `storage()` can be replaced, for the tests. Nothing is held between calls while the
+ * storage answers: every read is of the storage itself, and a set changes only the part given in what the storage says NOW. Another
+ * tab may have changed the answer about nearby places since this one last looked, and a tab that held its own copy would go on
+ * sending under a consent since withdrawn, and write it back with its next change of pane. A browser that refuses storage keeps
+ * the choices for the page only.
+ */
 export function georefPrefs({ storage = () => globalThis.localStorage } = {}) {
-  let held = null;
+  let own = null;   // only where the storage refuses
   const read = () => {
-    if (held) return { ...held };
-    try { held = prefsOf(JSON.parse(storage().getItem(PREFS) ?? 'null')); } catch { held = prefsOf(null); }
-    return { ...held };
+    let text;
+    try { text = storage().getItem(PREFS); } catch { return { ...(own ?? prefsOf(null)) }; }
+    try { return prefsOf(JSON.parse(text ?? 'null')); } catch { return prefsOf(null); }
   };
   return {
     read,
     set(part) {
-      held = prefsOf({ ...read(), ...part });
-      try { storage().setItem(PREFS, JSON.stringify(held)); } catch { /* storage refused: kept for this page only */ }
-      return { ...held };
+      const next = prefsOf({ ...read(), ...part });
+      try { storage().setItem(PREFS, JSON.stringify(next)); own = null; } catch { own = next; /* storage refused: kept for this page only */ }
+      return { ...next };
     },
   };
 }

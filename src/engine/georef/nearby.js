@@ -71,8 +71,11 @@ export function inScope(records, scope) {
   return { records: kept, applied, dropped: all.length - kept.length };
 }
 
+/** However unsure the fit, records further apart than this are not taken for one place (a loose fit's sigma can be tens of km, and joining runs on from record to record). */
+export const NEAR_SAME_MAX_KM = 3;
+
 /**
- * The records as places, nearest first: records are one place when they lie within max(1 km, sigma) of each other
+ * The records as places, nearest first: records are one place when they lie within max(1 km, sigma), and never more than NEAR_SAME_MAX_KM, of each other
  * and have the same name, folded, or share a name among their alternative names. Each place is
  * { id, name, km, members, sources, names }: `members` its records, those of the historical gazetteers first and
  * then the large modern sources, each group nearest first, every one with its own `km` from the seed (null with no
@@ -81,7 +84,7 @@ export function inScope(records, scope) {
  * by itself, after the rest. Nothing is dropped: every record is a member of exactly one place.
  */
 export function groupNear(records, seed) {
-  const within = Math.max(1, Number(seed?.sigmaKm) || 0) * 1000, at = seed?.lonLat;
+  const within = Math.min(NEAR_SAME_MAX_KM, Math.max(1, Number(seed?.sigmaKm) || 0)) * 1000, at = seed?.lonLat;
   const list = (records || []).map((r) => {
     const names = new Set([r.name, ...(r.altNames || [])].map(foldName).filter(Boolean));
     return { ...r, km: Array.isArray(r.coords) && Array.isArray(at) ? groundMetres(at, r.coords) / 1000 : null, folded: names };

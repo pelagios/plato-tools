@@ -1,12 +1,11 @@
 // The map-image tool: the places near a click (src/engine/georef/nearby.js, and nearQueries in name-route.js), the
-// choices the tool remembers (src/georef/store.js, georefPrefs), and the page's rules for both that can be read from
-// its source. A stand-in gazetteer answers here: nothing goes on the network. Every refusal or absence asserted has
+// choices the tool remembers (src/georef/store.js, georefPrefs). What the page does with them is checked in the
+// browser (e2e/app_test.py, georef_layout_checks). A stand-in gazetteer answers here: nothing goes on the network. Every refusal or absence asserted has
 // a control beside it in the same test that succeeds or is present.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { nearQueries, nearRadiusKm, NEAR_LIMIT, NEAR_HISTORICAL, NEAR_MIN_KM, NEAR_MAX_KM, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, kindWord, sourceName, candidatesOf, namedPoint } from '../src/engine/georef/name-route.js';
-import { NEAR_SHOWN, truncated, foldName, nearAnswer, inScope, groupNear, filterNear, nearNote, createNearCache } from '../src/engine/georef/nearby.js';
+import { NEAR_SHOWN, NEAR_SAME_MAX_KM, truncated, foldName, nearAnswer, inScope, groupNear, filterNear, nearNote, createNearCache } from '../src/engine/georef/nearby.js';
 import { controlPoint, pointsCsv, readPointsCsv } from '../src/engine/georef/author.js';
 import { createLookup, memoryLedger, WHG_ENDPOINT } from '../src/engine/gazetteer/index.js';
 import { georefPrefs, prefsOf, PREFS, SHOW_CHOICES } from '../src/georef/store.js';
@@ -197,28 +196,22 @@ test('the tool remembers which pane is shown and whether to offer the places nea
   assert.deepEqual(refused.set({ nearby: 'no' }), { show: null, nearby: 'no' }); assert.deepEqual(refused.read(), { show: null, nearby: 'no' });
 });
 
-test('the page: the places near a click are asked for only when wanted, allowed and with a token; a name searched for, another click or the form closed gives the request up; nothing is chosen', () => {
-  const page = readFileSync(new URL('../src/georef/app.js', import.meta.url), 'utf8');
-  const fn = (name) => { const at = page.indexOf(`function ${name}(`); assert.ok(at > 0, name); return page.slice(at, page.indexOf('\n}\n', at)); };
-  // Asked only with the answer "yes" remembered, the gazetteer allowed and a token given; never while a name's own request is out.
-  assert.match(fn('askNear'), /if \(!nearReady\(\) \|\| prefs\.read\(\)\.nearby !== 'yes' \|\| nameFlight\) \{ idle\(\); return; \}/);
-  assert.match(page, /const nearReady = \(\) => whgAllowed\(\) && permissions\.token\.get\(\) !== null;/);
-  // After a click: nothing with "no", without permission or a token, or with fewer than three control points; the question once, before any request.
-  assert.match(fn('nearAfterClick'), /if \(pref === 'no' \|\| !nearReady\(\) \|\| seedPoints\(\)\.length < NEAR_AUTO_POINTS\) \{ render\(\); return; \}/);
-  assert.match(fn('nearAfterClick'), /if \(pref === null\) \{ near\.phase = 'ask'; near\.pixel = pending\.pixel; render\(\); return; \}/);
-  assert.ok(fn('nearAfterClick').indexOf("pref === null") < fn('nearAfterClick').indexOf('startNear()'), 'the question comes before the first request');
-  assert.match(fn('startNear'), /nearTimer = setTimeout\(\(\) => askNear\(\), NEAR_PAUSE_MS\)/);
-  // Given up by a name's search and by the form closing; another click begins again.
-  assert.match(fn('askName'), /stopNear\(\);/); assert.match(fn('closeName'), /stopNear\(\);/); assert.match(fn('nearAfterClick'), /^function nearAfterClick\(\) \{\n {2}clearNear\(\);/);
-  assert.match(fn('stopNear'), /nearFlight\?\.ctl\.abort\(\)/);
-  // A cut-off answer is asked once more at half the radius, and only once.
-  assert.match(fn('askNear'), /if \(answer\.kind === 'capped' && halvedFrom === null\) \{ askNear\(\{ every, halvedFrom: plan\.radiusKm, radius: plan\.radiusKm \/ 2 \}\); return; \}/);
-  // A point made from such a place is recorded as proposed, with the note; and the gazetteer's position is never the button to press.
-  assert.match(fn('useCandidate'), /c\.near \? \{ \.\.\.namedPoint\(c, \{ pixel: pending\.pixel, label: \$\('name-label'\)\.value, name: \$\('name-modern'\)\.value, note: nearNoteNow\(\) \}\), origin: 'proposed' \}/);
-  assert.match(fn('useCandidate'), /if \(!c\?\.coords \|\| scaleGate\(\) \|\| !pending\.pixel\) return;/, 'the scale gate applies unchanged');
-  assert.match(page, /li\.append\(actsOf\(\{ \.\.\.c, name: place\.name \}, 'identity'\)\);/);
-  assert.doesNotMatch(page, /\b(checked|selected|aria-selected|aria-pressed)\b[^\n]*near-found/, 'nothing in the list is chosen for the user');
-  // Nothing of an answer is written to storage: the cache is in memory.
-  assert.match(page, /const nearAnswers = createNearCache\(\);/);
-  assert.doesNotMatch(readFileSync(new URL('../src/engine/georef/nearby.js', import.meta.url), 'utf8'), /localStorage|sessionStorage|indexedDB|getDirectory|fetch\(/);
+test('two tabs of one browser: an answer changed in one is what the other reads next, and a tab that last saw "yes" does not write it back when it changes something else', () => {
+  const kept = new Map(), storage = () => ({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) });
+  const a = georefPrefs({ storage }), b = georefPrefs({ storage });
+  a.set({ nearby: 'yes' });
+  assert.equal(b.read().nearby, 'yes', 'the control: the second tab reads what the first wrote');
+  a.set({ nearby: 'no' });
+  assert.equal(b.read().nearby, 'no', 'withdrawn in one tab, it is withdrawn in the other at its next read');
+  assert.deepEqual(b.set({ show: 'world' }), { show: 'world', nearby: 'no' }, 'and the other tab\'s change of pane does not put "yes" back');
+  assert.deepEqual(JSON.parse(kept.get(PREFS)), { show: 'world', nearby: 'no' });
+  assert.deepEqual(a.read(), { show: 'world', nearby: 'no' });
+});
+
+test('however unsure the fit, records of one name more than a few km apart are not one place', () => {
+  const r = (id, km) => ({ id, name: 'Newton', altNames: [], coords: east(km), source: id.split(':')[1], modern: id.includes(':gn:') });
+  const loose = { ...SEED, sigmaKm: 40 };
+  assert.equal(NEAR_SAME_MAX_KM, 3);
+  assert.deepEqual(groupNear([r('place:gn:1', 0), r('place:iv:2', 10)], loose).map((p) => p.members.map((m) => m.id)), [['place:gn:1'], ['place:iv:2']], '10 km apart: two places, though the fit is unsure by 40 km');
+  assert.deepEqual(groupNear([r('place:gn:1', 0), r('place:iv:2', 2.5)], loose).map((p) => p.members.map((m) => m.id)), [['place:iv:2', 'place:gn:1']], 'the control: 2.5 km apart, within the limit, they are one');
 });
