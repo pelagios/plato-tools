@@ -12,12 +12,13 @@ const JPEG_HEAD = 262144;    // a JPEG's EXIF comes before its picture; this muc
 
 const ascii = (b, at, s) => b.length >= at + s.length && [...s].every((c, k) => b[at + k] === c.charCodeAt(0));
 
-/** What the first bytes say a file is: 'jpeg', 'png', 'webp', or null. */
+/** What the first bytes say a file is: 'jpeg', 'png', 'webp', 'tiff' (a TIFF's header, classic or BigTIFF), or null. */
 export function kindOf(b) {
   if (!b || b.length < 12) return null;
   if (b[0] === 0xff && b[1] === 0xd8) return 'jpeg';
   if (b[0] === 0x89 && ascii(b, 1, 'PNG')) return 'png';
   if (ascii(b, 0, 'RIFF') && ascii(b, 8, 'WEBP')) return 'webp';
+  if ((ascii(b, 0, 'II') && (b[2] === 42 || b[2] === 43) && b[3] === 0) || (ascii(b, 0, 'MM') && b[2] === 0 && (b[3] === 42 || b[3] === 43))) return 'tiff';
   return null;
 }
 
@@ -59,7 +60,7 @@ function jpegOrientation(b) {
 
 /**
  * The orientation a file's EXIF data asks for (1 to 8; 1 is "as stored") for a JPEG, a PNG (its eXIf chunk) or a WebP (its EXIF
- * chunk), or null when it says none, is none of those, or is cut short or garbled (never guessed, never thrown).
+ * chunk; a TIFF's own tag is read by its reader, src/engine/georef/tiff-read.js, and given with its pixels), or null when it says none, is none of those, or is cut short or garbled (never guessed, never thrown).
  * `src`: a Blob or Uint8Array. A PNG's and WebP's chunks are walked by their lengths (the block may follow the picture), reading only their headers.
  */
 export async function exifOrientation(src) {
@@ -139,10 +140,18 @@ export function followsNote(kind) {
 
 /**
  * The picture of a file as stored, and the orientation its note asks for (null when it asks none or 1): { bitmap, orientation }.
+ * `tiff`, `onProgress`: see above (only a TIFF uses them).
  * `blob`: the file (a Blob or File). Rejects, as createImageBitmap does, when it cannot be decoded. When the browser has turned the
  * picture, it is turned back onto a canvas of the stored size (one bitmap is held while the other is made).
  */
-export async function decodeStored(blob) {
+export async function decodeStored(blob, { tiff = null, onProgress = null } = {}) {
+  // A TIFF no browser reads: `tiff(blob, { onProgress })` is the page's (a worker, src/georef/tiff-page.js) or a worker's own (src/georef/tiff-bitmap.js),
+  // and gives { bitmap, orientation } with the pixels as stored and the file's own orientation tag (never applied here: nothing was turned).
+  if (kindOf(new Uint8Array(await blob.slice(0, 12).arrayBuffer())) === 'tiff') {
+    if (!tiff) throw new Error('no TIFF reader given');
+    const got = await tiff(blob, { onProgress });
+    return { bitmap: got.bitmap, orientation: got.orientation && got.orientation > 1 ? got.orientation : null };
+  }
   // colorSpaceConversion 'none': the pixel values as STORED. Without it Chromium applies a PNG's gAMA or iCCP and a JPEG's ICC profile
   // (a 3 by 1 PNG with gAMA 1.0 and pixels (100,100,100), (10,200,30), (250,128,5) came out (168,168,168), (56,229,96), (253,188,38)).
   // Firefox keeps the stored values either way; WebKit converts whatever is asked (measured; DEVELOPERS.md, colour profiles).

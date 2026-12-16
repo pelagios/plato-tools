@@ -24,6 +24,7 @@
 // centre and the metadata; so what is checked is what was kept, not what was held while writing.
 import { TILE, GROW, MEASURED, SLOW_FACTOR, tilePlan, drawMesh } from '../engine/georef/warp.js';
 import { decodeStored } from './orientation.js';
+import { tiffToBitmap } from './tiff-bitmap.js';
 import { makeTiles, writeArchive, verifyArchive, headChecksum } from '../engine/georef/tiler.js';
 
 const fail = (kind, message, more = {}) => Object.assign(new Error(message), { kind, ...more });
@@ -60,7 +61,7 @@ async function run(p) {
   let file = p.file;
   if (p.stored) { try { const kept = await (await dir.getFileHandle('image')).getFile(); if (kept.size === p.size) file = kept; } catch { /* the file handed over is used */ } }
   let bmp;
-  try { bmp = (await decodeStored(file)).bitmap; } catch (e) { throw fail('decode', String(e?.message || e)); }
+  try { bmp = (await decodeStored(file, { tiff: tiffToBitmap })).bitmap; } catch (e) { throw fail('decode', String(e?.message || e)); }
   const { mesh } = p;
   if (bmp.width !== mesh.width || bmp.height !== mesh.height) throw fail('decode', 'the image is not the size the fit was made for');
   const plan = tilePlan(mesh, p.z, { limit: p.limit });

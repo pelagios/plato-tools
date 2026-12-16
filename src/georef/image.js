@@ -9,8 +9,9 @@ import { licenceTerms } from '../engine/agora/licence.js';
 /** The most pixels an image may have (about 100 megapixels), and the longest side of the copy shown. */
 export const MAX_PIXELS = 100e6, PREVIEW_MAX = 3840;
 /** The kinds of image taken, by media type and by the file name's ending (a file may come with no type). */
-export const TYPES = Object.freeze({ 'image/png': ['png'], 'image/jpeg': ['jpg', 'jpeg'], 'image/webp': ['webp'] });
-export const ACCEPT = Object.keys(TYPES).join(',');
+export const TYPES = Object.freeze({ 'image/png': ['png'], 'image/jpeg': ['jpg', 'jpeg'], 'image/webp': ['webp'], 'image/tiff': ['tif', 'tiff'] });
+/** What the file picker is told: the types, and the endings (a system that does not know a TIFF's type lists it by its ending). */
+export const ACCEPT = `${Object.keys(TYPES).join(',')},.tif,.tiff`;
 
 /** The media type of a file this tool takes, from its type or else its name; null for any other. */
 export function typeOf(file) {

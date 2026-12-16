@@ -41,6 +41,13 @@ const REPOSITORY = 'https://github.com/pelagios/plato-tools';
 export const COPY_WIDTH = 3840;
 /** The largest original fetched, and the largest smaller copy, in bytes: 200 MB and 60 MB. */
 export const MAX_BYTES = 200e6, MAX_COPY_BYTES = 60e6;
+/**
+ * The largest TIFF original fetched, in bytes (600 MB; a TIFF is mostly uncompressed pixels, the median on Commons is 117 MB, and a map of
+ * the tool's 100 megapixels is 300 MB as RGB). The reason is memory: the bytes are held whole as the download arrives and are read
+ * whole again for the fingerprint (Web Crypto has no incremental hash), and the browser then holds the decoded picture (4 bytes a pixel,
+ * up to 400 MB) beside the file, which is also copied into the browser's private storage. Over it only the smaller copy is offered.
+ */
+export const MAX_TIFF_BYTES = 600e6;
 /** The shortest pause after Commons asks for one (a 429), and the longest that is believed, in seconds. */
 export const MIN_WAIT = 5, MAX_WAIT = 3600;
 /** The pause, in seconds, when Commons names none that a page can read, or the network fails: the first, the second, and every later time running. */
@@ -279,20 +286,22 @@ export function readInfo(json) {
  * What can be fetched of a file (readInfo's), decided from what Commons says of it, before anything is
  * downloaded. { original: true }, or { original: false, why, copy }: why is 'notImage' (not a picture at all),
  * 'kind' (a picture the tool cannot read, and whose smaller copy would be a drawing of it, not a copy: SVG, GIF,
- * DjVu, PDF), 'tiff', 'pixels' (over `maxPixels`) or 'bytes' (over `maxBytes`); copy says whether the copy
- * Commons makes is offered in its place: only of a TIFF, JPEG, PNG or WebP; only when it is itself within
+ * DjVu, PDF), 'pixels' (over `maxPixels`) or 'bytes' (over `maxBytes`, or of a TIFF over `maxTiffBytes`, which comes with `most`);
+ * copy says whether the copy Commons makes is offered in its place: only of a TIFF, JPEG, PNG or WebP; only when it is itself within
  * `maxPixels` (by the width and height Commons gives for it, checked here, before it is downloaded); and only
  * when it is smaller than the original, or, of a TIFF, no larger (a TIFF of 3,000 pixels has a JPEG copy of its
- * full 3,000, which is the one way this version can use it: sameSize() tells that copy apart).
+ * full 3,000: sameSize() tells that copy apart).
+ * A TIFF within both bounds is { original: true, tiff: true, copy }: the tool reads it itself (src/engine/georef/tiff-read.js), which
+ * can still refuse it once it has arrived (a compression it does not read), so its copy is offered beside it, and is the way left then.
  */
-export function choiceOf(file, { maxPixels, maxBytes = MAX_BYTES } = {}) {
+export function choiceOf(file, { maxPixels, maxBytes = MAX_BYTES, maxTiffBytes = MAX_TIFF_BYTES } = {}) {
   const mime = file?.mime || '';
   if (!mime.startsWith('image/')) return { original: false, why: 'notImage', copy: false };
   if (!USABLE.includes(mime) && mime !== TIFF) return { original: false, why: 'kind', copy: false };
   const c = file.copy;
   const copy = !!c && USABLE.includes(c.mime) && (mime === TIFF ? c.width <= file.width : c.width < file.width) && c.width * c.height <= maxPixels;
-  if (mime === TIFF) return { original: false, why: 'tiff', copy };
   if (file.width * file.height > maxPixels) return { original: false, why: 'pixels', copy };
+  if (mime === TIFF) return file.bytes > maxTiffBytes ? { original: false, why: 'bytes', copy, most: maxTiffBytes } : { original: true, tiff: true, copy };
   if (file.bytes > maxBytes) return { original: false, why: 'bytes', copy };
   return { original: true };
 }
@@ -456,6 +465,7 @@ export function createCommonsClient({ fetch, agent = null, now = () => Date.now(
     answered();
     return r;
   };
+  const turnedDown = new Set();
   const forget = (url) => {
     if (kept?.url === url) kept = null;
     for (const [k, a] of answers) if (a.kind === 'found' && (a.file.url === url || a.file.copy?.url === url)) answers.delete(k);
@@ -541,6 +551,10 @@ export function createCommonsClient({ fetch, agent = null, now = () => Date.now(
       });
     },
     keep(url, blob) { if (siteAddress(url) && blob) kept = { url, blob }; },
+    /** The blob kept for this address is let go (a TIFF the tool could not read: it is not read again, and need not be held). The answer is kept. */
+    release(url) { if (kept?.url === url) kept = null; },
+    /** `refused(file)`: whether the tool's reader has refused this version of this original (its address and fingerprint) in this page; `refused(file, true)`: it has. It outlives `clear()` ("Look up another file" clears, and the same file looked up again must not be fetched again to be refused again). */
+    refused(file, set = false) { const key = `${file?.url}\n${file?.sha1}`; if (set) { turnedDown.add(key); return true; } return turnedDown.has(key); },
     forget,
     clear() { answers.clear(); kept = null; },
     counts: () => ({ ...sent, agent: header }),

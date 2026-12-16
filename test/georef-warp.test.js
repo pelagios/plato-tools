@@ -581,8 +581,8 @@ test('the page: the panel says what was tested and what was not, offers PNG firs
   assert.match(worker, /out\.close\(\); out = null;\n\n    \/\/ The gate[^\n]*\n    say\(\{ stage: 'check'[^\n]*\n    let kept;\n    try \{ kept = await \(await dir\.getFileHandle\(p\.name\)\)\.getFile\(\); \}/);
   // The worker loads neither the fitting library nor the page's words: it is given the mesh.
   assert.doesNotMatch(worker, /@allmaps|engine\/words\.js|georef\/index\.js|georef\/author\.js/);
-  assert.match(worker, /decodeStored\(file\)/); assert.doesNotMatch(worker, /createImageBitmap\(file/, 'as stored, the note of a camera undone (src/georef/orientation.js)');
+  assert.match(worker, /decodeStored\(file, \{ tiff: tiffToBitmap \}\)/); assert.doesNotMatch(worker, /createImageBitmap\(file/, 'as stored, the note of a camera undone (src/georef/orientation.js)');
   // No title attributes in what the panel writes (tips are data-tip here), and no GeoTIFF in this slice.
   assert.doesNotMatch(panel, /\btitle=/); assert.match(app, /data-tip=/);
-  assert.doesNotMatch(panel + worker, /tiff/i);
+  assert.doesNotMatch(panel + worker, /geotiff/i);
 });

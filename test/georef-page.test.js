@@ -14,15 +14,17 @@ import { georefStore, aboutOf, workOf, FOLDER, MAX_POINTS } from '../src/georef/
 import { fakeOpfs } from './opfs-fake.js';
 import { toolName, named, NAME_MARK, NAME_TEXT_MARK } from '../scripts/vite-tool-name.mjs';
 
-test('only PNG, JPEG and WebP images are taken, by type or, for a file with no type, by its name', () => {
-  assert.equal(ACCEPT, 'image/png,image/jpeg,image/webp');
+test('only PNG, JPEG, WebP and TIFF images are taken, by type or, for a file with no type, by its name', () => {
+  assert.equal(ACCEPT, 'image/png,image/jpeg,image/webp,image/tiff,.tif,.tiff', 'a system that does not know a TIFF\'s type lists it by its ending');
   assert.equal(typeOf({ name: 'a.png', type: 'image/png' }), 'image/png');
   assert.equal(typeOf({ name: 'A.JPG', type: '' }), 'image/jpeg');
   assert.equal(typeOf({ name: 'a.webp', type: '' }), 'image/webp');
-  assert.equal(typeOf({ name: 'a.tif', type: 'image/tiff' }), null);
+  assert.equal(typeOf({ name: 'a.tif', type: 'image/tiff' }), 'image/tiff');
+  assert.equal(typeOf({ name: 'A.TIFF', type: '' }), 'image/tiff', 'a TIFF with no type, by its name');
+  assert.equal(typeOf({ name: 'a.gif', type: 'image/gif' }), null, 'the control: another kind is still refused');
   assert.equal(typeOf({ name: 'a.png', type: 'text/plain' }), null, 'the type, when given, is believed over the name');
   assert.equal(typeOf({ name: 'notes.txt', type: '' }), null);
-  assert.match(W.notImage('a.tif'), /a\.tif is not a PNG, JPEG or WebP image/);
+  assert.match(W.notImage('a.gif'), /a\.gif is not a PNG, JPEG, WebP or TIFF image/);
 });
 
 test('an image over about 100 megapixels is refused in plain words, with a size that would be taken; one at the limit is taken', () => {
@@ -283,11 +285,11 @@ test('EXIF orientation is read from a JPEG, a PNG (eXIf) and a WebP (EXIF), in e
   assert.match(W.chooseSmall, /A photograph is used as its pixels are stored: a camera’s note to show it turned is not followed\./);
   // The page decodes through decodeStored (browsers turn a picture even when told 'none': measured), and shows a copy of the pixels as stored.
   const page = read('src/georef/app.js');
-  assert.match(page, /decodeStored\(file\)/);
+  assert.match(page, /decodeStored\(file, \{ tiff: tiffInWorker/);
   assert.doesNotMatch(page, /createImageBitmap\(file/, 'never decoded turned as the camera asks');
-  assert.match(read('src/georef/tiler.worker.js'), /decodeStored\(file\)/);
+  assert.match(read('src/georef/tiler.worker.js'), /decodeStored\(file, \{ tiff: tiffToBitmap \}\)/);
   assert.doesNotMatch(read('src/georef/tiler.worker.js'), /createImageBitmap\(file/);
-  assert.match(page, /if \(size\.scale !== 1 \|\| turned\) \{/, 'a file that asks to be turned is shown from a copy of its pixels as stored');
+  assert.match(page, /if \(size\.scale !== 1 \|\| turned \|\| type === 'image\/tiff'\) \{/, 'a file that asks to be turned is shown from a copy of its pixels as stored');
   assert.match(read('src/styles.css'), /\.georef-stage img \{[^}]*image-orientation: none;/);
 });
 test('the matrices that turn a picture back are exact: for each of the 8 orientations, a pixel goes where the note says and the inverse returns it', () => {

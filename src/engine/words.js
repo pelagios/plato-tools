@@ -1928,9 +1928,9 @@ export const GEOREF_WORDS = {
   loading: 'Loading the tool…',
   lede: 'Mark places you can find both on a scan or photograph of a map and on the world map, and the image is turned, scaled and moved to fit them. The image is read in your browser and is sent nowhere.',
   choose: ['Drop a map image here, or ', 'choose one', '.'],
-  chooseSmall: 'A PNG, JPEG or WebP file of up to about 100 megapixels. A photograph is used as its pixels are stored: a camera’s note to show it turned is not followed. It is kept with your control points in this browser’s private storage, so that a reload loses nothing, until you choose “Forget this map”.',
+  chooseSmall: 'A PNG, JPEG, WebP or TIFF file (a TIFF with no compression or LZW compression, 8 bits a colour) of up to about 100 megapixels. A photograph is used as its pixels are stored: a camera’s note to show it turned is not followed. It is kept with your control points in this browser’s private storage, so that a reload loses nothing, until you choose “Forget this map”.',
   whgNote: 'A point can also be placed by the name of its place, looked up in the World Historical Gazetteer (“Name it”, once you have clicked the place on the image). That needs this permission; allowing it reloads the page, and your map and its points are kept.',
-  notImage: (name) => `${name} is not a PNG, JPEG or WebP image, so it cannot be used here. Save the map as one of those and choose it again.`,
+  notImage: (name) => `${name} is not a PNG, JPEG, WebP or TIFF image, so it cannot be used here. Save the map as one of those and choose it again.`,
   oneImage: 'Choose one map image at a time: only the first was taken.',
   undecodable: (name) => `This browser could not read ${name} as an image. The file may be damaged, or too large for this computer’s memory: try a smaller copy.`,
   tooBig: ({ width, height, megapixels, suggest }) => `This image is ${width.toLocaleString('en-GB')} by ${height.toLocaleString('en-GB')} pixels, about ${megapixels} megapixels, and the most this tool takes is about 100. Make a smaller copy, for example ${suggest[0].toLocaleString('en-GB')} by ${suggest[1].toLocaleString('en-GB')} pixels, and choose that.`,
@@ -1942,6 +1942,38 @@ export const GEOREF_WORDS = {
   // A photograph whose file says "show me turned" (EXIF orientation 2 to 8). `how` is orientationWords()'s (src/georef/image.js).
   turnedHow: { 2: 'flipped left to right', 3: 'turned upside down', 4: 'flipped top to bottom', 5: 'turned a quarter turn and flipped', 6: 'turned a quarter turn clockwise', 7: 'turned a quarter turn and flipped', 8: 'turned a quarter turn anticlockwise' },
   turned: (how) => `This file carries a camera’s note that it should be shown ${how}. It is shown here as its pixels are stored, not turned or flipped, because that is the grid a GIS program reads and the one the control points, the world file and every other output are counted in. If it looks sideways, that is why; the georeference is right for the file as it is.`,
+  // A TIFF is read by the tool's own reader (src/engine/georef/tiff-read.js), away from the page, a strip at a time (src/georef/tiff.worker.js).
+  // `refuse(code, detail)`: why one is not taken, in plain words; the codes are TiffRefusal's.
+  tiff: {
+    reading: (name, done, total) => `Reading ${name}: ${Math.min(100, Math.floor((100 * done) / Math.max(1, total)))}% of its rows…`,
+    refuse: (code, d = {}) => {
+      const kind = ({ 6: 'JPEG', 7: 'JPEG', 8: 'Deflate (zip)', 32946: 'Deflate (zip)', 32773: 'PackBits', 3: 'fax (CCITT)', 4: 'fax (CCITT)', 2: 'fax (CCITT)', 34712: 'JPEG 2000', 34925: 'LZMA', 50000: 'Zstandard', 34887: 'LERC', 50001: 'WebP' })[d.value];
+      const save = 'Save the map as a PNG or JPEG, or as a TIFF with no compression or with LZW compression, and choose it again.';
+      const words = {
+        notTiff: 'This file is named as a TIFF, but its first bytes are not those of a TIFF, so it cannot be read.',
+        bigTiff: 'It is a BigTIFF (the kind made for files of over 4 gigabytes), which this tool cannot read. Save it as an ordinary TIFF, or as a PNG or JPEG, and choose it again.',
+        cut: 'The TIFF file is cut short or damaged: something its header points to is not in the file. Fetch or copy it again.',
+        noImage: 'The TIFF holds no image, or gives its size as nothing.',
+        tooBig: `This TIFF is ${georefNumber(d.width)} by ${georefNumber(d.height)} pixels, more than this tool takes (about 100 megapixels).`,
+        compression: `It is compressed ${kind ? `as ${kind}` : `in a way this tool cannot read (code ${d.value})`}; it reads a TIFF with no compression or with LZW compression. ${save}`,
+        planar: `Its colours are stored in separate planes, which this tool cannot read. ${save}`,
+        palette: `It uses a palette of colours, which this tool cannot read. ${save}`,
+        photometric: `It is not a grey or RGB picture (it may be CMYK, YCbCr, Lab or a bilevel mask), which this tool cannot read. ${save}`,
+        bits: `It has ${d.bits} bit${d.bits === 1 ? '' : 's'} to a colour, and this tool reads only 8 (16-bit and 1-bit scans are not read). ${save}`,
+        samples: `It has ${d.samples} colour channel${d.samples === 1 ? '' : 's'} for ${d.photometric < 2 ? 'a grey' : 'an RGB'} picture, which this tool cannot read: it reads grey, RGB, and RGB with a fourth channel for transparency. ${save}`,
+        format: `Its numbers are not whole numbers from 0 to 255 (they are signed or floating-point), which this tool cannot read. ${save}`,
+        predictor: `It uses a predictor (code ${d.value}) that this tool cannot read. ${save}`,
+        lzwOld: `Its LZW compression is of the old kind, from before TIFF 6.0, which this tool cannot read. ${save}`,
+        unitCount: `The TIFF’s own description does not add up: it has ${d.found} of the ${d.expected} ${d.what} it should have. The file is damaged. Fetch or copy it again.`,
+        tileSize: 'The TIFF is made of tiles too large to be read here (a row of them must fit in 64 MB).',
+        side: `This TIFF is ${georefNumber(d.width)} by ${georefNumber(d.height)} pixels, and a side of it is longer than the 32,767 pixels a browser can draw. Make a copy with no side longer than that, and choose it again.`,
+        bitsCount: `The TIFF’s own description does not add up: it lists the bits of ${d.bits} colour${d.bits === 1 ? '' : 's'} for ${d.samples}. The file is damaged.`,
+        memory: `This browser could not make room for the picture (${georefNumber(d.width)} by ${georefNumber(d.height)} pixels is about ${georefBytes(d.width * d.height * 4)} of memory). Close other tabs and try again, or use a smaller copy.`,
+        corrupt: 'The picture data in the TIFF is damaged: it does not decode to the size the file gives. Fetch or copy it again.',
+      };
+      return words[code] ?? `The TIFF could not be read (${code}).`;
+    },
+  },
   forget: 'Forget this map',
   forgotten: 'The map and its control points are forgotten: nothing of them is kept in this browser.',
   imagePane: 'The map image',
@@ -2144,11 +2176,14 @@ export const GEOREF_WORDS = {
     },
     choice: {
       original: (bytes) => `“Use this map” fetches the original file from Wikimedia Commons (${georefBytes(bytes)}), once, and keeps it in this browser’s private storage with your control points, as a file of your own is kept. Nothing is sent back.`,
+      // A TIFF original: the tool reads it itself (only an uncompressed or LZW one, 8 bits a colour), so it may yet be refused once it has arrived.
+      originalTiff: ({ bytes, width, height }) => `“Use this map” fetches the original TIFF file from Wikimedia Commons (${georefBytes(bytes)}), once, reads it in this browser, and keeps it in this browser’s private storage with your control points, as a file of your own is kept. This tool reads a TIFF with no compression or with LZW compression and 8 bits a colour; if this one is of another kind that is said, and the lower-resolution copy below stays. Reading it needs memory: about ${georefBytes(width * height * 4)} for its ${georefMegapixels(width, height)} megapixels, over and above the file itself. Nothing is sent back.`,
       use: 'Use this map',
       why: {
         notImage: 'It is not an image, so it cannot be used here.',
-        kind: (mime) => `It is ${georefKind(mime)}, which this tool cannot read: it takes PNG, JPEG and WebP images. It cannot be used here.`,
-        tiff: 'The original is a TIFF image, which this version of the tool cannot read (reading TIFF is a later addition), so the full-resolution original cannot be used in this version.',
+        kind: (mime) => `It is ${georefKind(mime)}, which this tool cannot read: it takes PNG, JPEG, WebP and TIFF images. It cannot be used here.`,
+        // A TIFF the tool's reader refused once it had arrived (the reason is in the line above this one): only the copy is left.
+        tiffRefused: 'The original is a TIFF that this tool’s reader could not take (it said why when the file was fetched), so only the lower-resolution copy can be used.',
         pixels: ({ width, height }) => `The original is about ${georefMegapixels(width, height)} megapixels, and the most this tool takes is about 100, so the full-resolution original cannot be used in this version. Nothing of it has been downloaded.`,
         bytes: ({ bytes, most }) => `The original is a file of ${georefBytes(bytes)}, and the most this tool fetches is ${georefBytes(most)}, so the full-resolution original cannot be used in this version. Nothing of it has been downloaded.`,
       },
