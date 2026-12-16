@@ -14598,7 +14598,7 @@ def georef_checks(pw, url, tmp):
         return (s['image']['width'] == GEOREF_W and s['image']['height'] == GEOREF_H and s['image']['sha256'] == sha and s['image']['name'] == 'grid.png' and s['image']['previewWidth'] == GEOREF_W
                 and s['kept'] == 'kept' and k and k.get('image') == png.stat().st_size and k.get('about.json', 0) > 0 and p['work'] and p['error'] is None
                 and 'grid.png: 2,000 by 1,500 pixels' in (p['imageLine'] or '') and p['fit'] == 'helmert' and s['points'] == [] and s['result'] is None
-                and p['out'] == {'csv': False, 'record': False, 'world': False, 'prj': False, 'corners': False} and 'Click a place on the map image' in (p['next'] or '')
+                and p['out'] == {'csv': False, 'record': False, 'world': False, 'prj': False, 'corners': False, 'aux': False, 'vrt': False, 'geotiff': False} and 'Click a place on the map image' in (p['next'] or '')
                 and page.evaluate('() => { const i = document.getElementById("georef-img"); return i.complete && i.naturalWidth; }') == GEOREF_W), {'state': s, 'page': p, 'kept': k}
     attempt('Georeference: a PNG chosen is read at its own size, fingerprinted (SHA-256, as Python gives it) and kept in the browser\'s private storage at once; Helmert is the fit offered first, and nothing is offered to save yet', takes)
 
@@ -15755,7 +15755,119 @@ def georef_checks(pw, url, tmp):
     attempt('Georeference: with "Keep my working data between visits" off, the map and its points are let go by the page as it starts, without the tool being opened or loaded; they are left when working data is kept, and on the one load that follows the reload for a permission', honours_setting)
 
     ctx.close()
+    georef_geotiff_checks(pw, url, tmp)
     georef_warp_checks(pw, url, tmp)
+
+# ---- The map image's own JPEG as a GeoTIFF, and the sidecars for GDAL (src/engine/georef/geotiff.js) ----
+# A JPEG made here (never a file of the repository), taken in a profile of its own so that the checks above are undisturbed. The
+# GeoTIFF is downloaded and read by a reader written here from the TIFF's own layout: its one strip must be the JPEG's bytes and its
+# ModelTransformation the fit's affine, read from the page's own state (the fit's four corners), at both ends of the image.
+def georef_geotiff_checks(pw, url, tmp):
+    base = url.rstrip('/') + '/'
+    from PIL import Image
+    files = georef_image(tmp); png = files / 'grid.png'
+    jpg = files / 'grid.jpg'; Image.open(png).save(jpg, quality=92, subsampling=2)
+    prog = files / 'grid-progressive.jpg'; Image.open(png).save(prog, quality=92, progressive=True)
+    jbytes = jpg.read_bytes()
+    ctx = pw.chromium.launch_persistent_context(str(tmp / 'georef-geotiff-profile'), headless=True, accept_downloads=True, args=GL,
+                                                viewport={'width': 1500, 'height': 1000}, reduced_motion='reduce')
+    ctx.add_init_script('window.__plato_forceDownload = true;')
+    ctx.set_default_timeout(T(30) * 1000)
+    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+    errors = []; page.on('pageerror', lambda e: errors.append(str(e)[:200]))
+    gs = lambda: page.evaluate(GEOREF_STATE) or {}
+    GIS = """() => { const $ = (id) => document.getElementById('georef-' + id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight);
+      return { out: Object.fromEntries([...document.querySelectorAll('#georef-root button[data-out]')].map((b) => [b.dataset.out, !b.disabled])), labels: Object.fromEntries([...document.querySelectorAll('#georef-root button[data-out]')].map((b) => [b.dataset.out, b.textContent])),
+        gis: v($('gis-note')) ? $('gis-note').textContent : null, error: v($('error')) ? $('error').textContent : null, licenceForm: v($('licence-form')), titles: document.querySelectorAll('#georef [title]').length }; }"""
+    gp = lambda: page.evaluate(GIS) or {}
+    four = files / 'four.csv'
+    four.write_text('pixel_x,pixel_y,longitude,latitude\n' + ''.join(f'{x!r},{y!r},{lon!r},{lat!r}\n' for x, y, lon, lat in [(x, y, *georef_truth(x, y)) for x, y in ((100.0, 100.0), (1900.0, 100.0), (1900.0, 1400.0), (100.0, 1400.0))]))
+    def opened(file):
+        page.goto('about:blank'); page.goto((NOTOOLS if PROVE else base) + ('' if PROVE else '#georef'))
+        until(page, '() => window.__georef && (window.__georef.phase === "empty" || window.__georef.phase === "ready")', 90)
+        if gs().get('image'): page.click('#georef-forget'); until(page, '() => window.__georef.phase === "empty"', 20)
+        page.set_input_files('#georef-file', str(file))
+        until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image && window.__georef.gis && window.__georef.gis.wrap !== "checking" && window.__georef.gis.bands !== null', 60)
+        page.set_input_files('#georef-import', str(four))
+        until(page, '() => window.__georef.points.length === 4 && !!window.__georef.result && !window.__georef.pending.pixel', 30)
+    def merc(c): return [6378137.0 * math.radians(c[0]), 6378137.0 * math.log(math.tan(math.pi / 4 + math.radians(c[1]) / 2))]
+    def saved(kind, name):
+        with page.expect_download(timeout=T(20) * 1000) as dl: page.click(f'#georef-root button[data-out="{kind}"]')
+        d = dl.value; out = files / ('saved-gt-' + d.suggested_filename); d.save_as(out)
+        return d.suggested_filename == name and out.read_bytes(), d.suggested_filename
+    def tiff(b):
+        """An independent reader: the header, then the one directory's tags, each by type and count, wherever its value is."""
+        import struct
+        assert b[:2] == b'II' and struct.unpack('<H', b[2:4])[0] == 42
+        at = struct.unpack('<I', b[4:8])[0]; n = struct.unpack('<H', b[at:at + 2])[0]; tags = {}
+        fmt = {1: 'B', 2: 'B', 3: 'H', 4: 'I', 12: 'd'}
+        for k in range(n):
+            o = at + 2 + 12 * k; tag, typ, cnt = struct.unpack('<HHI', b[o:o + 8]); size = struct.calcsize(fmt[typ]) * cnt
+            where = o + 8 if size <= 4 else struct.unpack('<I', b[o + 8:o + 12])[0]
+            vals = struct.unpack('<' + str(cnt) + fmt[typ], b[where:where + size]); tags[tag] = bytes(vals).decode('utf-8', 'replace') if typ == 2 else list(vals)
+        return tags
+    st = {}
+    def geotiff():
+        opened(jpg)
+        s = gs(); before = gp()
+        page.click('#georef-root button[data-out="geotiff"]')                        # asked first: no file yet
+        until(page, '() => !document.getElementById("georef-licence-form").hidden', 10)
+        asked = gp()
+        with page.expect_download(timeout=T(20) * 1000) as dl: page.click('#georef-licence-pd')
+        d = dl.value; f = files / 'saved-gt-first.tif'; d.save_as(f); name = d.suggested_filename; b = f.read_bytes()
+        again, name2 = saved('geotiff', 'grid-georeferenced.tif')                   # asked once: straight to the file now
+        t = tiff(b)
+        off, cnt = t[273][0], t[279][0]
+        m = t[34264]; c = s['result']['corners']; tl, tr, br, bl = [merc(x) for x in c]
+        at = lambda px, py: [m[0] * px + m[1] * py + m[3], m[4] * px + m[5] * py + m[7]]
+        far = at(GEOREF_W, GEOREF_H); near_ = at(0, 0)
+        keys = {t[34735][4 + 4 * i]: t[34735][7 + 4 * i] for i in range(t[34735][3])}
+        st['gt'] = {'name': name, 'size': len(b), 'jpeg': len(jbytes), 'tags': sorted(t)}
+        return (before['out']['geotiff'] and asked['licenceForm'] and name == 'grid-georeferenced.tif' and bool(again) and bytes(again) == b
+                and t[256] == [GEOREF_W] and t[257] == [GEOREF_H] and t[259] == [7] and t[262] == [6] and t[277] == [3] and t[530] == [2, 2]
+                and len(t[273]) == 1 and off + cnt == len(b) and cnt == len(jbytes) and b[off:off + cnt] == jbytes
+                and math.hypot(near_[0] - tl[0], near_[1] - tl[1]) < 0.01 and math.hypot(far[0] - br[0], far[1] - br[1]) < 0.01
+                and math.hypot(at(GEOREF_W, 0)[0] - tr[0], at(GEOREF_W, 0)[1] - tr[1]) < 0.01 and math.hypot(at(0, GEOREF_H)[0] - bl[0], at(0, GEOREF_H)[1] - bl[1]) < 0.01
+                and keys[1024] == 1 and keys[1025] == 1 and keys[3072] == 3857
+                and 'Licence of the image: Public domain.' in t[270] and 'EPSG:3857' in t[270] and gp()['titles'] == 0), {
+            'asked': asked.get('licenceForm'), 'tags': sorted(t), 'strip': [off, cnt, len(b), len(jbytes)], 'near': near_, 'tl': tl, 'far': far, 'br': br, 'keys': keys, 'description': t.get(270)}
+    attempt('Georeference, GeoTIFF: from a JPEG and a straight fit, the licence is asked once and the file is the JPEG\'s own bytes as the one strip of a TIFF (Compression 7, YCbCr 4:2:0), its ModelTransformation giving the fit\'s corners at all four corners of the image, its keys EPSG:3857 and PixelIsArea', geotiff)
+
+    def sidecars():
+        s = gs(); g = gp()
+        aux, aname = saved('aux', 'grid.jpg.aux.xml'); vrt, vname = saved('vrt', 'grid.vrt')
+        ax = aux.decode() if aux else ''; vx = vrt.decode() if vrt else ''
+        gt = [float(x) for x in re.search(r'<GeoTransform>([^<]+)</GeoTransform>', ax).group(1).split(',')] if ax else []
+        c = s['result']['corners']; tl, tr, br, bl = [merc(x) for x in c]
+        want = [tl[0], (tr[0] - tl[0]) / GEOREF_W, (bl[0] - tl[0]) / GEOREF_H, tl[1], (tr[1] - tl[1]) / GEOREF_W, (bl[1] - tl[1]) / GEOREF_H]   # x0, dx/dpx, dx/dpy, y0, dy/dpx, dy/dpy
+        gcps = [tuple(float(m.group(i)) for i in range(1, 5)) for m in re.finditer(r'<GCP [^>]*Pixel="([^"]+)" Line="([^"]+)" X="([^"]+)" Y="([^"]+)"', vx)]
+        pts = [(p['pixel'][0], p['pixel'][1], *merc(p['geo'])) for p in s['points']]
+        return (bool(aux) and bool(vrt) and aname == 'grid.jpg.aux.xml' and vname == 'grid.vrt' and g['labels']['aux'] == 'Sidecar for GDAL (grid.jpg.aux.xml)'
+                and len(gt) == 6 and all(abs(a - b) < 1e-6 * max(1, abs(b)) for a, b in zip(gt, want)) and 'AUTHORITY["EPSG","3857"]' in ax.replace('&quot;', '"')
+                and len(gcps) == 4 and all(all(abs(a - b) < 1e-6 * max(1, abs(b)) for a, b in zip(x, y)) for x, y in zip(gcps, pts))
+                and 'EPSG:3857' in vx and 'grid.jpg</SourceFilename>' in vx and vx.count('<VRTRasterBand') == 3 and 'rasterXSize="%d" rasterYSize="%d"' % (GEOREF_W, GEOREF_H) in vx), {
+            'geotransform': gt, 'wanted': want, 'gcps': gcps, 'points': pts, 'names': [aname, vname]}
+    attempt('Georeference, sidecars: the .aux.xml is named from the image\'s whole name and says EPSG:3857 and the fit\'s six geotransform numbers (x0, dx/dpx, dx/dpy, y0, dy/dpx, dy/dpy: pixel from the corner); the .vrt holds the four control points as GCPs with the pixel, line and metres of each, three bands and the image\'s name', sidecars)
+
+    def spline():
+        page.check('input[name="georef-fit"][value="thinPlateSpline"]')
+        until(page, '() => window.__georef.fit === "thinPlateSpline" && !!window.__georef.result', 30)
+        g = gp()
+        control = ('geotiff' in g['out'])
+        return (control and g['out']['geotiff'] is False and g['out']['aux'] is False and g['out']['vrt'] is True and g['out']['csv'] and g['out']['record']
+                and 'the .vrt gives GDAL the control points' in (page.evaluate('() => document.getElementById("georef-not-straight").textContent') or '')
+                and 'approximates this one' in (g['gis'] or '')), g
+    attempt('Georeference, a thin plate spline: no GeoTIFF and no sidecar, the .vrt still offered, and the page says that GDAL warps from it with its own spline, which approximates ours', spline)
+
+    def refused():
+        opened(prog)
+        g = gp(); s = gs()
+        opened(jpg)
+        ok = gp()
+        return (len(s['points']) == 4 and s['result'] and g['out']['geotiff'] is False and g['out']['aux'] is True and g['out']['vrt'] is True and 'progressive JPEG' in (g['gis'] or '') and 'No GeoTIFF of the image as it is' in (g['gis'] or '')
+                and ok['out']['geotiff'] is True and ok['gis'] is None), {'progressive': g, 'baseline': ok}
+    attempt('Georeference, GeoTIFF: a progressive JPEG gets no GeoTIFF, and says why in words, while its sidecars are offered; the same fit on the baseline JPEG offers it', refused)
+    ctx.close()
 
 # ---- The map image as web map tiles (slice 2 of docs/plans/georeference-a-map.md, 13.3: src/georef/tiles-panel.js, the
 # worker src/georef/tiler.worker.js, src/engine/georef/warp.js) ----
@@ -15944,10 +16056,10 @@ def georef_warp_checks(pw, url, tmp):
                 and o['kind'] == 'warped' and sp['source'] == 'canvas' and sp['layers'] == ['georef-image'] and max(o['size']) <= 4096 and min(o['size']) > 1000 and inside
                 and o['corners'][0][1] == o['corners'][1][1] and o['corners'][0][0] == o['corners'][3][0] and s['mesh']['n'] == 32 and s['mesh']['triangles'] == 8192 and s['mesh']['short'] is None and s['mesh']['worst'] < 0.5 and s['fold'] is None and sp['foldMarks'] == []
                 and warps_after == warps_before >= 1 and after_opacity['overlay']['kind'] == 'warped' and after_opacity['overlay']['opacity'] == 0.7
-                and sp['out'] == {'csv': True, 'record': True, 'world': False, 'prj': False, 'corners': False} and 'can say only a fit that keeps straight lines straight' in (sp['notStraight'] or '')
+                and sp['out'] == {'csv': True, 'record': True, 'world': False, 'prj': False, 'corners': False, 'aux': False, 'vrt': True, 'geotiff': False} and 'can say only a fit that keeps straight lines straight' in (sp['notStraight'] or '')
                 # The control, on the same points: Helmert misses them, is drawn as the image at its four corners, and its world file is offered.
                 and h['fit'] == 'helmert' and h['result']['rmsMetres'] > 50 and h['overlay']['kind'] == 'image' and hp['source'] == 'image' and h['mesh']['n'] == 1 and hp['notStraight'] is None
-                and hp['out'] == {'csv': True, 'record': True, 'world': True, 'prj': True, 'corners': True} and any(r[0] != '0 m' for r in hp['rows']) and sp['titles'] == 0), {
+                and hp['out'] == {'csv': True, 'record': True, 'world': True, 'prj': True, 'corners': True, 'aux': True, 'vrt': True, 'geotiff': False} and any(r[0] != '0 m' for r in hp['rows']) and sp['titles'] == 0), {
             'fits': sp.get('fits'), 'line': sp.get('fitLine'), 'flags': sp.get('flags'), 'rows': sp.get('rows', [])[:3], 'overlay': o, 'out': sp.get('out'), 'not straight': sp.get('notStraight'), 'source': sp.get('source'), 'layers': sp.get('layers'), 'mesh': s.get('mesh'), 'fold': s.get('fold'), 'least left out': min(s['result']['loo']), 'most missed': s['result']['maxMetres'], 'inside': inside, 'warps': [warps_before, warps_after],
             'titles': sp.get('titles'), 'helmert': [h.get('overlay', {}).get('kind'), hp.get('source'), hp.get('out'), h['result']['rmsMetres'], h.get('mesh'), hp.get('notStraight'), hp.get('rows', [])[:2]]}
     attempt('Georeference, web map tiles: a thin plate spline is offered beside Helmert and Affine; it passes through every point and says that this shows nothing of them, so the leave-one-out figure is the one to read; the world map shows the image bent through the fit (a picture of at most 4,096 pixels over the fit\'s whole footprint, not the image at four corners); a world file and four corners are not offered for it, and why is said; Helmert on the same points is as before', spline_offered)

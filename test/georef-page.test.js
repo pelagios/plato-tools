@@ -54,7 +54,8 @@ test('the fingerprint is the SHA-256 of the bytes, as Node gives it', async () =
 
 test('the files written are named from the image; the world file takes its own name and the ending its kind asks', () => {
   assert.deepEqual(outputNames('Saxton Herts.png'), { csv: 'Saxton Herts-control-points.csv', record: 'Saxton Herts-georeference.json', world: 'Saxton Herts.pgw', worldExtension: '.pgw', prj: 'Saxton Herts.prj', corners: 'Saxton Herts-corners.json',
-    dataset: 'Saxton Herts-control-points.plato.json', lpf: 'Saxton Herts-control-points.lpf.geojson', tiles: 'Saxton Herts.pmtiles' });
+    dataset: 'Saxton Herts-control-points.plato.json', lpf: 'Saxton Herts-control-points.lpf.geojson', tiles: 'Saxton Herts.pmtiles', aux: 'Saxton Herts.png.aux.xml', vrt: 'Saxton Herts.vrt', geotiff: 'Saxton Herts-georeferenced.tif' });
+  assert.equal(outputNames('a.b.JPEG').aux, 'a.b.JPEG.aux.xml', 'the sidecar is the image\'s whole name and .aux.xml');
   assert.equal(outputNames('a.b.JPEG').world, 'a.b.jgw');
   assert.equal(outputNames('sheet.webp').world, 'sheet.wld');
   assert.equal(outputNames('').csv, 'map-control-points.csv');
