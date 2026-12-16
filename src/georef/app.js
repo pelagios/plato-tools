@@ -52,6 +52,7 @@ import * as permissions from '../lib/permissions.js';
 import { createMap } from '../chora/map.js';
 import * as basemaps from '../chora/basemaps.js';
 import { GEOREF_WORDS as W, SCOPE_WORDS as SW } from '../engine/words.js';
+import { auxXml, vrtWithGcps, inspectJpeg, bandsOf, geotiffParts } from '../engine/georef/geotiff.js';
 import { TOOL_NAME, FIT_CHOICES, isStraight, controlPoint, checkPoints, assess, fitIsOf, fmtMetres, cornersOf, scaleWarning, worldFile, projectionFile, cornerSnippet, pointsCsv, readPointsCsv, georeferenceRecord } from '../engine/georef/author.js';
 import { NAME_LIMIT, SHOWN_AT_ONCE, PAUSE_MS, hasWhere, enoughTyped, nameQueries, answerOf, namedPoint, problemKind, widenOf, widenNote, discRadiusKm } from '../engine/georef/name-route.js';
 import { seedFor, createProposalCache, nameScores, cacheParts, proposeOrder, shownOf, originOf, seedSummary } from '../engine/georef/propose.js';
@@ -213,8 +214,12 @@ const html = () => `
         <button type="button" data-out="world" data-tip="${esc(W.outTip.world)}"></button>
         <button type="button" data-out="prj" data-tip="${esc(W.outTip.prj)}">${esc(W.out.prj)}</button>
         <button type="button" data-out="corners" data-tip="${esc(W.outTip.corners)}">${esc(W.out.corners)}</button>
+        <button type="button" data-out="aux" data-tip="${esc(W.outTip.aux)}"></button>
+        <button type="button" data-out="vrt" data-tip="${esc(W.outTip.vrt)}">${esc(W.out.vrt)}</button>
+        <button type="button" data-out="geotiff" data-tip="${esc(W.outTip.geotiff)}">${esc(W.out.geotiff)}</button>
       </p>
       <p id="georef-not-straight" class="note" hidden>${esc(W.spline.noStraight)}</p>
+      <p id="georef-gis-note" class="note" hidden></p>
       <p class="georef-dataset"><button type="button" id="georef-dataset-save" data-tip="${esc(W.dataset.saveTip)}">${esc(W.dataset.save)}</button>
         <label data-tip="${esc(W.dataset.alsoLpfTip)}"><input type="checkbox" id="georef-dataset-lpf"> ${esc(W.dataset.alsoLpf)}</label></p>
       <p id="georef-dataset-said" class="note" role="status" aria-live="polite" hidden></p>
@@ -309,7 +314,8 @@ async function take(file, restored = null, source = null) {
   if (seq !== taking) return;
   if (image) URL.revokeObjectURL(image.url);
   const about = restored ? restored.about : { name: file.name, size: file.size, type, sha256, width, height, chosen: new Date().toISOString(), ...(source ? { source } : {}) };
-  image = { file, about, url: URL.createObjectURL(copy), pw: size.width, ph: size.height, orientation: turned ? orientation : null };
+  image = { file, about, url: URL.createObjectURL(copy), pw: size.width, ph: size.height, orientation: turned ? orientation : null, wrap: type === 'image/jpeg' ? 'checking' : null, bands: undefined };   // bands: undefined until probeFile has looked
+  probeFile(image, type);
   work = restored ? restored.work : { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
   pending = { pixel: null, geo: null }; redo = null; putBack = null; fitted = null; problem = null; viewFitted = false; overlayUrl = null; mesh = null; fold = null; warped = null; warpSeq++; warping = null;
   state.kept = kept; state.workKept = null;
@@ -334,6 +340,7 @@ function showWork() {
   for (const r of root.querySelectorAll('input[name="georef-fit"]')) r.checked = r.value === work.fit;
   $('opacity').value = String(Math.round(work.opacity * 100));
   root.querySelector('button[data-out="world"]').textContent = W.out.world(outputNames(a.name).worldExtension);
+  root.querySelector('button[data-out="aux"]').textContent = W.out.aux(a.name);
   ensureMap();
   if (shown) layout();
   render();
@@ -1009,8 +1016,11 @@ function render() {
   // The outputs: the control points as soon as there is one; the rest need the fit.
   // A world file, its projection and four corners say a straight fit only: not offered for one that bends, and why is said.
   const bentFit = !!fitted && !isStraight(fitted.fit);
-  for (const b of root.querySelectorAll('button[data-out]')) b.disabled = b.dataset.out === 'csv' ? !n : !fitted || (bentFit && ['world', 'prj', 'corners'].includes(b.dataset.out));
+  const gis = gisState(n, !!fitted, bentFit);
+  for (const b of root.querySelectorAll('button[data-out]')) b.disabled = b.dataset.out === 'csv' ? !n : !fitted || (bentFit && STRAIGHT_ONLY.includes(b.dataset.out)) || !!gis.off[b.dataset.out];
   $('not-straight').hidden = !bentFit;
+  $('gis-note').textContent = gis.notes.join(' '); $('gis-note').hidden = !gis.notes.length;
+  state.gis = { wrap: image?.wrap && image.wrap !== 'checking' ? image.wrap.ok : image?.wrap ?? null, bands: image?.bands ?? null, off: { ...gis.off } };
   $('dataset-save').disabled = !n;
   $('need-fit').hidden = !!fitted;
   $('map-fit').disabled = !corners() || !!mapApi?.none;
@@ -1040,10 +1050,12 @@ async function saveBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   return true;
 }
-let afterLicence = null;   // the output that waits on the licence being given: 'record' | 'dataset' | 'tiles'
+let afterLicence = null;   // the output that waits on the licence being given: 'record' | 'dataset' | 'tiles' | 'geotiff'
 async function output(kind) {
   if (!image || (kind === 'csv' ? !work.points.length : !fitted)) return;
-  if (['world', 'prj', 'corners'].includes(kind) && fitted && !isStraight(fitted.fit)) return;
+  if (STRAIGHT_ONLY.includes(kind) && fitted && !isStraight(fitted.fit)) return;
+  if (image && gisState(work.points.length, !!fitted, false).off[kind]) return;
+  if (kind === 'geotiff' && !work.licence) { afterLicence = 'geotiff'; askLicence(); return; }   // the licence is written inside the file
   // The image's licence, asked once for this map, before its record is first written.
   if (kind === 'record' && !work.licence) { afterLicence = 'record'; askLicence(); return; }
   // What is written from the fit is written from the fit of the points as they are now, or not at all.
@@ -1051,11 +1063,18 @@ async function output(kind) {
   if (!image) return;
   if (!fit && kind !== 'csv' && kind !== 'prj') { refuse(W.fitGone); return; }
   const names = outputNames(image.about.name);
+  if (kind === 'geotiff') { await saveGeotiff(fit, names.geotiff); return; }
   let text, type = 'text/plain';
   if (kind === 'csv') { text = pointsCsv(work.points); type = 'text/csv'; }
   else if (kind === 'world') text = worldFile(fit);
   else if (kind === 'prj') text = projectionFile();
   else if (kind === 'corners') { text = cornerSnippet(fit); type = 'application/json'; }
+  else if (kind === 'aux') { try { text = auxXml(fit); refuse(''); } catch (e) { refuse(String(e?.message || e)); return; } type = 'application/xml'; }
+  else if (kind === 'vrt') {
+    // From the control points as they are now (the fit above is of exactly these, or nothing was written), for any fit.
+    try { text = vrtWithGcps(work.points, { name: image.about.name, width: image.about.width, height: image.about.height, bands: image.bands }); refuse(''); } catch (e) { refuse(String(e?.message || e)); return; }
+    type = 'application/xml';
+  }
   else if (kind === 'record') {
     text = JSON.stringify(georeferenceRecord(work.points, fit, { image: { name: image.about.name, sha256: image.about.sha256, source: image.about.source ?? null }, licence: work.licence.licence, licenceUrl: work.licence.url ?? null,
       attribution: work.licence.attribution ?? null, version: toolsVersion }), null, 2) + '\n';
@@ -1066,6 +1085,46 @@ async function output(kind) {
     // In a workflow at its step for these files, the save does the step (src/methodos/page.js, georefSaved): what it says is said here too.
     const told = await Promise.resolve(host.saved?.(kind, names[kind])).catch(() => null);
     if (told) say(`${W.saved(names[kind])} ${told}`);
+  }
+}
+/** The outputs that say a straight fit only: a bent one has none of them. (The .vrt and the control points say any fit.) */
+const STRAIGHT_ONLY = ['world', 'prj', 'corners', 'aux', 'geotiff'];
+/**
+ * What of the files for a GIS is not offered, and why, in words: { off: { vrt?, geotiff? } (the reason), notes: [text] }.
+ * The kind of file and its bands are found when the image is taken (probeFile); until then the GeoTIFF waits.
+ */
+function gisState(n, hasFit, bent) {
+  const off = {}, notes = [];
+  if (!image) return { off, notes };
+  const type = image.about.type, w = image.wrap;
+  if (type !== 'image/jpeg') { off.geotiff = true; notes.push(W.gis.notJpeg(type === 'image/png' ? 'PNG' : 'WebP')); }
+  else if (w === 'checking') { off.geotiff = true; notes.push(W.gis.checking); }
+  else if (w && !w.ok) { off.geotiff = true; notes.push(W.gis.refused(w.why)); }
+  if (image.bands === undefined) off.vrt = true;
+  else if (image.bands === null) { off.vrt = true; notes.push(W.gis.vrtNoBands); }
+  else if (hasFit && n < 3) { off.vrt = true; notes.push(W.gis.vrtFew); }
+  if (hasFit && bent && !off.vrt) notes.push(W.gis.vrtNote);
+  return { off, notes };
+}
+/** What the image's file is, for the GeoTIFF and the .vrt: whether a JPEG's bytes can be wrapped, and its colour bands. Done once, when it is taken. */
+async function probeFile(img, type) {
+  try {
+    if (type === 'image/jpeg') { img.wrap = await inspectJpeg(img.file); img.bands = img.wrap.components ?? null; }
+    else img.bands = await bandsOf(img.file, type);
+  } catch (e) { img.wrap = type === 'image/jpeg' ? { ok: false, why: String(e?.message || e) } : null; img.bands = null; }
+  if (image === img) render();
+}
+/** The GeoTIFF of the image as it is: the JPEG's own bytes (never copied: a Blob is made of the file and the head) with the fit's affine. */
+async function saveGeotiff(fit, name) {
+  let made;
+  try {
+    made = await geotiffParts(image.file, fit, { width: image.about.width, height: image.about.height, licence: work.licence.licence, attribution: work.licence.attribution ?? null, version: toolsVersion });
+  } catch (e) { refuse(String(e?.message || e)); return; }
+  refuse('');
+  if (await saveBlob(new Blob(made.parts, { type: 'image/tiff' }), name)) {
+    say(W.saved(name)); state.lastOutput = { kind: 'geotiff', name }; outputsSaved.add('geotiff');
+    const told = await Promise.resolve(host.saved?.('geotiff', name)).catch(() => null);
+    if (told) say(`${W.saved(name)} ${told}`);
   }
 }
 /**
@@ -1131,7 +1190,7 @@ function licenceGiven(l) {
   $('licence-form').hidden = true;
   render();
   const waiting = afterLicence; afterLicence = null;
-  if (waiting === 'dataset') saveDataset(); else if (waiting === 'tiles') tiles.start(); else if (waiting) output('record');
+  if (waiting === 'dataset') saveDataset(); else if (waiting === 'tiles') tiles.start(); else if (waiting === 'geotiff') output('geotiff'); else if (waiting) output('record');
 }
 async function importCsv(file) {
   const said = $('import-error');

@@ -3619,7 +3619,7 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
   back, saved and read by the harness; Playwright's builds of both). In Playwright's WebKit build the sync access handle is refused and the tool says so in words
   (`no-storage`); the spike measured WebKit's drawing at about 100 times slower. Real Safari and iOS
   have not been tried: the page says "Tested in Chromium and Firefox" and claims nothing else. There is
-  no in-memory fallback for a browser without OPFS, and no GeoTIFF written (the plan's slice 4; a TIFF is only READ, see "A TIFF" below).
+  no in-memory fallback for a browser without OPFS. (A GeoTIFF of the image as it is, from a JPEG, is below; the warped GeoTIFF is not made; a TIFF is only READ, see "A TIFF" below.)
 - **At real size, measured once** (16 December 2026; Chromium, Playwright's headless build, this desktop;
   a Helmert fit of five control points placed by rule, not read from the map; the zoom nearest the
   image's own detail; the whole run from "Make the tiles" to the file offered, read-back included;
@@ -3709,6 +3709,61 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   paper-like pattern with a little noise, so LZW compresses it about 1.8 to 1): a real scan's LZW is slower or
   faster as its data is. The canvas itself is 4 bytes a pixel (240 MB, and 400 MB at the 100-megapixel cap), which
   is most of the growth in RSS; what the tool's reading adds beyond it is a strip or two.
+
+### The image as it is for GDAL: a GeoTIFF of the JPEG's own bytes, and two sidecars
+
+`src/engine/georef/geotiff.js` (pure; no page). Three files that give a GIS the ORIGINAL image where it
+is, with no resampling (the plan, 14.10). Words: `GEOREF_WORDS.out`, `.outTip` and `.gis`; page code in
+`src/georef/app.js` (`gisState`, `probeFile`, `saveGeotiff`).
+
+- **Convention (exact).** The fit's `affine` is `[a, b, c, d, e, f]`, `x = a*px + b*py + c`, `y = d*px + e*py + f`
+  in EPSG:3857 metres, pixel measured from the image's top left CORNER. The GeoTIFF default is PixelIsArea,
+  where ModelTransformation maps the CORNER of pixel (0, 0): so the six numbers are written as they are
+  (the 4 x 4 matrix is `[a, b, 0, c, d, e, 0, f, 0, 0, 0, 0, 0, 0, 0, 1]`). GDAL's geotransform is
+  `[c, a, b, f, d, e]` (also the corner: `geoTransformOf`). The world file is the odd one out: it says the
+  CENTRE of the top left pixel, half a pixel in (`worldFile`). Both are checked against the fit's own corners.
+- **`geotiffParts(source, fit, opts)`**: a classic little-endian TIFF, one directory, one strip,
+  Compression 7, holding the WHOLE JPEG file; tags: size, BitsPerSample, Photometric (1 grey; 6 YCbCr with
+  the JPEG's own `YCbCrSubSampling`; 2 RGB when an Adobe marker says transform 0), ImageDescription (what it
+  is, the licence and credit: asked once, as for the record), StripOffsets/ByteCounts, ModelTransformation
+  (34264), GeoKeyDirectory (projected, PixelIsArea, ProjectedCSType 3857). It returns
+  `{ parts: [head, source], size }`: `new Blob(parts)` does not copy the image (a Blob is not copied; bytes are
+  passed through). `inspectJpeg` reads markers only, as far as the frame header: only baseline or extended
+  sequential, 8-bit, Huffman, one or three components is wrapped; progressive, arithmetic, lossless, 12-bit and
+  CMYK are refused in words, and so is a JPEG whose frame size is not the tool's. PNG and WebP are NOT wrapped:
+  they get the sidecars, and a re-encoded (tiled deflate) GeoTIFF is a later slice. EXIF orientation is left
+  alone: the pixels are as stored, as everywhere in this tool, and libtiff and GDAL ignore the orientation of a
+  JPEG strip.
+- **The 4 GiB guard.** A classic TIFF's offsets are 32 bits and wrap silently past 4 GiB (a corrupt file and no
+  error), so `geotiffParts` refuses before it reads a byte when head plus file would pass `MAX_TIFF_BYTES`
+  (2^32 - 1; the head is under 1 KiB plus the description). BigTIFF is not written.
+- **`auxXml(fit)`**: the `<image name>.aux.xml` (GDAL PAM: `SRS` with EPSG:3857 as GDAL itself writes it,
+  and `GeoTransform`). It gives GDAL's JPEG and PNG drivers the CRS that a `.prj` beside them does not. A straight
+  fit only.
+- **`vrtWithGcps(points, ...)`**: a `.vrt` with the control points as GCPs (`Pixel`, `Line`, `X`, `Y` in
+  EPSG:3857 metres) and one band per colour band of the image, naming the image by the name the user has
+  (`relativeToVRT`). It is for any fit, the spline too. It holds no pixels: GDAL warps from it only when asked
+  (`gdalwarp -tps` for the spline), with GDAL's OWN thin plate spline or polynomial through the same points,
+  which approximates ours and is not the same code; the file and the page say so. At least three points. `bandsOf`
+  gives the bands from the JPEG's frame header or the PNG's header (not a palette or 16-bit PNG, a CMYK JPEG or
+  a WebP: no `.vrt` for those, said in words).
+- **In the page.** Buttons `aux`, `vrt`, `geotiff`; `STRAIGHT_ONLY` lists the outputs a bent fit has none of
+  (the spline keeps the `.vrt`, the CSV, the record and the tiles). The file is looked at once when the image is
+  taken (`probeFile`); until then the GeoTIFF and `.vrt` wait. `window.__georef.gis`: `wrap` (true, false or
+  "checking"), `bands`, `off`.
+- **Evidence (16 December 2026; GDAL 3.8.4 command line and rasterio 1.4.4 with GDAL 3.10.3, both in a scratch
+  venv; NO QGIS, ArcGIS or browser-side GDAL).** A JPEG wrapped this way (4:4:4, 4:2:0, grey; 421 by 301 and
+  4,001 by 3,001 px) is read by GDAL with no warning, CRS EPSG:3857, the geotransform equal to the fit's, a
+  rotated one included; its pixels equal GDAL's own decode of the JPEG exactly (4:2:0 too, 0 difference; Pillow's
+  decode of a 4:2:0 file differs at colour edges, because libtiff and libjpeg upsample differently, which is not the
+  file's fault). The `.aux.xml` gives the same JPEG the same CRS and geotransform, and a `gdalwarp -tps` from the
+  `.vrt` runs. Not tried: QGIS, ArcGIS, TiTiler, geotiff.js (which gives a north-up approximation of a turned file),
+  one strip has no random access (at 100 MP a window read decodes much of the image: use the web map tiles to
+  browse).
+- **Tests.** `test/georef-geotiff.test.js` reads the TIFF back with a reader of its own (the tags, the strip's
+  bytes, ModelTransformation at four corners against the fit, the keys), the size guard, each refusal, and the
+  sidecars. `georef_geotiff_checks` in `e2e/app_test.py` makes a JPEG in the check's own folder, downloads the
+  GeoTIFF and both sidecars from the page and reads them with a reader written there.
 
 ### The shaded relief
 

@@ -2030,15 +2030,27 @@ export const GEOREF_WORDS = {
   notShown: 'The fit puts the image where the world map cannot draw it; check the control points.',
   table: { caption: 'The control points', point: 'Point', pixel: 'On the image (pixels across, down)', geo: 'On the world map (longitude, latitude)', miss: 'Missed by', loo: 'Left out, the others miss it by', doubt: 'the point to doubt', none: 'none yet', dash: 'not known yet', again: 'Place again', remove: 'Delete' },
   outputs: 'Save the georeference',
-  outputsNote: 'Text files only: the image itself is not written again. Each is made here and saved to your computer.',
+  outputsNote: 'Each is made here and saved to your computer. They are text files, except the GeoTIFF, which holds the image’s own bytes unchanged (a JPEG only); the image is otherwise not written again.',
   needFit: 'These are offered once the image is fitted.',
-  out: { csv: 'Control points (CSV)', record: 'Georeference record (JSON)', world: (ext) => `World file (${ext})`, prj: 'Its projection (.prj)', corners: 'Four corners (JSON)' },
+  out: { csv: 'Control points (CSV)', record: 'Georeference record (JSON)', world: (ext) => `World file (${ext})`, prj: 'Its projection (.prj)', corners: 'Four corners (JSON)', aux: (name) => `Sidecar for GDAL (${name}.aux.xml)`, vrt: 'GDAL file with the control points (.vrt)', geotiff: 'GeoTIFF of the image as it is (.tif)' },
   outTip: {
     csv: 'The control points as a table, which this tool reads back.',
     record: 'A georeference record: the image’s name, size and fingerprint, its licence, the control points and the fit.',
     world: 'Six numbers that give the image’s corners in Web Mercator, for a GIS; keep it beside the image, under the same name. It does not say which projection its numbers are in: tell the program it is EPSG:3857 (QGIS asks; GDAL takes -a_srs EPSG:3857).',
     prj: 'Says that the world file’s numbers are in Web Mercator (EPSG:3857), for the programs that read a .prj beside an image. Not all do (GDAL does not, beside a PNG): where it is not read, give the projection yourself, EPSG:3857.',
     corners: 'The image’s four corners, as MapLibre GL takes them for an image source.',
+    aux: 'A small file to keep beside the image, named as the image with .aux.xml added. GDAL, and the programs built on it, read the Web Mercator projection and the fit’s six numbers from it, which a .prj beside a JPEG or PNG does not give them. Helmert or Affine only. The image is not changed.',
+    vrt: 'For any fit, the thin plate spline too. A text file that lists the control points for GDAL and names the image: keep the two in one folder. It holds no map: GDAL warps from it only when you ask it to (gdalwarp -tps for a thin plate spline), with its own spline or polynomial through the same points, which approximates the fit made here and is not the same code.',
+    geotiff: 'The image’s own JPEG bytes, not resampled, inside a GeoTIFF that says where they lie (Web Mercator, EPSG:3857), with the image’s licence. The file is about the size of the image. It is turned or sheared as the fit is, so a program that cannot read a turned GeoTIFF will place it wrongly. Helmert or Affine, and a baseline JPEG only.',
+  },
+  // Why the files for GDAL are not all offered, said under the buttons (src/georef/app.js).
+  gis: {
+    checking: 'Checking whether this JPEG can go into a GeoTIFF as it is…',
+    notJpeg: (what) => `A GeoTIFF of the image as it is can be made only from a JPEG file, whose bytes it holds unchanged. This ${what} gets the sidecar files only (the .aux.xml for a straight fit, the .vrt for any); a GeoTIFF from it would mean re-encoding the picture, which is not offered yet.`,
+    refused: (why) => `No GeoTIFF of the image as it is: ${why}`,
+    vrtNoBands: 'The .vrt is not offered for this image, because its colour bands are not known (a palette or 16-bit PNG, a CMYK JPEG, a WebP).',
+    vrtFew: 'The .vrt needs at least three control points: GDAL cannot warp from fewer.',
+    vrtNote: 'The .vrt only lists the control points. GDAL does the warping when asked, and for a thin plate spline it uses its own, which approximates this one. For the bent map as this tool draws it, save the web map tiles.',
   },
   saved: (name) => `${name} was made; your browser has it.`,
   fitGone: 'Nothing was written: the control points have changed and do not make a fit as they are now. See what the line under “How the image is fitted” says, and try again.',
@@ -2269,7 +2281,7 @@ export const GEOREF_WORDS = {
     fitted: ({ fit, n }) => `${fit}, from ${georefCount(n)}: it passes through every one of them, so it misses none, which says nothing of how good they are. For each point read “Left out, the others miss it by”.`,
     shown: 'The image is drawn on the world map bent as this fit bends it.',
     drawing: 'The bent image is being drawn for the world map…',
-    noStraight: 'A world file, its projection file and four corners can say only a fit that keeps straight lines straight (Helmert or Affine). This fit bends the map, so they are not offered: the bent map is saved as web map tiles, below, and the control points and the record say the fit itself.',
+    noStraight: 'A world file, its projection file, four corners, the sidecar and the GeoTIFF of the image as it is can say only a fit that keeps straight lines straight (Helmert or Affine). This fit bends the map, so they are not offered: the .vrt gives GDAL the control points, the bent map is saved as web map tiles, below, and the control points and the record say the fit itself.',
     notDrawn: 'The bent image could not be drawn for the world map in this browser; the numbers above are still the fit’s.',
     // `near`: the numbers (from 1) of the control points nearest the folded part, the nearest first.
     fold: ({ triangles, of, places, pixel, part, near, most }) => {
