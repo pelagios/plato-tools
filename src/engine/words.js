@@ -1920,6 +1920,8 @@ const georefCount = (n) => `${n} control point${n === 1 ? '' : 's'}`;
 const georefTime = (seconds) => (seconds < 90 ? plural(Math.max(1, Math.round(seconds)), 'second') : plural(Math.round(seconds / 60), 'minute'));
 const georefPinned = (n) => (n > 0 ? ` and, after them, ${n === 1 ? 'one more whose name matches' : `${n} more whose names match`} as well as any` : '');
 const georefNumber = (n) => Number(n).toLocaleString('en-GB');
+/** A figure of a transform for reading: at most `places` decimal places, no trailing noughts, never a float's full tail (38.21851414258813). */
+const georefFigure = (v, places) => { const n = Number(Number(v).toFixed(places)); return String(Object.is(n, -0) ? 0 : n); };
 const georefMegapixels = (w, h) => { const mp = (w * h) / 1e6; return mp < 10 ? String(Math.round(mp * 10) / 10) : georefNumber(Math.round(mp)); };
 /** A file's size in megabytes (millions of bytes), or kilobytes when it is under a tenth of one. */
 const georefBytes = (b) => (b < 1e5 ? `${Math.max(1, Math.round(b / 1000))} kB` : b < 1e7 ? `${(b / 1e6).toFixed(1)} MB` : `${georefNumber(Math.round(b / 1e6))} MB`);
@@ -1929,7 +1931,19 @@ export const GEOREF_WORDS = {
   lede: 'Mark places you can find both on a scan or photograph of a map and on the world map, and the image is turned, scaled and moved to fit them. The image is read in your browser and is sent nowhere.',
   choose: ['Drop a map image here, or ', 'choose one', '.'],
   chooseSmall: 'A PNG, JPEG, WebP or TIFF file (a TIFF with no compression or LZW compression, 8 bits a colour) of up to about 100 megapixels. A photograph is used as its pixels are stored: a camera’s note to show it turned is not followed. It is kept with your control points in this browser’s private storage, so that a reload loses nothing, until you choose “Forget this map”.',
-  whgNote: 'A point can also be placed by the name of its place, looked up in the World Historical Gazetteer (“Name it”, once you have clicked the place on the image). That needs this permission; allowing it reloads the page, and your map and its points are kept.',
+  whgNote: 'A point can also be placed by the name of its place, looked up in the World Historical Gazetteer (“Name it”, once you have clicked the place on the image).',
+  // Said after it only while the permission is still to be allowed (its "Needs permission" line follows); and, once an image is in hand, the short lead to that line.
+  whgNeeds: 'That needs this permission; allowing it reloads the page, and your map and its points are kept.',
+  whgLead: 'To place a point by its name (“Name it”):',
+  // Another image chosen while this one has control points: asked in the page before anything is replaced (src/georef/app.js, offer).
+  replace: {
+    ask: (name, was, n) => `Use ${name} in place of ${was}? ${was} has ${georefCount(n)}, and ${n === 1 ? 'it' : 'they'} would be removed with it: control points are counted in one image’s own pixels, and do not fit another.`,
+    note: 'Nothing has been changed yet. To keep the points for this image, save them first: “Read control points from a CSV file” reads the file back.',
+    csv: 'Save the control points (CSV)',
+    keep: 'Keep this map',
+    go: 'Replace it',
+    kept: (was) => `${was} is kept, with its control points: nothing was changed.`,
+  },
   notImage: (name) => `${name} is not a PNG, JPEG, WebP or TIFF image, so it cannot be used here. Save the map as one of those and choose it again.`,
   oneImage: 'Choose one map image at a time: only the first was taken.',
   undecodable: (name) => `This browser could not read ${name} as an image. The file may be damaged, or too large for this computer’s memory: try a smaller copy.`,
@@ -2113,7 +2127,9 @@ export const GEOREF_WORDS = {
     or: 'Or use a map that is on Wikimedia Commons',
     label: 'Its file name there, or the address of its page (File:… or https://commons.wikimedia.org/wiki/File:…)',
     find: 'Look it up',
-    note: 'Looking it up asks Wikimedia Commons about that one file: its size, its licence and its author. The image itself is fetched only if you then choose to use it. Commons sees which file you ask for, and your address on the internet, as any website does; nothing of yours is sent to it, and nothing is ever written or uploaded there. It needs this permission; allowing it reloads the page, and the name you typed is kept.',
+    note: 'Looking it up asks Wikimedia Commons about that one file: its size, its licence and its author. The image itself is fetched only if you then choose to use it. Commons sees which file you ask for, and your address on the internet, as any website does; nothing of yours is sent to it, and nothing is ever written or uploaded there.',
+    // Said after the note only while the permission is still to be allowed, or waits for its reload (the "Needs permission" line follows it).
+    noteNeeds: 'It needs this permission; allowing it reloads the page, and the name you typed is kept.',
     asking: 'Asking Wikimedia Commons about the file…',
     typed: {
       empty: 'Type the file’s name on Wikimedia Commons, or paste the address of its page.',
@@ -2390,8 +2406,8 @@ export const GEOREF_WORDS = {
     staleLicence: 'The image’s licence has changed since that GeoTIFF was made, and it is written inside the file, so it is no longer offered. Make it again.',
     done: ({ name, width, height, samples, size, seconds }) => `${name} is made: ${width.toLocaleString('en-GB')} by ${height.toLocaleString('en-GB')} pixels, ${samples === 4 ? 'red, green, blue and see-through' : 'red, green and blue'}, ${fmtBytes(size)}, in ${georefTime(seconds)}. Checked: the file was opened again, its directory read, and every tile’s stored bytes were read back and match what was written; each tile unpacks to a whole tile.`,
     where: ({ kind, geo, z }) => kind === 'flat'
-      ? `Projection EPSG:3857 (Web Mercator, metres). Placed by the fit’s six numbers (ModelTransformation): x = ${geo.matrix[0]} px + ${geo.matrix[1]} py + ${geo.matrix[3]}; y = ${geo.matrix[4]} px + ${geo.matrix[5]} py + ${geo.matrix[7]}, a pixel measured from the image’s top left corner. The image is not resampled.`
-      : `Projection EPSG:3857 (Web Mercator, metres), north up. The top left corner of the file is at x = ${geo.origin[0]}, y = ${geo.origin[1]}; each pixel is ${geo.pixel[0]} m square (zoom ${z}).`,
+      ? `Projection EPSG:3857 (Web Mercator, metres). Placed by the fit’s six numbers (ModelTransformation): x = ${georefFigure(geo.matrix[0], 6)} px + ${georefFigure(geo.matrix[1], 6)} py + ${georefFigure(geo.matrix[3], 2)}; y = ${georefFigure(geo.matrix[4], 6)} px + ${georefFigure(geo.matrix[5], 6)} py + ${georefFigure(geo.matrix[7], 2)} (rounded here; the file holds them in full), a pixel measured from the image’s top left corner. The image is not resampled.`
+      : `Projection EPSG:3857 (Web Mercator, metres), north up. The top left corner of the file is at x = ${georefFigure(geo.origin[0], 2)}, y = ${georefFigure(geo.origin[1], 2)}; each pixel is ${georefFigure(geo.pixel[0], 3)} m square (zoom ${z}; rounded here, the file holds them in full).`,
     download: 'Save the GeoTIFF',
     own: 'The file is your own copy. It is on this computer only: in this browser’s private storage until you save it, and it goes from there when you forget this map, make it again, or change the fit.',
     problem: {

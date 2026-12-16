@@ -14982,6 +14982,7 @@ def georef_checks(pw, url, tmp):
         s1, p1 = nm(), np(); sent1 = len(reconciles) - at; asked1 = [[q['query'] for q in r['queries'].values()] for r in reconciles[at:]]
         page.click('#georef-name-found > li:first-child button[data-use]')
         six = fitted(6); hertford = six['points'][5]; said1 = gp()['status']
+        time.sleep(0.2); focus1 = page.evaluate('() => document.activeElement && document.activeElement.id')
         # Two: the label alone, typed letter by letter, and no Enter: asked once, when the typing pauses.
         open_name(*NAMED['ware']); at = len(reconciles)
         page.type('#georef-name-label', 'Ware', delay=15)
@@ -14997,7 +14998,7 @@ def georef_checks(pw, url, tmp):
         want1, want2 = [east(georef_truth(*NAMED[k], 40), km) for k, km in (('hertford', 0.15), ('ware', 0.1))]
         return (base_fit['name']['gate'] is False and s1['gate'] is False and p1['gate'] is None and sent1 == 1 and asked1 == [['Hertford', 'Hertforde']] and len(p1['items']) == 2 and all(i['use'] and i['identity'] for i in p1['items']) and p1['chosen'] == 0
                 and hertford['origin'] == 'named' and hertford['source'] == 'WHG' and hertford['id'] == 'https://w3id.org/whg/id/place:gn:2647042' and hertford['label'] == 'Hertforde' and hertford['name'] == 'Hertford'
-                and georef_metres(hertford['geo'], want1) < 1 and 'Point 6 added at the gazetteer’s position for Hertford' in (said1 or '')
+                and georef_metres(hertford['geo'], want1) < 1 and 'Point 6 added at the gazetteer’s position for Hertford' in (said1 or '') and focus1 == 'georef-next'
                 and typed == [{'q0': {'countries': ['GB'], 'query': 'Ware', 'type': 'Place', 'limit': 200}}]
                 and len(s2['candidates']) == 14 and len(p2['items']) == 12 and '14 places found, the first 12 shown' in (p2['said'] or '') and 'Show 2 more' in (p2['more'] or '') and len(p2m['items']) == 14 and p2m['more'] is None
                 and p2['items'][1]['area'] and not p2['items'][0]['area'] and 'only a representative one' in p2['items'][1]['text']
@@ -15005,6 +15006,29 @@ def georef_checks(pw, url, tmp):
                 and len(seven['points']) == 7 and seven['result']['rmsMetres'] < 200 and [pt['origin'] for pt in seven['points']] == ['entered'] * 5 + ['named'] * 2), {
             'gate': [base_fit['name'].get('gate'), s1.get('gate')], 'requests': [sent1, typed], 'said': [said1, p2.get('said'), p2.get('more')], 'hertford': hertford, 'ware': ware, 'rms': seven['result'].get('rmsMetres'), 'area': [i.get('area') for i in p2.get('items', [])[:2]]}
     attempt('Georeference, by name: on a map of about 50 km a candidate chosen makes the control point where the gazetteer puts it (named, with its w3id identifier, WHG as its source, the label and the name kept); a name typed letter by letter is asked once, when the typing pauses; fourteen candidates are shown twelve at first with "show more", and the one with an outline says its point is only a representative one', name_points)
+
+    def name_show():
+        at = len(reconciles); before = gs()
+        open_name(300, 300)
+        names('Hertforde', 'Hertford')                                              # asked above: answered from what was kept
+        until(page, '() => window.__georef.name.phase === "answered" && window.__georef.name.kind === "found"', 20)
+        show = '#georef-name-found > li:first-child button[data-show]'
+        # The form is below the two maps: its button put at the top of the window, the world map is above it and out of sight.
+        page.evaluate('(q) => document.querySelector(q).scrollIntoView({ block: "start" })', show); time.sleep(0.2)
+        seen = '() => { const r = document.querySelector(".georef-mapwrap").getBoundingClientRect(); return { map: [r.top, r.bottom], height: innerHeight, focus: document.activeElement?.dataset?.show ?? null, looking: window.__georef.name.looking, centre: window.__georef_map.getCenter().toArray(), mark: document.querySelectorAll("#georef-map-marks .georef-mark.cand").length }; }'
+        was = page.evaluate(seen)
+        cand = (nm()['candidates'] or [{}])[0]
+        page.focus(show); page.keyboard.press('Enter')
+        until(page, 'id => window.__georef.name.looking === id', 10, cand.get('id')); time.sleep(0.3)
+        now = page.evaluate(seen)
+        page.click('#georef-name-close')
+        until(page, '() => window.__georef.name.open === false', 10)
+        page.click('#georef-cancel')
+        until(page, '() => !window.__georef.pending.pixel', 10)
+        return (len(reconciles) == at and was['map'][0] < 0 and was['looking'] is None and was['mark'] == 0
+                and now['map'][0] >= -1 and now['map'][1] <= now['height'] + 1 and now['looking'] == cand['id'] and now['focus'] == cand['id'] and now['mark'] == 1
+                and georef_metres(now['centre'], cand['coords']) < 5 and len(gs()['points']) == len(before['points'])), {'before': was, 'after': now, 'candidate': cand.get('coords')}
+    attempt('Georeference, by name: "Show it on the world map" brings the world map into sight (it is above the form, and was out of the window), centred on where the gazetteer puts the place and marked there; the focus stays on the button, and no point is made', name_show)
 
     def name_empty():
         before = gs(); at = len(reconciles)
@@ -16019,9 +16043,191 @@ def georef_checks(pw, url, tmp):
     attempt('Georeference: a TIFF the reader will not take (Deflate-compressed, cut short, 16 bits a colour, palette, CMYK, or not a TIFF at all, which the browser is left to say) is refused in words that say what is wrong, and nothing is taken or kept of it; the control, an uncompressed TIFF in the same page, is taken', diagnosed(tiff_refusals))
 
     ctx.close()
+    georef_ux_checks(pw, url, tmp)
     georef_geotiff_checks(pw, url, tmp)
     georef_warp_checks(pw, url, tmp)
     georef_gt_checks(pw, url, tmp)
+
+# ---- The tool as it is used: what a UX audit found (December 2026) ----
+# In a profile of its own. Each check reads the page as a person meets it: where the focus is, what is in sight, what lies over what,
+# whether the page scrolls sideways on a phone. Every absence (no dialogue, nothing overlapping, no sideways scroll) is asserted beside
+# something that is there in the same check, so that each fails on a page without the tool.
+def georef_ux_checks(pw, url, tmp):
+    base = url.rstrip('/') + '/'
+    files = georef_image(tmp); png = files / 'grid.png'
+    from PIL import Image
+    Image.new('RGB', (400, 300), (200, 210, 190)).save(files / 'other.png')
+    ctx = pw.chromium.launch_persistent_context(str(tmp / 'georef-ux-profile'), headless=True, accept_downloads=True, args=GL,
+                                                viewport={'width': 1500, 'height': 1000}, reduced_motion='reduce')
+    ctx.add_init_script('window.__plato_forceDownload = true;')
+    ctx.set_default_timeout(T(30) * 1000)
+    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+    errors = []; dialogs = []
+    page.on('pageerror', lambda e: errors.append(str(e)[:200]))
+    page.on('dialog', lambda d: (dialogs.append(d.type), d.dismiss()))
+    gs = lambda: page.evaluate(GEOREF_STATE) or {}
+    st = {}
+    RECT = '(e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }'
+    apart = lambda a, b: a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1]
+    within = lambda a, b, slack=1: a[0] >= b[0] - slack and a[1] >= b[1] - slack and a[2] <= b[2] + slack and a[3] <= b[3] + slack
+    focus = lambda: page.evaluate('() => { const a = document.activeElement; return a ? { tag: a.tagName, id: a.id, label: a.getAttribute("aria-label"), inTable: !!a.closest("#georef-points") } : null; }')
+    def fitted(n, timeout=30):
+        until(page, 'n => { const g = window.__georef; return !!g && g.phase === "ready" && g.points.length === n && (!!g.result || !!g.problem) && !g.pending.pixel && !g.pending.geo; }', timeout, n)
+        return gs()
+    def by_numbers(x, y):
+        lon, lat = georef_truth(x, y); n = len(gs().get('points', []))
+        page.evaluate('() => { document.getElementById("georef-numbers").open = true; }')
+        for id_, v in (('georef-n-x', x), ('georef-n-y', y), ('georef-n-lon', lon), ('georef-n-lat', lat)): page.fill('#' + id_, repr(v))
+        page.click('#georef-numbers-form button[type=submit]')
+        return fitted(n + 1)
+    NEEDS = """() => { const $ = (q) => document.querySelector(q), shown = (e) => !!e && getComputedStyle(e).display !== 'none' && !!(e.offsetWidth || e.offsetHeight), text = (e) => (e ? e.textContent.replace(/\\s+/g, ' ').trim() : null);
+      return { whgNote: shown($('.georef-whg-note')) ? text($('.georef-whg-note')) : null, whgNeeds: shown($('.georef-whg-needs')), whgLine: shown($('.georef-whg-line')) ? $('.georef-whg-line').innerText.replace(/\\s+/g, ' ').trim() : null,
+        whgLead: shown($('.georef-whg-lead')), commonsNote: shown($('.georef-commons-needs')?.parentElement) ? text($('.georef-commons-needs').parentElement) : null, commonsNeeds: shown($('.georef-commons-needs')),
+        commonsLine: shown($('#georef-commons-permission')) ? text($('#georef-commons-permission')) : null, noteNeedsWords: text($('.georef-commons-needs')), whgNeedsWords: text($('.georef-whg-needs')) }; }"""
+
+    def opens():
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base)
+        wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
+        page.click('#toolbox .tool-link[href="#georef"]')
+        until(page, '() => window.__georef && window.__georef.phase === "empty" && !!document.querySelector(".georef-commons-needs")', 60)
+        st['needs empty'] = e = page.evaluate(NEEDS)
+        h = page.evaluate('() => [document.getElementById("georef-commons-title").offsetHeight, document.getElementById("georef-commons-find").offsetHeight]')
+        # A file that is not an image, refused: the focus is where an image is chosen, not at the top of the page.
+        page.set_input_files('#georef-file', str(files / 'notes.txt'))
+        until(page, '() => !document.getElementById("georef-error").hidden', 15)
+        refused = [gs().get('error'), focus()]
+        page.set_input_files('#georef-file', str(png))
+        until(page, '() => window.__georef.phase === "ready"', 60)
+        for xy in [(100, 100), (1900, 200), (1800, 1400), (200, 1300)]: by_numbers(*xy)
+        st['needs loaded'] = l = page.evaluate(NEEDS)
+        n = page.evaluate('() => [document.getElementById("georef-n-x").offsetHeight, document.querySelector("#georef-numbers-form button[type=submit]").offsetHeight]')
+        return ('notes.txt is not a PNG' in (refused[0] or '') and refused[1]['id'] == 'georef-file'
+                and h[0] >= 36 and abs(h[0] - h[1]) <= 4 and n[0] >= 36 and abs(n[0] - n[1]) <= 4
+                # Not yet allowed: each note says that it needs the permission, and its line follows; with an image in hand the gazetteer's line has a few words before it in the note's place.
+                and e['whgNeeds'] and 'That needs this permission' in (e['whgNote'] or '') and (e['whgLine'] or '').startswith('Needs permission: World Historical Gazetteer') and not e['whgLead']
+                and e['commonsNeeds'] and 'It needs this permission' in (e['commonsNote'] or '') and 'Wikimedia Commons' in (e['commonsLine'] or '')
+                and l['whgNote'] is None and l['whgLead'] and (l['whgLine'] or '').startswith('To place a point by its name (“Name it”): Needs permission: World Historical Gazetteer')), {
+            'refused': refused, 'heights': [h, n], 'empty': e, 'loaded': l}
+    attempt('Georeference, in use: a file refused leaves the focus where an image is chosen; the fields are as tall as the buttons beside them; each note that speaks of a permission says so while it is still to be allowed, and with an image in hand the gazetteer\'s "Needs permission" line is not left bare: a few words before it say what it is for', opens)
+
+    def replace_asks():
+        ask = '() => { const g = window.__georef, q = document.getElementById("georef-replace"); return { shown: !q.hidden && !!q.offsetHeight, words: document.getElementById("georef-replace-ask").textContent, replace: g.replace, image: g.image && g.image.name, points: g.points.length, focus: document.activeElement.id, said: g.said }; }'
+        page.set_input_files('#georef-file', str(files / 'other.png'))
+        until(page, '() => !!window.__georef.replace', 15)
+        time.sleep(0.5)                                                             # were it going to be taken unasked, it would be by now
+        asked = page.evaluate(ask)
+        with page.expect_download(timeout=T(20) * 1000) as dl: page.click('#georef-replace-csv')
+        csv_name = dl.value.suggested_filename
+        until(page, '() => /was made/.test(document.getElementById("georef-replace-said").textContent)', 10)
+        after_csv = page.evaluate(ask)
+        page.keyboard.press('Enter') if after_csv['focus'] == 'georef-replace-keep' else page.click('#georef-replace-keep')
+        until(page, '() => !window.__georef.replace', 10)
+        kept = page.evaluate(ask)
+        # Dropped on the page, the same question; and "Replace it" takes the new image, with no points.
+        b64 = __import__('base64').b64encode((files / 'other.png').read_bytes()).decode()
+        page.evaluate('(b) => { const bytes = Uint8Array.from(atob(b), (c) => c.charCodeAt(0)), dt = new DataTransfer(); dt.items.add(new File([bytes], "dropped.png", { type: "image/png" }));'
+                      ' document.getElementById("georef-drop").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); }', b64)
+        until(page, '() => !!window.__georef.replace', 15)
+        dropped = page.evaluate(ask)
+        page.click('#georef-replace-go')
+        until(page, '() => window.__georef.phase === "ready" && window.__georef.image.name === "dropped.png"', 60)
+        gone = page.evaluate(ask)
+        # The control: with no control points nothing would be lost, so another image is taken at once, unasked.
+        page.set_input_files('#georef-file', str(png))
+        until(page, '() => window.__georef.phase === "ready" && window.__georef.image.name === "grid.png"', 60)
+        unasked = page.evaluate(ask)
+        return (asked['shown'] and asked['replace'] == {'name': 'other.png', 'was': 'grid.png', 'points': 4} and asked['image'] == 'grid.png' and asked['points'] == 4 and asked['focus'] == 'georef-replace-keep'
+                and asked['words'].startswith('Use other.png in place of grid.png? grid.png has 4 control points')
+                and csv_name == 'grid-control-points.csv' and after_csv['shown'] and after_csv['points'] == 4
+                and not kept['shown'] and kept['image'] == 'grid.png' and kept['points'] == 4 and kept['focus'] == 'georef-file' and 'grid.png is kept, with its control points' in (kept['said'] or '')
+                and dropped['shown'] and dropped['replace'] == {'name': 'dropped.png', 'was': 'grid.png', 'points': 4} and dropped['image'] == 'grid.png' and dropped['points'] == 4
+                and not gone['shown'] and gone['image'] == 'dropped.png' and gone['points'] == 0
+                and not unasked['shown'] and unasked['replace'] is None and unasked['image'] == 'grid.png' and unasked['points'] == 0 and dialogs == [] and not errors), {
+            'asked': asked, 'csv': csv_name, 'kept': kept, 'dropped': dropped, 'replaced': gone, 'unasked': unasked, 'dialogs': dialogs, 'errors': errors}
+    attempt('Georeference, in use: another image chosen, or dropped, while the map has control points is not taken until the page has asked (in the page, with no browser dialogue): the points can be saved as CSV from the question, "Keep this map" (which has the focus) changes nothing, and "Replace it" takes the new image; with no control points an image is taken at once', replace_asks)
+
+    def delete_focus():
+        for xy in [(100, 100), (1900, 200), (1800, 1400), (200, 1300)]: by_numbers(*xy)
+        page.focus('#georef-points tr[data-point="2"] button[data-act="remove"]'); page.keyboard.press('Enter')
+        three = fitted(3); time.sleep(0.2); f1 = focus()
+        page.focus('#georef-points tr[data-point="3"] button[data-act="remove"]'); page.keyboard.press('Enter')
+        two = fitted(2); time.sleep(0.2); f2 = focus()
+        by_numbers(1800, 1400)
+        return (len(three['points']) == 3 and f1['inTable'] and f1['label'] == 'Delete: point 2' and len(two['points']) == 2 and f2['inTable'] and f2['label'] == 'Delete: point 2'), {'after the second of four': f1, 'after the last of three': f2}
+    attempt('Georeference, in use: after "Delete" by the keyboard the focus is still in the table, on "Delete" of the row that took the deleted one\'s place, or of the last row when the last was deleted', delete_focus)
+
+    def said_and_tips():
+        until(page, '() => window.__georef.mapReadyCount >= 1 && window.__georef_map.isStyleLoaded()', 60)
+        page.locator('button[data-out="csv"]').scroll_into_view_if_needed()
+        with page.expect_download(timeout=T(20) * 1000) as dl: page.click('#georef-root button[data-out="csv"]')
+        name = dl.value.suggested_filename
+        until(page, '() => !document.getElementById("georef-out-said").hidden', 10)
+        said = page.evaluate('() => { const R = %s, e = document.getElementById("georef-out-said"); return { text: e.textContent, at: R(e), button: R(document.querySelector("#georef-root button[data-out=csv]")), view: [0, 0, innerWidth, innerHeight], status: document.getElementById("georef-status").textContent }; }' % RECT)
+        # A tip of a button in the rows of buttons: clear of every one of them.
+        page.mouse.move(5, 5)
+        page.hover('#georef-root button[data-out="world"]')
+        until(page, '() => [...document.querySelectorAll(".tip")].some((t) => !t.hidden && /Six numbers/.test(t.textContent))', 10)
+        tip = page.evaluate('() => { const R = %s, t = [...document.querySelectorAll(".tip")].find((x) => !x.hidden); return { at: R(t), side: t.dataset.side, view: [0, 0, innerWidth, innerHeight], buttons: [...document.querySelectorAll(".georef-out-block button, .georef-out-block input")].map(R) }; }' % RECT)
+        page.mouse.move(5, 5)
+        return (name == 'grid-control-points.csv' and said['text'] == 'grid-control-points.csv was made; your browser has it.' and said['text'] in said['status'] and within(said['at'], said['view'])
+                and 0 <= said['at'][1] - said['button'][3] <= 260
+                and len(tip['buttons']) >= 10 and within(tip['at'], tip['view']) and all(apart(tip['at'], b) for b in tip['buttons'])), {'said': said, 'tip': tip}
+    attempt('Georeference, in use: "… was made; your browser has it" is said by the button pressed, in sight, as well as in the status line; and the tip of a button in the rows of buttons lies over none of them', said_and_tips)
+
+    def credit_and_scale():
+        page.locator('#georef-map').scroll_into_view_if_needed()
+        c = page.evaluate('() => { const R = %s, m = document.getElementById("georef-map"), a = m.querySelector(".maplibregl-ctrl-attrib"), sc = m.querySelector(".maplibregl-ctrl-scale"); return { credit: R(a), scale: R(sc), map: R(m), text: a.innerText.replace(/\\s+/g, " ").trim(), compact: a.classList.contains("maplibregl-compact"), scaleText: sc.textContent }; }' % RECT)
+        return (apart(c['credit'], c['scale']) and within(c['credit'], c['map']) and within(c['scale'], c['map']) and not c['compact'] and c['credit'][2] - c['credit'][0] > 100
+                and c['text'].startswith('Natural Earth (public domain).') and c['text'].endswith('not a statement on any dispute.') and re.search(r'\d+\s?k?m', c['scaleText'] or '')), c
+    attempt('Georeference, in use: the background map\'s credit is written out whole on the world map and does not lie over the scale', credit_and_scale)
+
+    def narrow():
+        wide = page.evaluate('() => [getComputedStyle(document.getElementById("georef-points")).display, document.documentElement.scrollWidth <= document.documentElement.clientWidth]')
+        seen = {}
+        for w in (390, 360):
+            page.set_viewport_size({'width': w, 'height': 800})
+            until(page, 'w => innerWidth === w', 10, w); time.sleep(0.6)
+            seen[w] = page.evaluate('() => { const R = %s, d = document.documentElement; return { scroll: d.scrollWidth, client: d.clientWidth, rows: document.querySelectorAll("#georef-points tr[data-point]").length,'
+                                    ' acts: [...document.querySelectorAll("#georef-points button[data-act]")].map(R), cells: [...document.querySelectorAll("#georef-points tr[data-point] > *")].map(R), work: !document.getElementById("georef-work").hidden }; }' % RECT)
+            page.click('#georef-whg button')
+            until(page, '() => document.getElementById("permissions-panel")?.open === true', 10)
+            seen[w]['close'] = page.evaluate('() => { const R = %s; return R(document.querySelector("#permissions-panel .panel-close button")); }' % RECT)
+            seen[w]['scroll with panel'] = page.evaluate('() => document.documentElement.scrollWidth')
+            page.keyboard.press('Escape')
+            until(page, '() => document.getElementById("permissions-panel").open === false', 10)
+        page.set_viewport_size({'width': 1500, 'height': 1000})
+        until(page, '() => innerWidth === 1500', 10); time.sleep(0.4)
+        ok = lambda w, v: (v['work'] and v['rows'] == 3 and len(v['acts']) == 6 and v['scroll'] <= v['client'] and v['scroll with panel'] <= w and all(0 <= r[0] and r[2] <= w and r[2] > r[0] for r in v['acts'] + v['cells'])
+                           and 0 <= v['close'][0] and v['close'][2] <= w and v['close'][2] > v['close'][0])
+        return (wide == ['table', True] and all(ok(w, v) for w, v in seen.items())), {'at 1500': wide, **{str(w): {k: v[k] for k in ('scroll', 'client', 'rows', 'close', 'scroll with panel')} for w, v in seen.items()}}
+    attempt('Georeference, in use: on a phone (390 and 360 pixels wide) the page does not scroll sideways with control points in the table: every figure and both buttons of every point are within the width, and so is the Close button of Permissions; at a desk\'s width the table is a table', narrow)
+
+    def reload_in_sight():
+        page.click('#georef-whg button')
+        until(page, '() => document.getElementById("permissions-panel")?.open === true', 10)
+        before = page.evaluate('() => ({ reload: !!document.querySelector("#permissions-panel [data-reload]"), sets: document.querySelectorAll("#permissions-panel fieldset.perm").length })')
+        page.check('#permissions-panel fieldset[data-key="gazetteer:whg"] input[value="allowed"]')
+        until(page, '() => !!document.querySelector("#permissions-panel [data-reload]")', 10); time.sleep(0.3)
+        one = page.evaluate('() => { const R = %s, d = document.getElementById("permissions-panel"); return { panel: R(d), reload: R(d.querySelector("[data-reload]")), set: R(d.querySelector(\'fieldset[data-key="gazetteer:whg"]\')), view: [0, 0, innerWidth, innerHeight], words: d.querySelector(".perm-reload").innerText.trim() }; }' % RECT)
+        page.check('#permissions-panel fieldset[data-key="iiif:commons"] input[value="allowed"]'); time.sleep(0.3)
+        two = page.evaluate('() => { const R = %s, d = document.getElementById("permissions-panel"); return { panel: R(d), reload: R(d.querySelector("[data-reload]")), set: R(d.querySelector(\'fieldset[data-key="iiif:commons"]\')), view: [0, 0, innerWidth, innerHeight] }; }' % RECT)
+        st['before reload'] = gs()
+        page.click('#permissions-panel [data-reload]')
+        until(page, '() => !!window.__georef && window.__georef.phase === "ready" && !!window.__georef.image && window.__georef.points.length === 3 && !!document.querySelector(".georef-commons-needs")', 90)
+        loaded = page.evaluate(NEEDS)
+        page.click('#georef-forget')
+        until(page, '() => window.__georef.phase === "empty" && window.__georef.image === null', 30)
+        empty = page.evaluate(NEEDS); e0 = st.get('needs empty') or {}
+        return (before == {'reload': False, 'sets': before['sets']} and before['sets'] >= 5
+                and all(within(v['reload'], v['panel']) and within(v['reload'], v['view']) and within(v['set'], v['panel']) and apart(v['reload'], v['set']) and v['reload'][3] > v['reload'][1] for v in (one, two))
+                and one['words'].startswith('Reload the page now')
+                # Allowed and in force after the reload: the lines are gone, and so is what spoke of needing them; the notes themselves stand.
+                and loaded['whgLine'] is None and not loaded['whgLead']
+                and empty['whgLine'] is None and not empty['whgNeeds'] and 'World Historical Gazetteer' in (empty['whgNote'] or '') and empty['whgNeedsWords'] == e0.get('whgNeedsWords') and 'needs this permission' in (empty['whgNeedsWords'] or '')
+                and empty['commonsLine'] is None and not empty['commonsNeeds'] and 'Looking it up asks Wikimedia Commons' in (empty['commonsNote'] or '') and 'needs this permission' in (empty['noteNeedsWords'] or '')
+                and e0.get('whgNeeds') is True and e0.get('commonsNeeds') is True and not errors), {'before': before, 'whg allowed': one, 'commons allowed': two, 'after the reload': loaded, 'no image': empty, 'errors': errors}
+    attempt('Georeference, in use: in Permissions, "Reload the page now" is in sight in the panel as soon as a site is set to Allowed, with the choice just made, wherever in the list that is; after the reload the notes no longer say "needs this permission" of what is allowed, and say the rest as before', reload_in_sight)
+    ctx.close()
 
 # ---- The map image's own JPEG as a GeoTIFF, and the sidecars for GDAL (src/engine/georef/geotiff.js) ----
 # A JPEG made here (never a file of the repository), taken in a profile of its own so that the checks above are undisturbed. The
@@ -16373,7 +16579,7 @@ def georef_gt_checks(pw, url, tmp):
                 and t[277] == [4] and t[338] == [2] and 34264 not in t and t[33550] == [res, res, 0.0] and t[33922][:3] == [0, 0, 0] and keys_of(t)[3072] == 3857
                 and on_grid and same >= 20 and diff == 0 and other_data == 0 and other_empty > 0 and distinct < (ww // 256) * (hh // 256) + 1
                 and len(found) == 20 and all(f is not None and f < 0.5 for f in found) and corner_clear and 'north up' in (g['where'] or '') + (page.evaluate('() => document.getElementById("georef-gt-where").textContent') or '')
-                and 'zoom %d' % z in page.evaluate('() => document.getElementById("georef-gt-where").textContent') and not errors), {
+                and 'zoom %d' % z in page.evaluate('() => document.getElementById("georef-gt-where").textContent') and not re.search(r'\d\.\d{7,}', page.evaluate('() => document.getElementById("georef-gt-where").textContent')) and not errors), {
             'z': z, 'same': same, 'diff': diff, 'other_empty': other_empty, 'other_data': other_data, 'grid': [ww // 256, hh // 256], 'found': found, 'corner_clear': corner_clear, 'tags': sorted(t), 'distinct': distinct, 'where': page.evaluate('() => document.getElementById("georef-gt-where").textContent')}
     attempt('Georeference, warped GeoTIFF: a thin plate spline (for which "as it is" is off, and the page says why) gives a north-up RGBA raster whose every tile is, pixel for pixel, the tile of the PMTiles file of the same fit at the same zoom, whose places outside the map are one see-through tile, and whose twenty discs lie within half a pixel of where the control points put them', warped)
 
@@ -16887,6 +17093,9 @@ def georef_warp_checks(pw, url, tmp):
         until(page, '() => window.__georef.tiles.phase === "running" && window.__georef.tiles.progress && window.__georef.tiles.progress.stage === "draw" && window.__georef.tiles.progress.done >= 20', 120)
         running_files = gs()['tiles']['files']
         page.set_input_files('#georef-file', str(png))
+        # The map has control points, so the page asks first (the run goes on meanwhile): "Replace it".
+        until(page, '() => !!window.__georef.replace', 15)
+        page.click('#georef-replace-go')
         until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image && window.__georef.image.name === "grid.png" && window.__georef.tiles && window.__georef.tiles.phase === "idle"', 60)
         time.sleep(0.8); swapped = gs(); swapped_kept = page.evaluate(OPFS); swapped_panel = gp()
         return (ch['max'] == ch['nearest'] + 1 and planned > 400

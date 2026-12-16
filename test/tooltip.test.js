@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { place } from '../src/lib/tooltip.js';
+import { place, clearOf } from '../src/lib/tooltip.js';
 
 const view = { width: 1000, height: 800 };
 const box = (left, top, w = 40, h = 20) => ({ left, top, right: left + w, bottom: top + h });
@@ -22,6 +22,36 @@ test('a tooltip near the right edge is moved left to stay within the window, and
   assert.equal(left.left, 8);
   // The control: one with room either side is not moved.
   assert.equal(place(box(480, 100), { width: 300, height: 50 }, view).left, 350);
+});
+
+test('a tooltip asked to go above goes above when it fits there, and below when it does not; one not asked still goes below', () => {
+  const above = place(box(480, 400), { width: 200, height: 80 }, view, 'above');
+  assert.deepEqual(above, { left: 400, top: 400 - 8 - 80, side: 'above' });
+  // The control: the same element and tooltip, not asked, goes below as it always did.
+  assert.equal(place(box(480, 400), { width: 200, height: 80 }, view).side, 'below');
+  // No room above (the element is near the top of the window): below, where there is room.
+  const low = place(box(480, 30), { width: 200, height: 80 }, view, 'above');
+  assert.equal(low.side, 'below');
+  assert.equal(low.top, 50 + 8);
+});
+
+test('in a block of buttons in rows a tooltip is placed clear of the whole block, in line with its own button, and covers none of the rows', () => {
+  // Three rows of buttons from 400 to 540; the button asked about is in the first row.
+  const block = { left: 100, top: 400, right: 900, bottom: 540 }, own = box(480, 400, 120, 40), tip = { width: 300, height: 110 };
+  const anchor = clearOf(own, block);
+  assert.deepEqual(anchor, { left: 480, right: 600, top: 400, bottom: 540 });
+  const p = place(anchor, tip, view, 'above');
+  assert.equal(p.side, 'above');
+  assert.ok(p.top + tip.height <= block.top, 'it ends above the block');
+  assert.equal(p.left, 540 - 150, 'centred on its own button');
+  // With no room above the block it goes below the whole block, not below its own row.
+  const high = { ...block, top: 60, bottom: 200 }, q = place(clearOf(box(480, 60, 120, 40), high), tip, view, 'above');
+  assert.equal(q.side, 'below');
+  assert.ok(q.top >= high.bottom, 'it begins below the block');
+  // The control: placed against its own box alone, as before, the same tooltip lies over the rows beneath its button.
+  const old = place(own, tip, view);
+  assert.ok(old.side === 'below' && old.top < block.bottom && old.top + tip.height > own.bottom + 8, 'below its own button is on top of the next row');
+  assert.equal(clearOf(own, undefined), own, 'an element in no block is placed against its own box');
 });
 
 test('a tooltip goes above its element when there is no room below and more above', () => {

@@ -130,6 +130,7 @@ export function tilesPanel(c) {
       <div id="georef-tiles-result" hidden>
         <p id="georef-tiles-done" class="georef-tiles-done"></p>
         <p><button type="button" id="georef-tiles-save" class="primary">${c.esc(T.download)}</button> <button type="button" id="georef-tiles-see" aria-pressed="false">${c.esc(T.see)}</button></p>
+        <p id="georef-tiles-saved" class="georef-out-said" hidden></p>
         <p id="georef-tiles-showing" class="note" role="status" aria-live="polite"></p>
         <p class="note">${c.esc(T.own)}</p>
         <details><summary>${c.esc(T.howTo)}</summary>
@@ -189,6 +190,8 @@ export function tilesPanel(c) {
     err.hidden = !problem; err.textContent = problem?.text || '';
     const box = $('tiles-result');
     box.hidden = !result || busy;
+    // "… was made; your browser has it" (the page says it here, by the button, when the file is saved) is of the file offered: it goes with it.
+    if (!result || busy) { const was = $('tiles-saved'); was.textContent = ''; was.hidden = true; }
     if (result) {
       $('tiles-done').textContent = T.done({ ...result, name: result.saveAs, seconds: result.ms / 1000 });
       $('tiles-code').textContent = T.howToCode(result.saveAs);

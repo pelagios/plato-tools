@@ -55,7 +55,9 @@ export function mountCommons(root, host) {
   const stop = el('button', W.stop, { type: 'button', id: 'georef-commons-stop' }); stop.hidden = true;
   const fields = el('p', null, { class: 'georef-fields' }); fields.append(label, ' ', find, ' ', stop);
   const needs = el('p', null, { id: 'georef-commons-permission' }); needs.hidden = true;
-  form.append(el('h3', W.or, { id: 'georef-commons-h' }), fields, el('p', W.note, { class: 'note' }), needs);
+  // The sentence that says it needs the permission is shown only while its line below is (styles.css: once allowed and in force, neither is).
+  const note = el('p', `${W.note} `, { class: 'note' }); note.append(el('span', W.noteNeeds, { class: 'georef-commons-needs' }));
+  form.append(el('h3', W.or, { id: 'georef-commons-h' }), fields, note, needs);
   const saidEl = el('p', '', { id: 'georef-commons-said', class: 'georef-commons-said', role: 'status', 'aria-live': 'polite' });
   const problemEl = el('p', '', { id: 'georef-commons-problem', class: 'warn', role: 'alert' }); problemEl.hidden = true;
   const facts = el('div', null, { id: 'georef-commons-facts', class: 'georef-commons-facts' }); facts.hidden = true;

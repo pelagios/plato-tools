@@ -19,6 +19,9 @@
 // reader, with its own label, and its rows are not each a stop for the keyboard. On a touch screen a
 // tap shows a tooltip and a second tap hides it; a link's first tap shows it, the second follows it.
 // It is placed below its element, or above if there is more room there, and kept within the window.
+// In a block of buttons in rows, below one button is on top of the next row: a block marked
+// data-tip-clear="above" (or "below") has its tooltips placed clear of the whole block, on that side
+// if they fit there, in line with their own button (clearOf).
 
 const TIP = '[data-tip], [data-tip-template]';
 const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
@@ -30,11 +33,12 @@ const HIDE_AFTER = 150; // ms after the pointer leaves, so that it can cross ont
  * Where a tooltip goes: below the element if it fits, else above if there is more room there; centred
  * on the element, but moved along to stay at least `margin` within the window. Or, asked for 'left'
  * or 'right' (a column of buttons, where below would cover the next one), beside it, centred on it
- * from top to bottom, if it fits on that side; if not, below or above as before. Pure, for the tests.
+ * from top to bottom, if it fits on that side; if not, below or above as before. Asked for 'above', it goes
+ * above if it fits there, else below or above as before. Pure, for the tests.
  * @param {{left:number, top:number, right:number, bottom:number}} anchor the element's box
  * @param {{width:number, height:number}} tip the tooltip's size
  * @param {{width:number, height:number}} view the window's size
- * @param {'below'|'left'|'right'} [prefer]
+ * @param {'below'|'above'|'left'|'right'} [prefer]
  * @returns {{left:number, top:number, side:'below'|'above'|'left'|'right'}}
  */
 export function place(anchor, tip, view, prefer = 'below', gap = GAP, margin = MARGIN) {
@@ -43,7 +47,7 @@ export function place(anchor, tip, view, prefer = 'below', gap = GAP, margin = M
   if (prefer === 'left' && anchor.left - gap - tip.width >= margin) return { left: Math.round(anchor.left - gap - tip.width), top: Math.round(middle), side: 'left' };
   if (prefer === 'right' && anchor.right + gap + tip.width <= view.width - margin) return { left: Math.round(anchor.right + gap), top: Math.round(middle), side: 'right' };
   const below = view.height - anchor.bottom - gap - margin, above = anchor.top - gap - margin;
-  const side = tip.height <= below || below >= above ? 'below' : 'above';
+  const side = prefer === 'above' && tip.height <= above ? 'above' : tip.height <= below || below >= above ? 'below' : 'above';
   const top = clamp(side === 'below' ? anchor.bottom + gap : anchor.top - gap - tip.height, margin, view.height - margin - tip.height);
   const left = clamp((anchor.left + anchor.right) / 2 - tip.width / 2, margin, view.width - margin - tip.width);
   return { left: Math.round(left), top: Math.round(top), side };
@@ -52,7 +56,13 @@ export function place(anchor, tip, view, prefer = 'below', gap = GAP, margin = M
 // Which side a tooltip prefers: its element's data-tip-side, or, for a library's controls that are
 // stacked in a column (MapLibre's zoom buttons), the side away from the window's edge they are on.
 const SIDES = [['.maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right', 'left'], ['.maplibregl-ctrl-top-left, .maplibregl-ctrl-bottom-left', 'right']];
-const sideOf = (el) => el.getAttribute('data-tip-side') || SIDES.find(([sel]) => el.closest(sel))?.[1] || 'below';
+const sideOf = (el) => el.getAttribute('data-tip-side') || el.closest('[data-tip-clear]')?.getAttribute('data-tip-clear') || SIDES.find(([sel]) => el.closest(sel))?.[1] || 'below';
+/**
+ * The box a tooltip is placed against. Its element's own; or, for an element in a block of buttons in rows (the block has
+ * data-tip-clear="above" or "below", the side its tooltips prefer), the element's from left to right and the whole block's from
+ * top to bottom, so that the tooltip is clear of every row of the block and covers none of its buttons. Pure, for the tests.
+ */
+export const clearOf = (own, block) => (block ? { left: own.left, right: own.right, top: Math.min(own.top, block.top), bottom: Math.max(own.bottom, block.bottom) } : own);
 
 let installed = false, serial = 0;
 const tips = new Map();   // element with data-tip → its tooltip element
@@ -130,7 +140,7 @@ function position() {
   if (!open) return;
   const { el, node } = open;
   node.style.left = '0px'; node.style.top = '0px';   // measured where nothing narrows it
-  const r = el.getBoundingClientRect();
+  const r = clearOf(el.getBoundingClientRect(), el.closest('[data-tip-clear]')?.getBoundingClientRect());
   const { left, top, side } = place(r, { width: node.offsetWidth, height: node.offsetHeight }, { width: document.documentElement.clientWidth, height: window.innerHeight }, sideOf(el));
   node.style.left = `${left}px`; node.style.top = `${top}px`; node.dataset.side = side;
 }

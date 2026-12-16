@@ -44,6 +44,13 @@ h1 .logo { height: .9em; width: auto; margin-right: .3em; vertical-align: -.08em
 .permissions-panel .muted { color: var(--muted); margin: .1rem 0 .3rem; }
 .permissions-panel .perm-sites { font-size: .9rem; margin: 0 0 .3rem; }
 .permissions-panel .perm-sites ul { margin: .2rem 0; padding-left: 1.2rem; font: .8rem/1.5 var(--font-mono); }
+/* "Reload the page now" (and the question before a reload that would lose something) stays in sight at the foot of the panel for as
+   long as any of the list of sites is: a choice made near the top of the list is a thousand pixels above where the line is written.
+   The panel keeps what has the focus clear of it (scroll-padding). */
+.permissions-panel { scroll-padding-bottom: 7rem; }
+.permissions-panel .perm-reload { position: sticky; bottom: 0; z-index: 1; margin: .6rem -1.25rem 0; padding: .55rem 1.25rem; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -6px 10px -8px rgb(0 0 0 / .45); }
+.permissions-panel .perm-reload.perm-confirm { max-height: 55vh; overflow: auto; }
+.permissions-panel .perm-reload p { margin: .3rem 0; }
 /* Radios, checkboxes in the page's own accent, so that they are not the browser's white in dark mode. */
 input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
 .needs-permission { margin: .4rem 0; }
@@ -553,6 +560,9 @@ button.link { border: 0; background: none; color: var(--accent); padding: 0; tex
    pale ground: its words and links stay dark in both themes, written out or in the compact button. */
 .maplibregl-ctrl-attrib, .maplibregl-ctrl-attrib.maplibregl-compact { color: #1d2330; background-color: rgb(255 255 255 / .8); }
 .maplibregl-ctrl-attrib a, .maplibregl-ctrl-attrib a:visited { color: #1d2330; text-decoration: underline; }
+/* The credit written out in full (not the compact button) keeps to the right of the scale, which is in the other bottom corner (at most
+   100 px wide, 10 px in): on a map narrower than the credit is long it wraps into more lines, whole, and no longer lies over the scale. */
+.maplibregl-ctrl-bottom-right:has(> .maplibregl-ctrl-attrib:not(.maplibregl-compact)) { max-width: calc(100% - 130px); }
 .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button { background-color: rgb(255 255 255 / .9); color-scheme: light; }
 /* The map's key (src/chora/vague.js): each symbol on a patch of the basemap's own grey, in both themes,
    since the map itself does not change with the theme; the marks are ink cased in white, so they read on it. */
@@ -1058,6 +1068,22 @@ section.georef { padding: .75rem .9rem .9rem; container-type: inline-size; }
 .georef-drop.drop { padding: 1.1rem; }
 .georef-has-image .georef-drop.drop { padding: .5rem; }
 .georef-has-image .georef-drop small, .georef-has-image .georef-whg-note, .georef-has-image .georef-commons { display: none; }
+/* The gazetteer's "Needs permission" line stays once an image is in hand, so that it can be allowed BEFORE a point is half placed (the
+   reload it asks for loses a half-placed point): its note is put away with the rest, and a few words stand before it in the note's place.
+   Once the permission is allowed and in force the line is hidden by its module, and what speaks of needing it goes with it. */
+.georef-whg-line { margin: .4rem 0; }
+.georef-whg-lead { display: none; }
+.georef-has-image .georef-whg-lead { display: inline; }
+.georef-whg-line:has(> .georef-whg[hidden]), #georef-choose:has(.georef-whg[hidden]) .georef-whg-needs, #georef-commons-form:has(#georef-commons-permission[hidden]) .georef-commons-needs { display: none; }
+/* Another image chosen while this one has control points: the question, in the page, under where the image was chosen. */
+.georef-replace { border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 6px; margin: .7rem 0; padding: .3rem .8rem .5rem; background: var(--card); }
+.georef-replace p { margin: .35rem 0; }
+.georef-replace-ask { font-weight: 600; overflow-wrap: anywhere; }
+.georef-replace-acts { display: flex; flex-wrap: wrap; gap: .4rem; }
+#georef-replace-said:empty { display: none; }
+/* The tool's fields are as tall as the buttons beside them, and no wider than the tool (a phone). */
+section.georef input:where(:not([type]), [type="text"], [type="password"], [type="url"], [type="search"]), section.georef select {
+  font: inherit; box-sizing: border-box; max-width: 100%; min-height: 2.7rem; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); }
 /* A map named on Wikimedia Commons (src/georef/commons-ui.js): its form, what Commons says of the file, and the fetch. */
 .georef-commons { margin: .7rem 0; padding: .2rem .8rem .5rem; border: 1px solid var(--line); border-radius: 6px; }
 .georef-commons:empty { display: none; }
@@ -1090,7 +1116,7 @@ section.georef { padding: .75rem .9rem .9rem; container-type: inline-size; }
 #georef-map .no-map-said { margin: 1.5rem; color: var(--muted); text-align: center; }
 /* The background map of the world map: which it is on and what is owed for it, always in sight; the choice, folded. */
 .georef-basemap { margin: .4rem 0; }
-.georef-basemap p { margin: .25rem 0; }
+.georef-basemap p { margin: .25rem 0; overflow-wrap: anywhere; }   /* a licence's address is one long word: broken where the pane is narrow (a phone), not left to widen the page */
 .georef-basemap-line { font-size: .9rem; }
 #georef-basemaps summary { cursor: pointer; }
 #georef-basemap-options fieldset { border: 0; padding: 0; margin: .4rem 0; }
@@ -1142,6 +1168,20 @@ section.georef { padding: .75rem .9rem .9rem; container-type: inline-size; }
 .georef-points tr[data-again] { background: var(--card); }
 .georef-doubt { color: var(--err); }
 .georef-acts { white-space: nowrap; }
+/* Where the tool is too narrow for the table's six columns (a phone: they need some 430 px), each point is a block of its own, every
+   figure on a line with its column's heading before it (data-label, src/georef/app.js), and the page does not scroll sideways. */
+@container (width < 36rem) {
+  .georef-points thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .georef-points, .georef-points caption, .georef-points tbody, .georef-points tr, .georef-points th, .georef-points td { display: block; }
+  .georef-points tr { border-bottom: 1px solid var(--line); padding: .35rem .3rem; }
+  .georef-points th, .georef-points td { border: 0; padding: .1rem 0; }
+  .georef-points td.num { text-align: left; white-space: normal; }
+  .georef-points th[data-label]::before { content: attr(data-label) " "; }
+  .georef-points td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+  .georef-points td { overflow-wrap: anywhere; }
+  .georef-acts { white-space: normal; }
+  .georef-acts button { margin-right: 1rem; }
+}
 .georef-outputs { border-top: 1px solid var(--line); margin-top: .6rem; padding-top: .2rem; }
 .georef-outputs h3 { margin: .5rem 0 .2rem; font-size: 1rem; }
 /* Where a fit that bends folds the image over on itself (src/engine/georef/warp.js, foldOver). */
@@ -1156,6 +1196,8 @@ section.georef { padding: .75rem .9rem .9rem; container-type: inline-size; }
 .georef-tiles-said:empty { display: none; }
 .georef-tiles-code { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 6px; padding: .4rem .6rem; font-size: .85rem; }
 .georef-out-buttons { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0; }
+/* "… was made; your browser has it", by the buttons pressed (the status line at the top of the tool says it too). */
+.georef-out-said { margin: .35rem 0; font-weight: 600; }
 .georef-dataset { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin: .4rem 0; }
 .georef-cand-best { border: 1px solid var(--line); border-radius: 4px; padding: 0 .35rem; font-size: .85em; white-space: nowrap; }
 .georef-cand-proposal { margin: .15rem 0; }

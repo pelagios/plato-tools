@@ -353,3 +353,37 @@ test('the tips do not say the .prj is enough: the world file gives the corners, 
   assert.doesNotMatch(W.outTip.world, /with its projection file/);
   assert.match(W.outTip.record, /fingerprint/, 'the control: the tips are read');
 });
+
+test('the figures said of a GeoTIFF are rounded for reading, never a float written out in full', () => {
+  const G = W.geotiff;
+  const north = G.where({ kind: 'warped', z: 12, geo: { origin: [-156543.03392804097, 6706633.611730803], pixel: [38.21851414258813, 38.21851414258813] } });
+  assert.match(north, /each pixel is 38\.219 m square \(zoom 12/);
+  assert.match(north, /x = -156543\.03, y = 6706633\.61;/);
+  const flat = G.where({ kind: 'flat', geo: { matrix: [9.396926207859085, 3.4202014332566875, 0, -20000.000000000004, 3.4202014332566875, -9.396926207859085, 0, 6700000.000000001, 0, 0, 0, 0, 0, 0, 0, 1] } });
+  assert.match(flat, /x = 9\.396926 px \+ 3\.420201 py \+ -20000; y = 3\.420201 px \+ -9\.396926 py \+ 6700000 /);
+  for (const said of [north, flat]) {
+    assert.doesNotMatch(said, /\d\.\d{7,}/, 'no figure with seven or more decimal places');
+    assert.match(said, /the file holds them in full/, 'and it says that the file has the exact ones');
+  }
+  // The control: the figures given are of the kind that was shown in full before.
+  assert.match(String(38.21851414258813), /\d\.\d{7,}/);
+});
+
+test('what speaks of needing a permission is apart from the notes, so that it can be put away once the permission is allowed', () => {
+  assert.doesNotMatch(W.commons.note, /needs this permission/);
+  assert.match(W.commons.noteNeeds, /^It needs this permission; allowing it reloads the page/);
+  assert.doesNotMatch(W.whgNote, /needs this permission/);
+  assert.match(W.whgNeeds, /^That needs this permission; allowing it reloads the page, and your map and its points are kept/);
+  assert.match(W.whgNote, /World Historical Gazetteer/, 'the control: the note still says what the permission is for');
+  // Both are shown only while the "Needs permission" line beside them is: the stylesheet ties each to its line.
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /#georef-choose:has\(\.georef-whg\[hidden\]\) \.georef-whg-needs, #georef-commons-form:has\(#georef-commons-permission\[hidden\]\) \.georef-commons-needs \{ display: none; \}/);
+});
+
+test('the question asked before a map with control points is replaced names both images and how many points would go', () => {
+  const one = W.replace.ask('new.png', 'old.jpg', 1), many = W.replace.ask('new.png', 'old.jpg', 8);
+  assert.match(one, /^Use new\.png in place of old\.jpg\? old\.jpg has 1 control point, and it would be removed with it/);
+  assert.match(many, /old\.jpg has 8 control points, and they would be removed with it/);
+  assert.match(W.replace.kept('old.jpg'), /old\.jpg is kept, with its control points/);
+  assert.ok(W.replace.csv && W.replace.keep && W.replace.go);
+});

@@ -115,9 +115,15 @@ const html = () => `
       <span>${esc(W.choose[0])}<u>${esc(W.choose[1])}</u>${esc(W.choose[2])}</span>
       <small>${esc(W.chooseSmall)}</small>
     </label>
+    <div id="georef-replace" class="georef-replace" role="group" aria-labelledby="georef-replace-ask" hidden>
+      <p id="georef-replace-ask" class="georef-replace-ask"></p>
+      <p class="note">${esc(W.replace.note)}</p>
+      <p class="georef-replace-acts"><button type="button" id="georef-replace-csv">${esc(W.replace.csv)}</button> <button type="button" id="georef-replace-keep" class="primary">${esc(W.replace.keep)}</button> <button type="button" id="georef-replace-go">${esc(W.replace.go)}</button></p>
+      <p id="georef-replace-said" class="note" role="status" aria-live="polite"></p>
+    </div>
     <div id="georef-commons" class="georef-commons"></div>
-    <p class="note georef-whg-note">${esc(W.whgNote)}</p>
-    <p id="georef-whg" class="georef-whg" hidden></p>
+    <p class="note georef-whg-note">${esc(W.whgNote)} <span class="georef-whg-needs">${esc(W.whgNeeds)}</span></p>
+    <p class="georef-whg-line"><span class="georef-whg-lead">${esc(W.whgLead)}</span> <span id="georef-whg" class="georef-whg" hidden></span></p>
   </div>
   <div id="georef-work" hidden>
     <p class="georef-image-line"><span id="georef-image-line"></span> <button type="button" id="georef-forget">${esc(W.forget)}</button></p>
@@ -209,6 +215,7 @@ const html = () => `
     <section class="georef-outputs" aria-labelledby="georef-out-h">
       <h3 id="georef-out-h">${esc(W.outputs)}</h3>
       <p class="note">${esc(W.outputsNote)} <span id="georef-need-fit">${esc(W.needFit)}</span></p>
+      <div class="georef-out-block" data-tip-clear="above">
       <p class="georef-out-buttons">
         <button type="button" data-out="csv" data-tip="${esc(W.outTip.csv)}">${esc(W.out.csv)}</button>
         <button type="button" data-out="record" data-tip="${esc(W.outTip.record)}">${esc(W.out.record)}</button>
@@ -219,10 +226,12 @@ const html = () => `
         <button type="button" data-out="vrt" data-tip="${esc(W.outTip.vrt)}">${esc(W.out.vrt)}</button>
         <button type="button" data-out="geotiff" data-tip="${esc(W.outTip.geotiff)}">${esc(W.out.geotiff)}</button>
       </p>
+      <p id="georef-out-said" class="georef-out-said" hidden></p>
       <p id="georef-not-straight" class="note" hidden>${esc(W.spline.noStraight)}</p>
       <p id="georef-gis-note" class="note" hidden></p>
       <p class="georef-dataset"><button type="button" id="georef-dataset-save" data-tip="${esc(W.dataset.saveTip)}">${esc(W.dataset.save)}</button>
         <label data-tip="${esc(W.dataset.alsoLpfTip)}"><input type="checkbox" id="georef-dataset-lpf"> ${esc(W.dataset.alsoLpf)}</label></p>
+      </div>
       <p id="georef-dataset-said" class="note" role="status" aria-live="polite" hidden></p>
       <p id="georef-dataset-error" class="warn" role="alert" hidden></p>
       <p id="georef-licence-line" class="georef-licence-line" hidden><span id="georef-licence-words"></span> <button type="button" id="georef-licence-change" class="link">${esc(W.licence.change)}</button></p>
@@ -248,6 +257,11 @@ const html = () => `
 // ---- Saying, and the state the checks read ---------------------------------------------------------
 function say(text) { $('status').textContent = text; state.said = text; }
 function refuse(text) { const e = $('error'); e.textContent = text; e.hidden = !text; state.error = text || null; }
+/**
+ * Said again beside the buttons pressed (`id`: the line there), which may be a screen or two below the status line at the top of the
+ * tool: the same words, shown where the eye is. Not a live region: the status line (or the error line) is the one read out.
+ */
+function sayBy(id, text, warn = false) { const e = $(id); if (!e) return; e.textContent = text || ''; e.hidden = !text; e.classList.toggle('warn', !!text && warn); e.classList.toggle('note', !!text && !warn); }
 function publish() {
   Object.assign(state, {
     phase: loaded ? phase : 'loading', tool: TOOL_NAME, shown,
@@ -341,6 +355,7 @@ async function take(file, restored = null, source = null) {
 function showWork() {
   const has = !!image;
   $('work').hidden = !has; $('choose').classList.toggle('georef-has-image', has);
+  for (const id of ['out-said', 'tiles-saved', 'gt-saved']) sayBy(id, '');
   if (!has) { publish(); return; }
   const a = image.about;
   $('image-line').textContent = [W.imageLine({ ...a, shown: image.pw === a.width ? null : [image.pw, image.ph] }), a.source ? W.commons.line(a.source, a) : ''].filter(Boolean).join(' ');
@@ -590,7 +605,12 @@ function useCandidate(id) {
   // (and only when the list is in the order made for THIS pixel: an order made for another says nothing of this one.)
   const p = { ...namedPoint(c, { pixel: pending.pixel, label: $('name-label').value, name: $('name-modern').value, note: widenNote(naming.widen, SW.line(scopeNow())) }), origin: rankedForNow() ? originOf(c) : 'named' };
   const n = redo !== null ? redo + 1 : work.points.length + 1;
-  if (add(p, redo)) say(p.origin === 'proposed' ? W.name.addedProposed(n, c.name) : W.name.added(n, c.name));
+  if (add(p, redo)) {
+    say(p.origin === 'proposed' ? W.name.addedProposed(n, c.name) : W.name.added(n, c.name));
+    // The form closes once the point is fitted, and the button pressed goes with it: the focus goes to the line that says what to do next, as when a name is kept.
+    $('next').focus({ preventScroll: true });
+    $('next').scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  }
 }
 /**
  * The candidate chosen as the point's identity only: its position is the user's to give, by the next mark on the world map.
@@ -700,6 +720,10 @@ function listenName() {
       naming.looking = c.id;
       mapApi.map.jumpTo({ center: c.coords, zoom: Math.max(mapApi.map.getZoom(), showZoom(state.basemapDetailZoom)) });
       renderName(); publish();
+      // The list is drawn again, and the button pressed with it: the focus is put on the same button of the new list (Tab goes on from it).
+      [...$('name-found').querySelectorAll('button[data-show]')].find((x) => x.dataset.show === c.id)?.focus({ preventScroll: true });
+      // The world map is above this form, and may be off the screen: it is brought into view.
+      root.querySelector('.georef-mapwrap').scrollIntoView({ block: 'nearest', behavior: 'auto' });
     }
   });
 }
@@ -1003,13 +1027,14 @@ function render() {
   const short = fold ? null : shortNow();
   $('flags').replaceChildren(...[...(fold ? [[W.spline.fold(fold), 'warn georef-fold']] : short ? [[W.spline.short(short), 'warn georef-fold']] : []), ...(fitted ? fitted.flags : []).map((t) => [t, ''])].map(([t, cls]) => { const li = document.createElement('li'); li.textContent = t; if (cls) li.className = cls; return li; }));
   // The points.
-  const cell = (text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; return td; };
+  // `label`: the column's heading, said before the figure where the table is too narrow for columns and each point is a block (styles.css).
+  const cell = (text, cls, label) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; if (label) td.dataset.label = label; return td; };
   const rows = work.points.map((p, i) => {
     const tr = document.createElement('tr'), doubt = fitted?.doubt === i;   // author.js, assess: the point it names, not merely the largest miss
     tr.dataset.point = String(i + 1);
     if (doubt) tr.dataset.doubt = '';
     if (i === redo) tr.dataset.again = '';
-    const th = document.createElement('th'); th.scope = 'row'; th.textContent = String(i + 1);
+    const th = document.createElement('th'); th.scope = 'row'; th.textContent = String(i + 1); th.dataset.label = W.table.point;
     if (doubt) { const b = document.createElement('strong'); b.className = 'georef-doubt'; b.textContent = ` ${W.table.doubt}`; th.append(b); }
     const loo = fitted ? fitted.loo[i] : null;
     const act = document.createElement('td'); act.className = 'georef-acts';
@@ -1018,12 +1043,17 @@ function render() {
       b.setAttribute('aria-label', `${words}: ${W.table.point.toLowerCase()} ${i + 1}`);
       act.append(b, ' ');
     }
-    tr.append(th, cell(`${p.pixel[0]}, ${p.pixel[1]}`), cell(`${p.geo[0]}, ${p.geo[1]}`), cell(fitted ? fmtMetres(fitted.metres[i]) : W.table.dash, 'num'),
-      cell(loo === null || loo === undefined ? W.table.dash : fmtMetres(loo), 'num'), act);
+    tr.append(th, cell(`${p.pixel[0]}, ${p.pixel[1]}`, '', W.table.pixel), cell(`${p.geo[0]}, ${p.geo[1]}`, '', W.table.geo), cell(fitted ? fmtMetres(fitted.metres[i]) : W.table.dash, 'num', W.table.miss),
+      cell(loo === null || loo === undefined ? W.table.dash : fmtMetres(loo), 'num', W.table.loo), act);
     return tr;
   });
   if (!rows.length) { const tr = document.createElement('tr'), td = cell(W.table.none, 'muted'); td.colSpan = 6; tr.append(td); rows.push(tr); }
-  $('points').tBodies[0].replaceChildren(...rows);
+  // The focus is kept where it was in the table, which is drawn again whole: after "Delete" it is on the same button of the row that
+  // took the deleted one's place (the last row, when the last was deleted), and with no rows left on the line that says what to do next.
+  const tbody = $('points').tBodies[0], at = tbody.contains(document.activeElement) ? document.activeElement : null;
+  const held = at ? { act: at.dataset.act, row: Number(at.closest('tr')?.dataset.point) - 1 } : null;
+  tbody.replaceChildren(...rows);
+  if (held) (n ? tbody.rows[Math.max(0, Math.min(Number.isFinite(held.row) ? held.row : 0, n - 1))].querySelector(`button[data-act="${held.act === 'again' ? 'again' : 'remove'}"]`) : $('next'))?.focus();
   // The outputs: the control points as soon as there is one; the rest need the fit.
   // A world file, its projection and four corners say a straight fit only: not offered for one that bends, and why is said.
   const bentFit = !!fitted && !isStraight(fitted.fit);
@@ -1064,6 +1094,7 @@ async function saveBlob(blob, name) {
 let afterLicence = null;   // the output that waits on the licence being given: 'record' | 'dataset' | 'tiles' | 'geotiff'
 async function output(kind) {
   if (!image || (kind === 'csv' ? !work.points.length : !fitted)) return;
+  sayBy('out-said', '');
   if (STRAIGHT_ONLY.includes(kind) && fitted && !isStraight(fitted.fit)) return;
   if (image && gisState(work.points.length, !!fitted, false).off[kind]) return;
   if (kind === 'geotiff' && !work.licence) { afterLicence = 'geotiff'; askLicence(); return; }   // the licence is written inside the file
@@ -1072,7 +1103,7 @@ async function output(kind) {
   // What is written from the fit is written from the fit of the points as they are now, or not at all.
   const fit = kind === 'csv' || kind === 'prj' ? null : await currentFit();
   if (!image) return;
-  if (!fit && kind !== 'csv' && kind !== 'prj') { refuse(W.fitGone); return; }
+  if (!fit && kind !== 'csv' && kind !== 'prj') { refuse(W.fitGone); sayBy('out-said', W.fitGone, true); return; }
   const names = outputNames(image.about.name);
   if (kind === 'geotiff') { await saveGeotiff(fit, names.geotiff); return; }
   let text, type = 'text/plain';
@@ -1080,10 +1111,10 @@ async function output(kind) {
   else if (kind === 'world') text = worldFile(fit);
   else if (kind === 'prj') text = projectionFile();
   else if (kind === 'corners') { text = cornerSnippet(fit); type = 'application/json'; }
-  else if (kind === 'aux') { try { text = auxXml(fit); refuse(''); } catch (e) { refuse(String(e?.message || e)); return; } type = 'application/xml'; }
+  else if (kind === 'aux') { try { text = auxXml(fit); refuse(''); } catch (e) { refuse(String(e?.message || e)); sayBy('out-said', String(e?.message || e), true); return; } type = 'application/xml'; }
   else if (kind === 'vrt') {
     // From the control points as they are now (the fit above is of exactly these, or nothing was written), for any fit.
-    try { text = vrtWithGcps(work.points, { name: image.about.name, width: image.about.width, height: image.about.height, bands: image.bands }); refuse(''); } catch (e) { refuse(String(e?.message || e)); return; }
+    try { text = vrtWithGcps(work.points, { name: image.about.name, width: image.about.width, height: image.about.height, bands: image.bands }); refuse(''); } catch (e) { refuse(String(e?.message || e)); sayBy('out-said', String(e?.message || e), true); return; }
     type = 'application/xml';
   }
   else if (kind === 'record') {
@@ -1092,10 +1123,10 @@ async function output(kind) {
     type = 'application/json';
   } else return;
   if (await saveText(text, names[kind], type)) {
-    say(W.saved(names[kind])); state.lastOutput = { kind, name: names[kind] }; outputsSaved.add(kind);
+    say(W.saved(names[kind])); sayBy('out-said', W.saved(names[kind])); state.lastOutput = { kind, name: names[kind] }; outputsSaved.add(kind);
     // In a workflow at its step for these files, the save does the step (src/methodos/page.js, georefSaved): what it says is said here too.
     const told = await Promise.resolve(host.saved?.(kind, names[kind])).catch(() => null);
-    if (told) say(`${W.saved(names[kind])} ${told}`);
+    if (told) { say(`${W.saved(names[kind])} ${told}`); sayBy('out-said', `${W.saved(names[kind])} ${told}`); }
   }
 }
 /** The outputs that say a straight fit only: a bent one has none of them. (The .vrt and the control points say any fit.) */
@@ -1130,12 +1161,12 @@ async function saveGeotiff(fit, name) {
   let made;
   try {
     made = await geotiffParts(image.file, fit, { width: image.about.width, height: image.about.height, licence: work.licence.licence, attribution: work.licence.attribution ?? null, version: toolsVersion });
-  } catch (e) { refuse(String(e?.message || e)); return; }
+  } catch (e) { refuse(String(e?.message || e)); sayBy('out-said', String(e?.message || e), true); return; }
   refuse('');
   if (await saveBlob(new Blob(made.parts, { type: 'image/tiff' }), name)) {
-    say(W.saved(name)); state.lastOutput = { kind: 'geotiff', name }; outputsSaved.add('geotiff');
+    say(W.saved(name)); sayBy('out-said', W.saved(name)); state.lastOutput = { kind: 'geotiff', name }; outputsSaved.add('geotiff');
     const told = await Promise.resolve(host.saved?.('geotiff', name)).catch(() => null);
-    if (told) say(`${W.saved(name)} ${told}`);
+    if (told) { say(`${W.saved(name)} ${told}`); sayBy('out-said', `${W.saved(name)} ${told}`); }
   }
 }
 /**
@@ -1218,6 +1249,7 @@ async function importCsv(file) {
 }
 async function forget() {
   taking++; fitSeq++; cancelTiff();
+  answerReplace(false, { quiet: true });   // a question still open about another image goes with the map
   await tiles.reset(); await gtiff.reset();   // a run in hand is stopped first: its files are in the folder about to be removed
   await store.forget();
   if (image) URL.revokeObjectURL(image.url);
@@ -1232,10 +1264,60 @@ async function forget() {
   $('file').focus();
 }
 
+// ---- Another image, when this one has control points -----------------------------------------------
+let replacing = null;   // the image offered in place of the one in hand, while the question is open: { file, source, done }
+/**
+ * An image offered as the map (chosen, dropped, or fetched from Wikimedia Commons). With no control points in hand it is taken at
+ * once. With some, taking it would remove them (they are counted in the pixels of the image in hand), so it is asked first, in the
+ * page: the points can be saved, the map kept, or replaced. A file that is not an image at all is not asked about: take() refuses
+ * it in words, and the map in hand stays. Gives what take() gives; false when the map in hand was kept.
+ */
+async function offer(file, source = null) {
+  answerReplace(false, { quiet: true });
+  if (!image || !work.points.length) return take(file, null, source);
+  let head = null;
+  try { head = new Uint8Array(await file.slice(0, 12).arrayBuffer()); } catch { head = null; }
+  if (!kindOf(head) && !typeOf(file)) return take(file, null, source);
+  if (!image || !work.points.length) return take(file, null, source);
+  answerReplace(false, { quiet: true });   // another was offered while this one's first bytes were read: the later one is asked about
+  refuse('');
+  $('replace-ask').textContent = W.replace.ask(file.name, image.about.name, work.points.length);
+  $('replace-said').textContent = '';
+  $('replace').hidden = false;
+  state.replace = { name: file.name, was: image.about.name, points: work.points.length };
+  $('replace').scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  $('replace-keep').focus({ preventScroll: true });   // Enter keeps the map: nothing is lost by a key pressed too soon
+  return new Promise((done) => { replacing = { file, source, done }; });
+}
+/** The question answered: `go` replaces the map with the image offered; otherwise the map in hand is kept as it is, and that is said. */
+function answerReplace(go, { quiet = false } = {}) {
+  const r = replacing;
+  if (!r) return;
+  replacing = null; state.replace = null;
+  const was = image?.about.name;
+  if (!quiet) $('file').focus({ preventScroll: true });   // before the button pressed is hidden: back where an image is chosen
+  $('replace').hidden = true;
+  if (go) { r.done(take(r.file, null, r.source)); return; }
+  if (!quiet && was) say(W.replace.kept(was));
+  r.done(false);
+}
+
 // ---- The page's events -----------------------------------------------------------------------------
 function listen() {
   const drop = $('drop');
-  const chosen = (list) => { const files = [...list]; if (!files.length) return; commons?.cancel(); take(files[0]).then(() => { if (files.length > 1 && phase === 'ready' && !state.error) refuse(W.oneImage); }); };
+  const chosen = (list) => {
+    const files = [...list];
+    if (!files.length) return;
+    commons?.cancel();
+    offer(files[0]).then((took) => {
+      if (files.length > 1 && phase === 'ready' && !state.error && took === true) refuse(W.oneImage);
+      // A file refused: the focus goes back to where one is chosen (the refusal is read out as an alert), not to the top of the page.
+      if (took !== true && state.error && !replacing) $('file').focus({ preventScroll: true });
+    });
+  };
+  $('replace-csv').onclick = async () => { const before = state.lastOutput; await output('csv'); if (replacing && state.lastOutput && state.lastOutput !== before) $('replace-said').textContent = W.saved(state.lastOutput.name); };
+  $('replace-keep').onclick = () => answerReplace(false);
+  $('replace-go').onclick = () => answerReplace(true);
   $('file').onchange = (e) => { chosen(e.target.files); e.target.value = ''; };
   drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
@@ -1332,20 +1414,20 @@ export function mountGeoref(rootEl, given = {}) {
   tiles = tilesPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, foldWith, meshOf, currentFit,
     askLicence: (after) => { afterLicence = after; askLicence(); }, say, saveBlob, overlay: drawOverlay, others: () => gtiff?.mineNames() ?? [], canShow: () => !!mapApi && !mapApi.none && styleReady,
     saved: async (kind, name) => {
-      say(W.saved(name)); state.lastOutput = { kind, name }; outputsSaved.add(kind);
+      say(W.saved(name)); sayBy('tiles-saved', W.saved(name)); state.lastOutput = { kind, name }; outputsSaved.add(kind);
       const told = await Promise.resolve(host.saved?.(kind, name)).catch(() => null);
-      if (told) say(`${W.saved(name)} ${told}`);
+      if (told) { say(`${W.saved(name)} ${told}`); sayBy('tiles-saved', `${W.saved(name)} ${told}`); }
     } });
   gtiff = geotiffPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, foldWith, meshOf, currentFit,
     askLicence: (after) => { afterLicence = after; askLicence(); }, say, saveBlob, saved: async (kind, name) => {
-      say(W.saved(name)); state.lastOutput = { kind, name }; outputsSaved.add(kind);
+      say(W.saved(name)); sayBy('gt-saved', W.saved(name)); state.lastOutput = { kind, name }; outputsSaved.add(kind);
       const told = await Promise.resolve(host.saved?.(kind, name)).catch(() => null);
-      if (told) say(`${W.saved(name)} ${told}`);
+      if (told) { say(`${W.saved(name)} ${told}`); sayBy('gt-saved', `${W.saved(name)} ${told}`); }
     } });
   root.innerHTML = html();
   listen();
   // A map named on Wikimedia Commons, in place of a file chosen: its form, and every request it makes, are a module of their own.
-  import('./commons-ui.js').then((m) => { commons = m.mountCommons($('commons'), { state, version: toolsVersion, take: (file, source) => take(file, null, source) }); publish(); })
+  import('./commons-ui.js').then((m) => { commons = m.mountCommons($('commons'), { state, version: toolsVersion, take: (file, source) => offer(file, source) }); publish(); })
     .catch((e) => { console.warn('The form for a map on Wikimedia Commons could not be loaded:', e?.message || e); });
   // The World Historical Gazetteer's permission, said where the image is chosen (the name route needs it), and again in the name route's form.
   try { permissions.needs($('whg'), 'gazetteer', 'whg'); } catch { /* no line: the note stands alone */ }

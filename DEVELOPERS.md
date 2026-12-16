@@ -3722,6 +3722,36 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   faster as its data is. The canvas itself is 4 bytes a pixel (240 MB, and 400 MB at the 100-megapixel cap), which
   is most of the growth in RSS; what the tool's reading adds beyond it is a strip or two.
 
+### In use: what the UX audit of December 2026 changed
+
+- **Another image, when this one has control points** (`offer` in `src/georef/app.js`): a file chosen,
+  dropped, or handed over by the Commons form goes through `offer`, not straight to `take`. With no
+  control points it is taken at once. With some, the page asks first, in `#georef-replace` (no
+  `confirm()`): "Save the control points (CSV)", "Keep this map" (which has the focus, so Enter loses
+  nothing) and "Replace it". A file that is not an image is never asked about: `take` refuses it and the
+  map in hand stays. `window.__georef.replace` is `{ name, was, points }` while the question is open.
+- **Focus is never left on `<body>`**: after "Delete" it is on the same button of the row that took the
+  deleted one's place (`render` keeps the focus when it draws the table again; with no rows left, on
+  `#georef-next`); after "Use the gazetteer's position", on `#georef-next`, as when a name is kept;
+  after "Show it on the world map", on the same button of the list drawn again, and the world map is
+  scrolled into view; after a file refused, or the question above answered, on the file chooser.
+- **Said by the button pressed** (`sayBy`): "… was made; your browser has it" is also written under the
+  buttons (`#georef-out-said`, `#georef-tiles-saved`, `#georef-gt-saved`), which may be two screens below
+  the status line. Those lines are not live regions: the status line is the one read out.
+- **Permission sentences.** The sentence that says a note's feature needs a permission is a span of its
+  own (`W.whgNeeds`, `W.commons.noteNeeds`) and the stylesheet shows it only while the "Needs permission"
+  line beside it is shown (`:has(...[hidden])`), so nothing says "needs this permission" of what is
+  allowed. The gazetteer's line stays once an image is in hand, on purpose: allowing it reloads the page,
+  which loses a half-placed point, so it is offered before one is placed; `W.whgLead` stands before it
+  there, in place of the note that is put away.
+- **A phone.** Under 36rem of the tool's own width (a container query) the control points are blocks,
+  not columns, each figure after its column's heading (`data-label` on the cells); the basemap's credit
+  breaks its long address. The browser check asks for no sideways scroll at 390 and 360 pixels.
+- **Shared parts touched**: the Permissions panel's `.perm-reload` is sticky at the panel's foot while
+  the list of sites is in view; MapLibre's bottom-right corner, when the credit is written out in full,
+  is kept 130 px short of the map's width so that it wraps clear of the scale (`src/styles.css`); and a
+  block marked `data-tip-clear` has its tooltips placed clear of the whole block (below, "Tooltips").
+
 ### The image as it is for GDAL: a GeoTIFF of the JPEG's own bytes, and two sidecars
 
 `src/engine/georef/geotiff.js` (pure; no page). Three files that give a GIS the ORIGINAL image where it
@@ -5754,6 +5784,9 @@ A push to `main` runs the tests, builds the site and publishes it to GitHub Page
   that cannot take focus, and is not inside a link or button that can, is given `tabindex="0"`
   (except in an SVG drawing). `npm test` and the browser checks fail if a `title` attribute is left
   on the page, or written by its scripts, Chora's among them. The pages Agora writes carry no script and no tooltips.
+  In a block of buttons in rows a tooltip below one button lies over the next row: mark the block
+  `data-tip-clear="above"` (or `"below"`) and its tooltips are placed against the whole block
+  (`clearOf`), on that side if they fit, in line with their own button.
 - **Wording** lives in `src/engine/words.js` and `src/engine/report.js`, so that the page and the
   command line say the same thing. British spelling, plain words.
 - **The PLATO guide links to this repository** in two places: the README's

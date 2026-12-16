@@ -86,6 +86,7 @@ export function geotiffPanel(c) {
         <p id="georef-gt-done" class="georef-tiles-done"></p>
         <p id="georef-gt-where" class="note"></p>
         <p><button type="button" id="georef-gt-save" class="primary">${c.esc(G.download)}</button></p>
+        <p id="georef-gt-saved" class="georef-out-said" hidden></p>
         <p class="note">${c.esc(G.own)}</p>
       </div>
     </section>`;
@@ -171,6 +172,8 @@ export function geotiffPanel(c) {
     err.hidden = !problem; err.textContent = problem?.text || '';
     const box = $('gt-result');
     box.hidden = !result || busy;
+    // "… was made; your browser has it" (the page says it here, by the button, when the file is saved) is of the file offered: it goes with it.
+    if (!result || busy) { const was = $('gt-saved'); was.textContent = ''; was.hidden = true; }
     if (result) { $('gt-done').textContent = G.done({ ...result, name: result.saveAs, seconds: result.ms / 1000 }); $('gt-where').textContent = G.where(result); }
     publish();
   }
