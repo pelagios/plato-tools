@@ -54,7 +54,7 @@ import * as basemaps from '../chora/basemaps.js';
 import { GEOREF_WORDS as W, SCOPE_WORDS as SW } from '../engine/words.js';
 import { auxXml, vrtWithGcps, inspectJpeg, bandsOf, geotiffParts } from '../engine/georef/geotiff.js';
 import { TOOL_NAME, FIT_CHOICES, isStraight, controlPoint, checkPoints, assess, fitIsOf, fmtMetres, cornersOf, scaleWarning, worldFile, projectionFile, cornerSnippet, pointsCsv, readPointsCsv, georeferenceRecord } from '../engine/georef/author.js';
-import { NAME_LIMIT, SHOWN_AT_ONCE, PAUSE_MS, hasWhere, enoughTyped, nameQueries, answerOf, namedPoint, problemKind, widenOf, widenNote, discRadiusKm, nearQueries, nearRadiusKm, nearCeilAfter, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, sourceName } from '../engine/georef/name-route.js';
+import { NAME_LIMIT, SHOWN_AT_ONCE, PAUSE_MS, hasWhere, enoughTyped, nameQueries, answerOf, namedPoint, problemKind, widenOf, widenNote, discRadiusKm, nearQueries, nearRadiusKm, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, sourceName } from '../engine/georef/name-route.js';
 import { NEAR_SHOWN, nearAnswer, inScope, groupNear, nearMarginKm, filterNear, nearNote, createNearCache } from '../engine/georef/nearby.js';
 import { seedFor, createProposalCache, nameScores, cacheParts, proposeOrder, shownOf, originOf, seedSummary } from '../engine/georef/propose.js';
 import { controlPointDataset, datasetLpf, dropWords } from '../engine/georef/dataset.js';
@@ -101,11 +101,10 @@ let prefs = null, showing = { choice: null, wide: true, visit: null }, wholeWait
 // The places near a click (src/engine/georef/nearby.js): asked for a moment after a click on the image, once there is a fit.
 // `phase`: 'idle' | 'ask' (the one question, before the first request) | 'waiting' | 'asking' | 'found' | 'none' | 'capped' | 'problem'.
 // `everyFailed`: "Show every kind of place" could not be listed ({ kind: 'capped' | 'problem', km }), and the list is as it was; `back`: that list,
-// kept while every kind is asked for; `ceiled`: the radius was held to what this map remembers (nearCeil), not the fit's three sigma.
-const noNear = () => ({ phase: 'idle', pixel: null, places: [], shown: NEAR_SHOWN, plan: null, radiusKm: null, was: null, every: false, dropped: 0, applied: null, seed: null, problem: null, everyFailed: null, back: null, ceiled: false });
+// kept while every kind is asked for. `radiusKm`: the radius asked for, and once answered how far out the answer is complete (`cut`: a list
+// was cut off, so that is how far the nearest reach: nearby.js, nearAnswer).
+const noNear = () => ({ phase: 'idle', pixel: null, places: [], shown: NEAR_SHOWN, plan: null, radiusKm: null, cut: false, every: false, dropped: 0, applied: null, seed: null, problem: null, everyFailed: null, back: null });
 let near = noNear(), nearTimer = null, nearFlight = null, nearSeq = 0;
-// The most this map's answers have shown to be worth asking for, in km (name-route.js, nearCeilAfter): null until a list is cut off. In memory, for the image in hand.
-let nearCeil = null;
 const nearAnswers = createNearCache();   // in memory only, by the position as sent, the radius and the filters
 let view = { s: 1, tx: 0, ty: 0 }, viewFitted = false, viewAuto = true, viewBox = [0, 0];   // viewAuto: the whole image is shown as fitted, not yet moved or zoomed by hand
 let fitDone = Promise.resolve();   // the fit being made now, or the last made: what a file written from the fit waits for (currentFit)
@@ -321,7 +320,7 @@ function publish() {
       requests, cached: answers.size, gate: scaleGate(), limit: NAME_LIMIT, where: hasWhere(scopeNow()) },
     result: fitted ? { rmsMetres: fitted.rmsMetres, maxMetres: fitted.maxMetres, worst: fitted.worst, worstByLoo: fitted.worstByLoo, doubt: fitted.doubt, metres: [...fitted.metres], loo: [...fitted.loo], flags: [...fitted.flags], corners: cornersOf(fitted) } : null,
     show: { view: viewNow(), choice: showing.choice, wide: showing.wide, visit: showing.visit ? { ...showing.visit } : null },
-    near: { phase: near.phase, pref: prefs?.read().nearby ?? null, visible: nearVisible(), radiusKm: near.radiusKm, marginKm: near.seed ? nearMarginKm(near.seed) : null, was: near.was, every: near.every, everyFailed: near.everyFailed ? { ...near.everyFailed } : null, ceil: nearCeil, ceiled: near.ceiled, dropped: near.dropped, applied: near.applied, shown: near.shown, cached: nearAnswers.size,
+    near: { phase: near.phase, pref: prefs?.read().nearby ?? null, visible: nearVisible(), radiusKm: near.radiusKm, marginKm: near.seed ? nearMarginKm(near.seed) : null, cut: near.cut, every: near.every, everyFailed: near.everyFailed ? { ...near.everyFailed } : null, dropped: near.dropped, applied: near.applied, shown: near.shown, cached: nearAnswers.size,
       sent: near.plan ? near.plan.queries.map((q) => ({ ...q.params, query: q.query, limit: q.limit })) : null, point: near.plan?.point ?? null,
       places: near.places.map((x) => ({ id: x.id, name: x.name, nameFrom: x.nameFrom, likely: x.likely, spellings: x.spellings.map((s) => s.name), at: x.members[0].coords, km: x.km === null ? null : Math.round(x.km * 100) / 100, sources: [...x.sources], members: x.members.map((m) => m.id) })) },
     undo: putBack?.deleted ?? null,
@@ -391,7 +390,6 @@ async function take(file, restored = null, source = null) {
   if (seq !== taking) return;
   if (image) URL.revokeObjectURL(image.url);
   const about = restored ? restored.about : { name: file.name, size: file.size, type, sha256, width, height, chosen: new Date().toISOString(), ...(source ? { source } : {}) };
-  nearCeil = null;   // another image: what the last one's answers showed is not this one's
   image = { file, about, url: URL.createObjectURL(copy), pw: size.width, ph: size.height, orientation: turned ? orientation : null, wrap: type === 'image/jpeg' ? 'checking' : null, bands: undefined };   // bands: undefined until probeFile has looked
   probeFile(image, type);
   work = restored ? restored.work : { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
@@ -774,12 +772,11 @@ function startNear({ soon = false } = {}) {
 /**
  * Ask the gazetteer what it holds round where the fit puts the pixel in hand (name-route.js, nearQueries): one request, through the page's
  * one lookup; kept in memory by the position as sent and the radius. One in flight: another click, or a name searched for, gives it up.
- * A list cut off at the gazetteer's limit may lack the nearest places, so the same is asked once more at half the radius (`halvedFrom`),
- * and if that is cut off too nothing is listed. A radius that was cut off is remembered for the map (`nearCeil`): the next click asks
- * within half of it from the start, so that the usual click is one request. `every`: every kind of place, at half the radius, in one
- * request (`once`); if that cannot be listed (cut off, or not answered) the list it was asked from stands, and the page says so.
+ * A list cut off at the gazetteer's limit but in order of distance is listed as far out as it reaches (nearby.js, nearAnswer); one not in
+ * order lists nothing. Never asked again at a smaller radius: one click is one request. `every`: every kind of place, within `radius`
+ * (that asked for the list shown); if that cannot be listed (not in order, or not answered) that list stands, and the page says so.
  */
-async function askNear({ every = false, halvedFrom = null, radius = null, once = false } = {}) {
+async function askNear({ every = false, radius = null } = {}) {
   clearTimeout(nearTimer);
   const pixel = pending.pixel, seq = ++nearSeq;
   const idle = () => { near.phase = 'idle'; renderName(); publish(); };
@@ -789,13 +786,12 @@ async function askNear({ every = false, halvedFrom = null, radius = null, once =
   const seed = await seedNow(pixel);
   if (seq !== nearSeq) return;
   if (!nearReady() || prefs.read().nearby !== 'yes') { idle(); return; }
-  const own = seed ? nearRadiusKm(seed) : null, held = seed ? nearRadiusKm(seed, nearCeil) : null;
-  const plan = seed ? nearQueries({ point: seed.lonLat, radiusKm: radius ?? held / (every ? 2 : 1), scope: scopeNow(), every }) : null;
+  const plan = seed ? nearQueries({ point: seed.lonLat, radiusKm: radius ?? nearRadiusKm(seed), scope: scopeNow(), every }) : null;
   if (!plan || plan.refused) { idle(); return; }
   // Every kind of place, asked from a list that is shown: that list is kept, and stands again if every kind cannot be listed.
-  const back = once && every && near.phase === 'found' ? { ...near, back: null, everyFailed: null } : null;
+  const back = every && near.phase === 'found' ? { ...near, back: null, everyFailed: null } : null;
   const failed = (kind) => { near = { ...back, everyFailed: { kind, km: plan.radiusKm } }; renderName(); publish(); };
-  Object.assign(near, { seed, every, plan, radiusKm: plan.radiusKm, was: halvedFrom, problem: null, everyFailed: null, back, ceiled: radius === null ? held < own : near.ceiled });
+  Object.assign(near, { seed, every, plan, radiusKm: plan.radiusKm, cut: false, problem: null, everyFailed: null, back });
   let answer = nearAnswers.get(plan.key);
   if (!answer) {
     const me = (nearFlight = { ctl: new AbortController() });
@@ -813,9 +809,7 @@ async function askNear({ every = false, halvedFrom = null, radius = null, once =
   }
   if (back && answer.kind !== 'found' && answer.kind !== 'none') { failed(answer.kind === 'capped' ? 'capped' : 'problem'); return; }
   near.back = null;
-  // What this map has shown to be too much to ask for (the usual lists only: every kind of place is denser, and says nothing of them).
-  if (!every) nearCeil = nearCeilAfter(nearCeil, plan.radiusKm, answer.kind === 'capped');
-  if (answer.kind === 'capped' && halvedFrom === null && !once) { askNear({ every, halvedFrom: plan.radiusKm, radius: plan.radiusKm / 2 }); return; }
+  if (answer.kind === 'found' || answer.kind === 'none') { near.radiusKm = answer.radiusKm; near.cut = answer.cut; }
   if (answer.kind === 'found') {
     // The Scope's countries and drawn area are applied here, to the answer (a Scope is not needed for this, and is not sent).
     const sc = inScope(answer.records, scopeNow());
@@ -858,7 +852,7 @@ function nearMember(id) {
   return null;
 }
 /** What the note of a point made from such a record says: found by position, where the fit put it (nearby.js, nearNote). */
-const nearNoteNow = (identity = false) => nearNote({ point: near.plan?.point, radiusKm: near.plan?.radiusKm, points: near.seed?.points, identity });
+const nearNoteNow = (identity = false) => nearNote({ point: near.plan?.point, radiusKm: near.radiusKm, points: near.seed?.points, identity });
 
 /** Where the fit so far puts the pixel and how sure it is (propose.js seedFor), or null: fewer than two points, or points that cannot be fitted. */
 async function seedNow(pixel) {
@@ -998,7 +992,7 @@ function renderName() {
     const typed = [$('name-label').value, $('name-modern').value], anyTyped = typed.some((t) => t.trim());
     const places = near.phase === 'found' ? filterNear(near.places, ...typed) : [], inSightNear = places.slice(0, near.shown), km = near.radiusKm;
     nearListed = places.length;
-    const saidNear = near.phase === 'waiting' || near.phase === 'asking' ? N.waiting : near.phase === 'found' ? (places.length ? N.found(places.length, inSightNear.length, km, anyTyped) : where ? N.noneTyped : N.noneTypedNoScope)
+    const saidNear = near.phase === 'waiting' || near.phase === 'asking' ? N.waiting : near.phase === 'found' ? (places.length ? N.found(places.length, inSightNear.length, km, anyTyped, near.cut) : where ? N.noneTyped : N.noneTypedNoScope)
       : near.phase === 'none' ? N.none(km) : near.phase === 'capped' ? N.capped(km) : ['quota', 'auth', 'permission'].includes(near.problem) ? W.name.problem[near.problem] : N.problem;
     $('near-said').textContent = saidNear;
     $('near-said').classList.toggle('warn', ['none', 'capped', 'problem'].includes(near.phase));
@@ -1009,8 +1003,8 @@ function renderName() {
     $('near-told').classList.toggle('georef-near-failed', settled && !!near.everyFailed);
     // One line of warning stays in sight over the list; the rest (the order, how it was asked for, the warning in full) is under "About this list".
     $('near-warning').hidden = !places.length;
-    const notes = [near.was && !busy ? N.halved(near.was, km) : '', near.ceiled && !near.was && !busy ? N.ceiled(km) : '', settled && near.dropped ? N.outside(near.dropped, near.applied) : '',
-      settled ? (near.every ? N.everyShown(km) : near.everyFailed ? '' : N.everyNote(Math.round((km / 2) * 100) / 100)) : ''].filter(Boolean).join(' ');
+    const notes = [near.cut && !busy ? N.cut(km) : '', settled && near.dropped ? N.outside(near.dropped, near.applied) : '',
+      settled ? (near.every ? N.everyShown(km) : near.everyFailed ? '' : N.everyNote) : ''].filter(Boolean).join(' ');
     $('near-note').textContent = notes; $('near-note').hidden = !notes;
     // How the list is ordered, in one line, in sight.
     $('near-order').textContent = places.length ? N.ordered(Math.min(nearMarginKm(near.seed), near.radiusKm ?? Infinity), places.some((p) => p.likely)) : ''; $('near-order').hidden = !places.length;
@@ -1107,8 +1101,8 @@ function listenName() {
     else if (b.id === 'georef-name-wide') widenName('wide');
     else if (b.id === 'georef-name-disc') widenName('disc');
     else if (b.id === 'georef-near-more') { near.shown += NEAR_SHOWN; renderName(); publish(); $('near-found').children[near.shown - NEAR_SHOWN]?.querySelector('button')?.focus(); }
-    // Every kind of place, at half the radius of the list shown (which may itself have been halved): the one request the note promised, never asked again at a smaller radius.
-    else if (b.id === 'georef-near-every') { askNear({ every: true, radius: near.radiusKm / 2, once: true }); $('near-h').focus({ preventScroll: true }); }
+    // Every kind of place, within the radius asked for the list shown: the one request the note promised.
+    else if (b.id === 'georef-near-every') { askNear({ every: true, radius: near.plan.radiusKm }); $('near-h').focus({ preventScroll: true }); }
     else if (b.id === 'georef-name-more') { naming.shown += SHOWN_AT_ONCE; renderName(); publish(); $('name-found').children[naming.shown - SHOWN_AT_ONCE]?.querySelector('button')?.focus(); }
     else if (b.dataset.use) useCandidate(b.dataset.use);
     else if (b.dataset.identity) keepIdentity(b.dataset.identity);
@@ -1734,7 +1728,7 @@ async function forget() {
   await tiles.reset(); await gtiff.reset();   // a run in hand is stopped first: its files are in the folder about to be removed
   await store.forget();
   if (image) URL.revokeObjectURL(image.url);
-  image = null; nearCeil = null; fitted = null; problem = null; pending = { pixel: null, geo: null }; redo = null; putBack = null; mesh = null; fold = null; warped = null; warpSeq++; warping = null;
+  image = null; fitted = null; problem = null; pending = { pixel: null, geo: null }; redo = null; putBack = null; mesh = null; fold = null; warped = null; warpSeq++; warping = null;
   work = { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
   clearNear(); closeName(); showing.visit = null; wholeWaits = false; applyView();
   drawOverlay();

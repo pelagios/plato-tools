@@ -2332,9 +2332,9 @@ export const GEOREF_WORDS = {
     pinned: 'kept in view: its name matches as well as any',
     // The places near a click (src/engine/georef/nearby.js): offered from the fit's own guess, before a name is typed.
     near: {
-      ask: (cap) => `Offer the places near each click? When you click the map image, the World Historical Gazetteer would be asked which places it holds round the spot where the fit so far puts your click. Each click spends one of the ${cap.toLocaleString('en-GB')} requests a day the gazetteer allows your token, or two where the gazetteer holds more places than it sends in one answer: it is then asked once more, closer in, and later clicks on this map ask closer in from the start. Each request sends that position (never your image) to the gazetteer. Your answer is remembered in this browser, and you can change it here at any time.`,
+      ask: (cap) => `Offer the places near each click? When you click the map image, the World Historical Gazetteer would be asked which places it holds round the spot where the fit so far puts your click. Each click spends one of the ${cap.toLocaleString('en-GB')} requests a day the gazetteer allows your token. Each request sends that position (never your image) to the gazetteer. Your answer is remembered in this browser, and you can change it here at any time.`,
       yes: 'Yes, offer them', no: 'No',
-      switch: 'Offer the places near each click on the map image (each click spends one request, now and then two, and sends the position the fit predicts to the gazetteer)',
+      switch: 'Offer the places near each click on the map image (each click spends one request and sends the position the fit predicts to the gazetteer)',
       saidNo: 'Places near a click will not be offered, and nothing is asked when you click. To change that, tick the box under “Name it”.',
       offer: 'Show places near here',
       few: 'Places near a click can be offered once two control points are placed: until then there is no fit to say where on the world map a click falls.',
@@ -2342,7 +2342,7 @@ export const GEOREF_WORDS = {
       needs: 'Places near a click are offered once the World Historical Gazetteer is allowed and has your token.',
       heading: 'Places near where the fit puts your click',
       waiting: 'Looking for places near where the fit puts your click…',
-      found: (n, shown, km, typed) => `${n === 1 ? 'One place' : `${n.toLocaleString('en-GB')} places`}${typed ? ' with that in its name' : ''} within ${km} km${shown < n ? `, ${shown} shown` : ''}.`,
+      found: (n, shown, km, typed, cut) => `${n === 1 ? 'One place' : `${n.toLocaleString('en-GB')} places`}${typed ? ' with that in its name' : ''} within ${cut ? 'about ' : ''}${km} km${shown < n ? `, ${shown} shown` : ''}.`,
       // How the list is ordered, in one line (nearby.js, groupNear): `km` how far out the fit may be (nearMarginKm), `likely` whether any place listed was put first for what it is.
       ordered: (km, likely) => (likely ? `Towns, villages and places in two sources or more come first where they are within ${km} km, which is how far out the fit may be; then the rest by distance.` : 'In order of distance.'),
       // On a card of several records: what the historical gazetteers write, and whose record the card's distance, position and buttons are.
@@ -2363,12 +2363,11 @@ export const GEOREF_WORDS = {
       filterNoScope: 'What you type narrows this list, here in your browser, and nothing is sent. To look a name up in the gazetteer itself, set a Scope first (“Set the Scope”, below).',
       everyCapped: (km) => `Every kind of place could not be listed: within ${km} km the gazetteer holds more of them than it sends in one answer, and what it left out may be nearer than what it sent. The list is as it was.`,
       everyProblem: 'Every kind of place could not be fetched. The list is as it was.',
-      ceiled: (km) => `Asked within ${km} km, no further: on this map the gazetteer has held more places within a greater distance than it sends in one answer.`,
       askClosed: 'The question about places near a click was closed without an answer, and nothing was sent. “Show places near here” asks it again.',
       noneTyped: 'None of the places near your click has that in its name. The gazetteer is asked for the name itself when you pause, or press Enter.',
       none: (km) => `The gazetteer holds no such place within ${km} km of where the fit so far puts your click. Type its name, or click the world map yourself.`,
       capped: (km) => `There are too many places here to list the nearest: within ${km} km the gazetteer holds more than it sends in one answer, and what it left out may be nearer than what it sent. Type the name instead.`,
-      halved: (was, km) => `(The gazetteer held more within ${was} km than it sends in one answer, so it was asked again within ${km} km: two requests.)`,
+      cut: (km) => `The gazetteer holds more places here than it sends in one answer. It sends the nearest first, so this list reaches about ${km} km and no further.`,
       outside: (n, what) => `${n === 1 ? 'One place' : `${n.toLocaleString('en-GB')} places`} outside your Scope’s ${what === 'area' ? 'drawn area' : 'countries'} ${n === 1 ? 'is' : 'are'} left out.`,
       away: (km) => (km === null ? 'no position given' : km < 1 ? 'less than 1 km away' : `about ${Math.round(km).toLocaleString('en-GB')} km away`),
       sources: (names) => `${names.length === 1 ? 'Source' : 'Sources'}: ${names.join(', ')}`,
@@ -2376,7 +2375,7 @@ export const GEOREF_WORDS = {
       selfConfirm: 'These places were found by the fit itself, round where it puts your click. A gazetteer’s position chosen from this list agrees with the fit because the fit found it: it confirms the fit with itself and is no check on it. Better to keep the name and click where the map draws the place.',
       every: 'Show every kind of place',
       askSaid: 'Places near this click can be looked up: a question about that is under the next-step line. Nothing has been sent.',
-      everyNote: (km) => `Only settlements (from GeoNames) and places in historical gazetteers are listed. “Show every kind of place” asks again, with no such limit, within ${km} km: one more request.`,
+      everyNote: 'Only settlements (from GeoNames) and places in historical gazetteers are listed. “Show every kind of place” asks again, with no such limit: one more request.',
       everyShown: (km) => `Every kind of place the gazetteer holds within ${km} km is listed.`,
       problem: 'The places near your click could not be fetched. This is not “no place here”: type the name, or click the world map yourself.',
       added: (n, name) => `Point ${n} added at the gazetteer’s position for ${name}, which was found near where the fit put your click: its note says so, and it does not test the fit.`,
