@@ -2401,19 +2401,30 @@ export const GEOREF_WORDS = {
     // The control points left out of the fit because with them it folded, or bent too sharply (src/engine/georef/omit.js). `numbers` from 1; `used`: how many are used.
     omitted: ({ numbers, why, used }) => {
       const one = numbers.length === 1, them = one ? 'it' : 'them';
-      return `${one ? 'Control point' : 'Control points'} ${georefPointList(numbers).replace(/^points? /, '')} ${one ? 'is' : 'are'} left out of this fit: with ${them} the fit ${why === 'short' ? 'bent the map too sharply to be drawn truly' : 'folded the map over on itself, which cannot be drawn truly'}. `
+      return `${one ? 'Control point' : 'Control points'} ${georefPointList(numbers).replace(/^points? /, '')} ${one ? 'is' : 'are'} left out of this fit: with ${numbers.length > 20 ? 'all of them in' : them} the fit ${why === 'short' ? 'bent the map too sharply to be drawn truly' : 'folded the map over on itself, which cannot be drawn truly'}. `
         + `Everything worked out from the fit is worked out from the other ${used}: the image on the world map, the figures in the table, the web map tiles, the GeoTIFF, the .vrt and the fit in the record. `
         + `Nothing is deleted: ${one ? 'the point is' : 'the points are'} still in the list, marked “left out of the fit” there and with a crossed-out number on both maps, and ${one ? 'is' : 'are'} saved with the others, said to be left out. `
+        + (numbers.length > 20 ? 'With this many left out, some of them may well be in the right place. ' : '')
         + `Check ${them} on both maps, and the points nearest ${them}: a point left out, or one close beside it, is most likely in the wrong place on one of the two (of two points that disagree, the tool cannot tell which is wrong). Place ${them} again and ${one ? 'it is' : 'they are'} used again by ${one ? 'itself' : 'themselves'} as soon as the fit is sound with ${them}; or delete ${them}.`;
     },
     // Said in the tiles' and the GeoTIFF's panels before a file is made, and after.
     omittedFile: ({ numbers, used }) => `${numbers.length === 1 ? 'Control point' : 'Control points'} ${georefPointList(numbers).replace(/^points? /, '')} ${numbers.length === 1 ? 'is' : 'are'} left out of the fit (why is said beside the control points), so this file is made from the other ${used}, and its description says so.`,
     omittedMade: ({ numbers, used }) => `It was made from ${georefCount(used)}: ${georefPointList(numbers)} ${numbers.length === 1 ? 'was' : 'were'} left out of the fit, and the file’s description says so.`,
+    // Said under the points left out: the straight fits use every point. `compare` is omit.js's (metres or null), `n` all the points, `used` those the spline uses.
+    straight: ({ compare, n, used }) => {
+      const { spline, helmert, affine, better } = compare, m = (v) => (v === null ? 'not known' : v >= 1000 ? `${(v / 1000).toLocaleString('en-GB', { maximumFractionDigits: 1 })} km` : `${Math.round(v).toLocaleString('en-GB')} m`);
+      const all = `uses all ${n} points and cannot fold`;
+      const figures = `On the ${georefCount(used)} the thin plate spline uses, each left out in turn, the others miss it by (root mean square): thin plate spline ${m(spline)}, Affine of all ${n} ${m(affine)}, Helmert of all ${n} ${m(helmert)}.`;
+      if (better) return `Recommended: use ${better === 'helmert' ? 'Helmert' : 'Affine'} instead. It ${all}, and on these points it does better than the thin plate spline. ${figures}`;
+      if (used < 6) return `Recommended: use Affine or Helmert instead. This thin plate spline has only ${georefCount(used)} to go on, too few to be trusted away from them; either of the others ${all}. ${figures}`;
+      if (spline === null) return `Recommended: use Affine or Helmert instead. Either ${all}, and the points this thin plate spline uses are too few, or too nearly in a line, to say how good it is. ${figures}`;
+      return `Helmert or Affine each ${all}; on these points the thin plate spline is still the closer guess, away from the places it leaves out. ${figures}`;
+    },
+    useFit: (name) => `Use ${name}`,
+    searching: (n) => `Working out which control points to leave out of the fit: ${n} so far…`,
     // Why no point is left out of a fit that is at fault: said after the fault itself.
     gaveUp: {
-      few: (keep) => `No control point is left out of the fit to cure this, because fewer than ${keep} would then be left, and a thin plate spline of so few is not to be trusted.`,
-      many: (most) => `Leaving out the control points near the place that the others agree with least did not cure this (the tool tries leaving out ${most === 1 ? 'one point' : `up to ${most} points`}: never more than a fifth of them, nor more than ten), so none is left out.`,
-      none: 'No control point near the place could be left out of the fit to cure this, so none is left out.',
+      none: 'No set of control points that can be fitted was found to cure this, so none is left out.',
     },
     shown: 'The image is drawn on the world map bent as this fit bends it.',
     drawing: 'The bent image is being drawn for the world map…',

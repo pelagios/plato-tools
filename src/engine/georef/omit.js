@@ -3,7 +3,7 @@
 // in the list, are said to be left out wherever the points are shown or written, and come back by themselves when
 // they no longer do harm, because this is worked out again for every fit.
 //
-//   import { soundFit, usedPoints, omitLimit, OMIT_KEEP } from './omit.js'
+//   import { soundFit, usedPoints, OMIT_KEEP } from './omit.js'
 //   const { fit, mesh, fold, short, gaveUp } = await soundFit(points, { width, height, fit: 'thinPlateSpline' });
 //
 // THE JUDGE of a fit is what it always was: the fit itself (author.js: Allmaps' transformation), its measured mesh and
@@ -26,37 +26,37 @@
 //      (for a fold: how many places are still turned over, on a grid over the fault and round the points there; for a
 //      bend too sharp to draw: the largest weight left on a point there, which is what makes the bend). The one whose
 //      leaving out helps most is left out (the largest leave-one-out miss when they are level). When none of them
-//      cures or lessens a fold, the rest near it and then others are tried the same way (OMIT_WIDE in all). The last
-//      point that may be left out must cure: every one that may is put to the judge in turn, within OMIT_JUDGES.
+//      cures or lessens a fold, the rest near it and then others are tried the same way (OMIT_WIDE in all; only the
+//      first OMIT_TRY once OMIT_MANY points are out, so that a hopeless set of 300 is not slow).
 //   3. When nothing is seen wrong there any more, the fit of the points left is made and looked at as in 1. A new
-//      fault: back to 2.
-//   4. Each point left out, the last first, is then tried back in, and stays out only if the fit is at fault with it.
-//      So no more are left out than this search needs.
+//      fault: back to 2. After OMIT_SINGLY faults found by the judge, points go a few at a time between its looks.
+//   4. The points left out, the last first, are then tried back in (one by one, or in runs that are halved when the
+//      fit is at fault with a run), at most OMIT_RESTORE times, and stay out only if the fit is at fault with them.
 //
-// WHAT IT DOES NOT DO. It never leaves a fit with fewer than OMIT_KEEP points, never leaves out more than OMIT_SHARE
-// of them nor more than OMIT_MOST, and asks the judge at most OMIT_JUDGES times of fits with points left out (then at
-// most once more for each point tried back in). When that is not enough the fit of ALL the points is given back with
-// its fault, nothing left out, and `gaveUp` says why: the page refuses the tiles and the warped GeoTIFF in words, as
-// it did. A straight fit (Helmert, affine) cannot fold, and is given back exactly as assess() gives it.
-import { assess, fitPoints, checkPoints, pointsKey, isStraight, SPLINE_FEW } from './author.js';
+// IT GOES ON UNTIL THE FIT CAN BE DRAWN (the owner's decision, December 2026). There is no limit on how many points
+// are left out but the spline's own floor of three (OMIT_KEEP), at which it is a plain affine fit and cannot fold.
+// Every point left out is still kept, shown, and written to the dataset. `gaveUp` ('none') is left only for points no
+// three of which can be fitted. A straight fit (Helmert, affine) cannot fold, and is given back exactly as assess()
+// gives it. The page is told how the straight fits of every point compare (`compare`), so that it can recommend one.
+import { assess, fitPoints, checkPoints, pointsKey, isStraight, FIT_CHOICES } from './author.js';
 import { groundMetres, toMercator } from './index.js';
 import { forwardMesh, foldOver } from './warp.js';
 
-/** The fewest control points a fit may be left with when others are left out of it: fewer, and a thin plate spline has too little to go on (author.js, SPLINE_FEW). */
-export const OMIT_KEEP = SPLINE_FEW;
-/** The largest part of the control points that may be left out of a fit (a fifth, rounded down), and the most in any case. */
-export const OMIT_SHARE = 0.2, OMIT_MOST = 10;
+/** The fewest control points a fit may be left with: a thin plate spline of three is an affine fit, which cannot fold. */
+export const OMIT_KEEP = FIT_CHOICES.thinPlateSpline.min;
 /** How many of the points near a fault are looked at, at least; and how many of them (those the others agree with least) are each tried. */
 export const OMIT_NEAR = 8, OMIT_TRY = 3;
 /** At most how many points are tried out of the fit at one step when those first OMIT_TRY are not enough (the rest of those near the fault, then others, nearest first). */
 export const OMIT_WIDE = 40;
-/** How many times the judge (the fit itself and its measured mesh) is asked about a fit with points left out, before the search gives up. */
-export const OMIT_JUDGES = 4;
+/** After this many points are out, only the first OMIT_TRY are tried at a step. */
+export const OMIT_MANY = 20;
+/** After the judge has found a fault this many times, points are left out a few at a time between its looks. */
+export const OMIT_SINGLY = 8;
+/** At most how many times the judge is asked in trying points back in; those not yet tried then stay out. */
+export const OMIT_RESTORE = 60;
 /** Cells across and down of the plain grid a fit is first looked at by; and of the grid over a fault that a trial is measured on. */
 const QUICK = 48, LOCAL = 24, CONFIRM = 40;
 
-/** How many of `n` control points may be left out of a fit: none when that would leave fewer than OMIT_KEEP. */
-export const omitLimit = (n) => Math.max(0, Math.min(n - OMIT_KEEP, Math.floor(n * OMIT_SHARE), OMIT_MOST));
 /** The control points a fit uses: all of them, or those not left out (`f.omitted`). */
 export const usedPoints = (points, f) => (f?.omitted?.length ? points.filter((_, i) => !f.omitted.includes(i)) : points);
 
@@ -179,6 +179,22 @@ function soundTurn(points) {
   const det = xu * yv - yu * xv;
   return det > 0 ? 1 : det < 0 ? -1 : 0;
 }
+const rootMeanSquare = (list) => { const v = list.filter((x) => Number.isFinite(x)); return v.length === list.length && v.length ? Math.sqrt(v.reduce((s, x) => s + x * x, 0) / v.length) : null; };
+/**
+ * How the spline with points left out and the straight fits of EVERY point compare, on the one measure: the root mean
+ * square, over the points the SPLINE USES (`kept`), of how far a fit made without a point puts it from where it was
+ * placed. The points left out are not counted: their misses are gross, swamp the figure, and pull a straight fit of
+ * every point towards them, so that it would seem the better by a hair when it is far worse everywhere else.
+ * { spline, helmert, affine, better }, the figures in metres or null; `better` is 'helmert', 'polynomial' or null:
+ * the straight fit that does better than the spline there, if one does.
+ */
+async function comparison(points, opts, left, kept) {
+  const at = (loo) => rootMeanSquare(kept.map((i) => loo[i]));
+  const of = async (fit) => { try { return at((await assess(points, { ...opts, fit })).loo); } catch { return null; } };
+  const spline = at(left), helmert = await of('helmert'), affine = await of('polynomial');
+  const best = [['polynomial', affine], ['helmert', helmert]].filter(([, v]) => v !== null).sort((a, b) => a[1] - b[1])[0];
+  return { spline, helmert, affine, better: best && spline !== null && best[1] < spline ? best[0] : null };
+}
 /** How far a pixel is from a box on the image (0 inside it). */
 const fromBox = (p, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - p[0], 0, p[0] - x1), Math.max(y0 - p[1], 0, p[1] - y1));
 
@@ -194,14 +210,14 @@ const fromBox = (p, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - p[0], 0, p[0] 
  *   when none is left out).
  * - `mesh`: the measured mesh of that fit (warp.js), the one to draw by; `fold`: foldOver(mesh), null for a sound
  *   fit; `short`: mesh.short.
- * - `gaveUp`: null, or why a fit at fault is given back as it is: 'few' (leaving a point out would leave fewer than
- *   OMIT_KEEP), 'many' (the points that may be left out, or the times the judge may be asked, were not enough) or
- *   'none' (no point near the fault could be left out). The fit is then the fit of all the points, nothing left out.
+ * - `gaveUp`: null, or 'none' (no set of points that can be fitted was found sound). The fit is then the fit of all
+ *   the points, nothing left out. A fit with points left out also carries `compare` (see comparison()).
  * - `restored`: how many points the search left out and then put back, finding the fit sound with them (for the tests).
  * `opts` are assess's ({ width, height, fit }); `pause()`, when given, is awaited between the slow steps so that a page
- * goes on answering, and `cancelled()` asked after it: true gives null back at once (a newer fit is wanted).
+ * goes on answering, and `cancelled()` asked after it: true gives null back at once (a newer fit is wanted). `progress(n)`
+ * is told how many points are out as the search goes: with hundreds of points at odds it can take many seconds.
  */
-export async function soundFit(points, opts = {}, { pause = null, cancelled = () => false } = {}) {
+export async function soundFit(points, opts = {}, { pause = null, cancelled = () => false, progress = null } = {}) {
   const all = await assess(points, opts);
   if (isStraight(all.fit)) return { fit: all, mesh: forwardMesh(all), fold: null, short: null, gaveUp: null };
   const n = points.length, identity = points.map((_, i) => i);
@@ -211,12 +227,12 @@ export async function soundFit(points, opts = {}, { pause = null, cancelled = ()
   const breathe = async () => { if (pause) await pause(); return cancelled(); };
   const first = judge(all);
   if (!first.fault) return whole(first.mesh, null);
-  const most = omitLimit(n);
-  if (!most) return whole(first.mesh, 'few');
+  if (n <= OMIT_KEEP) return whole(first.mesh, 'none');
   if (await breathe()) return null;
   const own = ownSpline(points);
   if (!own) return whole(first.mesh, 'none');
-  const sound = soundTurn(points), spacing = Math.sqrt((all.width * all.height) / n);
+  let sound = soundTurn(points);
+  const spacing = Math.sqrt((all.width * all.height) / n);
   const fitOf = async (idx) => {
     const pts = idx.map((i) => points[i]);
     if (checkPoints(pts, all.fit).length) return null;
@@ -247,66 +263,77 @@ export async function soundFit(points, opts = {}, { pause = null, cancelled = ()
     return { level, box: level ? [bx0, by0, bx1, by1] : fault.box };
   };
 
-  let kept = identity, fault = first.fault, found = null, judges = 0;   // found: { kept, mesh } once the judge calls a fit with points left out sound
+  let kept = identity, fault = first.fault, found = null, judges = 0, unjudged = 0;   // found: { kept, mesh } once the judge calls a fit with points left out sound
   const out = [];
-  while (fault && out.length < most) {
+  /** Whether the points `idx` can still be fitted (not all on one line, and so on). */
+  const fits = (idx) => !checkPoints(idx.map((i) => points[i]), all.fit).length;
+  while (fault && kept.length > OMIT_KEEP) {
     // The points near the fault, those the others agree with least first; each of the first few tried out of the fit.
     const byDistance = kept.map((i) => ({ i, d: fromBox(points[i].pixel, fault.box), loo: own.loo(i) })).sort((a, b) => a.d - b.d || a.i - b.i);
     const isNear = (c, at) => c.d === 0 || at < OMIT_NEAR, worst = (a, b) => b.loo - a.loo || a.i - b.i;
     // Those near the fault, the worst first, then the others, the nearest first.
     const order = [...byDistance.filter(isNear).sort(worst), ...byDistance.filter((c, at) => !isNear(c, at))];
     const tried = [];
-    const attempt = (c) => { const w = own.without(c.i); if (w) tried.push({ ...c, w, ...measure(fault, w, c.i) }); };
-    order.slice(0, OMIT_TRY).forEach(attempt);
-    const last = out.length === most - 1, fold = fault.kind === 'fold';
+    const attempt = (c) => {
+      if (!fits(kept.filter((i) => i !== c.i))) return;
+      const w = own.without(c.i);
+      if (w) tried.push({ ...c, w, ...measure(fault, w, c.i) });
+    };
+    let at = 0;
+    while (at < order.length && tried.length < OMIT_TRY) attempt(order[at++]);
+    const fold = fault.kind === 'fold';
     const least = () => tried.reduce((m, c) => (!m || c.level < m.level ? c : m), null);
-    // None of the first few cures the fold or even lessens it (or this is the last point that may be left out, and
-    // none of them cures it; or the bend, which only the judge can tell of): the others are tried too.
-    const now = fold ? measure(fault, own.weights(), -1).level : Infinity;
-    const enough = () => { const m = least(); return !!m && (m.level === 0 || (!last && m.level < now)); };
-    if (last || (fold && !enough())) for (const c of order.slice(OMIT_TRY, OMIT_WIDE)) { if (!last && enough()) break; attempt(c); }
-    let best = least();
-    if (!best) return whole(first.mesh, 'none');
-    if (last) {
-      // The last point that may be left out: each that may cure the fault is put to the judge in turn, the first few before the rest.
-      const first3 = new Set(order.slice(0, OMIT_TRY).map((c) => c.i));
-      const may = tried.filter((c) => !fold || c.level === 0).sort((a, b) => Number(first3.has(b.i)) - Number(first3.has(a.i)) || (first3.has(a.i) ? a.level - b.level : 0));
-      for (const c of may) {
-        if (judges >= OMIT_JUDGES) break;
-        const rest = kept.filter((i) => i !== c.i), f = await fitOf(rest);
-        if (!f) continue;
-        judges++;
-        if (await breathe()) return null;
-        const j = judge(f);
-        if (await breathe()) return null;
-        if (!j.fault) { found = { kept: rest, mesh: j.mesh }; out.push(c.i); break; }
-      }
-      break;
+    // None of the first few cures the fold or even lessens it: the others are tried too (not once many are out).
+    if (fold && out.length < OMIT_MANY) {
+      const now = measure(fault, own.weights(), -1).level;
+      const enough = () => { const m = least(); return !!m && m.level < Math.max(now, 1); };
+      while (at < order.length && tried.length < OMIT_WIDE && !enough()) attempt(order[at++]);
     }
+    const best = least();
+    if (!best) break;   // nothing near can go: the last look below says whether what is left is sound
     own.drop(best.i, best.w); out.push(best.i); kept = kept.filter((i) => i !== best.i);
+    sound = soundTurn(kept.map((i) => points[i]));
+    progress?.(out.length);
+    if (await breathe()) return null;
     // Still folded there: the next point, near what is left of the fold.
-    if (fault.kind === 'fold' && best.level > 0) { fault = { kind: 'fold', box: best.box }; continue; }
+    if (kept.length > OMIT_KEEP) {
+      if (fault.kind === 'fold' && best.level > 0) { fault = { kind: 'fold', box: best.box }; continue; }
+      // Past OMIT_SINGLY faults of the judge's finding, a few more go before it is asked again.
+      if (unjudged > 0) { unjudged--; continue; }
+    }
     // Nothing seen wrong there now (or a bend, which only the judge can tell): the fit of the points left, before the judge.
-    if (judges >= OMIT_JUDGES) break;
-    judges++;
     const f = await fitOf(kept);
-    if (!f) return whole(first.mesh, 'none');
+    if (!f) continue;
     if (await breathe()) return null;
     const j = judge(f);
     if (await breathe()) return null;
     fault = j.fault;
     if (!fault) found = { kept, mesh: j.mesh };
+    else if (++judges > OMIT_SINGLY) unjudged = Math.ceil(kept.length * 0.02 * (judges - OMIT_SINGLY)) - 1;
   }
-  if (!found) return whole(first.mesh, 'many');
-  // Each point left out, the last first (the latest is needed: without it the fit was at fault), tried back in.
-  let restored = 0;
-  for (let k = out.length - 2; k >= 0; k--) {
-    const back = [...found.kept, out[k]].sort((a, b) => a - b), f = await fitOf(back);
+  // Stopped with no fit found sound (three points, or none near could go): what is left is looked at once.
+  if (!found) {
+    const f = await fitOf(kept);
+    const j = f && judge(f);
+    if (j && !j.fault) found = { kept, mesh: j.mesh };
+  }
+  if (!found) return whole(first.mesh, 'none');
+  // The points left out, the last first, tried back in: one by one, or in runs that are halved where the fit is at
+  // fault with a run. The very last left out is not tried alone: without it the fit was at fault.
+  let restored = 0, looks = 0;
+  const run = Math.max(1, Math.ceil(out.length / (OMIT_RESTORE / 2)));
+  const queue = [];
+  for (let k = out.length; k > 0; k -= run) queue.push(out.slice(Math.max(0, k - run), k).reverse());
+  const last = out[out.length - 1];
+  while (queue.length && looks < OMIT_RESTORE) {
+    const some = queue.shift();
+    if (some.length === 1 && some[0] === last && !restored) continue;
+    const back = [...found.kept, ...some].sort((a, b) => a - b), f = await fitOf(back);
     if (await breathe()) return null;
-    if (!f) continue;
-    const j = judge(f);
-    if (await breathe()) return null;
-    if (!j.fault) { found = { kept: back, mesh: j.mesh }; out.splice(k, 1); restored++; }
+    let j = null;
+    if (f) { looks++; j = judge(f); if (await breathe()) return null; }
+    if (j && !j.fault) { found = { kept: back, mesh: j.mesh }; restored += some.length; for (const i of some) out.splice(out.indexOf(i), 1); continue; }
+    if (some.length > 1) { const half = Math.ceil(some.length / 2); queue.unshift(some.slice(0, half), some.slice(half)); }
   }
   // The fit of the points used, said in every point's own number.
   kept = found.kept;
@@ -315,7 +342,7 @@ export async function soundFit(points, opts = {}, { pause = null, cancelled = ()
   kept.forEach((i, k) => { metres[i] = used.metres[k]; left[i] = used.loo[k]; });
   for (const i of omitted) { metres[i] = groundMetres(used.forward(points[i].pixel), points[i].geo); left[i] = metres[i]; }
   const fit = { ...used, of: pointsKey(points, used.fit), metres, loo: left, worst: kept[used.worst], worstByLoo: used.worstByLoo === null ? null : kept[used.worstByLoo],
-    omitted, used: kept.length, keptIndex: kept, omittedWhy: first.fault.kind };
+    omitted, used: kept.length, keptIndex: kept, omittedWhy: first.fault.kind, compare: await comparison(points, opts, left, kept) };
   // The mesh the judge found sound is this fit's own (the same points in the same order): it is not made twice.
   return { fit, mesh: { ...found.mesh, of: fit.of }, fold: null, short: null, gaveUp: null, restored };
 }

@@ -17581,17 +17581,14 @@ def georef_warp_checks(pw, url, tmp):
 
     def folded_refused():
         ok = points(bent20, 20, 'thinPlateSpline'); okp = gp()
+        # Five points that fold: one is left out (there is no refusing), the tiles are offered, and a straight fit is recommended.
         page.set_input_files('#georef-import', str(folded5))
-        until(page, '() => window.__georef.points.length === 5 && !!window.__georef.result && window.__georef.fit === "thinPlateSpline" && !!window.__georef.fold', 30)
-        s = gs(); p = gp(); f = s['fold']; kept0 = page.evaluate(OPFS)
-        # Pressed all the same (the button made to answer): start() itself refuses, in the same words, and nothing is made.
-        n0 = s['tiles']['ended']; was_disabled = page.evaluate(FORCE_START)
-        until(page, 'n => window.__georef.tiles.ended > n', 20, n0)
-        time.sleep(0.5); s2 = gs(); p2 = gp(); kept1 = page.evaluate(OPFS)
-        page.check('input[name="georef-fit"][value="polynomial"]')
-        until(page, '() => window.__georef.fit === "polynomial" && !!window.__georef.result && !window.__georef.fold', 30)
-        a = gs(); ap = gp()
-        words = p['fold'] or ''
+        until(page, '() => window.__georef.points.length === 5 && !!window.__georef.result && window.__georef.fit === "thinPlateSpline" && window.__georef.omitted.length === 1', 30)
+        s = gs(); p = gp()
+        offered = page.locator('#georef-flags button[data-use-fit]').all_inner_texts()
+        page.click('#georef-flags button[data-use-fit="polynomial"]')
+        until(page, '() => window.__georef.fit === "polynomial" && !!window.__georef.result && window.__georef.omitted.length === 0', 30)
+        a = gs(); ap = gp(); ticked = page.is_checked('input[name="georef-fit"][value="polynomial"]')
         # A fold smaller than a triangle of any fixed grid: two control points 40 pixels apart, one said to be 60 pixels off.
         page.set_input_files('#georef-import', str(turned21))
         until(page, '() => window.__georef.points.length === 21 && !!window.__georef.result && window.__georef.fit === "polynomial"', 30)
@@ -17606,16 +17603,12 @@ def georef_warp_checks(pw, url, tmp):
         made, _ = make(); name, data = download(); h, tile, meta = pmtiles_archive(data); z = h['max']
         found = discs_found(tile, z, [world_pixel(*georef_bent(x, y), z) for x, y in mid])
         g = meta.get('georeference', {})
-        return (f and f['triangles'] > 100 and 0.05 < f['share'] < 0.5 and not f['most'] and 0 < f['pixel'][0] < GEOREF_W and 0 < f['pixel'][1] < GEOREF_H and f['nearest'] in (1, 2, 3, 4, 5) and len(f['near']) == 3
-                and 'This fit folds the map over on itself in ' + f['part'] + ' of the image, around pixel ' in words and f'the nearest control points are points {f["near"][0]}, {f["near"][1]} and {f["near"][2]}' in words and 'web map tiles are not made from it' in words
-                and p['foldMarks'] == ['!'] and any('folds the map over on itself' in t for t in p['flags']) and not p['start'] and p['estimate']
-                and was_disabled and s2['tiles']['phase'] == 'refused' and s2['tiles']['problem']['kind'] == 'fold' and 'folds the map over on itself' in (p2['error'] or '') and s2['tiles']['result'] is None and s2['tiles']['files'] is None
-                and kept1 is not None and 'image' in kept1 and tile_files(kept1) == []
-                # The controls: the sound spline before it had no fold and could be made; the same folded points through Affine do not fold, and may be made.
-                and ok['fold'] is None and okp['start'] and okp['fold'] is None and okp['foldMarks'] == []
-                and a['fold'] is None and ap['start'] and ap['fold'] is None and ap['foldMarks'] == [] and not any('folds the map' in t for t in ap['flags'])
-                # Five points: none may be left out of the fit (four are too few to go on), and the page says so beside the refusal.
-                and s['gaveUp'] == 'few' and s['omitted'] == [] and s['used'] == 5 and any('fewer than 6 would then be left' in t for t in p['flags']) and ok['gaveUp'] is None and not any('would then be left' in t for t in okp['flags'])
+        return (s['gaveUp'] is None and s['fold'] is None and s['used'] == 4 and p['start'] and p['foldMarks'] == []
+                and any('left out of this fit' in t for t in p['flags']) and any(t.startswith('Recommended: use ') and 'all 5 points' in t for t in p['flags'])
+                and offered == ['Use Affine', 'Use Helmert'] and ticked
+                # The controls: the sound spline before it leaves nothing out; through Affine every point is used.
+                and ok['fold'] is None and okp['start'] and ok['omitted'] == [] and not any('cannot fold' in t for t in okp['flags'])
+                and a['fold'] is None and ap['start'] and a['used'] == 5 and not any('left out' in t for t in ap['flags'])
                 # The small fold is no longer refused: the point that makes it is left out of the fit (the check after this one), and the tiles may be made.
                 and tf == {} and t['omitted'] == [20] and t['used'] == 20 and t['gaveUp'] is None and tp['start'] and tp['foldMarks'] == []
                 and t['mesh']['cells'] >= 1024 and t['mesh']['short'] is None
@@ -17623,10 +17616,9 @@ def georef_warp_checks(pw, url, tmp):
                 and sh['fold'] is None and sh['mesh']['short'] is None and sh['mesh']['cells'] > 1024 and sh['mesh']['depth'] >= 1 and sh['mesh']['worst'] <= 0.5 and shp['start'] and shp['foldMarks'] == []
                 and made['tiles']['phase'] == 'done' and g['controlPoints'] == 21 and g['meshTriangles'] == sh['mesh']['triangles'] > 8192 and g['meshWithinPixels'] <= 0.5
                 and len(found) == 20 and all(d is not None and d < 1.0 for d in found) and not errors), {
-            'fold': {k: v for k, v in (f or {}).items() if k != 'box'}, 'words': words, 'marks': p.get('foldMarks'), 'start offered': p.get('start'), 'pressed': [was_disabled, s2.get('tiles', {}).get('phase'), s2.get('tiles', {}).get('problem')], 'kept': kept1,
-            'affine': [a.get('fold'), ap.get('start')], 'five points': [s.get('gaveUp'), s.get('omitted')], 'the small fold': [{k: v for k, v in tf.items() if k != 'box'}, t.get('omitted'), t.get('used'), tp.get('start')], 'its mesh': t.get('mesh', {}).get('cells'),
+            'five points': [s.get('gaveUp'), s.get('omitted'), p.get('flags'), offered], 'affine': [a.get('omitted'), a.get('used'), ap.get('start')], 'the small fold': [{k: v for k, v in tf.items() if k != 'box'}, t.get('omitted'), t.get('used'), tp.get('start')], 'its mesh': t.get('mesh', {}).get('cells'),
             'the sharp bend': [sh.get('fold'), {k: v for k, v in (sh.get('mesh') or {}).items() if k != 'of'}], 'its discs': found, 'errors': errors[:3]}
-    attempt('Georeference, web map tiles: a thin plate spline that folds the map over on itself is refused: where is said in words (the part of the image, the pixel, the nearest control points) and marked "!" on the image, "Make the tiles" is not offered, and pressed all the same it refuses in those words and nothing is written; the sound spline before it, and the same points through Affine, have no fold and may be made; with five points none is left out of the fit to cure it (four are too few), and the page says so; a fold between two control points 40 pixels apart, smaller than any fixed triangle, is cured by leaving the twenty-first point out of the fit, and its tiles may be made; the same pair bent sharply and not folded is drawn by a mesh cut finer there, and its tiles have every disc where its control point was said to be', folded_refused)
+    attempt('Georeference, web map tiles: a thin plate spline that folds the map over on itself leaves points out until it can be drawn, and is never refused: of five points one is left out, the tiles may be made, the straight fits that use all five are compared and recommended with a button for each, and "Use Affine" takes it with no point left out; a fold between two control points 40 pixels apart, smaller than any fixed triangle, is cured by leaving the twenty-first point out of the fit, and its tiles may be made; the same pair bent sharply and not folded is drawn by a mesh cut finer there, and its tiles have every disc where its control point was said to be', folded_refused)
 
     def left_out():
         """A control point that makes the spline fold is left out of the fit, said to be wherever the points are, and kept in every file."""

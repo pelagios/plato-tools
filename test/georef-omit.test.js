@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { fromMercator, groundMetres } from '../src/engine/georef/index.js';
 import { assess, fitPoints, fitIsOf, pointsKey, pointsCsv, readPointsCsv, georeferenceRecord, tilesMetadata, SPLINE_FEW } from '../src/engine/georef/author.js';
 import { forwardMesh, foldOver } from '../src/engine/georef/warp.js';
-import { soundFit, omitLimit, usedPoints, OMIT_KEEP, OMIT_SHARE, OMIT_MOST, OMIT_JUDGES } from '../src/engine/georef/omit.js';
+import { soundFit, usedPoints, OMIT_KEEP } from '../src/engine/georef/omit.js';
 import { vrtWithGcps, tiffDescription } from '../src/engine/georef/geotiff.js';
 import { controlPointDataset } from '../src/engine/georef/dataset.js';
 import { GEOREF_WORDS as WORDS } from '../src/engine/words.js';
@@ -188,32 +188,46 @@ test('a fit that squeezes the map hard without folding it leaves nothing out: tr
   }
 });
 
-test('what is not cured is refused as before: no point is left out when fewer than six would remain, nor when more than a fifth would have to go; a search given up for a newer one gives nothing', async () => {
-  assert.equal(OMIT_KEEP, SPLINE_FEW); assert.equal(OMIT_SHARE, 0.2); assert.equal(OMIT_MOST, 10);
-  assert.deepEqual([3, 5, 6, 7, 9, 10, 21, 50, 150, 300].map(omitLimit), [0, 0, 0, 1, 1, 2, 4, 10, 10, 10]);
-  // Four corners placed truly and the middle said to be far beyond the lower right corner: five points, and four are too few to go on.
+test('a few wild points do not make a straight fit of every point look the better: the comparison is made where the spline is used', async () => {
+  const { pts } = scattered(60, 7, 11, 2500);
+  const got = await soundFit(pts, BIG);
+  assert.ok(got.fit.omitted.length >= 1);
+  assert.equal(got.fit.compare.better, null);
+  assert.ok(got.fit.compare.spline < got.fit.compare.affine / 2, JSON.stringify(got.fit.compare));
+});
+
+test('points are left out until the fit can be drawn, however many that takes; a search given up for a newer one gives nothing', async () => {
+  assert.equal(OMIT_KEEP, 3);
+  // Four corners placed truly and the middle said to be far beyond the lower right corner: five points.
   const corner = (x, y) => ({ pixel: [x, y], geo: fromMercator(truth(x, y)), origin: 'entered' });
   const five = [corner(100, 100), corner(1900, 100), corner(1900, 1400), corner(100, 1400), { pixel: [1000, 750], geo: fromMercator(truth(2600, 1900)), origin: 'entered' }];
-  const few = await soundFit(five, OPTS);
-  assert.equal(few.gaveUp, 'few'); assert.deepEqual(few.fit.omitted, []); assert.equal(few.fit.used, 5); assert.ok(few.fold && few.fold.triangles > 100);
-  assert.deepEqual(few.fit.metres, (await assess(five, OPTS)).metres);
-  assert.match(WORDS.spline.gaveUp.few(OMIT_KEEP), /fewer than 6 would then be left/);
-  // Ten points, of which four are thrown far across the sheet: two may be left out, and two do not cure it.
+  // Ten points, of which four are thrown far across the sheet: more than a fifth.
   const ten = [[150, 150], [1000, 120], [1850, 150], [140, 750], [1860, 760], [150, 1350], [1000, 1380], [1850, 1350]].map(([x, y]) => at(x, y))
     .concat([at(700, 500, 1500, 1100), at(1300, 500, 500, 1100)]);
   ten[1] = at(1000, 120, 1000, 1300); ten[6] = at(1000, 1380, 1000, 200);
-  const many = await soundFit(ten, OPTS);
-  assert.equal(many.gaveUp, 'many'); assert.deepEqual(many.fit.omitted, []); assert.equal(many.fit.used, 10); assert.ok(many.fold);
-  assert.equal(many.fit.of, pointsKey(ten, 'thinPlateSpline'));
-  assert.match(WORDS.spline.gaveUp.many(2), /did not cure this \(the tool tries leaving out up to 2 points: never more than a fifth of them, nor more than ten\), so none is left out/);
-  // The search stops between trials when a newer fit is wanted, and is never more than a bounded number of trials long.
+  // Sixty points scattered, every one of thirty thrown far: nothing near a fit of them all.
+  const wild = scattered(60, 30, 99, 2500).pts;
+  for (const [points, opts] of [[five, OPTS], [ten, OPTS], [wild, BIG]]) {
+    const got = await soundFit(points, opts);
+    assert.equal(got.gaveUp, null); assert.equal(got.fold, null); assert.equal(got.short, null);
+    assert.ok(got.fit.omitted.length >= 1 && got.fit.used >= 3); assert.equal(got.fit.used + got.fit.omitted.length, points.length);
+    assert.equal(got.fit.metres.length, points.length); assert.equal(turnedOver(got.fit, { step: 9.5 }).turned, 0);
+    // The straight fits of every point are compared with it, and the one that does better, if one does, is named.
+    const { spline, helmert, affine, better } = got.fit.compare;
+    assert.ok(spline > 0 && helmert > 0 && affine > 0);
+    assert.equal(better, Math.min(helmert, affine) < spline ? (affine <= helmert ? 'polynomial' : 'helmert') : null);
+    // Measured at the points the spline uses alone.
+    const kept = points.map((_, i) => i).filter((i) => !got.fit.omitted.includes(i)), looAt = (await assess(points, { ...opts, fit: 'polynomial' })).loo;
+    assert.ok(Math.abs(affine - rms(kept.map((i) => looAt[i]))) < 1e-6);
+    const words = WORDS.spline.straight({ compare: got.fit.compare, n: points.length, used: got.fit.used });
+    assert.match(words, new RegExp(`all ${points.length} points`)); assert.equal(words.startsWith('Recommended'), better !== null || got.fit.used < 6);
+    // Every point is written to the dataset, those left out among them.
+    const doc = controlPointDataset(points, { image: { name: 'm.png', sha256: 'a'.repeat(64), width: opts.width, height: opts.height }, fit: got.fit, when: '2026-12-17T00:00:00Z' });
+    assert.equal((doc.document?.spatialEntities ?? doc.spatialEntities ?? doc.dataset?.spatialEntities).length, points.length);
+  }
   let asked = 0;
   assert.equal(await soundFit(turned, OPTS, { pause: async () => { asked++; }, cancelled: () => true }), null);
   assert.equal(asked, 1);
-  // (It pauses once after the first look, and twice for each time the judge is asked, which is at most OMIT_JUDGES times and once more for each point tried back in.)
-  let pauses = 0;
-  await soundFit(ten, OPTS, { pause: async () => { pauses++; } });
-  assert.ok(pauses >= 1 && pauses <= 1 + 2 * (OMIT_JUDGES + OMIT_MOST), `${pauses} pauses`);
 });
 
 test('the points left out are kept and said to be left out wherever points are written: the CSV (every point, and it reads back the same), the record, the tiles\' metadata, the GeoTIFF\'s description, the .vrt and the PLATO dataset', async () => {
@@ -274,7 +288,6 @@ test('a fold one point cures is cured, when none of the three nearby points the 
   const points = [[745, 825, -1.404, 50.904], [775, 575, -1.314, 51.063], [1010, 915, -1.09, 50.8], [650, 385, -1.48, 51.208], [395, 1080, -1.78, 50.734], [890, 268, -1.087, 51.266], [1075, 605, -0.937, 51.004], [815, 575, -1.367216, 51.068737]]
     .map(([x, y, lon, lat]) => ({ pixel: [x, y], geo: [lon, lat], origin: 'entered' }));
   const sheet = { width: 1636, height: 1263, fit: 'thinPlateSpline' };
-  assert.equal(omitLimit(points.length), 1);
   const got = await soundFit(points, sheet);
   assert.equal(got.gaveUp, null); assert.equal(got.fold, null);
   assert.ok(got.fit.omitted.length === 1 && [1, 7].includes(got.fit.omitted[0]), `left out: ${got.fit.omitted}`);

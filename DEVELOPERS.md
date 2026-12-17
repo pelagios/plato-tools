@@ -3565,20 +3565,22 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
     derivative is unbounded at a control point, in proportion to its weight, which is what the mesh
     cannot follow). The one that helps most is left out. When none of the
     three cures a fold or even lessens it, the rest of those near the fault and then the others
-    (nearest first, `OMIT_WIDE` = 40 in all at a step) are tried too. For the last point that may be
-    left out (`omitLimit`) every trial that may cure (for a fold, one with nothing seen turned) is put
-    to the judge in turn, the first three first, within `OMIT_JUDGES`. (3) When nothing is seen wrong there, the
-    points left are fitted by Allmaps and judged; a new fault goes back to 2. (4) Each point left out,
-    the last first, is tried back in and judged: it stays out only if the fit is at fault with it.
+    (nearest first, `OMIT_WIDE` = 40 in all at a step) are tried too, though not once `OMIT_MANY` (20) points are out. (3) When nothing is seen wrong there, the
+    points left are fitted by Allmaps and judged; a new fault goes back to 2, and after `OMIT_SINGLY` (8)
+    such faults a few more points go between the judge's looks. (4) The points left out, the last first,
+    are tried back in and judged, one by one or in runs halved on a fault, at most `OMIT_RESTORE` (60)
+    times: a point stays out only if the fit is at fault with it, or the tries ran out.
     The same points give the same answer: no clock is read.
-  - **The limits.** Never fewer than `OMIT_KEEP` (6, `SPLINE_FEW`) points in the fit; never more than
-    `OMIT_SHARE` (a fifth) of them left out, nor more than `OMIT_MOST` (10) (`omitLimit(n)`); the
-    judge asked at most `OMIT_JUDGES` (4) times of fits with points left out, and once more for each
-    point tried back in. Past them the fit of ALL the points is given back with its fault and `gaveUp`
-    (`few`, `many`, `none`), and the page refuses as before, with a line saying why none was left out
-    (`spline.gaveUp`). It cannot tell which of two points at odds is the wrong one: in 9 of 216
+  - **No limits** (the owner's decision, 17 December 2026). Points are left out until the fit can be
+    drawn; the only floor is `OMIT_KEEP` (3), where the spline is an affine fit and cannot fold.
+    `gaveUp` (`none`) is left for points no three of which can be fitted. With points left out the fit
+    carries `compare`: the leave-one-out root mean square over ALL points of the spline, Helmert and
+    affine, taken at the points the spline uses (the left-out points' gross misses would swamp it), and `better`, the straight fit to recommend; the page offers a button for each.
+    It cannot tell which of two points at odds is the wrong one: in 9 of 216
     generated scenes (30 to 80 points, 2 to 5 of them wrong) it left out a sound point close beside
     a wrong one, and the fit was sound all the same; the words say to check the neighbours too.
+  - **Measured without the limits** (17 December 2026): 300 points, 3% random: 4 s; 20%: 15 s;
+    all random: 18 s; the page is held for about half a second at most, and counts the points out as it goes.
   - **Measured** (Node 24 on a desktop; the whole of `soundFit`, beside what the page did before, a fit
     and its mesh). Sound fit: 50 points 46 to 150 ms, 150 points 170 to 280 ms, 300 points 410 to 560 ms
     (as before, plus the plain grid: about 4%). One to three wrong points, cured: 50 points 80 to 390 ms

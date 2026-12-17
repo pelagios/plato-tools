@@ -70,7 +70,7 @@ import { tiffInWorker, cancelTiff } from './tiff-page.js';
 import { georefStore, georefPrefs, SHOW_CHOICES, PREFS } from './store.js';
 import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js';   // an image from Wikimedia Commons: what it gave, to confirm (the form is ./commons-ui.js, loaded at mount)
 import { forwardMesh, previewPlan, drawMesh } from '../engine/georef/warp.js';
-import { soundFit, omitLimit, OMIT_KEEP } from '../engine/georef/omit.js';
+import { soundFit } from '../engine/georef/omit.js';
 import { tilesPanel } from './tiles-panel.js';
 import { geotiffPanel } from './geotiff-panel.js';
 import { fallbackOf, detailZoom, showZoom, creditOf, aboveBasemap, VILLAGE_ZOOM } from './basemap-choice.js';
@@ -1156,7 +1156,9 @@ async function fitNow({ show = false } = {}) {
       // points that cause it (omit.js, soundFit): they are left out of the fit, not deleted. Between its trials the page goes on answering, and a newer
       // change of the points gives this one up. A straight fit is two triangles, which cannot fold, and is as assess() gives it.
       try {
-        made = await soundFit(points, opts, { pause: () => new Promise((r) => setTimeout(r)), cancelled: () => seq !== fitSeq || !image });
+        made = await soundFit(points, opts, { pause: () => new Promise((r) => setTimeout(r)), cancelled: () => seq !== fitSeq || !image,
+          // Said once enough are out that the wait may be noticed; the sentence is replaced when the fit lands.
+          progress: (out) => { if (out >= 5 && seq === fitSeq) $('fit-line').textContent = W.spline.searching(out); } });
         if (!made) return;
         got = made.fit;
       } catch (e) {
@@ -1481,8 +1483,14 @@ function render() {
   const short = fold ? null : shortNow();
   // Control points left out of the fit: which, why, and what to do. Or, of a fit at fault, why none was left out.
   const left = omittedNow();
-  const gave = (fold || short) && gaveUp ? [[gaveUp === 'few' ? W.spline.gaveUp.few(OMIT_KEEP) : gaveUp === 'many' ? W.spline.gaveUp.many(omitLimit(n)) : W.spline.gaveUp.none, 'warn georef-gave-up']] : [];
-  $('flags').replaceChildren(...[...(fold ? [[W.spline.fold(fold), 'warn georef-fold']] : short ? [[W.spline.short(short), 'warn georef-fold']] : []), ...gave, ...(left ? [[W.spline.omitted(left), 'warn georef-omitted']] : []), ...(fitted ? fitted.flags : []).map((t) => [t, ''])].map(([t, cls]) => { const li = document.createElement('li'); li.textContent = t; if (cls) li.className = cls; return li; }));
+  const gave = (fold || short) && gaveUp ? [[W.spline.gaveUp[gaveUp], 'warn georef-gave-up']] : [];
+  // With points left out: how the straight fits, which use every point, compare, with a button to take one.
+  const straight = left && fitted.compare ? [[W.spline.straight({ compare: fitted.compare, n, used: left.used }), 'georef-straight', ['polynomial', 'helmert']]] : [];
+  $('flags').replaceChildren(...[...(fold ? [[W.spline.fold(fold), 'warn georef-fold']] : short ? [[W.spline.short(short), 'warn georef-fold']] : []), ...gave, ...(left ? [[W.spline.omitted(left), 'warn georef-omitted']] : []), ...straight, ...(fitted ? fitted.flags : []).map((t) => [t, ''])].map(([t, cls, fits]) => {
+    const li = document.createElement('li'); li.textContent = t; if (cls) li.className = cls;
+    for (const fit of fits ?? []) { const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.dataset.useFit = fit; b.textContent = W.spline.useFit(fitName(fit)); li.append(' ', b); }
+    return li;
+  }));
   // The points.
   // `label`: the column's heading, said before the figure where the table is too narrow for columns and each point is a block (styles.css).
   const cell = (text, cls, label) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; if (label) td.dataset.label = label; return td; };
@@ -1939,6 +1947,13 @@ function listen() {
   };
   root.addEventListener('change', (e) => {
     if (e.target.name === 'georef-fit' && e.target.checked && Object.hasOwn(FIT_CHOICES, e.target.value)) { work.fit = e.target.value; keep(); refit(); }
+  });
+  // "Use Affine", "Use Helmert", offered under the points a thin plate spline leaves out: the same as choosing it above.
+  $('flags').addEventListener('click', (e) => {
+    const fit = e.target.closest('button[data-use-fit]')?.dataset.useFit;
+    if (!fit) return;
+    work.fit = fit; keep(); refit();
+    for (const r of root.querySelectorAll('input[name="georef-fit"]')) { r.checked = r.value === fit; if (r.checked) r.focus(); }
   });
   $('points').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
