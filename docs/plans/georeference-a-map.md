@@ -421,3 +421,53 @@ Run at Stephen's order ("Get the spike test done now"), by a sub-agent; full tab
 - **What a GeoTIFF adds over a world file plus the image:** one self-describing file with the CRS, licence text in ImageDescription, and north-up pixels in the warped case. The CHEAPEST fix to the existing world-file output is a roughly 200-byte `image.jpg.aux.xml` sidecar that gives GDAL the CRS and transform (E in GDAL; ArcGIS H). This GDAL build has no raster PMTiles driver, so "convert the PMTiles yourself" is not a route; a `.vrt` sidecar with a GeoTransform or GCPs lets the user run `gdalwarp` or `gdal_translate -of COG` themselves.
 - **Effort (H, working days, `georeferencer`'s own), in build order:** 1 sidecars (`.aux.xml`, `.vrt` with GCPs for TPS) 0.5; 2 unwarped GeoTIFF by JPEG wrap, Helmert/affine only, 1-1.5; 3 unwarped re-encode for PNG and refused JPEGs 1; 4 warped GeoTIFF from the slice 2 tiler (written as rendered, predictor level 3, alpha, 4 GiB guard, ImageDescription, size cap, OPFS save) 3-4 on top of slice 2; 5 source-resolution render 0.5; 6 JPEG-tile "smaller" option 1; 7 save-picker streaming 0.5-1; 8 BigTIFF 0.5. Cut first: sparse tiles (never), palette, COG layout, re-export from PMTiles, overviews, BigTIFF (use the guard), save-picker streaming, JPEG tiles.
 - **Not done:** QGIS or ArcGIS opening any file; a browser run of the modified writer; real Safari. One ArcGIS check of a DEFLATE RGBA file and of a rotated JPEG wrap would settle the two hypotheses that matter most. Stephen's order stands: basemap, then browser warp + PMTiles, EXIF check, fallback search, UX audit; GeoTIFF is not started.
+
+## 15. Reading a name from a drawn box (17 December 2026; from Stephen's idea, tested by a read-only-repo Fable sub-agent)
+
+### 15.1 The idea and what it replaces
+
+Stephen asked whether a text-spotting model (GB-STAMP used MapReader's on OS six-inch maps) could run in the browser as a preprocessing step, so that a click offers the nearest two or three read labels. The tested answer is a different design: **the user clicks a point and drags an adjustable box round its name (as in the old Recogito point-and-linked-box); on confirming, only that box is read.** The reading goes into an editable name field, and from there to the gazetteer search as now. Reading the whole sheet in advance is dropped: it was the slower, less accurate and harder-to-ship way.
+
+### 15.2 What was measured (all on Saxton's sheets; nothing on OS maps or other hands)
+
+Data: the Viae Regiae raw Recogito export for Dorset (`docuracy/Locolligo`, `examples/`): 465 `lbox` annotations, 464 transcribed. In `lbox:rx,ry,px,py,a,l,h`, (rx,ry) is the point on the sign; (px,py) is the lower-left corner of the tight label box; it runs length l at angle a (anticlockwise on screen) and height h upward. 464 boxes were used for cross-validation. A second test used 102 Hampshire boxes never trained on, drawn by the sub-agent from the merged boxes before any model read them (upright, 8 of 110 dropped as illegible, cut off or steeply tilted, so the set is somewhat easy for every model).
+
+| Within 2 letters of the transcription (exact in brackets) | Dorset | Hampshire |
+|---|---|---|
+| MapTextPipeline, box read as a crop | 67% (22%) of 424 | 74% (25%) of 102 |
+| WordSpotter | 56% | 54% |
+| PP-OCRv5 Latin recogniser, untrained | 83% (42%) of 464 | 81% (37%) |
+| the same, fine-tuned on Dorset boxes | 91% (64%) of 464, five-fold | 87% (58%) |
+
+Single words 97% (Dorset) and 93% (Hampshire); multi-word names 67% and 65%: a one-line recogniser cannot read two-line labels, and the set has few of them. Matching the reading against the county's modern names: right name in the top 3 for 308 of 459 (Dorset), against a ceiling of 328 given by the annotators' own transcriptions; on Hampshire 77 against 75 for MapTextPipeline (two boxes: noise). An imprecise box (each edge moved by up to 15% of box height, or an upright box on a tilted label) made no real difference. The whole-sheet route scored worse (Saxton: right label among the 3 nearest readings, within 2 letters, 17 of 30 hand-picked clicks; OS sheet 041: 12 of 30 joined phrases; "nearest 3" fails on dense sheets because wells, bench marks and "Rectory" sit nearer than a village name in large type).
+
+### 15.3 The model
+
+- **PP-OCRv5 Latin mobile recogniser** (PaddlePaddle; Apache-2.0 for code and weights; training data not described by the publisher), fine-tuned on the Dorset boxes: `inference.onnx` 8,041,927 bytes + a 6,817-byte `inference.yml` (836 characters, long s included). Output identical to the Paddle model on 102 of 102 crops. In headless Chromium with onnxruntime-web (WASM, one thread): load 0.36 s, 46–62 ms per box. WebGPU not tried. About 0.02 s per box with onnxruntime on the CPU.
+- Fine-tuning used the first settings tried (3 epochs, 3 augmented crops per box, CPU, 3 h 15 min in all). It is probably not the best this data can do.
+- Preprocessing found by trial on 40 development boxes: level the box, paint out the surroundings, enlarge 2×; the options differed within noise.
+- The MapTextPipeline and WordSpotter weights are not needed and not recommended (non-commercial training data for the first; both need a heavy export).
+- **Kept outside the repository** in `~/.config/plato-tools/handoff/map-reading/` (model, scripts, every reading, the full report, SHA-256 manifest). Where the 8 MB model is hosted is an owner decision (a repository file, a release asset or a Pages file): it must be same-origin to suit the site's content policy, and onnxruntime-web needs its WASM file in a same-origin worker.
+
+### 15.4 Design constraints for the tool
+
+1. The box is the user's, and the result is a suggestion in an editable field: never filled silently; the user's own text always wins.
+2. Reading and WHG search stay separate steps; the search uses the Scope area as now.
+3. Where the Scope's county has a known list of nearby modern names, a rough reading can also be matched against it (not built; measured only on the sheet's own names, so optimistic: right name first for 44–48% of Saxton annotations given a perfect box).
+4. Say plainly in the interface that the reading is a guess, and that it has been tested on Saxton's lettering only. For an OS or later map the untuned model is the starting point (81–83% within 2 letters on Saxton untuned) and has not been measured there.
+5. Two-line labels: let the user draw one box per line, or draw one box and accept that multi-word reading is the weak part.
+6. The image never leaves the computer: the crop is read in the page.
+
+### 15.5 What the Viae Regiae data turned out to hold (matters for other work)
+
+- The published `saxton.geojson` carries **one merged box per annotation**: the annotator's label box joined to a 120 px square drawn round the point (reproduces 330 of 435 matched Dorset boxes to within 3 px; the rest were probably edited after the 2021 export). The tight label boxes and the exact sign points exist only in the raw Recogito export, which was found for Dorset and Leland (Wales) only. The old Recogito server did not answer on 17 December, and no dump was found in the repository (history included), its database dumps (no annotation tables) or on `/mnt/salvage`.
+- **The `saxton` repository's control points use the centre of the merged box as the sign's position.** On Dorset that centre is a median 23 px from the annotator's point (90th percentile 51 px); on Hampshire a crude red-sign detector found a median 36 px (about 700 m at 20 m per pixel; not checked further). This is for the `saxton` repository's owner to check; it is not changed here.
+- The whole-sheet text spotters were run only to learn this; the stage-0 environment (6.8 GB) is disposable.
+
+### 15.6 Not established
+
+OS sheets and other lettering; the model on a real browser page inside the tool (only a headless test page); WebGPU; Safari; larger fine-tuning (other Saxton sheets would need tight boxes recovered by finding the known name inside each merged box); whether the 8 MB model is a fair thing to ask users to download only on first use; the licence of the publisher's training data; how a user with a tilted label should draw the box (the interface for rotating a box).
+
+### 15.7 Proposed slice and order
+
+A new slice, **box reading**, after Commons images and warp + PMTiles and before the UX audit. A first version is an upright, adjustable box, the 8 MB model loaded on first use in a same-origin worker, the reading in an editable field, one box per line. Later: rotated boxes, the nearby-names match, and a better fine-tune. Stephen has not set its order relative to the rest of the queue; the Census and Places work stays queued behind all of this.
