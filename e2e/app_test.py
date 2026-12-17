@@ -15090,7 +15090,14 @@ def georef_checks(pw, url, tmp):
         before = st.get('eight') or gs()
         until(page, '() => window.__georef.workKept === true', 15)
         page.reload()
-        until(page, '() => window.__georef && window.__georef.phase === "ready" && window.__georef.points.length === 8 && !!window.__georef.result', 90)
+        try: until(page, '() => window.__georef && window.__georef.phase === "ready" && window.__georef.points.length === 8 && !!window.__georef.result', 90)
+        except Exception:
+            # What the tool was doing, printed on a line of its own: the check's own detail is cut short.
+            print('  (after the reload) ' + json.dumps(page.evaluate('''async () => { const g = window.__georef ?? {}; let work = null;
+              try { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'); work = JSON.parse(await (await (await d.getFileHandle('work.json')).getFile()).text()); } catch (e) { work = String(e); }
+              return { url: location.href, phase: g.phase ?? null, points: g.points?.length ?? null, result: !!g.result, problem: g.problem ?? null, loaded: g.loaded ?? null, kept: work?.points?.length ?? work, fit: work?.fit ?? null,
+                said: [...document.querySelectorAll('#georef [role="status"], #georef .warn')].filter((e) => e.offsetParent).map((e) => e.textContent.trim()).filter(Boolean).slice(0, 8) }; }''')) + ' errors: ' + json.dumps([str(e) for e in errors][:5]) + ' before: ' + str(len(before['points'])), flush=True)
+            raise
         s = gs()
         own = urlparse(base).netloc
         other = sorted({urlparse(u).netloc for u in asked if urlparse(u).scheme in ('http', 'https') and urlparse(u).netloc != own})
