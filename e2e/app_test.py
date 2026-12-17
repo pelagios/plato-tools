@@ -16380,9 +16380,13 @@ def georef_read_checks(pw, url, tmp):
     own = urlparse(base).netloc
     reconciles = []
     ctx.route(re.compile(r'^https?://([^/]*\.)?whgazetteer\.org/'), lambda route: (reconciles.append(route.request.url), route.fulfill(status=200, headers={'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json'}, body='{}')))
-    start()
+    up = [False]
+    def need():
+        # Started inside the first check, not before them: against the page with no tools it cannot start, and that is one failed check, not a crashed run.
+        if not up[0]: start(); up[0] = True
 
     def offered():
+        need()
         before = rd(); nothing = not vis('#georef-read-open')
         click_image(*centre('Winchester')); before_form = vis('#georef-read-open')
         page.click('#georef-name-open'); until(page, '() => window.__georef.name.open === true', 10)
@@ -16392,6 +16396,7 @@ def georef_read_checks(pw, url, tmp):
     attempt('Georeference, reading a name: "Read the name from the image" is offered only once a point is clicked and its name form is open, with the plain warning that a reading is a guess, tuned on Saxton\'s lettering, with the image staying on the computer', offered)
 
     def box_drawn():
+        need()
         page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10)
         s = rd(); b = s['boxes'][0]; pend = gs()['pending']['pixel']
         el = page.eval_on_selector('.georef-readbox', '(e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, grips: e.querySelectorAll(".georef-readgrip").length, label: e.getAttribute("aria-label"), tab: e.tabIndex }; }')
@@ -16414,6 +16419,7 @@ def georef_read_checks(pw, url, tmp):
     attempt('Georeference, reading a name: the box is drawn round the click, a click elsewhere on the image is no new point, it moves when dragged and grows from its corner, and Escape puts it away without reading', box_drawn)
 
     def read_one():
+        need()
         n0 = gs()['name']['requests']; a0 = len(asked)
         page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10); fit_box('Winchester')
         page.click('#georef-read-go'); until(page, '() => window.__georef.read.mode === "off"', T(120))
@@ -16426,6 +16432,7 @@ def georef_read_checks(pw, url, tmp):
     attempt('Georeference, reading a name: the box confirmed reads the word under it in the page (the model and its WebAssembly asked of this site alone, once), puts the reading in the name field, says it is a guess, and sends nothing to the gazetteer: the search is a separate step', read_one)
 
     def user_text_wins():
+        need()
         page.fill('#georef-name-label', 'Mine'); click_image(*centre('Kingsworthy'))
         page.click('#georef-name-open') if vis('#georef-name-open') else None
         until(page, '() => window.__georef.name.open === true', 10)
@@ -16438,6 +16445,7 @@ def georef_read_checks(pw, url, tmp):
     attempt('Georeference, reading a name: words the user has typed are never written over: the reading is offered ("Put it in the name field") and taken only when asked for', user_text_wins)
 
     def two_lines():
+        need()
         click_image(words['Abbots'][0] + 60, words['Abbots'][1] + 30); page.click('#georef-name-open') if vis('#georef-name-open') else None
         until(page, '() => window.__georef.name.open === true', 10); page.fill('#georef-name-label', '')
         page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10); fit_box('Abbots')
@@ -16451,6 +16459,7 @@ def georef_read_checks(pw, url, tmp):
     attempt('Georeference, reading a name: a name on two lines has a box for each (added with "Add a line", moved by the arrow keys), and the two readings are joined', two_lines)
 
     def blank_box():
+        need()
         click_image(1700, 1300); page.click('#georef-name-open') if vis('#georef-name-open') else None
         until(page, '() => window.__georef.name.open === true', 10); page.fill('#georef-name-label', '')
         page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10)
@@ -16460,6 +16469,7 @@ def georef_read_checks(pw, url, tmp):
     attempt('Georeference, reading a name: a box on blank paper reads no name (the control: the readings above are of the lettering, not of the model)', blank_box)
 
     def goes_with_point():
+        need()
         # A box up, the form closed: the box goes, and the image takes clicks again (it did not, once).
         click_image(*centre('Winchester'))
         if vis('#georef-name-open'): page.click('#georef-name-open')
