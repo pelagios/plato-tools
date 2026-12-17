@@ -2394,6 +2394,31 @@ export const GEOREF_WORDS = {
       added: (n, name) => `Point ${n} added at the gazetteer’s position for ${name}, which was found near where the fit put your click: its note says so, and it does not test the fit.`,
     },
     addedProposed: (n, name) => `Point ${n} added at the gazetteer’s position for ${name}, which the fit so far had moved up the list: it is recorded as proposed. If the image now sits badly, that point is the first to doubt: place it again by clicking.`,
+  },
+  // Reading a name from a box drawn round it on the map image (src/georef/read-ui.js; the model in src/georef/read.worker.js; the plan's section 15).
+  boxRead: {
+    open: 'Read the name from the image',
+    hint: 'Draw a box round the name on the map image and the tool reads it: a guess, from a model tuned on Saxton’s lettering, which read nearly nine names in ten to within two letters on a county map it had not seen. It may do worse with names of several words, and on other maps, which it has not been tried on. The image stays on your computer.',
+    help: 'Move the box over the name and size it to the letters, using its corners; the arrow keys move it, and with Shift they change its size. A name on two lines: add a line, and put a box round each.',
+    go: (n) => (n === 1 ? 'Read this box' : 'Read these lines'),
+    add: 'Add a line', drop: 'Remove this line', cancel: 'Cancel',
+    box: (i, n) => `Box ${i} of ${n} round the name, on the map image. The arrow keys move it; with Shift they change its size; Enter reads it.`,
+    loading: 'Loading the reading model: about 23 MB, once; your browser keeps it for next time…',
+    starting: 'Starting the reading model…',
+    reading: 'Reading…',
+    none: 'Nothing could be read from that. Put the box round the letters of the name alone, a little larger than they are, or type the name.',
+    done: (text, filled) => (filled
+      ? `Read “${text}”, and put in the name field. It is a guess: check it against the image and correct it, then press Enter to search for it.`
+      : `Read “${text}”. Your own words in the name field are left as they are.`),
+    use: 'Put it in the name field',
+    used: (text) => `“${text}” is in the name field. It is a guess: check it, then press Enter to search for it.`,
+    problem: {
+      missing: 'The reading model is not in this copy of the site, so a name cannot be read from the image. Type the name instead.',
+      wrong: 'The reading model file is not the one this tool expects, so it was not used. Type the name instead.',
+      fetch: 'The reading model could not be fetched. Check the connection and press the button again, or type the name.',
+      failed: (why) => `The reading model could not run in this browser${why ? ` (${why})` : ''}. Type the name instead.`,
+    },
+    cancelled: 'The box is put away; nothing was read.',
   },  // The fit that bends (a thin plate spline), and the fold-over check (src/engine/georef/warp.js, foldOver).
   spline: {
     // `left`: how many control points are left out of the fit (omit.js); `n` is then how many are used.

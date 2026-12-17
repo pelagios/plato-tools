@@ -3976,6 +3976,30 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   is kept 130 px short of the map's width so that it wraps clear of the scale (`src/styles.css`); and a
   block marked `data-tip-clear` has its tooltips placed clear of the whole block (below, "Tooltips").
 
+### Reading a name from a box drawn on the map image (December 2026)
+
+The plan's section 15; the tool's `src/georef/read-ui.js`. The user clicks a point, opens its name form, presses "Read the name from the image",
+and an adjustable box is drawn on the image, centred on the click. The box is dragged, sized by its corners, or moved with the arrow keys (Shift and the
+arrows size it); "Add a line" draws another box for a second line (at most four); Escape puts the boxes away. Confirmed ("Read this box", or Enter in a box),
+each box is cut from the FILE (`createImageBitmap(file, x, y, w, h)`, as stored, so its pixels are the file's) or, for a TIFF or a picture its note turns, from the copy shown;
+drawn 48 high on a white canvas; turned into the model's input (`tensorOf`); read in `src/georef/read.worker.js`; and the lines joined. The name field takes the reading
+only if it is empty; otherwise the reading is offered ("Put it in the name field"). Nothing is searched: `fillName` sets the value without the input event that schedules a search.
+
+- **The model** is the release asset `inference.onnx` of `map-reading-v1` (8,041,927 bytes; sha256 in `public/reading/inference.onnx.sha256`), never committed (`.gitignore`).
+  `npm run build` runs `scripts/fetch-reading-model.mjs` (in `prebuild`): present and right, nothing is fetched; fetched and wrong, the build fails; not fetchable, CI fails and a local
+  build goes on without it (the box then says in words that the model is not in this copy of the site: `read.problem.missing`). Its character list is `src/engine/georef/read-chars.js`
+  (from the release's `inference.yml`, Apache-2.0). To change the model: make a new release (`map-reading-v2`), and change the URL in the script and the sha256 and size in `src/georef/read.js`.
+- **The worker** is made from a same-origin address (`new Worker(new URL('./read.worker.js', import.meta.url))`), so it takes its policy from its own response, not from the page's `<meta>`:
+  WebAssembly runs in it, as SQLite's does in the engine's worker, with no `'wasm-unsafe-eval'` in any page's policy. onnxruntime-web (`onnxruntime-web/wasm`) is bundled, its 14.8 MB
+  `ort-wasm-simd-threaded.wasm` emitted by the build (`new URL('../../node_modules/…', import.meta.url)`); one thread (more needs cross-origin isolation). It loads on first use only
+  (about 23 MB with the model); the worker checks the model's size and sha256 before using it.
+- **Measured** (17 December 2026, Chromium, onnxruntime-web WASM): the browser's own pipeline on the 102 Hampshire boxes of the plan's 15.2 reads 88 within two letters (86%) where the Python
+  run read 89 (87%), 59 of the 102 readings identical (canvas resizing is not OpenCV's cubic). Not measured: Firefox, Safari, OS maps.
+- **Memory** (not measured): `createImageBitmap(file, x, y, w, h)` may decode the whole image before it crops, as `take()` does once on loading (at most 100 megapixels, about 400 MB); each box is cut in turn, never together. A box, its message and an offer belong to the point they were made for: another point, a closed name form, a forgotten or replaced image puts them away (`reader.update()`, `reader.reset()`).
+- **Checks**: `test/georef-read.test.js` (the pure parts, `src/engine/georef/read-box.js`), and in `e2e/app_test.py` `georef_read_checks`: the real model reads words rendered on a test sheet, user
+  text is never written over, two lines, a blank box reads nothing, and a site with no model says so. Left for later: rotated boxes, matching a rough reading against the county's modern names,
+  a better fine-tune, and recording in a point's note that its name was read from the image.
+
 ### The image as it is for GDAL: a GeoTIFF of the JPEG's own bytes, and two sidecars
 
 `src/engine/georef/geotiff.js` (pure; no page). Three files that give a GIS the ORIGINAL image where it

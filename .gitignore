@@ -13,3 +13,6 @@ secrets.env
 
 # The shaded relief (322 MB): put into the site at build time from a release asset, never committed (DEVELOPERS.md)
 public/basemap/relief.pmtiles
+
+# The label-reading model (8 MB): put into the site at build time from the release asset map-reading-v1, never committed (DEVELOPERS.md)
+public/reading/inference.onnx

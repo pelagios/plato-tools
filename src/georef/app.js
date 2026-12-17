@@ -71,6 +71,7 @@ import { georefStore, georefPrefs, SHOW_CHOICES, PREFS } from './store.js';
 import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js';   // an image from Wikimedia Commons: what it gave, to confirm (the form is ./commons-ui.js, loaded at mount)
 import { forwardMesh, previewPlan, drawMesh } from '../engine/georef/warp.js';
 import { soundFit } from '../engine/georef/omit.js';
+import { readPanel } from './read-ui.js';
 import { tilesPanel } from './tiles-panel.js';
 import { geotiffPanel } from './geotiff-panel.js';
 import { fallbackOf, detailZoom, showZoom, creditOf, aboveBasemap, VILLAGE_ZOOM } from './basemap-choice.js';
@@ -112,7 +113,7 @@ let fitDone = Promise.resolve();   // the fit being made now, or the last made: 
 let fitted = null, problem = null, fitSeq = 0, taking = 0, overlayUrl = null, putBack = null, phase = 'empty', loaded = false;
 // The fit's forward mesh (warp.js), and where it folds the image over (null: nowhere; a straight fit cannot). For a fit
 // that bends, the copy shown warped for the world map: { of, canvas, corners, width, height }, of the fit whose key is `of`.
-let mesh = null, fold = null, gaveUp = null, warped = null, warpSeq = 0, warping = null, tiles = null, gtiff = null;   // warping: the key of the fit whose warped copy is being drawn now
+let mesh = null, fold = null, gaveUp = null, warped = null, warpSeq = 0, warping = null, tiles = null, gtiff = null, reader = null;   // warping: the key of the fit whose warped copy is being drawn now
 // The background map: the one shown; why another could not be; the pasted one chosen by a click in this load (the only
 // pasted one that may be used: src/chora/basemaps.js, automatic); those listed, by id; the ids of the layers the style came with.
 let shownBasemap = null, basemapError = null, chosenHere = null, listedBasemaps = new Map(), basemapSeq = 0, styleLayers = [], enforced = true;
@@ -165,6 +166,7 @@ const html = () => `
         <div id="georef-image-view" class="georef-view" tabindex="0" role="group" aria-labelledby="georef-image-h" aria-describedby="georef-image-help">
           <div id="georef-stage" class="georef-stage"><img id="georef-img" alt="" draggable="false"></div>
           <div id="georef-image-marks" class="georef-marks" aria-hidden="true"></div>
+          <div id="georef-read-boxes" class="georef-readboxes" hidden></div>
           <span class="georef-cross" aria-hidden="true"></span>
         </div>
         <p id="georef-image-help" class="note">${esc(W.imageHelp)}</p>
@@ -220,6 +222,7 @@ const html = () => `
         <label>${esc(W.name.modern)} <input id="georef-name-modern" maxlength="200" size="26" autocomplete="off" spellcheck="false"></label>
         <button type="button" id="georef-name-close">${esc(W.name.close)}</button>
       </p>
+      ${reader.html()}
       <p id="georef-name-refused" class="warn" role="alert" hidden></p>
       <p id="georef-name-said" class="georef-name-said" role="status" aria-live="polite"></p>
       <div id="georef-name-widen" class="georef-name-widen" hidden>
@@ -399,6 +402,7 @@ async function take(file, restored = null, source = null) {
   pending = { pixel: null, geo: null }; redo = null; putBack = null; fitted = null; problem = null; viewFitted = false; overlayUrl = null; mesh = null; fold = null; gaveUp = null; warped = null; warpSeq++; warping = null;
   clearNear(); showing.visit = null; wholeWaits = false; answerForget(false, { quiet: true });
   state.kept = kept; state.workKept = null;
+  reader?.reset();
   const warn = $('kept-warning');
   warn.hidden = kept === 'kept'; warn.textContent = kept === 'kept' ? '' : W.notKept(kept);
   phase = 'ready';
@@ -472,6 +476,7 @@ function applyView() {
   if (!root) return;
   const v = viewNow(), img = $('pane-image'), world = $('pane-world'), was = [img.hidden, world.hidden];
   img.hidden = v === 'world'; world.hidden = v === 'image';
+  reader?.update();
   $('panes').dataset.show = v;
   $('show-both').hidden = !showing.wide;
   for (const r of root.querySelectorAll('input[name="georef-show"]')) r.checked = r.value === v;
@@ -526,6 +531,7 @@ function cancelPending() {
 function drawView() {
   $('stage').style.transform = `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
   drawMarks();
+  reader?.redraw();
   state.view = { ...view };
 }
 const kx = () => image.about.width / image.pw, ky = () => image.about.height / image.ph;
@@ -568,7 +574,7 @@ function drawMapMarks() {
 // ---- Placing points --------------------------------------------------------------------------------
 /** A place marked on the image, at (x, y) of its view. */
 function markImage(x, y) {
-  if (!image) return;
+  if (!image || reader?.active()) return;   // (a box being drawn for a reading: a click is not a point)
   const p = toImage(view, x, y);
   if (!onImage(p, image.pw, image.ph)) return;
   pending.pixel = [round(Math.min(image.about.width, Math.max(0, p[0] * kx())), 2), round(Math.min(image.about.height, Math.max(0, p[1] * ky())), 2)];
@@ -949,6 +955,7 @@ function renderName() {
   const came = nearVisible() && ['found', 'none', 'capped', 'problem'].includes(near.phase), go = $('near-go');
   go.hidden = !came;
   go.textContent = !came ? '' : near.phase === 'found' && near.places.length ? W.name.near.go(filterNear(near.places, $('name-label').value, $('name-modern').value).length || near.places.length) : W.name.near.goOther;
+  reader?.update();   // (before the form's early return: a box goes with the form, the point and the image)
   if (!naming.open) { drawMapMarks(); return; }   // the marks of the places that were listed go with the form
   const scope = scopeNow(), where = hasWhere(scope);
   $('name-scope').textContent = where ? W.name.scopeLine(SW.line(scope)) : '';
@@ -1761,7 +1768,7 @@ function answerForget(go, { quiet = false } = {}) {
   if (!quiet && name) say(W.forgetAsk.kept(name));
 }
 async function forget() {
-  taking++; fitSeq++; cancelTiff();
+  taking++; fitSeq++; cancelTiff(); reader?.reset();
   answerForget(false, { quiet: true });
   answerReplace(false, { quiet: true });   // a question still open about another image goes with the map
   await tiles.reset(); await gtiff.reset();   // a run in hand is stopped first: its files are in the folder about to be removed
@@ -1878,7 +1885,8 @@ function listen() {
   // Escape: back from a pane visited for a moment (a point being marked there is cancelled with it), else the name form is closed, else the point half placed is cancelled.
   root.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !image) return;
-    if (forgetAsked) answerForget(false);
+    if (reader?.active()) reader.cancel();
+    else if (forgetAsked) answerForget(false);
     // A question open about another image, or the licence form: Escape answers that (the map is kept; the form closes), and nothing else.
     else if (replacing?.done) answerReplace(false);
     else if (!$('licence-form').hidden) $('licence-cancel').click();
@@ -1890,7 +1898,7 @@ function listen() {
     e.preventDefault();
   });
   listenName();
-  tiles.listen(); gtiff.listen();
+  tiles.listen(); gtiff.listen(); reader.listen();
 
   // The image: a click marks, a drag moves, the wheel zooms about the pointer; and the keyboard does each.
   const box = $('image-view');
@@ -2006,6 +2014,10 @@ export function mountGeoref(rootEl, given = {}) {
       const told = await Promise.resolve(host.saved?.(kind, name)).catch(() => null);
       if (told) { say(`${W.saved(name)} ${told}`); sayBy('tiles-saved', `${W.saved(name)} ${told}`); }
     } });
+  reader = readPanel({ $, W, esc, state, image: () => image, view: () => view, toView, toImage, scales: () => ({ kx: kx(), ky: ky() }), naming: () => naming, pending: () => pending,
+    nameInputs: () => ({ label: $('name-label').value, label$: $('name-label') }), say, publish, imageShown: () => viewNow() !== 'world',
+    // The reading is put in the name field as if typed, but the search for it is not asked: reading and searching are two steps (Enter searches).
+    fillName: (text) => { const f = $('name-label'); f.value = text; if (nearVisible()) near.shown = NEAR_SHOWN; renderName(); publish(); f.focus({ preventScroll: true }); f.select(); } });
   gtiff = geotiffPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, omitted: omittedNow, foldWith, meshOf, currentFit,
     askLicence: (after) => { afterLicence = after; askLicence(); }, say, saveBlob, saved: async (kind, name) => {
       say(W.saved(name)); sayBy('gt-saved', W.saved(name)); state.lastOutput = { kind, name }; outputsSaved.add(kind);

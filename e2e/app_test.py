@@ -16062,6 +16062,7 @@ def georef_checks(pw, url, tmp):
     ctx.close()
     georef_ux_checks(pw, url, tmp)
     georef_layout_checks(pw, url, tmp)
+    georef_read_checks(pw, url, tmp)
     georef_geotiff_checks(pw, url, tmp)
     georef_warp_checks(pw, url, tmp)
     georef_gt_checks(pw, url, tmp)
@@ -16316,6 +16317,176 @@ def georef_rough(km):
     """A distance as the page says it (words.js, roughKm)."""
     return f'about {int(km + 0.5):,} km' if km >= 0.995 else f'about {max(10, int(km * 100 + 0.5) * 10)} m'
 
+
+# ---- Reading a name from a box drawn on the map image (src/georef/read-ui.js, read.worker.js; the plan's section 15) ----
+def georef_read_checks(pw, url, tmp):
+    base = url.rstrip('/') + '/'
+    from PIL import Image, ImageDraw, ImageFont
+    d = tmp / 'georef-read-files'; d.mkdir(exist_ok=True)
+    try: font = ImageFont.truetype('/usr/share/fonts/truetype/freefont/FreeSerif.ttf', 46)
+    except Exception: font = ImageFont.load_default(46)
+    words = {'Winchester': (500, 300), 'Kingsworthy': (1200, 700), 'Abbots': (500, 1000), 'Barton': (500, 1062)}
+    im = Image.new('RGB', (GEOREF_W, GEOREF_H), (236, 222, 188)); g = ImageDraw.Draw(im)
+    for w_, (x, y) in words.items(): g.text((x, y), w_, font=font, fill=(52, 36, 28))
+    im.save(d / 'lettered.png')
+    centre = lambda w_: (words[w_][0] + g.textlength(w_, font=font) / 2, words[w_][1] + 30)
+    ctx = pw.chromium.launch_persistent_context(str(tmp / 'georef-read-profile'), headless=True, accept_downloads=True, args=GL, viewport={'width': 1500, 'height': 1000}, reduced_motion='reduce')
+    ctx.add_init_script('window.__plato_forceDownload = true;')
+    ctx.set_default_timeout(T(60) * 1000)
+    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+    errors = []; asked = []
+    ctx.on('request', lambda r: asked.append(r.url))
+    page.on('pageerror', lambda e: errors.append(str(e)[:200]))
+    gs = lambda: page.evaluate(GEOREF_STATE) or {}
+    rd = lambda: gs().get('read') or {}
+    said = lambda: page.evaluate('() => document.getElementById("georef-read-said")?.textContent ?? null')
+    vis = lambda sel: page.evaluate('(q) => { const e = document.querySelector(q); return !!e && !e.closest("[hidden]") && !!(e.offsetWidth || e.offsetHeight); }', sel)
+    field = lambda: page.input_value('#georef-name-label')
+    def click_image(x, y):
+        page.click('#georef-zoom-fit'); page.locator('#georef-image-view').scroll_into_view_if_needed()
+        sx, sy = page.evaluate('([x, y, w, h]) => { const r = document.getElementById("georef-img").getBoundingClientRect(); return [r.left + (x / w) * r.width, r.top + (y / h) * r.height]; }', [x, y, GEOREF_W, GEOREF_H])
+        page.mouse.click(sx, sy); until(page, '() => !!window.__georef.pending.pixel', 10)
+    def open_name(x, y):
+        click_image(x, y); page.click('#georef-name-open'); until(page, '() => window.__georef.name.open === true', 10)
+    def start():
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base)
+        wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
+        page.click('#toolbox .tool-link[href="#georef"]')
+        until(page, '() => !!window.__georef && ["empty", "ready"].includes(window.__georef.phase)', 60)
+        page.set_input_files('#georef-file', str(d / 'lettered.png'))
+        until(page, '() => window.__georef.phase === "ready" && window.__georef.image.name === "lettered.png"', 60)
+    def read_at(w_):
+        """The point clicked at a word, the name form open, a box drawn (the first one, put where the click was), and read."""
+        open_name(*centre(w_)); page.click('#georef-read-open')
+        until(page, '() => window.__georef.read.mode === "drawing"', 10)
+        page.click('#georef-read-go')
+        until(page, '() => window.__georef.read.mode === "off"', T(120))
+    def close(a, b, n=1): return editDistance(a, b) <= n
+    def fit_box(w_):
+        """The current box sized to the word, by its corners, as a user would: a little larger than the letters."""
+        x0, y0, x1, y1 = g.textbbox(words[w_], w_, font=font); m = 5
+        sx = lambda x, y: page.evaluate('([x, y, w, h]) => { const r = document.getElementById("georef-img").getBoundingClientRect(); return [r.left + (x / w) * r.width, r.top + (y / h) * r.height]; }', [x, y, GEOREF_W, GEOREF_H])
+        cur = page.locator('.georef-readbox.current')
+        def grip(name): bb = cur.locator(f'.georef-readgrip.{name}').bounding_box(); return bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2
+        for name, target in (('nw', sx(x0 - m, y0 - m)), ('se', sx(x1 + m, y1 + m))):
+            gx, gy = grip(name); page.mouse.move(gx, gy); page.mouse.down(); page.mouse.move(target[0], target[1], steps=6); page.mouse.up()
+    def editDistance(a, b):
+        a, b = a.lower(), b.lower(); prev = list(range(len(b) + 1))
+        for i, ca in enumerate(a, 1):
+            row = [i]
+            for j, cb in enumerate(b, 1): row.append(min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (ca != cb)))
+            prev = row
+        return prev[-1]
+    own = urlparse(base).netloc
+    reconciles = []
+    ctx.route(re.compile(r'^https?://([^/]*\.)?whgazetteer\.org/'), lambda route: (reconciles.append(route.request.url), route.fulfill(status=200, headers={'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json'}, body='{}')))
+    start()
+
+    def offered():
+        before = rd(); nothing = not vis('#georef-read-open')
+        click_image(*centre('Winchester')); before_form = vis('#georef-read-open')
+        page.click('#georef-name-open'); until(page, '() => window.__georef.name.open === true', 10)
+        on = vis('#georef-read-open'); hint = page.inner_text('#georef-read-hint')
+        return (nothing and not before_form and on and 'a guess' in hint and 'Saxton' in hint and 'stays on your computer' in hint and before.get('mode') == 'off'
+                and page.evaluate('() => document.querySelectorAll("#georef [title]").length') == 0), {'before': [nothing, before_form], 'on': on, 'hint': hint}
+    attempt('Georeference, reading a name: "Read the name from the image" is offered only once a point is clicked and its name form is open, with the plain warning that a reading is a guess, tuned on Saxton\'s lettering, with the image staying on the computer', offered)
+
+    def box_drawn():
+        page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10)
+        s = rd(); b = s['boxes'][0]; pend = gs()['pending']['pixel']
+        el = page.eval_on_selector('.georef-readbox', '(e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, grips: e.querySelectorAll(".georef-readgrip").length, label: e.getAttribute("aria-label"), tab: e.tabIndex }; }')
+        # A click on the image while the box is up is no new point.
+        sx, sy = page.evaluate('() => { const r = document.getElementById("georef-img").getBoundingClientRect(); return [r.left + 20, r.top + 20]; }')
+        page.mouse.click(sx, sy); time.sleep(0.3); still = gs()['pending']['pixel']
+        # Dragged by its body: the box moves by as much as the mouse did, in the image's own pixels; its corner makes it larger.
+        r0 = page.eval_on_selector('.georef-readbox', '(e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }')
+        cx, cy = (r0[0] + r0[2]) / 2, (r0[1] + r0[3]) / 2
+        page.mouse.move(cx, cy); page.mouse.down(); page.mouse.move(cx + 30, cy + 10, steps=4); page.mouse.up()
+        moved = rd()['boxes'][0]
+        r1 = page.eval_on_selector('.georef-readbox', '(e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }')
+        page.mouse.move(r1[2] - 1, r1[3] - 1); page.mouse.down(); page.mouse.move(r1[2] + 39, r1[3] + 9, steps=4); page.mouse.up()
+        grown = rd()['boxes'][0]
+        page.keyboard.press('Escape'); until(page, '() => window.__georef.read.mode === "off"', 10)
+        gone = page.evaluate('() => document.querySelectorAll(".georef-readbox").length')
+        return (el['w'] > 100 and el['grips'] == 4 and el['tab'] == 0 and 'Box 1 of 1 round the name' in el['label'] and still == pend
+                and 20 < moved['x'] - b['x'] < 140 and moved['y'] > b['y'] and abs(moved['w'] - b['w']) < 1 and grown['w'] > moved['w'] + 40 and grown['h'] > moved['h'] and abs(grown['x'] - moved['x']) < 1
+                and gone == 0 and 'put away' in (said() or '') and gs()['pending']['pixel'] == pend and not errors), {'box': b, 'moved': moved, 'grown': grown, 'el': el, 'pending': [pend, still], 'said': said(), 'errors': errors[:2]}
+    attempt('Georeference, reading a name: the box is drawn round the click, a click elsewhere on the image is no new point, it moves when dragged and grows from its corner, and Escape puts it away without reading', box_drawn)
+
+    def read_one():
+        n0 = gs()['name']['requests']; a0 = len(asked)
+        page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10); fit_box('Winchester')
+        page.click('#georef-read-go'); until(page, '() => window.__georef.read.mode === "off"', T(120))
+        got = rd(); text = said() or ''; f = field(); after = asked[a0:]
+        foreign = sorted({urlparse(u).netloc for u in after if urlparse(u).scheme in ('http', 'https') and urlparse(u).netloc != own})
+        model = [u for u in after if u.endswith('/reading/inference.onnx')]; wasm = [u for u in after if u.endswith('.wasm')]
+        return (close(f, 'Winchester') and f == got['reading'] and 'It is a guess' in text and 'press Enter to search' in text and page.evaluate('() => document.activeElement.id') == 'georef-name-label'
+                and gs()['name']['requests'] == n0 and not reconciles and foreign == [] and len(model) == 1 and len(wasm) == 1 and got['offered'] is None and not errors), {
+            'field': f, 'reading': got.get('reading'), 'said': text, 'foreign': foreign, 'model': len(model), 'wasm': len(wasm), 'requests': [n0, gs()['name']['requests']], 'errors': errors[:2]}
+    attempt('Georeference, reading a name: the box confirmed reads the word under it in the page (the model and its WebAssembly asked of this site alone, once), puts the reading in the name field, says it is a guess, and sends nothing to the gazetteer: the search is a separate step', read_one)
+
+    def user_text_wins():
+        page.fill('#georef-name-label', 'Mine'); click_image(*centre('Kingsworthy'))
+        page.click('#georef-name-open') if vis('#georef-name-open') else None
+        until(page, '() => window.__georef.name.open === true', 10)
+        mine = field(); page.fill('#georef-name-label', 'Mine')
+        page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10); fit_box('Kingsworthy')
+        page.click('#georef-read-go'); until(page, '() => window.__georef.read.mode === "off"', T(60))
+        kept = field(); offer = rd().get('offered'); shown = vis('#georef-read-use'); text = said() or ''
+        page.click('#georef-read-use'); put = field(); after = said() or ''
+        return (kept == 'Mine' and close(offer or '', 'Kingsworthy', 2) and shown and 'left as they are' in text and put == offer and 'is in the name field' in after and not vis('#georef-read-use')), {'kept': kept, 'offer': offer, 'said': text, 'put': put}
+    attempt('Georeference, reading a name: words the user has typed are never written over: the reading is offered ("Put it in the name field") and taken only when asked for', user_text_wins)
+
+    def two_lines():
+        click_image(words['Abbots'][0] + 60, words['Abbots'][1] + 30); page.click('#georef-name-open') if vis('#georef-name-open') else None
+        until(page, '() => window.__georef.name.open === true', 10); page.fill('#georef-name-label', '')
+        page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10); fit_box('Abbots')
+        page.click('#georef-read-add'); until(page, '() => window.__georef.read.boxes.length === 2', 10)
+        two = rd()['boxes']; go_words = page.inner_text('#georef-read-go')
+        # The second box is put a line below the first, by the arrow keys (it has the focus), and sized to its word.
+        page.keyboard.press('ArrowDown'); page.keyboard.press('ArrowDown'); moved = rd()['boxes'][1]; fit_box('Barton')
+        page.click('#georef-read-go'); until(page, '() => window.__georef.read.mode === "off"', T(60))
+        f = field()
+        return (len(two) == 2 and go_words == 'Read these lines' and moved['y'] > two[1]['y'] and close(f, 'Abbots Barton', 3) and ' ' in f), {'boxes': two, 'moved': moved, 'field': f, 'button': go_words}
+    attempt('Georeference, reading a name: a name on two lines has a box for each (added with "Add a line", moved by the arrow keys), and the two readings are joined', two_lines)
+
+    def blank_box():
+        click_image(1700, 1300); page.click('#georef-name-open') if vis('#georef-name-open') else None
+        until(page, '() => window.__georef.name.open === true', 10); page.fill('#georef-name-label', '')
+        page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10)
+        page.click('#georef-read-go'); until(page, '() => window.__georef.read.mode === "off"', T(60))
+        f = field(); text = said() or ''
+        return (all(editDistance(f, w_) > 3 for w_ in ('Winchester', 'Kingsworthy', 'Abbots', 'Barton')) and len(f) <= 4), {'field': f, 'said': text}
+    attempt('Georeference, reading a name: a box on blank paper reads no name (the control: the readings above are of the lettering, not of the model)', blank_box)
+
+    def goes_with_point():
+        # A box up, the form closed: the box goes, and the image takes clicks again (it did not, once).
+        click_image(*centre('Winchester'))
+        if vis('#georef-name-open'): page.click('#georef-name-open')
+        until(page, '() => window.__georef.name.open === true', 10); page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10)
+        page.click('#georef-name-close'); until(page, '() => window.__georef.read.mode === "off"', 10)
+        boxes = page.evaluate('() => document.querySelectorAll(".georef-readbox").length')
+        click_image(*centre('Kingsworthy')); marked = gs()['pending']['pixel']
+        # A reading offered for one point is not offered for another: the button and the message go with the first.
+        info = page.evaluate('() => [window.__georef.name.open, !document.getElementById("georef-name-open").hidden, window.__georef.pending.pixel]')
+        if vis('#georef-name-open'): page.click('#georef-name-open')
+        until(page, '() => window.__georef.name.open === true', 10); page.fill('#georef-name-label', 'Mine')
+        page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10); fit_box('Kingsworthy')
+        page.click('#georef-read-go'); until(page, '() => window.__georef.read.mode === "off"', T(60))
+        offered = vis('#georef-read-use'); click_image(*centre('Winchester')); time.sleep(0.3)
+        after = [vis('#georef-read-use'), (said() or ''), rd().get('offered')]
+        return (boxes == 0 and marked is not None and offered and after == [False, '', None]), {'info': info, 'boxes': boxes, 'marked': marked, 'offered': offered, 'after': after}
+    attempt('Georeference, reading a name: a box, its message and an offered reading belong to their point: the form closed puts the box away and the image marks points again; another point clicked takes the offer and the message away', goes_with_point)
+
+    def no_model():
+        ctx.route(re.compile(r'.*/reading/inference\.onnx$'), lambda route: route.fulfill(status=404, body='not found'))
+        start(); open_name(*centre('Winchester')); page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10)
+        page.click('#georef-read-go'); until(page, '() => window.__georef.read.problem !== null', T(60))
+        text = said() or ''; typed = field(); mode = rd()['mode']
+        page.fill('#georef-name-label', 'Typed'); ok_typed = field() == 'Typed'
+        return ('not in this copy of the site' in text and 'Type the name instead' in text and mode == 'drawing' and typed == '' and ok_typed), {'said': text, 'mode': mode}
+    attempt('Georeference, reading a name: with no reading model in the site the box says so in plain words and the name is typed as before', no_model)
+    ctx.close()
 
 def georef_layout_checks(pw, url, tmp):
     base = url.rstrip('/') + '/'

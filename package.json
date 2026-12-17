@@ -17,7 +17,7 @@
     "preview": "vite preview",
     "test": "node --test test/*.test.js",
     "vendor": "node scripts/vendor-plato.mjs --latest",
-    "prebuild": "node scripts/vendor-plato.mjs && node scripts/build-info.mjs",
+    "prebuild": "node scripts/vendor-plato.mjs && node scripts/fetch-reading-model.mjs && node scripts/build-info.mjs",
     "test:install": "node scripts/install-test.mjs"
   },
   "dependencies": {
@@ -33,6 +33,7 @@
     "fflate": "^0.8.3",
     "maplibre-gl": "^6.11.2",
     "n3": "^2.7.12",
+    "onnxruntime-web": "^1.31.1",
     "papaparse": "^5.7.0",
     "pmtiles": "4.3.0",
     "saxes": "^6.0.0",

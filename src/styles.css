@@ -1260,3 +1260,14 @@ section.georef input:where(:not([type]), [type="text"], [type="password"], [type
 .georef-cand-proposal { margin: .15rem 0; }
 .georef-licence { border: 1px solid var(--line); border-radius: 6px; padding: .2rem .7rem .4rem; margin: .5rem 0; }
 .georef-import input[type="file"] { font-size: .85rem; max-width: 16rem; }
+
+/* Reading a name from a box drawn on the map image (src/georef/read-ui.js): the boxes lie over the image, each with a grip at its corners. */
+.georef-readboxes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.georef-readbox { position: absolute; box-sizing: border-box; border: 2px dashed #1f4fd6; background: rgba(31, 79, 214, .12); pointer-events: auto; cursor: move; touch-action: none; }
+.georef-readbox.current { border-style: solid; border-color: #d6481f; background: rgba(214, 72, 31, .14); }
+.georef-readbox:focus-visible { outline: 3px solid #101a3a; outline-offset: 1px; }
+.georef-readgrip { position: absolute; width: 12px; height: 12px; background: #fff; border: 2px solid #101a3a; box-sizing: border-box; }
+.georef-readgrip.nw { left: -7px; top: -7px; cursor: nwse-resize; } .georef-readgrip.ne { right: -7px; top: -7px; cursor: nesw-resize; }
+.georef-readgrip.sw { left: -7px; bottom: -7px; cursor: nesw-resize; } .georef-readgrip.se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+.georef-read { margin: .5rem 0; }
+.georef-read-said { margin: .3rem 0; font-weight: 600; }
