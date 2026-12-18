@@ -72,6 +72,7 @@ import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js'; 
 import { forwardMesh, previewPlan, drawMesh } from '../engine/georef/warp.js';
 import { soundFit } from '../engine/georef/omit.js';
 import { readPanel } from './read-ui.js';
+import { clickAction, readsByItself, searchesAtClick, afterFirstRead } from '../engine/georef/read-flow.js';
 import { tilesPanel } from './tiles-panel.js';
 import { geotiffPanel } from './geotiff-panel.js';
 import { fallbackOf, detailZoom, showZoom, creditOf, aboveBasemap, VILLAGE_ZOOM } from './basemap-choice.js';
@@ -249,6 +250,7 @@ const html = () => `
       <fieldset id="georef-mode" class="georef-mode"><legend>${esc(F.mode.legend)} ${help(F.mode.tip)}</legend>
         <label><input type="radio" name="georef-draw" value="point"> ${esc(F.mode.point)}</label><label><input type="radio" name="georef-draw" value="box"> ${esc(F.mode.box)}</label>
       </fieldset>
+      <p class="georef-readon"><label data-tip="${esc(F.readOn.tip)}"><input type="checkbox" id="georef-read-auto"> ${esc(F.readOn.label)}</label></p>
       <p id="georef-gate" class="georef-gate" hidden><span>${esc(F.gate)}</span> <button type="button" id="georef-gate-go" class="link">${esc(F.goWorld)}</button></p>
       <fieldset class="georef-fit-choice"><legend>${esc(W.fit)}</legend>
         ${Object.entries(FIT_CHOICES).map(([k, c]) => `<label data-tip="${esc(c.words)}"><input type="radio" name="georef-fit" value="${k}"> ${esc(fitName(k))}</label>`).join(' ')}
@@ -285,7 +287,7 @@ const html = () => `
         <label>${esc(W.name.modern)} <input id="georef-name-modern" maxlength="200" size="26" autocomplete="off" spellcheck="false"></label>
         <button type="button" id="georef-name-close">${esc(W.name.close)}</button>
       </p>
-      ${reader.html()}
+      <div id="georef-read-slot">${reader.html()}</div>
       <p id="georef-name-refused" class="warn" role="alert" hidden></p>
       <p id="georef-name-said" class="georef-name-said" role="status" aria-live="polite"></p>
       <div id="georef-name-widen" class="georef-name-widen" hidden>
@@ -296,10 +298,12 @@ const html = () => `
       </div>
       <p id="georef-name-gate" class="warn" hidden>${esc(W.name.scaleGate)}</p>
       <p id="georef-name-warning" class="note" hidden>${esc(W.name.warning)}</p>
+      <p id="georef-name-take" class="georef-take" hidden><label data-tip="${esc(W.name.takePos.tip)}"><input type="checkbox" id="georef-take-pos"> ${esc(W.name.takePos.label)}</label> <label data-tip="${esc(W.name.takeName.tip)}"><input type="checkbox" id="georef-take-name"> ${esc(W.name.takeName.label)}</label></p>
       <ol id="georef-name-found" class="georef-name-found"></ol>
       <p><button type="button" id="georef-name-more" hidden></button></p>
       <p id="georef-name-used" class="note"></p>
       </div>
+      <div id="georef-read-kept"></div>
     </section>
     <details id="georef-points-box" class="georef-box georef-points-box">
       <summary><span id="georef-points-sum">${esc(F.points(0))}</span> <span id="georef-fit-badge" class="georef-badge" hidden></span></summary>
@@ -668,16 +672,27 @@ function markImage(x, y) {
   if (reader?.active()) { reader.click(x, y); return; }   // (a box being drawn for a reading: a click is not a point; when a box is being underlined it marks a place of it)
   const p = toImage(view, x, y);
   if (!onImage(p, image.pw, image.ph)) return;
+  // A point waits and has a box held for it, or a name kept: this click only MOVES the point (read-flow.js, clickAction); the name, the box and the list stay.
+  const act = clickAction({ point: !!pending.pixel && !pending.geo, held: !!reader?.held(), kept: !!pending.identity });
   pending.pixel = [round(Math.min(image.about.width, Math.max(0, p[0] * kx())), 2), round(Math.min(image.about.height, Math.max(0, p[1] * ky())), 2)];
+  if (act === 'move') reader.moved();
   half();
   // The image was shown only for this click (the world map is the pane chosen), and the point still wants its position: the world map again.
   if (showing.visit?.why === 'mark' && showing.visit.to === 'image' && pending.pixel && !pending.geo) { const v = endVisit(); render(); say(W.show.returned[v.from]); mapFocus().focus({ preventScroll: true }); }
   nearAfterClick();
   // In Linked box mode the place clicked is the start of its box: the name panel opens for it (the focus stays on the image), and the next clicks draw the box.
-  if (drawMode() === 'box' && pending.pixel && !pending.geo) startLinked();
+  // With reading on, a click in Point mode opens the upright box to be read. Neither searches: the search follows the reading.
+  if (act === 'new' && pending.pixel && !pending.geo) { if (drawMode() === 'box') startLinked(); else if (readOn()) startBox(); }
   // Another place clicked while a name's candidates are listed: they are put in order again for it (no request), whatever
   // else the form is doing: a list in the order of another pixel would say "moved up by the fit" of the wrong place.
   if (naming.open && naming.answer?.kind === 'found') showAnswer(naming.answer, { key: naming.asked }, naming.marks);
+}
+/** Whether a name is read from the image by itself now (the setting, a token, and the model not having failed to load). */
+const readOn = () => !!reader?.reads();
+/** The upright box for the place in hand, to be read: the name panel opened for it, quietly. */
+function startBox() {
+  if (!naming.open) openName({ quiet: true });
+  if (naming.open) reader.openBox();
 }
 /** The linked box begun for the place in hand: the name panel opened for it, quietly, and the reader's drawing started. */
 function startLinked() {
@@ -696,7 +711,7 @@ function half() {
     // A gazetteer record chosen for this point as its identity only: the position is the one marked here (name-route.js,
     // namedPoint: origin clicked; or named, when what was marked is the gazetteer's own position to the last figure).
     const id = pending.identity;
-    add(id ? namedPoint(id.candidate, { pixel: pending.pixel, label: id.label, name: id.name, geo: pending.geo, note: id.note }) : { pixel: pending.pixel, geo: pending.geo, origin: 'clicked' }, redo);
+    add(id ? namedPoint(id.candidate, { pixel: pending.pixel, label: id.label, name: id.name, geo: pending.geo, note: id.note, fromRecord: id.fromRecord }) : { pixel: pending.pixel, geo: pending.geo, origin: 'clicked' }, redo);
     return;
   }
   render();
@@ -785,6 +800,7 @@ function scheduleName(soon = false) {
   clearTimeout(nameTimer);
   if (!naming.open) return;
   if (soon) { askName(true); return; }
+  if (reader?.marking()) return;   // (a linked box is being drawn: nothing is asked until it is complete)
   if (!enoughTyped($('name-label').value, $('name-modern').value)) return;
   nameTimer = setTimeout(() => askName(false), PAUSE_MS);
 }
@@ -872,6 +888,8 @@ function nearAfterClick() {
   if (!pending.pixel || pending.geo) return;   // the click completed a point: add() has drawn the page, and the fit is on its way
   // A name already kept for this point ("Keep the name, and click its position myself"): the click moves the pixel, and nothing more is looked up.
   if (pending.identity) { render(); return; }
+  // Linked box mode, or a name read from the image: no search is made at the click; the one search follows the reading (the button "places near" is still there).
+  if (!searchesAtClick({ mode: drawMode(), reads: readOn() })) { render(); return; }
   const pref = prefs.read().nearby;
   if (pref === 'no' || !nearReady() || seedPoints().length < NEAR_AUTO_POINTS) { render(); return; }
   // A name's own answer is in the form: it is put in order again for this click (markImage), and nothing more is asked.
@@ -946,7 +964,7 @@ async function askNear({ every = false, radius = null } = {}) {
 function nearNowReady() {
   if (!image) return;
   const can = shown && !!pending.pixel && !pending.geo && !pending.identity && near.phase === 'idle' && nearReady() && prefs.read().nearby === 'yes'
-    && seedPoints().length >= NEAR_AUTO_POINTS && !naming.answer && naming.phase !== 'asking' && !nameFlight;
+    && seedPoints().length >= NEAR_AUTO_POINTS && !naming.answer && naming.phase !== 'asking' && !nameFlight && searchesAtClick({ mode: drawMode(), reads: readOn() });
   if (can) startNear({ soon: true }); else render();
 }
 /** To the list of places near the click, from the next-step line (where the form is below the maps): it is brought into view, and its heading, which says how many there are, has the focus. */
@@ -1027,8 +1045,8 @@ function useCandidate(id) {
   // A candidate the seed had moved up the list is recorded as proposed; any other, as named (propose.js, originOf).
   // (and only when the list is in the order made for THIS pixel: an order made for another says nothing of this one.)
   // A place found near where the fit put the click was found BY the fit: recorded as proposed, and its note says how it was found.
-  const p = c.near ? { ...namedPoint(c, { pixel: pending.pixel, label: $('name-label').value, name: $('name-modern').value, note: nearNoteNow() }), origin: 'proposed' }
-    : { ...namedPoint(c, { pixel: pending.pixel, label: $('name-label').value, name: $('name-modern').value, note: widenNote(naming.widen, SW.line(scopeNow())) }), origin: rankedForNow() ? originOf(c) : 'named' };
+  const p = c.near ? { ...namedPoint(c, { pixel: pending.pixel, label: $('name-label').value, name: $('name-modern').value, note: nearNoteNow(), fromRecord: ui.takeName }), origin: 'proposed' }
+    : { ...namedPoint(c, { pixel: pending.pixel, label: $('name-label').value, name: $('name-modern').value, note: widenNote(naming.widen, SW.line(scopeNow())), fromRecord: ui.takeName }), origin: rankedForNow() ? originOf(c) : 'named' };
   const n = redo !== null ? redo + 1 : work.points.length + 1;
   if (add(p, redo)) {
     say((c.near ? W.name.near.added(n, c.name) : p.origin === 'proposed' ? W.name.addedProposed(n, c.name) : W.name.added(n, c.name)) + returned);
@@ -1046,7 +1064,7 @@ function useCandidate(id) {
 function keepIdentity(id) {
   const c = candidateOf(id);
   if (!c || !pending.pixel) return;
-  pending.identity = { candidate: c, label: $('name-label').value, name: $('name-modern').value, note: c.near ? nearNoteNow(true) : widenNote(naming.widen, SW.line(scopeNow())) };
+  pending.identity = { candidate: c, fromRecord: ui.takeName, label: $('name-label').value, name: $('name-modern').value, note: c.near ? nearNoteNow(true) : widenNote(naming.widen, SW.line(scopeNow())) };
   // The position is still to be marked: a visit made to look at a candidate ends, and the places near the click are done with.
   endVisit(); clearNear();
   closeName(); render();
@@ -1060,6 +1078,8 @@ function renderName() {
   const came = nearVisible() && ['found', 'none', 'capped', 'problem'].includes(near.phase), go = $('near-go');
   go.hidden = !came;
   go.textContent = !came ? '' : near.phase === 'found' && near.places.length ? W.name.near.go(filterNear(near.places, $('name-label').value, $('name-modern').value).length || near.places.length) : W.name.near.goOther;
+  // The reader's buttons are in the form; with a name kept (the form closed, the position still to be clicked) they are below it, so that the box can be drawn again.
+  if (reader) { const slot = $(naming.open ? 'read-slot' : 'read-kept'), r = $('read'); if (r.parentNode !== slot) slot.append(r); }
   reader?.update();   // (before the form's early return: a box goes with the form, the point and the image)
   if (!naming.open) { drawMapMarks(); return; }   // the marks of the places that were listed go with the form
   const scope = scopeNow(), where = hasWhere(scope);
@@ -1099,9 +1119,11 @@ function renderName() {
   const actsOf = (c, first, short = null) => {
     const acts = el('p', undefined, 'georef-cand-acts');
     const button = (act, words, label, primary) => { const b = el('button', words); b.type = 'button'; b.dataset[act] = c.id; b.setAttribute('aria-label', label); if (primary) b.className = 'primary'; acts.append(b, ' '); };
-    const identity = () => button('identity', short?.keep ?? W.name.identity, W.name.identityLabel(c.name), first === 'identity' || gate || !c.coords);
+    // The list's own cards, with "Take the position from the record" off: only the name is kept, and the position is clicked.
+    const keepOnly = !short && !ui.takePos;
+    const identity = () => button('identity', short?.keep ?? W.name.identity, W.name.identityLabel(c.name), first === 'identity' || gate || !c.coords || keepOnly);
     if (short) identity();   // first on such a card: the one to press
-    if (c.coords && !gate) button('use', short?.use ?? W.name.use, W.name.useLabel(c.name), first === 'use');
+    if (c.coords && !gate && !keepOnly) button('use', short?.use ?? W.name.use, W.name.useLabel(c.name), first === 'use');
     if (!short) identity();
     if (c.coords && mapApi && !mapApi.none) button('show', short?.show ?? W.name.show, W.name.showLabel(c.name), false);
     return acts;
@@ -1168,6 +1190,7 @@ function renderName() {
     moreNear.hidden = leftNear <= 0; moreNear.textContent = leftNear > 0 ? W.name.more(Math.min(NEAR_SHOWN, leftNear)) : '';
     $('near-every').hidden = !(settled && !near.every && !near.everyFailed);
   }
+  $('name-take').hidden = !inSight.length; $('take-pos').checked = ui.takePos; $('take-name').checked = ui.takeName;
   $('name-gate').hidden = !(gate && (list.length || nearListed));
   $('name-warning').hidden = !(list.length || nearListed);
   $('name-found').replaceChildren(...inSight.map((c) => {
@@ -1222,6 +1245,8 @@ function listenName() {
     if (e.target.id === 'georef-name-label' || e.target.id === 'georef-name-modern') { if (nearVisible()) { near.shown = NEAR_SHOWN; renderName(); publish(); } scheduleName(); }
   });
   box.addEventListener('change', (e) => {
+    // What a record chosen from the list gives the point: its position, its modern name. Remembered in this browser; the list is drawn again with the buttons it now has.
+    if (e.target.id === 'georef-take-pos' || e.target.id === 'georef-take-name') { setUi(e.target.id === 'georef-take-pos' ? { takePos: e.target.checked } : { takeName: e.target.checked }); renderName(); publish(); return; }
     if (e.target.id !== 'georef-near-on') return;
     // The switch: remembered in this browser. On, the places near the click in hand are asked for now (with three points or more); off, nothing more is asked.
     prefs.set({ nearby: e.target.checked ? 'yes' : 'no' });
@@ -1675,14 +1700,14 @@ function renderFrame() {
   const gated = !hasToken(), mode = drawMode();
   $('gate').hidden = !gated;
   for (const r of root.querySelectorAll('input[name="georef-draw"]')) { r.checked = r.value === mode; r.disabled = r.value === 'box' && gated; }
-  $('image-view').dataset.draw = mode;
+  $('image-view').dataset.draw = mode; $('read-auto').checked = ui.read === true;
   const n = image ? work.points.length : 0, notes = image ? $('flags').children.length + (!fitted && problem ? 1 : 0) : 0;
   $('points-sum').textContent = F.points(n);
   const badge = $('fit-badge');
   badge.hidden = !notes; badge.textContent = notes ? `! ${notes}` : ''; badge.setAttribute('aria-label', notes ? F.fitBadge(notes) : '');
   for (const b of root.querySelectorAll('#georef-out-open button')) b.disabled = !image;
   markBusy();
-  state.draw = { mode, chosen: ui.draw, gated };
+  state.draw = { mode, chosen: ui.draw, gated, read: ui.read, takePos: ui.takePos, takeName: ui.takeName };
 }
 /** A dialog's button says when what it makes is being made (the dialog may be closed meanwhile). */
 function markBusy() {
@@ -2169,6 +2194,8 @@ function listen() {
     else if (drawMode() === 'point' && reader.marking()) reader.cancel(true);
     render();
   });
+  // Reading by itself: remembered in this browser. It is set on by the first reading asked for (readStarted below), and switched off or on here.
+  $('read-auto').addEventListener('change', (e) => { setUi({ read: e.target.checked }); render(); });
   // The control points' pane and the fit's notes are folded until opened, and stay as they were left.
   $('points-box').addEventListener('toggle', () => setUi({ points: $('points-box').open }));
   $('fit-box').addEventListener('toggle', () => setUi({ fit: $('fit-box').open }));
@@ -2327,7 +2354,11 @@ export function mountGeoref(rootEl, given = {}) {
     } });
   reader = readPanel({ $, W, esc, state, image: () => image, view: () => view, toView, toImage, scales: () => ({ kx: kx(), ky: ky() }), naming: () => naming, pending: () => pending,
     nameInputs: () => ({ label: $('name-label').value, label$: $('name-label') }), say, publish, imageShown: () => viewNow() !== 'world',
-    mode: () => drawMode(), gated: () => !hasToken(), imageView: () => $('image-view'),
+    mode: () => drawMode(), gated: () => !hasToken(), imageView: () => $('image-view'), kept: () => !!pending.identity,
+    reads: () => readsByItself({ setting: ui.read, gated: !hasToken(), image: !!image }),
+    // The first reading asked for turns reading by itself on (a switch put off stays off); the page then searches once for what was read, from the point's place.
+    readStarted: () => { if (ui.read === null) { setUi({ read: afterFirstRead(ui.read) }); renderFrame(); } },
+    searched: () => scheduleName(true),
     // The reading is put in the name field as if typed, but the search for it is not asked: reading and searching are two steps (Enter searches).
     fillName: (text) => { const f = $('name-label'); f.value = text; if (nearVisible()) near.shown = NEAR_SHOWN; renderName(); publish(); f.focus({ preventScroll: true }); f.select(); } });
   gtiff = geotiffPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, omitted: omittedNow, foldWith, meshOf, currentFit,

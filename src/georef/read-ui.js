@@ -1,6 +1,6 @@
 // "Read the name from the image" (the plan's section 15): the user clicks a point, draws an adjustable box round its name on the map
 // image, confirms, and only that box is read, in the page, by a small model (read.worker.js). The reading goes into the name field, where
-// it is the user's to correct; it is never put over words the user has typed, and the search for the name stays a separate step (Enter).
+// it is the user's to correct; it is never put over words the user has typed. When it is put in the name field the page searches for it once, with the point's place (the `searched` callback); in Linked box mode nothing is searched before that.
 //
 // A box is drawn in one of two ways. An adjustable rectangle (upright), or, as Recogito's linked box was drawn, by underlining. In the page's Linked box
 // mode a click on the image makes the point, and then the drawing follows the pointer: a DASHED line from the point to the pointer until the start of
@@ -9,6 +9,10 @@
 // start, then the point itself: `undo`, which tells the page when it is the point); Escape stops drawing and the point stays. The stage is said in a
 // few words beside the pointer (#georef-draw-hint, a live region), not in a paragraph. A line links the clicked point to the box. On a touch screen,
 // with no hover, each tap places, and what is drawn follows the last touch. The box's geometry is src/engine/georef/read-box.js's (lineBoxOf).
+// After a reading the box and its link line STAY in view (`held`: not to be dragged, drawn paler), for as long as the point they belong to exists: a name
+// kept from the list (the position still to be clicked on the world map) holds them too, and a click on the image then only moves the point. They go when
+// the point is made, cancelled or undone, when the image is replaced, or when another box is drawn. The table of what each state does, and the
+// pure rules (a click's, when reading is by itself), are src/engine/georef/read-flow.js's.
 // The box is the user's: a rectangle on the image (in its pixels), moved by dragging it or with the arrow keys, sized by its corners or by
 // Shift and the arrow keys. More than one box may be drawn, one for each line of a name; each is read as a line, and the lines are joined.
 // The cut is taken from the file itself (as stored: its pixels, not the smaller copy shown), or from the copy shown when the file cannot be
@@ -16,13 +20,14 @@
 import { READING_MODEL, readTensors, load } from './read.js';
 import { cutOf, drawSize, tensorOf, joinLines, lineBoxOf, frameOf, levelMatrix, nearestOnBox, LINE_MIN, READ_MAX_LINES } from '../engine/georef/read-box.js';
 
-export function readPanel({ $, W, esc, state, image, view, toView, toImage, scales, naming, pending, nameInputs, fillName, say, publish, imageShown, mode = () => 'point', gated = () => false, imageView = () => $('image-view') }) {
+export function readPanel({ $, W, esc, state, image, view, toView, toImage, scales, naming, pending, nameInputs, fillName, say, publish, imageShown, mode = () => 'point', gated = () => false, kept = () => false, reads = () => false, readStarted = () => {}, searched = () => {}, imageView = () => $('image-view') }) {
   const R = W.boxRead, D = W.frame.draw;
-  const s = state.read = { mode: 'off', boxes: [], current: 0, said: '', reading: null, offered: null, problem: null, cut: null, marking: null, stage: null, cursor: null };
+  const s = state.read = { mode: 'off', boxes: [], current: 0, said: '', reading: null, offered: null, problem: null, cut: null, marking: null, stage: null, cursor: null, held: false };
   let cursor = null;      // where the pointer is on the image (its pixels), while a linked box is drawn: what the drawing follows
   let pointer = null;     // where it is in the view, for the hint beside it
   let warned = null;      // a click refused (too short, or below the line): said in the hint until the next click or undo
   let at = null;          // the point the boxes were opened for (its pixel, as text): another point, or none, puts them away
+  let failedLoad = false; // the model could not be loaded in this tab: it is said once, and a reading is no longer started by itself
   let seq = 0;            // the latest reading wanted; an older one that comes back is let go
   let owner = null;       // the point (its pixel as text) the message and the offer shown belong to
   const layer = () => $('read-boxes');
@@ -64,8 +69,8 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
   const svg = () => $('read-link');
   const svgEl = (name, attrs) => { const e = document.createElementNS('http://www.w3.org/2000/svg', name); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); return e; };
   function draw() {
-    const on = s.mode !== 'off' && !!image();
-    layer().hidden = !on; svg().hidden = !on;
+    const on = (s.mode !== 'off' || s.held) && !!image();
+    layer().hidden = !on; svg().hidden = !on; layer().classList.toggle('held', on && s.held);
     if (!on) { layer().replaceChildren(); svg().replaceChildren(); return; }
     // The elements are kept while they are dragged (a box made again would lose the focus and the pointer); only their number and places change.
     const L = layer();
@@ -118,7 +123,7 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
   function tip() {
     const el = $('draw-hint');
     if (!el) return;
-    const stage = s.marking ? stageOf() : mode() === 'box' && s.mode === 'off' && image() && !gated() ? 'point' : null;
+    const stage = s.marking ? stageOf() : mode() === 'box' && s.mode === 'off' && !s.held && !kept() && image() && !gated() ? 'point' : null;
     if (!stage || !pointer) { el.hidden = true; return; }
     const text = `${warned ?? D[stage]}${s.marking ? ` · ${D.keys}` : ''}`;
     if (el.textContent !== text) el.textContent = text;   // (a live region: said again only when it changes)
@@ -129,7 +134,7 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
     el.style.left = `${Math.max(4, x)}px`; el.style.top = `${Math.max(4, y)}px`;
   }
   function bar() {
-    const b = s.mode !== 'off', busy = s.mode === 'reading';
+    const b = s.mode !== 'off' && !kept(), busy = s.mode === 'reading';
     $('read-bar').hidden = !b;
     $('read-go').textContent = R.go(s.boxes.length); $('read-go').disabled = busy || !!s.marking || !s.boxes.length;
     $('read-add').disabled = busy || !!s.marking || !s.boxes.length || s.boxes.length >= READ_MAX_LINES; $('read-drop').disabled = busy || !!s.marking || s.boxes.length < 2;
@@ -137,20 +142,37 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
   }
   /** Shown when there is a point to name, the name form is open, and the image is in sight. A box, a message or an offer belongs to the point it was made for: when the point, the form or the image goes, they go. */
   function update() {
-    const key = image() && pending().pixel ? pending().pixel.join(',') : null, form = !!naming().open;
-    if (s.mode !== 'off' && (!form || !image() || key !== at)) close();
+    const key = image() && pending().pixel ? pending().pixel.join(',') : null, form = !!naming().open, isKept = kept(), usable = form || isKept;
+    if (s.mode !== 'off' || s.held) {
+      if (!image() || !key || key !== at) close();
+      else if (s.mode === 'reading' && !usable) close();
+      else if (s.mode === 'drawing' && !form) {
+        // The form is closed: a box being drawn or not yet read goes, unless a name has been kept for the point, which holds the box as it stands.
+        if (isKept && s.boxes.length) { s.marking = null; cursor = null; warned = null; hold(); } else close();
+      }
+    }
     if (owner !== null && (owner !== key || !form)) { owner = null; s.offered = null; s.reading = null; $('read-use').hidden = true; say2(''); }
-    const can = form && !!key && imageShown();
+    const can = usable && !!key && imageShown();
     $('read').hidden = !can && s.mode === 'off' && !s.said && !s.offered;
-    $('read-open').hidden = s.mode !== 'off'; $('read-open').disabled = !can || gated();
+    $('read-open').hidden = s.mode !== 'off' || isKept; $('read-open').disabled = !can || gated();
     $('read-under-open').hidden = s.mode !== 'off'; $('read-under-open').disabled = !can || gated();
-    $('read-hint').hidden = s.mode !== 'off' || !can;
-    $('read').querySelector('.georef-read-lead').hidden = s.mode !== 'off';
+    $('read-hint').hidden = s.mode !== 'off' || !can || isKept;
+    const lead = $('read').querySelector('.georef-read-lead');
+    lead.hidden = s.mode !== 'off'; lead.textContent = isKept ? R.leadKept : R.lead;
     draw(); bar();
     state.read = Object.assign(s, { boxes: s.boxes.map((b) => ({ ...b })) });
   }
+  /** The box (or boxes) stays in view, with its link line, but is no longer drawn or dragged: it belongs to the point until the point goes. */
+  function hold() { s.mode = 'off'; s.marking = null; s.held = s.boxes.length > 0; }
+  /** The point has moved (a click on the image while a box is held or a name kept): the box, the message and the offer follow it, and the link line with them. */
+  function moved() {
+    const key = pending().pixel ? pending().pixel.join(',') : null;
+    if (key && (s.held || s.mode !== 'off')) at = key;
+    if (key && owner !== null) owner = key;
+    update(); publish();
+  }
   function close() {
-    s.mode = 'off'; s.boxes = []; s.current = 0; s.marking = null; at = null; seq++; cursor = null; warned = null; s.stage = null; s.cursor = null;
+    s.mode = 'off'; s.held = false; s.boxes = []; s.current = 0; s.marking = null; at = null; seq++; cursor = null; warned = null; s.stage = null; s.cursor = null;
     layer().replaceChildren(); layer().hidden = true; svg().replaceChildren(); svg().hidden = true; bar();
   }
   /** Everything put away: the image is gone or another has come. */
@@ -159,7 +181,7 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
     const img = image(), p = pending().pixel;
     if (!img || !p) return;
     const { kx, ky } = scales(), v = view();
-    s.problem = null; at = p.join(','); owner = at; s.current = 0; s.mode = 'drawing'; s.marking = null; s.boxes = [];
+    s.problem = null; at = p.join(','); owner = at; s.current = 0; s.mode = 'drawing'; s.held = false; s.marking = null; s.boxes = [];
     $('read-use').hidden = true; s.offered = null; say2('');
     if (how === 'under') startMarking();
     else {
@@ -174,7 +196,7 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
   function startMarking() { s.marking = { pts: [], linked: s.mode === 'drawing' && !s.boxes.length }; warned = null; say2(''); bar(); draw(); publish(); }
   /** Linked box mode: the point has just been clicked, and its box is drawn from it (the focus stays on the image, where the clicks are). */
   function startLinked() {
-    if (!image() || !pending().pixel || gated()) return;
+    if (!image() || !pending().pixel || gated() || s.held || kept()) return;   // (a box held for the point, or a name kept for it, is not drawn over)
     if (s.mode !== 'off' && at === pending().pixel.join(',')) { if (!s.marking && !s.boxes.length) startMarking(); return; }
     open('under'); s.marking.linked = true;
   }
@@ -190,7 +212,13 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
     if (got.problem) { warned = got.problem === 'short' ? D.short : D.below; draw(); publish(); return true; }
     const box = { ...got, p0: r1(got.p0), p1: r1(got.p1), h: Math.round(got.h * 10) / 10, ...(s.marking.linked ? { linked: true } : {}) };
     if (s.boxes.length && s.current < s.boxes.length) s.boxes[s.current] = box; else { s.boxes.push(box); s.current = s.boxes.length - 1; }
-    s.marking = null; cursor = null; say2(R.marked); update(); publish(); layer().children[s.current]?.focus({ preventScroll: true });
+    const linked = !!s.marking.linked;
+    s.marking = null; cursor = null; say2(R.marked);
+    // A name kept for the point: the box is only drawn again, and held. With reading by itself on, a linked box is read at once, and sent with the point.
+    if (kept()) { hold(); say2(''); update(); publish(); return true; }
+    update(); publish();
+    if (linked && reads() && !failedLoad) { go(); return true; }
+    layer().children[s.current]?.focus({ preventScroll: true });
     $('read-bar').scrollIntoView?.({ block: 'nearest' });   // ("Read this box" is in the column beside the map, which scrolls on its own)
     return true;
   }
@@ -201,7 +229,7 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
   }
   function leave() { pointer = null; tip(); }
   /** Whether Backspace has a click to undo: a linked box being drawn, or one just fixed and not yet read. */
-  const undoable = () => s.mode === 'drawing' && (!!s.marking || !!s.boxes[s.current]?.linked);
+  const undoable = () => (s.mode === 'drawing' && (!!s.marking || !!s.boxes[s.current]?.linked)) || (s.held && !kept() && !!naming().open && !!s.boxes[s.current]?.linked);
   /**
    * The last click undone: the height (the box goes back to following the pointer), the end of the underline, its start; and with none of those
    * left, the point itself, which is the page's to let go: 'point' is returned for that, after the drawing is put away. 'click' otherwise; null with nothing to undo.
@@ -209,6 +237,7 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
   function undo() {
     if (!undoable()) return null;
     warned = null;
+    if (s.held) { s.held = false; s.mode = 'drawing'; s.offered = null; s.reading = null; $('read-use').hidden = true; }   // (a box read and held: its height is clicked again)
     if (!s.marking) {
       const b = s.boxes.splice(s.current, 1)[0];
       s.current = Math.max(0, s.boxes.length);
@@ -296,20 +325,21 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
       if (my !== seq) return;
       const text = tensors.length ? joinLines(await readTensors(tensors)) : '';
       if (my !== seq || !image() || !naming().open || !pending().pixel || pending().pixel.join(',') !== mine) return;
+      failedLoad = false; readStarted();
       finish(text, mine);
     } catch (e) {
       if (my !== seq || !image()) return;
       const kind = e?.kind, why = String(e?.message || e).slice(0, 120);
-      s.problem = kind || 'failed';
+      s.problem = kind || 'failed'; failedLoad = true;   // (said once; reading is not started by itself again in this tab, though the button still tries)
       s.mode = 'drawing'; bar();
       say2(kind === 'missing' || kind === 'wrong' || kind === 'fetch' ? R.problem[kind] : R.problem.failed(why), true); update(); publish();
     }
   }
   /** The reading is in: the name field takes it when it is empty; words the user typed are never written over, and the reading is offered. */
   function finish(text, point) {
-    s.reading = text; s.mode = 'off'; s.boxes = []; at = null; owner = point; layer().replaceChildren(); layer().hidden = true;
+    s.reading = text; hold(); owner = point;   // the box stays, and its link line: they belong to the point
     if (!text) { say2(R.none, true); s.offered = null; $('read-use').hidden = true; }
-    else if (!nameInputs().label.trim()) { fillName(text); say2(R.done(text, true)); s.offered = null; $('read-use').hidden = true; }
+    else if (!nameInputs().label.trim()) { fillName(text); say2(R.done(text, true)); s.offered = null; $('read-use').hidden = true; searched(); }
     else { s.offered = text; say2(R.done(text, false)); $('read-use').hidden = false; }
     update(); publish();
     (text && !s.offered ? nameInputs().label$ : $('read-open')).focus?.({ preventScroll: true });
@@ -317,7 +347,7 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
   function useIt() {
     if (!s.offered) return;
     const text = s.offered; s.offered = null; $('read-use').hidden = true;
-    fillName(text); say2(R.used(text)); update(); publish();
+    fillName(text); say2(R.used(text)); update(); publish(); searched();
   }
 
   /** A line box changed by a drag: its body moves it, an end changes its length and tilt, its top its height. Places are kept on the image. */
@@ -388,6 +418,6 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
       e.preventDefault(); e.stopPropagation();
     });
   }
-  return { html, listen, update, reset, click, hover, leave, undo, undoable, startLinked, redraw: () => { if (s.mode !== 'off') draw(); else tip(); }, active: () => s.mode !== 'off', marking: () => !!s.marking, cancel };
+  return { html, listen, update, reset, click, hover, leave, undo, undoable, startLinked, moved, openBox: () => open('box'), redraw: () => { if (s.mode !== 'off' || s.held) draw(); else tip(); }, active: () => s.mode !== 'off', held: () => s.held, marking: () => !!s.marking, reads: () => reads() && !failedLoad, cancel };
 }
 export { READING_MODEL };

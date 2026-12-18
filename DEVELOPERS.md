@@ -4067,6 +4067,42 @@ stops, the point stays and the focus returns to the image view. `state.read.stag
 there is no hover: each tap places, and the preview follows the last touch. "Underline it" and "Upright box" in the name panel
 open the same two ways for a point made in Point mode.
 
+#### The box stays, a kept name stays, one search after the reading (plato-tools#44, December 2026)
+
+The state table and the pure rules are `src/engine/georef/read-flow.js` (tested in `test/georef-read-flow.test.js`); the page's
+use of them is checked by `georef_flow_checks` in `e2e/app_test.py`. In short:
+
+| state | the reader | a click on the image (`clickAction`) | Backspace | Escape |
+|---|---|---|---|---|
+| none | nothing | `new`: makes the point | - | - |
+| marking | a linked box being drawn; no search | `reader`: marks the next place | undoes a click; at none, the point | stops drawing; the point stays |
+| drawn | a box fixed, not read (reading off, or an upright box) | `reader` | undoes the height | puts the box away |
+| held | after a reading: `s.held`, the box and its link line in view, `.georef-readboxes.held` (no pointer events, paler) | `move`: only the pixel moves; box, name fields, reading and list stay; the link line follows (`reader.moved()`) | clicks the height again (not with a name kept) | closes the name form; then cancels the point and takes the box with it |
+| kept | "Keep the name": `pending.identity` (with `fromRecord`); the form is closed; the box, if any, is held; "Underline it" is offered (in `#georef-read-kept`, below the form) to draw it again, with no Read button | `move`: the name is kept | nothing | cancels the point |
+
+The box goes only with its point: made into a control point, cancelled, undone, the image replaced, or another box drawn
+(`update()` closes the reader when `pending.pixel` is gone or has changed without `moved()`). A drawn, unread box goes with the form
+as before (the close button), but is held when a name is kept. `active()` stays false while a box is merely held, so a click is
+still the page's. The ids and `state.read.held` are published.
+
+*Reading by itself.* `georefUi().read` (`null` until chosen; the first completed reading sets it `true`, the checkbox
+`#georef-read-auto` in the Controls sets it either way; `uiOf` in `store.js`). With it on (`readsByItself`: a token, and the model
+not having failed to load in this tab), a linked box is read the moment its height is clicked, and a click in Point mode opens the
+upright box; the model is fetched only by a Read the user has pressed (or a tick they gave), never by the default. A load
+failure is said once (`failedLoad`) and reading is then as if off, though the Read button still tries.
+
+*One search.* In Linked box mode, and with reading on, `searchesAtClick` is false: `nearAfterClick` and `nearNowReady` start no
+list of places near, and `scheduleName` asks nothing while a box is being marked (Enter still asks). When the reading is put in
+the label field (or "Put it in the name field" is pressed) the reader's `searched()` callback runs `scheduleName(true)`, so the
+ONE search is the usual name search, ranked by the fit and the point's pixel (`showAnswer`, `proposeOrder`), in the usual list;
+a refusal (no Scope, no permission, no token) is shown in the same panel, and an empty reading searches for nothing. The places
+near stay available by their button ("places near").
+
+*What a record gives.* `georefUi().takePos` and `.takeName` (both on until switched off; checkboxes `#georef-take-pos` and
+`#georef-take-name` at the top of the list, `#georef-name-take`). `chooseWith` names the rule: with `takePos` off the list's own
+cards have only "Keep the name" (primary), as the places near always had; with `takeName` off `namedPoint(..., { fromRecord: false })`
+leaves the modern name as typed. A modern name the user typed always wins; the label stays the spelling as read or typed.
+
 **Not verified**: the pen and touch path (no device; Playwright drives a mouse); WebKit; screen readers beyond the roles and
 names the checks read; the look in dark mode was seen only in passing.
 

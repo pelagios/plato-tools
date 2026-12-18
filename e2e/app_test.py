@@ -14911,7 +14911,7 @@ def georef_checks(pw, url, tmp):
         area: !!li.querySelector('.georef-cand-area'), looking: li.hasAttribute('data-looking') }));
       return { form: v($('georef-name-body')), open: v($('georef-name-open')), refused: t('georef-name-refused'), said: t('georef-name-said'), scope: t('georef-name-scope'), permission: t('georef-name-permission'),
         gate: t('georef-name-gate'), warning: t('georef-name-warning'), used: t('georef-name-used'), more: t('georef-name-more'), items, token: v($('georef-token')) || /given/.test($('georef-token-summary')?.textContent || ''), tokenValue: $('georef-token') ? $('georef-token').value.length : null,
-        chosen: document.querySelectorAll('#georef-name :checked:not(#georef-near-on), #georef-name [aria-selected="true"], #georef-name [aria-pressed="true"]').length, next: $('georef-next-words')?.textContent ?? null,
+        chosen: document.querySelectorAll('#georef-name :checked:not(#georef-near-on):not(#georef-take-pos):not(#georef-take-name), #georef-name [aria-selected="true"], #georef-name [aria-pressed="true"]').length, next: $('georef-next-words')?.textContent ?? null,
         editor: v($('scope-editor')), section: v($('georef')) }; }"""
     np = lambda: page.evaluate(NAME_PAGE) or {}
     def open_name(x, y):
@@ -16123,6 +16123,7 @@ def georef_checks(pw, url, tmp):
     georef_ux_checks(pw, url, tmp)
     georef_layout_checks(pw, url, tmp)
     georef_read_checks(pw, url, tmp)
+    georef_flow_checks(pw, url, tmp)
     georef_geotiff_checks(pw, url, tmp)
     georef_warp_checks(pw, url, tmp)
     georef_gt_checks(pw, url, tmp)
@@ -16573,6 +16574,10 @@ def georef_read_checks(pw, url, tmp):
         page.click('#georef-zoom-fit'); page.locator('#georef-image-view').scroll_into_view_if_needed()
         sx, sy = page.evaluate('([x, y, w, h]) => { const r = document.getElementById("georef-img").getBoundingClientRect(); return [r.left + (x / w) * r.width, r.top + (y / h) * r.height]; }', [x, y, GEOREF_W, GEOREF_H])
         page.mouse.click(sx, sy); until(page, '() => !!window.__georef.pending.pixel', 10)
+    def drop_point():
+        # A box held after a reading belongs to its point, and a click on the image then only moves that point: the next check starts from none.
+        if gs().get('pending', {}).get('pixel'):
+            page.evaluate('() => document.getElementById("georef-cancel").click()'); until(page, '() => !window.__georef.pending.pixel', 10)
     def open_name(x, y):
         click_image(x, y)
         if vis('#georef-name-open'): page.click('#georef-name-open')
@@ -16654,12 +16659,14 @@ def georef_read_checks(pw, url, tmp):
         page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10); fit_box('Winchester')
         page.click('#georef-read-go'); until(page, '() => window.__georef.read.mode === "off"', T(120))
         got = rd(); text = said() or ''; f = field(); after = asked[a0:]
+        # The first reading asked for turns reading by itself on (so that a click would now open a box); the checks that follow are of the buttons, so it is switched off, as a user may.
+        by_itself = gs()['draw']['read']; focus_was = page.evaluate('() => document.activeElement.id'); refused_shown = vis('#georef-name-refused'); page.uncheck('#georef-read-auto', force=True)
         foreign = sorted({urlparse(u).netloc for u in after if urlparse(u).scheme in ('http', 'https') and urlparse(u).netloc != own})
         model = [u for u in after if u.endswith('/reading/inference.onnx')]; wasm = [u for u in after if u.endswith('.wasm')]
-        return (close(f, 'Winchester') and f == got['reading'] and 'It is a guess' in text and 'press Enter to search' in text and page.evaluate('() => document.activeElement.id') == 'georef-name-label'
-                and gs()['name']['requests'] == n0 and not reconciles and foreign == [] and len(model) == 1 and len(wasm) == 1 and got['offered'] is None and not errors), {
+        return (close(f, 'Winchester') and f == got['reading'] and 'It is a guess' in text and 'Enter searches again' in text and refused_shown and focus_was == 'georef-name-label'
+                and gs()['name']['requests'] == n0 and not reconciles and foreign == [] and len(model) == 1 and len(wasm) == 1 and got['offered'] is None and by_itself is True and gs()['draw']['read'] is False and not errors), {
             'field': f, 'reading': got.get('reading'), 'said': text, 'foreign': foreign, 'model': len(model), 'wasm': len(wasm), 'requests': [n0, gs()['name']['requests']], 'errors': errors[:2]}
-    attempt('Georeference, reading a name: the box confirmed reads the word under it in the page (the model and its WebAssembly asked of this site alone, once), puts the reading in the name field, says it is a guess, and sends nothing to the gazetteer: the search is a separate step', read_one)
+    attempt('Georeference, reading a name: the box confirmed reads the word under it in the page (the model and its WebAssembly asked of this site alone, once), puts the reading in the name field, says it is a guess, and, with no Scope (or permission) to search within, sends nothing to the gazetteer: the search that follows the reading is refused in words in the same panel', read_one)
 
     def user_text_wins():
         need()
@@ -16701,7 +16708,7 @@ def georef_read_checks(pw, url, tmp):
     def goes_with_point():
         need()
         # A box up, the form closed: the box goes, and the image takes clicks again (it did not, once).
-        click_image(*centre('Winchester'))
+        drop_point(); click_image(*centre('Winchester'))
         if vis('#georef-name-open'): page.click('#georef-name-open')
         until(page, '() => window.__georef.name.open === true', 10); page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10)
         page.click('#georef-name-close'); until(page, '() => window.__georef.read.mode === "off"', 10)
@@ -16714,12 +16721,15 @@ def georef_read_checks(pw, url, tmp):
         page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10); fit_box('Kingsworthy')
         page.click('#georef-read-go'); until(page, '() => window.__georef.read.mode === "off"', T(60))
         offered = vis('#georef-read-use'); click_image(*centre('Winchester')); time.sleep(0.3)
+        # The box is held for its point: a click elsewhere only moves the point, and the offer and the message go with it, and the box stays.
+        moved = [vis('#georef-read-use'), bool(said()), rd().get('offered') is not None, page.evaluate('() => document.querySelectorAll(".georef-readbox").length')]
+        drop_point(); click_image(*centre('Kingsworthy')); time.sleep(0.3)
         after = [vis('#georef-read-use'), (said() or ''), rd().get('offered')]
-        return (boxes == 0 and marked is not None and offered and after == [False, '', None]), {'info': info, 'boxes': boxes, 'marked': marked, 'offered': offered, 'after': after}
-    attempt('Georeference, reading a name: a box, its message and an offered reading belong to their point: the form closed puts the box away and the image marks points again; another point clicked takes the offer and the message away', goes_with_point)
+        return (boxes == 0 and marked is not None and offered and moved == [True, True, True, 1] and after == [False, '', None]), {'info': info, 'boxes': boxes, 'marked': marked, 'offered': offered, 'moved': moved, 'after': after}
+    attempt('Georeference, reading a name: a box, its message and an offered reading belong to their point: the form closed puts the box away and the image marks points again; a click elsewhere only moves the point (the box, the message and the offer go with it), and a new point after the old is cancelled has none', goes_with_point)
 
     def underlined():
-        need()
+        need(); drop_point()
         click_image(*slope((tb[0] + tb[2]) / 2, (tb[1] + tb[3]) / 2)); pixel = gs()['pending']['pixel']
         if vis('#georef-name-open'): page.click('#georef-name-open')
         until(page, '() => window.__georef.name.open === true', 10)
@@ -16760,6 +16770,218 @@ def georef_read_checks(pw, url, tmp):
         page.fill('#georef-name-label', 'Typed'); ok_typed = field() == 'Typed'
         return ('not in this copy of the site' in text and 'Type the name instead' in text and mode == 'drawing' and typed == '' and ok_typed), {'said': text, 'mode': mode}
     attempt('Georeference, reading a name: with no reading model in the site the box says so in plain words and the name is typed as before', no_model)
+    ctx.close()
+
+# ---- The linked box and the reader as one flow (December 2026): the box stays, a kept name stays, one search after the reading, reading by itself, what a record gives ----
+# The user's own account: after a reading the box and its link line were removed; "Keep the name" lost the drawing and a second click on the map dropped the name; two lists
+# (places near the click, then the name's) appeared in different places; reading is cheap once the model is fetched, so it should be on after the first time. Each check
+# starts the tool inside itself (need()), so against the page with no tools each fails. A stand-in gazetteer answers a name with one record, and records every request, so
+# that "no search before the box is complete, exactly one after the reading" is read from what was sent, with the places near the click (which three control points and
+# the "yes" kept in this profile would ask for at a click in Point mode) told apart from the name's by their radius. See src/engine/georef/read-flow.js for the state table.
+def georef_flow_checks(pw, url, tmp):
+    base = url.rstrip('/') + '/'
+    from PIL import Image, ImageDraw, ImageFont
+    d = tmp / 'georef-flow-files'; d.mkdir(exist_ok=True)
+    try: font = ImageFont.truetype('/usr/share/fonts/truetype/freefont/FreeSerif.ttf', 46)
+    except Exception: font = ImageFont.load_default(46)
+    words = {'Winchester': (500, 300), 'Kingsworthy': (1200, 700), 'Abbots': (500, 1000), 'Barton': (1200, 1100), 'Alresford': (900, 500), 'Basing': (300, 700)}
+    im = Image.new('RGB', (GEOREF_W, GEOREF_H), (236, 222, 188)); g = ImageDraw.Draw(im)
+    for w_, (x, y) in words.items(): g.text((x, y), w_, font=font, fill=(52, 36, 28))
+    im.save(d / 'flow.png')
+    AREA = {'where': {'mode': 'area', 'area': {'type': 'Polygon', 'coordinates': [[[-3.0, 50.0], [0.0, 50.0], [0.0, 52.0], [-3.0, 52.0], [-3.0, 50.0]]]}}, 'types': [], 'when': None, 'sources': []}
+    ctx = pw.chromium.launch_persistent_context(str(tmp / 'georef-flow-profile'), headless=True, accept_downloads=True, args=GL, viewport={'width': 1366, 'height': 768}, reduced_motion='reduce')
+    ctx.add_init_script('window.__plato_forceDownload = true;')
+    init = ("try { if (/^https?:$/.test(location.protocol)) { sessionStorage.setItem('plato-tools.whg-token', 'flow-checks-stand-in'); sessionStorage.setItem('plato-tools.scope', %s);"
+            " localStorage.setItem('plato-tools.permissions', JSON.stringify({ version: 1, grants: { 'gazetteer:whg': { state: 'allowed', at: '2026-12-01T10:00:00Z' } } }));"
+            " localStorage.setItem('plato-tools.georef.prefs', JSON.stringify({ show: 'both', nearby: 'yes' }));"
+            " if (!localStorage.getItem('plato-tools.georef.ui')) localStorage.setItem('plato-tools.georef.ui', JSON.stringify({ points: true })); } } catch (e) { }") % json.dumps(json.dumps(AREA))
+    ctx.add_init_script(init)
+    ctx.set_default_timeout(T(60) * 1000)
+    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+    errors = []; calls = []
+    page.on('pageerror', lambda e: errors.append(str(e)[:200]))
+    cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, content-type, accept, user-agent'}
+    WIN = [-1.31, 51.06]
+    def fake_whg(route):
+        req = route.request
+        if req.method == 'OPTIONS': return route.fulfill(status=204, headers=cors)
+        if req.method != 'POST' or '/reconcile' not in req.url: return route.fulfill(status=404, headers={**cors, 'Content-Type': 'application/json'}, body='{"detail": "Not found"}')
+        body = json.loads(req.post_data or '{}'); qs = body.get('queries') or {}
+        calls.append({'near': any('radius' in q for q in qs.values()), 'queries': [q.get('query') for q in qs.values()]})
+        rec = {'id': 'place:gn:1', 'name': 'Winchester', 'score': 100, 'match': True, 'description': 'Country: GB', 'ccodes': ['GB'], 'repr_point': WIN, 'namespace': 'gn', 'alt_names': ['winchester'], 'has_geom': False, 'place_types': [{'identifier': 'PPL', 'label': 'P'}]}
+        out = {'attribution': LOOKUP_ATTRIBUTION, **{k: {'result': [] if 'radius' in q else [rec]} for k, q in qs.items()}}
+        route.fulfill(status=200, headers={**cors, 'Content-Type': 'application/json'}, body=json.dumps(out))
+    ctx.route(re.compile(r'^https?://([^/]*\.)?whgazetteer\.org/'), fake_whg)
+    gs = lambda: page.evaluate(GEOREF_STATE) or {}
+    rd = lambda: gs().get('read') or {}
+    vis = lambda sel: page.evaluate('(q) => { const e = document.querySelector(q); return !!e && !e.closest("[hidden]") && !!(e.offsetWidth || e.offsetHeight); }', sel)
+    names = lambda: [c for c in calls if not c['near']]
+    nears = lambda: [c for c in calls if c['near']]
+    to = lambda x, y: page.evaluate('([x, y, w, h]) => { const r = document.getElementById("georef-img").getBoundingClientRect(); return [r.left + (x / w) * r.width, r.top + (y / h) * r.height]; }', [x, y, GEOREF_W, GEOREF_H])
+    def click_at(x, y, wait_pixel=True):
+        sx, sy = to(x, y); page.mouse.move(sx, sy, steps=2); page.mouse.click(sx, sy); time.sleep(0.2)
+    def centre(w_): return (words[w_][0] + g.textlength(w_, font=font) / 2, words[w_][1] + 30)
+    def box_clicks(w_):
+        x0, y0, x1, y1 = g.textbbox(words[w_], w_, font=font); return [(x0 - 4, y1 + 4), (x1 + 4, y1 + 4), (x0 - 4, y0 - 4)]
+    def draw_box(w_):
+        """A point clicked at the word in Linked box mode, and the box underlined: start, end, then its height."""
+        click_at(*centre(w_)); until(page, '() => window.__georef.read.mode === "drawing" && window.__georef.read.stage === "start"', 10)
+        for xy in box_clicks(w_): click_at(*xy)
+    def read_done(timeout=120): until(page, '() => window.__georef.read.mode === "off" && window.__georef.read.held === true', T(timeout))
+    link_end = lambda: page.evaluate('() => { const l = document.querySelector("#georef-read-link .georef-readlink-line"); return l ? [l.getAttribute("x1"), l.getAttribute("y1"), l.getAttribute("x2"), l.getAttribute("y2")] : null; }')
+    held_look = lambda: page.evaluate('() => { const L = document.getElementById("georef-read-boxes"), b = L.querySelector(".georef-readbox"); return { boxes: L.querySelectorAll(".georef-readbox").length, layerHidden: L.hidden, held: L.classList.contains("held"), events: b ? getComputedStyle(b).pointerEvents : null, shown: !!b && !!(b.offsetWidth || b.offsetHeight), link: !!document.querySelector("#georef-read-link .georef-readlink-line") }; }')
+    ui = lambda: page.evaluate('() => JSON.parse(localStorage.getItem("plato-tools.georef.ui") || "null")')
+    up = [False]
+    def start():
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base)
+        wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
+        page.click('#toolbox .tool-link[href="#georef"]')
+        until(page, '() => !!window.__georef && ["empty", "ready"].includes(window.__georef.phase)', 60)
+        page.set_input_files('#georef-file', str(d / 'flow.png'))
+        until(page, '() => window.__georef.phase === "ready" && window.__georef.image.name === "flow.png"', 60)
+        # Three control points (so that the places near a click would be asked for in Point mode), put in by their numbers.
+        for (x, y) in ((100, 100), (1900, 200), (1800, 1400)):
+            n = len(gs().get('points', []))
+            page.evaluate('() => { document.getElementById("georef-numbers").open = true; }')
+            for id_, v in (('georef-n-x', x), ('georef-n-y', y), ('georef-n-lon', round(-1.5 + x * 0.0002, 6)), ('georef-n-lat', round(51.3 - y * 0.00014, 6))): page.fill('#' + id_, repr(v))
+            page.click('#georef-numbers-form button[type=submit]')
+            until(page, 'n => { const g = window.__georef; return g.points.length === n && !g.pending.pixel && !g.pending.geo; }', 30, n + 1)
+        page.click('#georef-zoom-fit'); page.check('input[name="georef-draw"][value="box"]', force=True); time.sleep(0.3)
+        up[0] = True
+    def need():
+        if not up[0]: start()
+    def fresh():
+        """No point waiting and no name open: ready for the next check."""
+        if gs().get('pending', {}).get('pixel') or gs().get('pending', {}).get('geo'):
+            page.evaluate('() => document.getElementById("georef-cancel").click()'); until(page, '() => !window.__georef.pending.pixel && !window.__georef.pending.geo', 10)
+
+    def box_stays():
+        need(); fresh(); n0 = len(calls)
+        click_at(*centre('Winchester')); until(page, '() => window.__georef.read.mode === "drawing" && window.__georef.read.stage === "start"', 10)
+        at_click = (len(calls) - n0, vis('#georef-near'), vis('#georef-name-found'))
+        for xy in box_clicks('Winchester')[:2]: click_at(*xy)
+        mid = len(calls) - n0
+        click_at(*box_clicks('Winchester')[2]); until(page, '() => window.__georef.read.mode === "drawing" && window.__georef.read.boxes.length === 1', 10)
+        drawn = (len(calls) - n0, vis('#georef-read-go'), held_look())
+        page.click('#georef-read-go'); read_done()
+        until(page, '() => window.__georef.name.kind === "found" || window.__georef.name.phase === "problem" || window.__georef.name.phase === "refused"', 20)
+        after = held_look(); link = link_end()
+        names_sent = names(); near_sent = nears()
+        one_list = [vis('#georef-name-found li'), vis('#georef-near'), page.evaluate('() => document.querySelectorAll("#georef-name-found li").length')]
+        return (at_click == (0, False, False) and mid == 0 and drawn[0] == 0 and drawn[1] and drawn[2]['boxes'] == 1 and not drawn[2]['held']
+                and after['boxes'] == 1 and after['held'] and after['events'] == 'none' and after['shown'] and after['link'] and link is not None
+                and len(names_sent) == 1 and len(near_sent) == 0 and names_sent[0]['queries'][0] and one_list == [True, False, 1]
+                and gs()['draw']['read'] is True and page.is_checked('#georef-read-auto') and not errors), {
+            'at the click, nothing sent': at_click, 'while drawing': mid, 'box complete, nothing sent yet': drawn, 'after the reading': after, 'link': link, 'name requests': names_sent, 'near requests': len(near_sent), 'one list': one_list, 'ui': gs()['draw'], 'errors': errors[:2]}
+    attempt('Georeference, the linked box: no search at the click or while the box is drawn or after it is complete; after the reading exactly one (for the name read, in the one list, and not the places near), and the box and its link line stay in view, held where they cannot be dragged; the first reading turns reading by itself on', box_stays)
+
+    def keep_stays():
+        need(); n0 = len(calls)
+        before_link = link_end(); label = page.input_value('#georef-name-label')
+        page.click('#georef-name-found button[data-identity]'); until(page, '() => !!window.__georef.pending.identity && window.__georef.name.open === false', 10)
+        kept = (gs()['pending']['identity'], held_look(), vis('#georef-read-under-open'), vis('#georef-read-go'), vis('#georef-read-bar'), rd().get('mode'))
+        pix = gs()['pending']['pixel']
+        click_at(*centre('Kingsworthy')); time.sleep(0.3)
+        pix2 = gs()['pending']['pixel']; link2 = link_end(); after = held_look()
+        click_at(*centre('Abbots')); time.sleep(0.3)
+        again = (gs()['pending']['identity'], held_look()['boxes'], rd().get('mode'), gs()['name']['open'], page.input_value('#georef-name-label'))
+        # The position is then marked on the world map: the control point has the name kept, the box goes with the point made.
+        page.click('#georef-map-centre'); until(page, 'n => window.__georef.points.length === n && !window.__georef.pending.pixel', 20, 4)
+        p = gs()['points'][-1]; gone = held_look()
+        ok = (kept[0] and kept[1]['boxes'] == 1 and kept[1]['held'] and kept[1]['link'] and kept[2] and not kept[3] and not kept[4] and kept[5] == 'off'
+              and pix2 != pix and pix2 and link2 != before_link and link2 is not None and after['boxes'] == 1 and after['held']
+              and again[0] == kept[0] and again[1] == 1 and again[2] == 'off' and again[3] is False and again[4] == label
+              and len(calls) == n0 and p['label'] == label and p['name'] == 'Winchester' and p['origin'] == 'clicked' and gone['boxes'] == 0 and gone['layerHidden'] and not errors)
+        return ok, {'kept': kept, 'pixels': [pix, pix2], 'link moved': [before_link, link2], 'after the second click': again, 'requests since': len(calls) - n0, 'point': p, 'after the point': gone, 'errors': errors[:2]}
+    attempt('Georeference, the linked box: "Keep the name" leaves the box and its link line in view and the box can be drawn again but not read; clicking the image again only moves the point (the link line follows, the name kept and the name field stay, no new box, no search); marking the position on the world map makes the point with the name kept, and the box goes with it', keep_stays)
+
+    def reads_by_itself():
+        need(); fresh(); n0 = len(calls); before_names = len(names())
+        draw_box('Kingsworthy')
+        # Reading is on (the first reading turned it on): nothing is asked for, and the box is read the moment its height is clicked.
+        read_done(); until(page, '() => window.__georef.name.kind === "found"', 20)
+        a = (len(names()) - before_names, len(nears()), held_look()['boxes'], rd().get('reading'))
+        n_on = len(names())
+        page.uncheck('#georef-read-auto', force=True); time.sleep(0.2); off = (gs()['draw']['read'], ui()['read'])
+        fresh(); m0 = len(calls)
+        draw_box('Abbots'); time.sleep(1.5)
+        still = (rd().get('mode'), vis('#georef-read-go'), len(calls) - m0, rd().get('reading'))
+        page.click('#georef-read-go'); read_done()
+        until(page, '() => window.__georef.name.kind === "found"', 20)
+        done = (len(names()) - n_on, gs()['draw']['read'])
+        page.check('#georef-read-auto', force=True); on = (gs()['draw']['read'], ui()['read'])
+        return (a[0] == 1 and a[1] == 0 and a[2] == 1 and a[3] and off == (False, False) and still[0] == 'drawing' and still[1] and still[2] == 0
+                and done == (1, False) and on == (True, True) and not errors), {'by itself': a, 'switched off': off, 'drawn, off': still, 'read by the button': done, 'switched on': on, 'errors': errors[:2]}
+    attempt('Georeference, the linked box: with reading on a box is read the moment its height is clicked, and searched for once; the checkbox switches it off (the box then waits for "Read this box", which still reads and does not turn it on again) and on', reads_by_itself)
+
+    def record_gives():
+        need(); fresh()
+        seen = []
+        def choose(typed_modern=None, pos=True, name=True):
+            fresh()
+            draw_box('Barton'); read_done(); until(page, '() => window.__georef.name.kind === "found"', 20)
+            if typed_modern is not None: page.fill('#georef-name-modern', typed_modern)
+            n = len(gs()['points']); seen.append((page.is_checked('#georef-take-pos'), page.is_checked('#georef-take-name'), vis('#georef-name-take')))   # (the options, at the top of the list)
+            if pos: page.click('#georef-name-found button[data-use]'); until(page, 'n => window.__georef.points.length === n + 1', 20, n)
+            else: page.click('#georef-name-found button[data-identity]'); until(page, '() => !!window.__georef.pending.identity', 10)
+            return gs()
+        s1 = choose(); p1 = s1['points'][-1]
+        s2 = choose(typed_modern='Typed'); p2 = s2['points'][-1]
+        both = seen[0]
+        # Each option off: the modern name left as typed (empty), then the position left to be clicked (only the name kept, and no "use" button).
+        draw_box('Barton'); read_done(); until(page, '() => window.__georef.name.kind === "found"', 20)
+        page.uncheck('#georef-take-name', force=True); n = len(gs()['points'])
+        page.click('#georef-name-found button[data-use]'); until(page, 'n => window.__georef.points.length === n + 1', 20, n)
+        p3 = gs()['points'][-1]
+        draw_box('Barton'); read_done(); until(page, '() => window.__georef.name.kind === "found"', 20)
+        page.uncheck('#georef-take-pos', force=True); time.sleep(0.2)
+        buttons = page.evaluate('() => [...document.querySelectorAll("#georef-name-found > li:first-child .georef-cand-acts button")].map((b) => [b.dataset.use ? "use" : b.dataset.identity ? "identity" : "show", b.classList.contains("primary")])')
+        kept_ui = ui()
+        page.check('#georef-take-pos', force=True); restored = gs()['draw']['takePos']   # (the list is drawn again: its main button is "use" again, and the identity button is still there)
+        page.click('#georef-name-found button[data-identity]'); until(page, '() => !!window.__georef.pending.identity', 10)
+        n_pts = len(gs()['points']); idn = gs()['pending']['identity']
+        page.click('#georef-map-centre'); until(page, 'n => window.__georef.points.length === n + 1', 20, n_pts)
+        p4 = gs()['points'][-1]
+        return (abs(p1['geo'][0] - WIN[0]) < 1e-6 and abs(p1['geo'][1] - WIN[1]) < 1e-6 and p1['name'] == 'Winchester' and p1['label'] and p1['origin'] in ('named', 'proposed')
+                and p2['name'] == 'Typed' and both == (True, True, True)
+                and p3.get('name') is None and p3['geo'] == [WIN[0], WIN[1]] and p3['label']
+                and ['use', False] not in buttons and ['identity', True] in buttons and kept_ui['takePos'] is False and kept_ui['takeName'] is False and restored is True and idn and p4['origin'] == 'clicked' and p4.get('name') is None and not errors), {
+            'default': p1, 'typed modern': p2, 'options': both, 'name off': p3, 'buttons with the position off': buttons, 'ui': kept_ui, 'kept': idn, 'marked': p4, 'errors': errors[:2]}
+    attempt('Georeference, the linked box: choosing a record from the list takes its position and its modern name (never over a modern name typed); "Take the modern name from the record" off leaves it as typed, and "Take the position from the record" off makes the list\'s main button "Keep the name" (no "use" button), each remembered', record_gives)
+
+    def undo_and_escape():
+        need(); fresh()
+        draw_box('Basing'); read_done(); until(page, '() => window.__georef.name.kind === "found"', 20)
+        page.check('#georef-take-name', force=True)
+        page.evaluate('() => document.getElementById("georef-image-view").focus()')
+        page.keyboard.press('Backspace'); time.sleep(0.3)
+        back = (rd().get('mode'), rd().get('stage'), held_look()['held'], len(rd().get('boxes') or []))
+        click_at(*box_clicks('Basing')[2]); read_done()
+        n_sent = len(names())
+        page.evaluate('() => document.getElementById("georef-image-view").focus()')
+        page.keyboard.press('Escape'); time.sleep(0.3)
+        first = (gs()['name']['open'], held_look()['boxes'], gs()['pending']['pixel'] is not None)
+        page.keyboard.press('Escape'); time.sleep(0.3)
+        second = (gs()['pending']['pixel'], held_look()['boxes'], held_look()['layerHidden'])
+        return (back == ('drawing', 'height', False, 0) and first == (False, 1, True) and second == (None, 0, True) and not errors), {'Backspace': back, 'Escape once': first, 'Escape twice': second, 'errors': errors[:2]}
+    attempt('Georeference, the linked box: Backspace on a read box clicks its height again; Escape closes the name form and the box stays with its point; Escape again cancels the point and takes the box with it', undo_and_escape)
+
+    def point_mode():
+        need(); fresh()
+        page.check('input[name="georef-draw"][value="point"]', force=True); time.sleep(0.3); n0 = len(calls)
+        click_at(*centre('Alresford')); until(page, '() => window.__georef.read.mode === "drawing"', 10)
+        a = (len(calls) - n0, rd().get('boxes') and rd()['boxes'][0].get('kind'), vis('#georef-read-go'), vis('#georef-near'))
+        page.click('#georef-read-go'); read_done(); until(page, '() => window.__georef.name.kind === "found"', 20)
+        b = (len(names()), held_look()['held'], len(calls) - n0)
+        # Held: a click elsewhere only moves the point in Point mode as well (the reading and the list stay).
+        click_at(*centre('Kingsworthy')); time.sleep(0.3)
+        c = (held_look()['boxes'], gs()['name']['kind'], len(calls) - n0)
+        page.uncheck('#georef-read-auto', force=True); fresh(); m0 = len(calls)
+        click_at(*centre('Abbots')); time.sleep(0.5)
+        off = (rd().get('mode'), len(calls) - m0)
+        fresh(); page.check('#georef-read-auto', force=True); page.check('input[name="georef-draw"][value="box"]', force=True)
+        return (a[0] == 0 and a[1] == 'box' and a[2] and not a[3] and b[1] and b[2] == 1 and c == (1, 'found', 1) and off[0] == 'off' and not errors), {'click, reading on': a, 'read': b, 'moved': c, 'off': off, 'errors': errors[:2]}
+    attempt('Georeference, the linked box: with reading on, a click in Point mode opens the box to be read and searches for nothing; after the reading one search is made, and a click elsewhere only moves the point; with reading off a click opens no box', point_mode)
     ctx.close()
 
 def georef_layout_checks(pw, url, tmp):

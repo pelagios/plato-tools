@@ -213,12 +213,13 @@ export function answerOf(lists, order = [], options = {}) {
 }
 
 /** What is kept of the candidate chosen, with the names typed: the control point's label, name, id and source. */
-export function identityOf(candidate, { label, name } = {}) {
+export function identityOf(candidate, { label, name, fromRecord = true } = {}) {
   const out = { source: 'WHG' };
   if (candidate?.iri) out.id = candidate.iri;
   if (clean(label)) out.label = clean(label);
   // The modern name as the user gave it; with none given, the gazetteer's name for the record chosen.
-  const n = clean(name) || clean(candidate?.name);
+  // (`fromRecord` false: the user chose to leave the modern name as typed, so a record's own name is not put in its place.)
+  const n = clean(name) || (fromRecord ? clean(candidate?.name) : '');
   if (n) out.name = n;
   return out;
 }
@@ -231,12 +232,12 @@ export function identityOf(candidate, { label, name } = {}) {
  * seven places: the map's centre marked where "Show it on the world map" had put it, say) is recorded as what
  * it is, the gazetteer's (origin 'named'), never as one the user found.
  */
-export function namedPoint(candidate, { pixel, label, name, geo = null, note = null } = {}) {
+export function namedPoint(candidate, { pixel, label, name, geo = null, note = null, fromRecord = true } = {}) {
   const at = geo || candidate?.coords;
   if (!Array.isArray(at) || !Array.isArray(pixel)) return null;
   const position = [round7(at[0]), round7(at[1])], own = Array.isArray(candidate?.coords) ? [round7(candidate.coords[0]), round7(candidate.coords[1])] : null;
   const gazetteers = !geo || (!!own && own[0] === position[0] && own[1] === position[1]);
-  return { pixel: [pixel[0], pixel[1]], geo: position, origin: gazetteers ? 'named' : 'clicked', ...identityOf(candidate, { label, name }), ...(clean(note) ? { note: clean(note) } : {}) };
+  return { pixel: [pixel[0], pixel[1]], geo: position, origin: gazetteers ? 'named' : 'clicked', ...identityOf(candidate, { label, name, fromRecord }), ...(clean(note) ? { note: clean(note) } : {}) };
 }
 
 /** The kind of a lookup's failure, for the words: 'permission' | 'quota' | 'auth' | 'rate' | 'network' | 'server'. */

@@ -155,9 +155,13 @@ export function georefPrefs({ storage = () => globalThis.localStorage } = {}) {
 // pane and the fit's notes were left open. Kept in this browser apart from the preferences above, under its own key.
 export const UI_PREFS = 'plato-tools.georef.ui';
 export const DRAW_MODES = ['point', 'box'];
-/** What the kept text says, checked: { draw, points, fit }. */
+/**
+ * What the kept text says, checked: { draw, points, fit, read, takePos, takeName }. `read`: whether a name is read from the image when a box is drawn
+ * (null: not chosen; the first reading the user asks for sets it true, and the checkbox sets it either way); `takePos` and `takeName`: what a record
+ * chosen from the list gives the point, its position and its modern name (both on until switched off).
+ */
 export function uiOf(o) {
-  return { draw: DRAW_MODES.includes(o?.draw) ? o.draw : null, points: o?.points === true, fit: o?.fit === true };
+  return { draw: DRAW_MODES.includes(o?.draw) ? o.draw : null, points: o?.points === true, fit: o?.fit === true, read: o?.read === true ? true : o?.read === false ? false : null, takePos: o?.takePos !== false, takeName: o?.takeName !== false };
 }
 export function georefUi({ storage = () => globalThis.localStorage } = {}) {
   let own = null;

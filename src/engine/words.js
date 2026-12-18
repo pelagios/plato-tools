@@ -1954,6 +1954,8 @@ export const GEOREF_WORDS = {
     controls: 'Controls',
     mode: { legend: 'Draw', point: 'Point', box: 'Linked box',
       tip: 'Point: a click on the map image marks a place. Linked box: a click marks the place, and three more draw a box round its name, linked to it: the start of a line under the name, its end, then the height.' },
+    readOn: { label: 'Read the name from the image when a box is drawn',
+      tip: 'On: the moment a linked box is complete it is read, and the gazetteer is asked once for the name read, near the place you clicked; in Point mode a click opens a box to read. It switches itself on after the first time you press a Read button, because reading is quick once the model (about 23 MB) has been fetched. Off: nothing is read until you press Read.' },
     gate: 'The gazetteer tools wait for your WHG token.',
     goWorld: 'Go to the World map',
     scopeNone: 'No scope yet: a name is looked up only within one.',
@@ -2353,6 +2355,10 @@ export const GEOREF_WORDS = {
     area: 'The gazetteer holds this place as an area, so its point is only a representative one, somewhere inside it. Better to keep the name and click where the map draws the place.',
     use: 'Use the gazetteer’s position',
     useLabel: (name) => `Use the gazetteer’s position for ${name}`,
+    takePos: { label: 'Take the position from the record',
+      tip: 'On: choosing a record makes the control point at the gazetteer’s position for it. Off: choosing a record only keeps its name, and you click the position on the world map yourself.' },
+    takeName: { label: 'Take the modern name from the record',
+      tip: 'On: the record’s own name becomes the point’s modern name, unless you have typed one. Off: the modern name stays as you typed it (or empty).' },
     identity: 'Keep the name, and click its position myself',
     identityLabel: (name) => `Keep the name ${name}, and click its position on the world map myself`,
     show: 'Show it on the world map',
@@ -2449,6 +2455,7 @@ export const GEOREF_WORDS = {
   // Reading a name from a box drawn round it on the map image (src/georef/read-ui.js; the model in src/georef/read.worker.js; the plan's section 15).
   boxRead: {
     lead: 'Read the name:',
+    leadKept: 'Box round the name:',
     open: 'Upright box',
     hint: 'Draw a box round the name (or mark it by underlining it, which suits a name set along a slope) on the map image and the tool reads it: a guess, from a model tuned on Saxton’s lettering and on Ordnance Survey six-inch names in ordinary upright and italic letters. It read nearly nine of Saxton’s names in ten to within two letters on a county map it had not seen, and most six-inch names in a test that favours it. It does badly with names spaced out in capitals, may do worse with names of several words, and has not been tried on other maps. The image stays on your computer.',
     help: 'Move the box over the name and size it to the letters, using its corners; the arrow keys move it, and with Shift they change its size. A name on two lines: add a line, and put a box round each.',
@@ -2460,10 +2467,10 @@ export const GEOREF_WORDS = {
     reading: 'Reading…',
     none: 'Nothing could be read from that. Put the box round the letters of the name alone, a little larger than they are, or type the name.',
     done: (text, filled) => (filled
-      ? `Read “${text}”, and put in the name field. It is a guess: check it against the image and correct it, then press Enter to search for it.`
+      ? `Read “${text}”, and put in the name field. It is a guess: check it against the image and correct it (Enter searches again).`
       : `Read “${text}”. Your own words in the name field are left as they are.`),
     use: 'Put it in the name field',
-    used: (text) => `“${text}” is in the name field. It is a guess: check it, then press Enter to search for it.`,
+    used: (text) => `“${text}” is in the name field. It is a guess: check it (Enter searches again).`,
     problem: {
       missing: 'The reading model is not in this copy of the site, so a name cannot be read from the image. Type the name instead.',
       wrong: 'The reading model file is not the one this tool expects, so it was not used. Type the name instead.',

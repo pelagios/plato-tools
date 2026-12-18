@@ -1249,6 +1249,11 @@ section.georef input:where(:not([type]), [type="text"], [type="password"], [type
 .georef-readboxes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .georef-readbox { position: absolute; box-sizing: border-box; border: 2px dashed #1f4fd6; background: rgba(31, 79, 214, .12); pointer-events: auto; cursor: move; touch-action: none; }
 .georef-readbox.current { border-style: solid; border-color: #d6481f; background: rgba(214, 72, 31, .14); }
+/* A box held for its point after a reading (or a name kept): in view, with its link line, but not to be dragged; paler than one being edited. */
+.georef-readboxes.held .georef-readbox, .georef-readboxes.held .georef-readbox.current { pointer-events: none; cursor: default; border-style: dashed; border-color: #b0431f; background: rgba(214, 72, 31, .08); }
+.georef-readboxes.held .georef-readgrip { display: none; }
+.georef-readon, .georef-take { margin: .35rem 0; font-size: .9rem; }
+.georef-take label { margin-right: .8rem; white-space: nowrap; }
 .georef-readbox:focus-visible { outline: 3px solid #101a3a; outline-offset: 1px; }
 .georef-readgrip { position: absolute; width: 12px; height: 12px; background: #fff; border: 2px solid #101a3a; box-sizing: border-box; }
 .georef-readgrip.nw { left: -7px; top: -7px; cursor: nwse-resize; } .georef-readgrip.ne { right: -7px; top: -7px; cursor: nesw-resize; }
