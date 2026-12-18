@@ -16356,7 +16356,10 @@ def georef_read_checks(pw, url, tmp):
         sx, sy = page.evaluate('([x, y, w, h]) => { const r = document.getElementById("georef-img").getBoundingClientRect(); return [r.left + (x / w) * r.width, r.top + (y / h) * r.height]; }', [x, y, GEOREF_W, GEOREF_H])
         page.mouse.click(sx, sy); until(page, '() => !!window.__georef.pending.pixel', 10)
     def open_name(x, y):
-        click_image(x, y); page.click('#georef-name-open'); until(page, '() => window.__georef.name.open === true', 10)
+        click_image(x, y)
+        if vis('#georef-name-open'): page.click('#georef-name-open')
+        until(page, '() => window.__georef.name.open === true', 10)
+        until(page, '() => { const b = document.getElementById("georef-read-open"); return !!b && !b.hidden && !b.disabled; }', 20)
     def start():
         page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base)
         wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
@@ -16522,8 +16525,12 @@ def georef_read_checks(pw, url, tmp):
 
     def no_model():
         ctx.route(re.compile(r'.*/reading/inference\.onnx$'), lambda route: route.fulfill(status=404, body='not found'))
-        start(); open_name(*centre('Winchester')); page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10)
-        page.click('#georef-read-go'); until(page, '() => window.__georef.read.problem !== null', T(60))
+        start()
+        try:
+            open_name(*centre('Winchester')); page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10)
+            page.click('#georef-read-go'); until(page, '() => window.__georef.read.problem !== null', T(60))
+        except Exception as e:
+            raise RuntimeError(f'{str(e)[:200]} (state after: {json.dumps({k: gs().get(k) for k in ("phase", "pending", "name")}, default=str)[:400]}; read: {json.dumps(rd(), default=str)[:300]})')
         text = said() or ''; typed = field(); mode = rd()['mode']
         page.fill('#georef-name-label', 'Typed'); ok_typed = field() == 'Typed'
         return ('not in this copy of the site' in text and 'Type the name instead' in text and mode == 'drawing' and typed == '' and ok_typed), {'said': text, 'mode': mode}
