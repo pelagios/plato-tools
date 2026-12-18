@@ -16303,7 +16303,7 @@ def georef_ux_checks(pw, url, tmp):
 
     def said_and_tips():
         until(page, '() => window.__georef.mapReadyCount >= 1 && window.__georef_map.isStyleLoaded()', 60)
-        page.locator('button[data-out="csv"]').scroll_into_view_if_needed()
+        gshow(page, '#georef-root button[data-out="csv"]'); page.locator('button[data-out="csv"]').scroll_into_view_if_needed()
         with page.expect_download(timeout=T(20) * 1000) as dl: gclick(page, '#georef-root button[data-out="csv"]')
         name = dl.value.suggested_filename
         until(page, '() => !document.getElementById("georef-out-said").hidden', 10)
@@ -18000,6 +18000,7 @@ def georef_warp_checks(pw, url, tmp):
             """How far the red disc drawn on the world map is from where its control point was said to be, in screen pixels (None: no disc there)."""
             from PIL import Image
             import io
+            gshut(page)                                                            # (no dialog of the tool over the world map in the picture)
             page.evaluate('([lon, lat]) => window.__georef_map.jumpTo({ center: [lon, lat], zoom: 14 })', [lon, lat])
             until(page, '() => !window.__georef_map.isMoving() && window.__georef_map.loaded() && window.__georef_map.areTilesLoaded()', 30)
             page.locator('#georef-map').scroll_into_view_if_needed(); time.sleep(0.4)

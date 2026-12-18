@@ -1635,7 +1635,7 @@ function renderScope() {
   $('scope').classList.toggle('georef-scope-set', where);
   // The area drawn, as a small outline (longitude shortened by the cosine of the latitude, as on a map).
   const shape = $('scope-shape');
-  shape.hidden = ring.length < 4;
+  shape.toggleAttribute('hidden', ring.length < 4);   // (an SVG element has no `hidden` property: the attribute)
   if (ring.length >= 4) {
     const lat0 = (Math.min(...ring.map((p) => p[1])) + Math.max(...ring.map((p) => p[1]))) / 2, k = Math.cos((lat0 * Math.PI) / 180) || 1;
     const xs = ring.map((p) => p[0] * k), ys = ring.map((p) => -p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), sw = Math.max(...xs) - x0 || 1, sh = Math.max(...ys) - y0 || 1;

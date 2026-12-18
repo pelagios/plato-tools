@@ -1345,6 +1345,11 @@ section.georef > #georef-root { flex: 1 1 auto; min-height: 0; display: flex; fl
 .georef-column { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: .5rem; padding: 0 .2rem .3rem 0; }
 .georef-column > * { flex: none; margin: 0; }
 .georef-column { font-size: .9rem; }
+.georef-column :is(p, li, label, legend, button, input, select, h4) { font-size: .88rem; }
+.georef-column .note { font-size: .82rem; }
+.georef-column button:not(.link):not(.georef-q) { padding: .2rem .65rem; }
+.georef-q[hidden], .georef-read-row[hidden] { display: none; }
+#georef-numbers-form :is(input, button) { min-height: 2.4rem; box-sizing: border-box; }   /* (a field as tall as the button beside it) */
 .georef-column p { margin: .3rem 0; }
 dialog.georef-modal section { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0; margin: 0; }
 .georef-column .georef-next { font-size: .9rem; }
@@ -1376,7 +1381,6 @@ dialog.georef-modal section { border: 0; border-radius: 0; background: none; box
 .georef-name .georef-fields input { width: 100%; }
 .georef-name .georef-fields label { flex: 1 1 100%; }
 .georef-name .georef-near .georef-cand-acts button { font-size: .8rem; padding: .1rem .36rem; }
-.georef-next .georef-near-go { display: none; }
 .georef-read-row { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: .3rem 0; }
 .georef-read-row button { font-size: .85rem; padding: .15rem .55rem; }
 .georef-read-lead { font-size: .88rem; font-weight: 600; }
