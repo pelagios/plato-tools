@@ -159,7 +159,8 @@ test('when to ask: three letters or more on a pause of about 400 ms, never per l
   assert.equal(problemKind(new Error('odd')), 'server');
   for (const k of ['permission', 'quota', 'auth', 'rate', 'network', 'server', 'unanswered']) assert.ok(W.name.problem[k], k);
   // "At least": the lookup sends a request again when the gazetteer asks for a pause (up to five times), and the tool counts each asking once.
-  assert.match(W.name.used(7, WHG_REQUESTS_A_DAY), /^Requests this tool has sent in this tab: at least 7 \(one the gazetteer asked to be sent again after a pause is counted once\)\. The gazetteer allows 5,000 a day for your token, shared with every other lookup/);
+  assert.equal(W.name.usedShort(7, WHG_REQUESTS_A_DAY), 'Requests from this tab: at least 7 (of 5,000 a day).');
+  assert.match(W.name.usedTip, /counted once\. The daily allowance is for your token, shared with every other lookup/);
   assert.match(read('src/engine/gazetteer/index.js'), /if \(tries < maxRetries\) \{ await sleep\(backoff\(tries, 1000\), signal\); continue; \}/, 'the lookup does send again');
   const cache = createAnswerCache(2);
   cache.set('a', { kind: 'none' }); cache.set('b', { kind: 'none' }); cache.set('c', { kind: 'found', candidates: [] });

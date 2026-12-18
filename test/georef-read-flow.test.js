@@ -2,7 +2,7 @@
 // and what choosing a record from the list does with the two options. The page's use of it is checked in the browser (e2e/app_test.py, georef_read_checks).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clickAction, readsByItself, searchesAtClick, afterFirstRead, chooseWith } from '../src/engine/georef/read-flow.js';
+import { clickAction, readsByItself, searchesAtClick, opensAtClick, nearRefusal, afterFirstRead, chooseWith } from '../src/engine/georef/read-flow.js';
 import { namedPoint, identityOf } from '../src/engine/georef/name-route.js';
 import { uiOf } from '../src/georef/store.js';
 
@@ -25,11 +25,23 @@ test('reading by itself needs the setting on, a token, no failure to load the mo
   assert.equal(readsByItself({ setting: true, image: null }), false);
 });
 
-test('a click makes no search in Linked box mode, nor while reading is on; the first reading asked for turns it on, once chosen it stays', () => {
-  assert.equal(searchesAtClick({ mode: 'point', reads: false }), true);
-  assert.equal(searchesAtClick({ mode: 'box', reads: false }), false);
-  assert.equal(searchesAtClick({ mode: 'point', reads: true }), false);
+test('a click looks up the places near it in Point mode only, reading or not; it opens a box in Linked box mode only; the first reading asked for turns reading on, once chosen it stays', () => {
+  assert.equal(searchesAtClick({ mode: 'point' }), true);
+  assert.equal(searchesAtClick({ mode: 'point', reads: true }), true);    // (reading belongs to Linked box mode: in Point mode it changes nothing at the click)
+  assert.equal(searchesAtClick({ mode: 'box' }), false);
+  assert.equal(opensAtClick({ mode: 'point' }), null);
+  assert.equal(opensAtClick({ mode: 'box' }), 'linked');
   assert.equal(afterFirstRead(null), true); assert.equal(afterFirstRead(false), false); assert.equal(afterFirstRead(true), true);
+});
+
+test('"Show places near here": a reason for each thing that stops it, in order, and none when it can ask', () => {
+  assert.equal(nearRefusal({ mode: 'point', ready: true, pref: 'yes', points: 2 }), null);
+  assert.equal(nearRefusal({ mode: 'point', ready: true, pref: null, points: 3 }), null);   // (no answer yet: pressing it asks the one question)
+  assert.equal(nearRefusal({ mode: 'box', ready: true, pref: 'yes', points: 5 }), 'mode');
+  assert.equal(nearRefusal({ mode: 'point', ready: false, pref: 'yes', points: 5 }), 'needs');
+  assert.equal(nearRefusal({ mode: 'point', ready: true, pref: 'no', points: 5 }), 'no');
+  assert.equal(nearRefusal({ mode: 'point', ready: true, pref: 'yes', points: 1 }), 'few');
+  assert.equal(nearRefusal({ mode: 'point', ready: true, pref: 'yes', points: 3, busy: true }), 'busy');
 });
 
 test('choosing a record: its position and modern name by default; each option off changes only its own part', () => {

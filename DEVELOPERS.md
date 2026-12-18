@@ -3880,8 +3880,8 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   (`{ points, deleted }`; a CSV import's is `{ points }`), and `#georef-undo` offers them until the next
   change. `askForget` asks in `#georef-forget-ask` when there are control points (`window.__georef.forgetAsk`).
   `kindWord` in `name-route.js` gives a kind in plain words (GeoNames feature codes by a table, then by
-  class); codes with no word are in `kindCodes` and are said to be codes. The table has a "Name" column
-  only when a point has a name. Escape: the forget question, a visit, the name form, then the point in
+  class); codes with no word are in `kindCodes` and are said to be codes. Every control point's card has a
+  name part ("no name" where it has none: see "The control points as cards", below). Escape: the forget question, a visit, the name form, then the point in
   hand; before those, an open question about another image is answered (kept) and the licence form
   closed. "Place again" with only the world map shown is a visit to the image, ended by the click there.
   `georefCardKept` in `src/app.js` writes the card's line from `georef.summary()` on leaving.
@@ -3968,9 +3968,8 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   allowed. The gazetteer's line stays once an image is in hand, on purpose: allowing it reloads the page,
   which loses a half-placed point, so it is offered before one is placed; `W.whgLead` stands before it
   there, in place of the note that is put away.
-- **A phone.** Under 36rem of the tool's own width (a container query) the control points are blocks,
-  not columns, each figure after its column's heading (`data-label` on the cells); the basemap's credit
-  breaks its long address. The browser check asks for no sideways scroll at 390 and 360 pixels.
+- **A phone.** The control points are cards at every width (below, "The control points as cards"); the
+  basemap's credit breaks its long address. The browser check asks for no sideways scroll at 390 and 360 pixels.
 - **Shared parts touched**: the Permissions panel's `.perm-reload` is sticky at the panel's foot while
   the list of sites is in view; MapLibre's bottom-right corner, when the credit is written out in full,
   is kept 130 px short of the map's width so that it wraps clear of the scale (`src/styles.css`); and a
@@ -4028,8 +4027,9 @@ default. `html()` in `src/georef/app.js` now builds, inside `#georef-root`:
   (`#georef-scope`: said in words, the area drawn small in `svg#georef-scope-shape`, the kinds of place in a folded list, and a
   dashed outline `georef-scope-line` on the map for an area; country and place outlines are not held by the page, so only an
   area is drawn), the map, and the background map's line, folded.
-- **The column**: the next step (`#georef-next`), the Controls (`#georef-controls`: Draw Point / Linked box, the fit, the
-  image's opacity, the scope in one line), the name panel (`#georef-name`, always there: `#georef-name-empty` says how to begin,
+- **The column**: the next step (`#georef-next`), the Controls (`#georef-controls`: Draw Point / Linked box, reading by
+  itself in Linked box mode, the scope in one line; since plato-tools#44's second round the fit and the opacity are on the
+  World map tab, below), the name panel (`#georef-name`, always there: `#georef-name-empty` says how to begin,
   `#georef-name-body` is the old form), the control points (`details#georef-points-box`, folded by default, its summary giving
   the count, with the fit's line and flags folded in `details#georef-fit-box` and a badge on the summary when the fit has notes),
   and three buttons that open the dialogs.
@@ -4087,11 +4087,26 @@ still the page's. The ids and `state.read.held` are published.
 
 *Reading by itself.* `georefUi().read` (`null` until chosen; the first completed reading sets it `true`, the checkbox
 `#georef-read-auto` in the Controls sets it either way; `uiOf` in `store.js`). With it on (`readsByItself`: a token, and the model
-not having failed to load in this tab), a linked box is read the moment its height is clicked, and a click in Point mode opens the
-upright box; the model is fetched only by a Read the user has pressed (or a tick they gave), never by the default. A load
-failure is said once (`failedLoad`) and reading is then as if off, though the Read button still tries.
+not having failed to load in this tab), a linked box is read the moment its height is clicked, in Linked box mode only (`click`
+in `read-ui.js` asks `mode()`); the model is fetched only by a Read the user has pressed (or a tick they gave), never by the default. A load
+failure is said once (`failedLoad`) and reading is then as if off, though the Read button still tries. The checkbox
+(`#georef-readon`) is shown in Linked box mode only.
 
-*One search.* In Linked box mode, and with reading on, `searchesAtClick` is false: `nearAfterClick` and `nearNowReady` start no
+*Point mode is as it was before the linked box* (corrected after the owner's report, 18 December 2026: the first round had a click in Point mode,
+with reading on, open the upright box and look nothing up). `opensAtClick` gives null in Point mode, whatever the reading setting: a click makes
+only the point. `searchesAtClick({ mode })` is true in Point mode, so `nearAfterClick` asks for the places near the click as before
+("When it is asked", above); reading has no say in it. A box is drawn in Point mode only when "Underline it" or "Upright box" is pressed, and
+read only by its Read button; the reading then searches once, as in Linked box mode.
+
+*"Show places near here"* (`offerNear`): shown when `nearRefusal` (read-flow.js) gives no reason: never in Linked box mode ('mode'), nor without
+the gazetteer usable ('needs'), with "no" remembered ('no'), with fewer than two points ('few'), or with a name's own search in hand ('busy').
+Pressed, it checks again; a reason that has arisen since (another tab said no) is said in the status line and the name panel
+(`W.name.near.cannot`), and nothing is sent. `askNear` likewise never gives up silently: `near.why` keeps why ('seed': the fit cannot place the
+click), said the same way. When the list is asked for, `showInColumn` scrolls the column (only where it scrolls on its own, beside the panes)
+so that the list is in sight: the owner's "appears to do nothing" was a list that came above the part of the column in view, scrolled down to
+the control points. The button's press then puts the focus on the list's heading.
+
+*One search.* In Linked box mode `searchesAtClick` is false: `nearAfterClick`, `nearNowReady` and the near switch start no
 list of places near, and `scheduleName` asks nothing while a box is being marked (Enter still asks). When the reading is put in
 the label field (or "Put it in the name field" is pressed) the reader's `searched()` callback runs `scheduleName(true)`, so the
 ONE search is the usual name search, ranked by the fit and the point's pixel (`showAnswer`, `proposeOrder`), in the usual list;
@@ -4105,6 +4120,27 @@ leaves the modern name as typed. A modern name the user typed always wins; the l
 
 **Not verified**: the pen and touch path (no device; Playwright drives a mouse); WebKit; screen readers beyond the roles and
 names the checks read; the look in dark mode was seen only in passing.
+
+#### The control points as cards, the controls moved, fewer words (plato-tools#44, second round, December 2026)
+
+- **The control points** (`#georef-points`) are an `<ol>` of cards (`li.georef-pcard[data-point]`, with `data-doubt`, `data-omitted`,
+  `data-again` as the rows had): the number in the point's own mark (`mark()` with `markClass(i)`, so doubt, omitted and again look
+  as on the maps; "Point" before it for a screen reader), the name wrapping (`W.table.nameAs`, or "no name"), the figures on lines of
+  their own, how the position was found (`W.table.origins`, and the point's note) smaller, and "Place again" and "Delete" (same
+  `data-act` and `aria-label`s). Each part has `data-cell` (point, name, pixel, geo, miss, loo, origin, acts): the checks read those,
+  and `GEOREF_PAGE`'s `cells` keep the old order without the name. The list scrolls within itself (`max-height`). The CSV, the
+  record and every other use of the points are unchanged: only the view changed.
+- **Point | Linked box** is one joined control (`.georef-seg`: the labels share a border, no gap; the radios are transparent over their
+  labels, so keys, clicks and screen readers use them as radios).
+- **The World map tab** has a third pane, `#georef-imagefit` ("The image on the world map": the fit's radios and `#georef-opacity`, ids
+  unchanged). The Scope stood 20 px lower than the token because the page's rule for every `<section>` gave it a margin of 1.25rem;
+  `.georef-worldbar > *` takes margins away, so the three panes start level. The Controls' heading is for a screen reader only.
+- **Fewer words**: the near switch ("Offer places near each click") and the Scope's line ("Scope: …") have a `?` with the rest; the
+  one question about places near is one line with "What this sends" folded under it (`.georef-why`); the requests line is short with a `?`;
+  the warning over a list is one line with a `?`. The Controls' scope line is hidden while the name panel (which says it) is open.
+- **The next-step line** is a `div`: the words, then `.georef-next-acts`, a row that wraps with a gap; "Cancel this point" is a button
+  (`.georef-cancel`, `--err` on `--card`, above 4.5:1 in light and dark).
+- **Checks**: `point_mode`, `near_button` and `box_stays` in `georef_flow_checks`; `test/georef-read-flow.test.js` (`opensAtClick`, `nearRefusal`).
 
 ### The image as it is for GDAL: a GeoTIFF of the JPEG's own bytes, and two sidecars
 

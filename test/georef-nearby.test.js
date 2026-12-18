@@ -204,7 +204,7 @@ test('a point made from a place found near the click says so in its note, throug
 test('a click is one request, and the page says so', () => {
   assert.match(W.name.near.ask(5000), /Each click spends one of the 5,000 requests/);
   assert.doesNotMatch(W.name.near.ask(5000), /or two|closer in/);
-  assert.match(W.name.near.switch, /each click spends one request and sends/);
+  assert.match(W.name.near.switchTip(5000), /each click on the map image then spends one of the 5,000 requests a day.*sends it the position the fit predicts/);   // (the switch's own label is short; its "?" says this)
   assert.match(W.name.near.cut(3.86), /sends the nearest first, so this list reaches about 4 km/);
   assert.match(W.name.near.everyCapped(3), /could not be listed.*within about 3 km.*what it left out may be nearer.*The list is as it was/);
   assert.doesNotMatch(W.name.near.everyCapped(3), /nearest/);

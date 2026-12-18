@@ -72,7 +72,7 @@ import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js'; 
 import { forwardMesh, previewPlan, drawMesh } from '../engine/georef/warp.js';
 import { soundFit } from '../engine/georef/omit.js';
 import { readPanel } from './read-ui.js';
-import { clickAction, readsByItself, searchesAtClick, afterFirstRead } from '../engine/georef/read-flow.js';
+import { clickAction, readsByItself, searchesAtClick, opensAtClick, nearRefusal, afterFirstRead } from '../engine/georef/read-flow.js';
 import { tilesPanel } from './tiles-panel.js';
 import { geotiffPanel } from './geotiff-panel.js';
 import { fallbackOf, detailZoom, showZoom, creditOf, aboveBasemap, VILLAGE_ZOOM } from './basemap-choice.js';
@@ -117,7 +117,7 @@ const drawMode = () => (ui.draw === 'box' && hasToken() ? 'box' : 'point');
 // `everyFailed`: "Show every kind of place" could not be listed ({ kind: 'capped' | 'problem', km }), and the list is as it was; `back`: that list,
 // kept while every kind is asked for. `radiusKm`: the radius asked for, and once answered how far out the answer is complete (`cut`: a list
 // was cut off, so that is how far the nearest reach: nearby.js, nearAnswer).
-const noNear = () => ({ phase: 'idle', pixel: null, places: [], shown: NEAR_SHOWN, plan: null, radiusKm: null, cut: false, every: false, dropped: 0, applied: null, seed: null, problem: null, everyFailed: null, back: null });
+const noNear = () => ({ phase: 'idle', why: null, pixel: null, places: [], shown: NEAR_SHOWN, plan: null, radiusKm: null, cut: false, every: false, dropped: 0, applied: null, seed: null, problem: null, everyFailed: null, back: null });
 let near = noNear(), nearTimer = null, nearFlight = null, nearSeq = 0;
 const nearAnswers = createNearCache();   // in memory only, by the position as sent, the radius and the filters
 let view = { s: 1, tx: 0, ty: 0 }, viewFitted = false, viewAuto = true, viewBox = [0, 0];   // viewAuto: the whole image is shown as fitted, not yet moved or zoomed by hand
@@ -216,6 +216,13 @@ const html = () => `
             <details id="georef-scope-types" class="georef-scope-types"><summary id="georef-scope-types-sum"></summary><ul id="georef-scope-type-list"></ul></details>
             <button type="button" id="georef-scope-define"></button>
           </section>
+          <section id="georef-imagefit" class="georef-imagefit" aria-labelledby="georef-imagefit-h">
+            <h4 id="georef-imagefit-h">${esc(F.imageFit.heading)}</h4>
+            <fieldset class="georef-fit-choice"><legend>${esc(F.imageFit.fit)} ${help(W.fit)}</legend>
+              ${Object.entries(FIT_CHOICES).map(([k, c]) => `<label data-tip="${esc(c.words)}"><input type="radio" name="georef-fit" value="${k}"> ${esc(fitName(k))}</label>`).join(' ')}
+            </fieldset>
+            <p class="georef-opacity"><label for="georef-opacity">${esc(F.imageFit.solid)}</label> <input type="range" id="georef-opacity" min="0" max="100" step="5" value="70"> ${help(W.opacity, 'georef-opacity-tip')}</p>
+          </section>
         </div>
         <div class="georef-viewwrap">
           <div class="georef-view georef-mapwrap" role="group" aria-labelledby="georef-world-h" aria-describedby="georef-world-help">
@@ -240,22 +247,20 @@ const html = () => `
     </div>
   </div>
   <aside id="georef-column" class="georef-column" aria-label="${esc(F.column)}">
-    <p id="georef-next" class="georef-next" tabindex="-1"><span id="georef-next-words"></span> <button type="button" id="georef-go-other" class="primary" hidden></button> <button type="button" id="georef-name-open" data-tip="${esc(W.name.openTip)}" hidden>${esc(W.name.open)}</button> <button type="button" id="georef-near-offer" hidden>${esc(W.name.near.offer)}</button> <button type="button" id="georef-near-go" class="georef-near-go" hidden></button> <button type="button" id="georef-finer" hidden>${esc(W.finer.offer)}</button> <button type="button" id="georef-visit-back" hidden></button> <button type="button" id="georef-cancel" class="link" hidden>${esc(W.cancelPending)}</button></p>
+    <div id="georef-next" class="georef-next" tabindex="-1"><p id="georef-next-words"></p>
+      <p class="georef-next-acts"><button type="button" id="georef-go-other" class="primary" hidden></button> <button type="button" id="georef-name-open" data-tip="${esc(W.name.openTip)}" hidden>${esc(W.name.open)}</button> <button type="button" id="georef-near-offer" hidden>${esc(W.name.near.offer)}</button> <button type="button" id="georef-near-go" class="georef-near-go" hidden></button> <button type="button" id="georef-finer" hidden>${esc(W.finer.offer)}</button> <button type="button" id="georef-visit-back" hidden></button> <button type="button" id="georef-cancel" class="georef-cancel" hidden>${esc(W.cancelPending)}</button></p></div>
     <div id="georef-near-ask" class="georef-replace georef-near-ask" role="group" aria-labelledby="georef-near-ask-words" hidden>
-      <p id="georef-near-ask-words">${esc(W.name.near.ask(WHG_REQUESTS_A_DAY))}</p>
+      <p id="georef-near-ask-words">${esc(W.name.near.askShort)}</p>
+      <details class="georef-why"><summary>${esc(W.name.near.askWhy)}</summary><p class="note">${esc(W.name.near.ask(WHG_REQUESTS_A_DAY))}</p></details>
       <p class="georef-replace-acts"><button type="button" id="georef-near-yes">${esc(W.name.near.yes)}</button> <button type="button" id="georef-near-no">${esc(W.name.near.no)}</button></p>
     </div>
     <section id="georef-controls" class="georef-box georef-controls" aria-labelledby="georef-controls-h">
-      <h3 id="georef-controls-h">${esc(F.controls)}</h3>
+      <h3 id="georef-controls-h" class="visually-hidden">${esc(F.controls)}</h3>
       <fieldset id="georef-mode" class="georef-mode"><legend>${esc(F.mode.legend)} ${help(F.mode.tip)}</legend>
-        <label><input type="radio" name="georef-draw" value="point"> ${esc(F.mode.point)}</label><label><input type="radio" name="georef-draw" value="box"> ${esc(F.mode.box)}</label>
+        <span class="georef-seg"><label><input type="radio" name="georef-draw" value="point"> ${esc(F.mode.point)}</label><label><input type="radio" name="georef-draw" value="box"> ${esc(F.mode.box)}</label></span>
       </fieldset>
-      <p class="georef-readon"><label data-tip="${esc(F.readOn.tip)}"><input type="checkbox" id="georef-read-auto"> ${esc(F.readOn.label)}</label></p>
+      <p id="georef-readon" class="georef-readon"><label><input type="checkbox" id="georef-read-auto"> ${esc(F.readOn.label)}</label> ${help(F.readOn.tip, 'georef-readon-tip')}</p>
       <p id="georef-gate" class="georef-gate" hidden><span>${esc(F.gate)}</span> <button type="button" id="georef-gate-go" class="link">${esc(F.goWorld)}</button></p>
-      <fieldset class="georef-fit-choice"><legend>${esc(W.fit)}</legend>
-        ${Object.entries(FIT_CHOICES).map(([k, c]) => `<label data-tip="${esc(c.words)}"><input type="radio" name="georef-fit" value="${k}"> ${esc(fitName(k))}</label>`).join(' ')}
-      </fieldset>
-      <p class="georef-opacity"><label for="georef-opacity">${esc(W.opacity)}</label> <input type="range" id="georef-opacity" min="0" max="100" step="5" value="70"></p>
       <p class="georef-col-scope"><span id="georef-col-scope"></span> <button type="button" id="georef-col-scope-edit" class="link"></button></p>
     </section>
     <section id="georef-name" class="georef-box georef-name" aria-labelledby="georef-name-h">
@@ -277,9 +282,9 @@ const html = () => `
         <ol id="georef-near-found" class="georef-name-found" aria-labelledby="georef-near-h"></ol>
         <p class="georef-near-acts"><button type="button" id="georef-near-more" hidden></button> <button type="button" id="georef-near-every" hidden>${esc(W.name.near.every)}</button></p>
       </div>
-      <p class="georef-near-switch"><label><input type="checkbox" id="georef-near-on"> ${esc(W.name.near.switch)}</label></p>
+      <p class="georef-near-switch"><label><input type="checkbox" id="georef-near-on"> ${esc(W.name.near.switch)}</label> ${help(W.name.near.switchTip(WHG_REQUESTS_A_DAY), 'georef-near-on-tip')}</p>
       <p id="georef-near-hint" class="note" hidden></p>
-      <p class="georef-name-scope"><span id="georef-name-scope"></span> <button type="button" id="georef-scope-edit" class="link"></button></p>
+      <p class="georef-name-scope"><span id="georef-name-scope"></span> <button type="button" id="georef-scope-edit" class="link"></button> ${help(W.name.scopeTip, 'georef-name-scope-tip')}</p>
       <p id="georef-name-permission" hidden></p>
       <p id="georef-name-tokengate" class="georef-gate" hidden><span>${esc(F.gate)}</span> <button type="button" id="georef-name-tokengate-go" class="link">${esc(F.goWorld)}</button></p>
       <p class="georef-fields">
@@ -297,11 +302,11 @@ const html = () => `
         <p id="georef-name-widen-said" class="note" role="status"></p>
       </div>
       <p id="georef-name-gate" class="warn" hidden>${esc(W.name.scaleGate)}</p>
-      <p id="georef-name-warning" class="note" hidden>${esc(W.name.warning)}</p>
+      <p id="georef-name-warning" class="note" hidden>${esc(W.name.warningShort)} ${help(W.name.warning, 'georef-name-warning-tip')}</p>
       <p id="georef-name-take" class="georef-take" hidden><label data-tip="${esc(W.name.takePos.tip)}"><input type="checkbox" id="georef-take-pos"> ${esc(W.name.takePos.label)}</label> <label data-tip="${esc(W.name.takeName.tip)}"><input type="checkbox" id="georef-take-name"> ${esc(W.name.takeName.label)}</label></p>
       <ol id="georef-name-found" class="georef-name-found"></ol>
       <p><button type="button" id="georef-name-more" hidden></button></p>
-      <p id="georef-name-used" class="note"></p>
+      <p class="note georef-name-usedline"><span id="georef-name-used"></span> ${help(W.name.usedTip, 'georef-name-used-tip')}</p>
       </div>
       <div id="georef-read-kept"></div>
     </section>
@@ -311,11 +316,7 @@ const html = () => `
         <p id="georef-fit-line" class="georef-fit-line"></p>
         <ul id="georef-flags" class="georef-flags"></ul>
       </details>
-      <table id="georef-points" class="georef-points">
-        <caption>${esc(W.table.caption)}</caption>
-        <thead></thead>
-        <tbody></tbody>
-      </table>
+      <ol id="georef-points" class="georef-points" aria-label="${esc(W.table.caption)}"></ol>
       <p id="georef-undo" class="georef-undo" hidden><span id="georef-undo-words"></span> <button type="button" id="georef-undo-go" class="link">${esc(W.putBackOne)}</button></p>
       <details id="georef-numbers" class="georef-numbers"><summary>${esc(W.numbers)}</summary>
         <form id="georef-numbers-form">
@@ -681,18 +682,11 @@ function markImage(x, y) {
   if (showing.visit?.why === 'mark' && showing.visit.to === 'image' && pending.pixel && !pending.geo) { const v = endVisit(); render(); say(W.show.returned[v.from]); mapFocus().focus({ preventScroll: true }); }
   nearAfterClick();
   // In Linked box mode the place clicked is the start of its box: the name panel opens for it (the focus stays on the image), and the next clicks draw the box.
-  // With reading on, a click in Point mode opens the upright box to be read. Neither searches: the search follows the reading.
-  if (act === 'new' && pending.pixel && !pending.geo) { if (drawMode() === 'box') startLinked(); else if (readOn()) startBox(); }
+  // In Point mode a click opens nothing, reading on or off: no box is drawn (read-flow.js, opensAtClick); the places near it were looked up above.
+  if (act === 'new' && pending.pixel && !pending.geo && opensAtClick({ mode: drawMode() }) === 'linked') startLinked();
   // Another place clicked while a name's candidates are listed: they are put in order again for it (no request), whatever
   // else the form is doing: a list in the order of another pixel would say "moved up by the fit" of the wrong place.
   if (naming.open && naming.answer?.kind === 'found') showAnswer(naming.answer, { key: naming.asked }, naming.marks);
-}
-/** Whether a name is read from the image by itself now (the setting, a token, and the model not having failed to load). */
-const readOn = () => !!reader?.reads();
-/** The upright box for the place in hand, to be read: the name panel opened for it, quietly. */
-function startBox() {
-  if (!naming.open) openName({ quiet: true });
-  if (naming.open) reader.openBox();
 }
 /** The linked box begun for the place in hand: the name panel opened for it, quietly, and the reader's drawing started. */
 function startLinked() {
@@ -750,7 +744,7 @@ async function putPointsBack() {
   if (was.deleted) say(W.putBackDone(was.deleted));
   keep();
   await refit({ show: !was.deleted });
-  if (was.deleted) ($('points').tBodies[0].rows[was.deleted - 1]?.querySelector('button[data-act="remove"]') ?? $('next')).focus({ preventScroll: true });
+  if (was.deleted) ($('points').querySelector(`li[data-point="${was.deleted}"] button[data-act="remove"]`) ?? $('next')).focus({ preventScroll: true });
 }
 
 // ---- The name route --------------------------------------------------------------------------------
@@ -888,8 +882,8 @@ function nearAfterClick() {
   if (!pending.pixel || pending.geo) return;   // the click completed a point: add() has drawn the page, and the fit is on its way
   // A name already kept for this point ("Keep the name, and click its position myself"): the click moves the pixel, and nothing more is looked up.
   if (pending.identity) { render(); return; }
-  // Linked box mode, or a name read from the image: no search is made at the click; the one search follows the reading (the button "places near" is still there).
-  if (!searchesAtClick({ mode: drawMode(), reads: readOn() })) { render(); return; }
+  // Linked box mode: no search is made at the click; the one search follows the box (read-flow.js). In Point mode the reading setting has no say.
+  if (!searchesAtClick({ mode: drawMode() })) { render(); return; }
   const pref = prefs.read().nearby;
   if (pref === 'no' || !nearReady() || seedPoints().length < NEAR_AUTO_POINTS) { render(); return; }
   // A name's own answer is in the form: it is put in order again for this click (markImage), and nothing more is asked.
@@ -904,7 +898,18 @@ function startNear({ soon = false } = {}) {
   clearNear();
   near.phase = 'waiting'; near.pixel = pending.pixel;
   if (!naming.open) openName({ auto: true }); else render();
+  showInColumn($('near'));   // (the column may have been scrolled down, to the control points: the list would come out of sight, and seem not to have come)
   if (soon) askNear(); else nearTimer = setTimeout(() => askNear(), NEAR_PAUSE_MS);
+}
+/**
+ * `e` brought into sight within the column where the column scrolls on its own (beside the panes), with the focus left where it is. Below the panes (a
+ * narrow window) the column is part of the page, and the page is not moved: the map image, where the user is clicking, stays in sight.
+ */
+function showInColumn(e) {
+  const col = $('column');
+  if (!e || !col || e.closest('[hidden]') || getComputedStyle(col).overflowY !== 'auto') return;
+  const c = col.getBoundingClientRect(), r = e.getBoundingClientRect();
+  if (r.top < c.top || r.top > c.bottom - 48) col.scrollTop += r.top - c.top - 6;
 }
 /**
  * Ask the gazetteer what it holds round where the fit puts the pixel in hand (name-route.js, nearQueries): one request, through the page's
@@ -916,15 +921,17 @@ function startNear({ soon = false } = {}) {
 async function askNear({ every = false, radius = null } = {}) {
   clearTimeout(nearTimer);
   const pixel = pending.pixel, seq = ++nearSeq;
-  const idle = () => { near.phase = 'idle'; renderName(); publish(); };
+  // Nothing can be asked after all: why is kept (`near.why`) and said, in the name panel and the status line, never a silent nothing (nearWhyWords).
+  const idle = (why) => { near.phase = 'idle'; near.why = why; renderName(); publish(); say(nearWhyWords(why)); };
   if (!pixel || pending.geo || !naming.open || near.pixel !== pixel) return;
   // The answer about nearby places is read from the browser's storage each time, not from this tab's memory: another tab may have said no since.
-  if (!nearReady() || prefs.read().nearby !== 'yes' || nameFlight) { idle(); return; }
+  if (!nearReady() || prefs.read().nearby !== 'yes' || nameFlight) { idle(!nearReady() ? 'needs' : nameFlight ? 'busy' : 'no'); return; }
   const seed = await seedNow(pixel);
   if (seq !== nearSeq) return;
-  if (!nearReady() || prefs.read().nearby !== 'yes') { idle(); return; }
+  if (!nearReady() || prefs.read().nearby !== 'yes') { idle(!nearReady() ? 'needs' : 'no'); return; }
   const plan = seed ? nearQueries({ point: seed.lonLat, radiusKm: radius ?? nearRadiusKm(seed), scope: scopeNow(), every }) : null;
-  if (!plan || plan.refused) { idle(); return; }
+  if (!plan || plan.refused) { idle('seed'); return; }
+  near.why = null;
   // Every kind of place, asked from a list that is shown: that list is kept, and stands again if every kind cannot be listed.
   const back = every && near.phase === 'found' ? { ...near, back: null, everyFailed: null } : null;
   const failed = (kind) => { near = { ...back, everyFailed: { kind, km: plan.radiusKm } }; renderName(); publish(); };
@@ -964,7 +971,7 @@ async function askNear({ every = false, radius = null } = {}) {
 function nearNowReady() {
   if (!image) return;
   const can = shown && !!pending.pixel && !pending.geo && !pending.identity && near.phase === 'idle' && nearReady() && prefs.read().nearby === 'yes'
-    && seedPoints().length >= NEAR_AUTO_POINTS && !naming.answer && naming.phase !== 'asking' && !nameFlight && searchesAtClick({ mode: drawMode(), reads: readOn() });
+    && seedPoints().length >= NEAR_AUTO_POINTS && !naming.answer && naming.phase !== 'asking' && !nameFlight && searchesAtClick({ mode: drawMode() });
   if (can) startNear({ soon: true }); else render();
 }
 /** To the list of places near the click, from the next-step line (where the form is below the maps): it is brought into view, and its heading, which says how many there are, has the focus. */
@@ -972,6 +979,23 @@ function goToNear() {
   if (!nearVisible()) return;
   $('near').scrollIntoView({ block: 'start', behavior: 'auto' });
   $('near-h').focus({ preventScroll: true });
+}
+/** Why "Show places near here" can ask nothing for the click in hand now (read-flow.js, nearRefusal), or null. */
+const nearWhy = () => nearRefusal({ mode: drawMode(), ready: nearReady(), pref: prefs.read().nearby, points: seedPoints().length, min: NEAR_MIN_POINTS,
+  busy: !!naming.answer || naming.phase === 'asking' || !!nameFlight });
+/** The reason in words (W.name.near.cannot): what stops the places near the click being asked for. */
+const nearWhyWords = (why) => (why ? W.name.near.cannot[why] ?? W.name.near.cannot.seed : '');
+/**
+ * "Show places near here", pressed: never a silent nothing. With no answer yet about nearby places, the one question; else the places near the click are asked
+ * for at once, and the list is brought into view in the column (which scrolls on its own: the list may be out of sight) with the focus on its heading,
+ * which is described by the line that says how many. What stops it, if anything has since the button was drawn, is said instead.
+ */
+function offerNear() {
+  const why = pending.pixel && !pending.geo ? nearWhy() : 'gone';
+  if (why) { near.why = why === 'gone' ? null : why; render(); say(nearWhyWords(why === 'gone' ? null : why) || W.name.near.cannot.gone); return; }
+  if (prefs.read().nearby === null) { near.phase = 'ask'; near.pixel = pending.pixel; render(); say(W.name.near.askSaid); $('near-yes').focus({ preventScroll: true }); return; }
+  startNear({ soon: true });
+  if (nearVisible()) $('near-h').focus();   // (in sight: startNear brought it into the column's view, and below the panes the focus brings it into the page's)
 }
 /** The one question, answered: remembered in this browser (store.js); "yes" asks for the click in hand. */
 function answerNear(yes) {
@@ -1131,7 +1155,7 @@ function renderName() {
   // The places near the click: the switch, why there are none to offer yet, and, while they have the form, the places themselves.
   const N = W.name.near, pref = prefs.read().nearby, points = seedPoints().length, nearShown = nearVisible();
   $('near-on').checked = pref === 'yes';
-  const hint = pref === 'no' || nearShown ? '' : !nearReady() ? N.needs : points < NEAR_MIN_POINTS ? N.few : points < NEAR_AUTO_POINTS ? N.two : '';
+  const hint = nearShown ? '' : near.why && near.why !== 'mode' ? nearWhyWords(near.why) : pref === 'no' || drawMode() === 'box' ? '' : !nearReady() ? N.needs : points < NEAR_MIN_POINTS ? N.few : points < NEAR_AUTO_POINTS ? N.two : '';
   $('near-hint').textContent = hint; $('near-hint').hidden = !hint;
   $('near').hidden = !nearShown;
   let nearListed = 0;
@@ -1213,7 +1237,7 @@ function renderName() {
   }));
   const more = $('name-more'), left = list.length - inSight.length;
   more.hidden = left <= 0; more.textContent = left > 0 ? W.name.more(Math.min(SHOWN_AT_ONCE, left)) : '';
-  $('name-used').textContent = W.name.used(requests, WHG_REQUESTS_A_DAY);
+  $('name-used').textContent = W.name.usedShort(requests, WHG_REQUESTS_A_DAY);
   drawMapMarks();
 }
 /** The token's field, on the World map tab: given to its one keeper (permissions.token) at Enter or when the field is left; remembered or forgotten by its buttons. */
@@ -1251,7 +1275,7 @@ function listenName() {
     // The switch: remembered in this browser. On, the places near the click in hand are asked for now (with three points or more); off, nothing more is asked.
     prefs.set({ nearby: e.target.checked ? 'yes' : 'no' });
     if (!e.target.checked) { clearNear(); render(); return; }
-    if (pending.pixel && !pending.geo && nearReady() && seedPoints().length >= NEAR_AUTO_POINTS && !naming.answer && naming.phase !== 'asking') startNear({ soon: true }); else render();
+    if (pending.pixel && !pending.geo && !pending.identity && nearReady() && seedPoints().length >= NEAR_AUTO_POINTS && !naming.answer && naming.phase !== 'asking' && searchesAtClick({ mode: drawMode() })) startNear({ soon: true }); else render();
   });
   box.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing) return;
@@ -1613,7 +1637,7 @@ function renderEmpty() {
   if (!root) return;
   $('next-words').textContent = F.nameEmptyNoImage;
   for (const id of ['go-other', 'name-open', 'near-offer', 'near-go', 'finer', 'visit-back', 'cancel', 'undo', 'put-back', 'near-ask']) $(id).hidden = true;
-  $('points').tHead.replaceChildren(); $('points').tBodies[0].replaceChildren();
+  $('points').replaceChildren();
   $('fit-line').textContent = ''; $('flags').replaceChildren();
   $('name-body').hidden = true; nameEmpty();
   renderFrame();
@@ -1701,6 +1725,7 @@ function renderFrame() {
   $('gate').hidden = !gated;
   for (const r of root.querySelectorAll('input[name="georef-draw"]')) { r.checked = r.value === mode; r.disabled = r.value === 'box' && gated; }
   $('image-view').dataset.draw = mode; $('read-auto').checked = ui.read === true;
+  $('readon').hidden = mode !== 'box';   // (reading by itself applies to a linked box only: read-flow.js)
   const n = image ? work.points.length : 0, notes = image ? $('flags').children.length + (!fitted && problem ? 1 : 0) : 0;
   $('points-sum').textContent = F.points(n);
   const badge = $('fit-badge');
@@ -1776,7 +1801,8 @@ function render() {
   $('finer').hidden = !finer;
   $('name-open').hidden = !nameable || naming.open;
   // The places near this click, by a button: with two control points (from three they are asked for at the click), and whenever they are not already in the form.
-  $('near-offer').hidden = !(nameable && !pending.identity && near.phase === 'idle' && prefs.read().nearby !== 'no' && nearReady() && seedPoints().length >= NEAR_MIN_POINTS && !naming.answer && naming.phase !== 'asking');
+  // Not in Linked box mode: there the one search follows the box (read-flow.js, nearRefusal 'mode'), and a second list would stand beside the name's.
+  $('near-offer').hidden = !(nameable && !pending.identity && near.phase === 'idle' && !nearWhy());
   $('near-ask').hidden = !(nameable && near.phase === 'ask');
   if (!nameable && near.phase !== 'idle') clearNear();
 
@@ -1802,46 +1828,52 @@ function render() {
     for (const fit of fits ?? []) { const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.dataset.useFit = fit; b.textContent = W.spline.useFit(fitName(fit)); li.append(' ', b); }
     return li;
   }));
-  // The points.
-  // `label`: the column's heading, said before the figure where the table is too narrow for columns and each point is a block (styles.css).
-  const cell = (text, cls, label) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; if (label) td.dataset.label = label; return td; };
-  // The names, in a column of their own, when any point has one (a point placed by name, or read from a file with names).
-  const named = work.points.some((p) => p.name || p.label), columns = named ? 7 : 6;
-  const heads = [W.table.point, ...(named ? [W.table.name] : []), W.table.pixel, W.table.geo, W.table.miss, W.table.loo];
-  const headRow = document.createElement('tr');
-  for (const h of heads) { const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; headRow.append(th); }
-  { const th = document.createElement('th'), sp = document.createElement('span'); th.scope = 'col'; sp.className = 'visually-hidden'; sp.textContent = `${W.table.again}, ${W.table.remove}`; th.append(sp); headRow.append(th); }
-  $('points').tHead.replaceChildren(headRow);
-  $('points').classList.toggle('georef-points-named', named);
-  const rows = work.points.map((p, i) => {
-    const tr = document.createElement('tr'), doubt = fitted?.doubt === i;   // author.js, assess: the point it names, not merely the largest miss
-    tr.dataset.point = String(i + 1);
+  // The points: one card each (an <ol>, in the column, which is too narrow for a table's columns). A card says, in turn, the point's number as its mark on
+  // the maps has it (the same classes: doubt, omitted, again), the name as it wraps, where it is on the image and in the world, how far the fit misses it,
+  // how it was found (its origin and note, smaller), and its buttons. Each part has `data-cell` (point, name, pixel, geo, miss, loo, origin, acts), which the
+  // checks read; the words "the point to doubt" and "left out of the fit" are in the number's part, so that the look is never the only sign.
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined && text !== null) e.textContent = text; if (cls) e.className = cls; return e; };
+  const fact = (cell, words, value, cls = '') => { const d = el('div', undefined, `georef-pcard-fact ${cls}`.trim()); d.dataset.cell = cell; d.append(el('dt', words), el('dd', value)); return d; };
+  const cards = work.points.map((p, i) => {
+    const li = el('li', undefined, 'georef-pcard'), doubt = fitted?.doubt === i;   // author.js, assess: the point it names, not merely the largest miss
+    li.dataset.point = String(i + 1);
     const out = isOmitted(i);
-    if (doubt) tr.dataset.doubt = '';
-    if (out) tr.dataset.omitted = '';
-    if (i === redo) tr.dataset.again = '';
-    const th = document.createElement('th'); th.scope = 'row'; th.textContent = String(i + 1); th.dataset.label = W.table.point;
-    if (doubt) { const b = document.createElement('strong'); b.className = 'georef-doubt'; b.textContent = ` ${W.table.doubt}`; th.append(b); }
-    // In words, not by the row's look alone: the fit does not use this point.
-    if (out) { const b = document.createElement('strong'); b.className = 'georef-omitted'; b.textContent = ` ${W.table.omitted}`; th.append(b); }
+    if (doubt) li.dataset.doubt = '';
+    if (out) li.dataset.omitted = '';
+    if (i === redo) li.dataset.again = '';
+    const head = el('p', undefined, 'georef-pcard-head'), num = el('span', undefined, 'georef-pcard-num');
+    num.dataset.cell = 'point';
+    const badge = mark('', markClass(i)); badge.classList.add('georef-pcard-n'); badge.append(el('span', `${W.table.point} `, 'visually-hidden'), String(i + 1));
+    num.append(badge);
+    if (doubt) num.append(' ', el('strong', W.table.doubt, 'georef-doubt georef-pcard-flag'));
+    // In words, not by the card's look alone: the fit does not use this point.
+    if (out) num.append(' ', el('strong', W.table.omitted, 'georef-omitted georef-pcard-flag'));
+    const nameText = W.table.nameAs(p.name, p.label), nm = el('span', nameText || W.table.unnamed, `georef-pcard-name${nameText ? '' : ' muted'}`);
+    nm.dataset.cell = 'name';
+    head.append(num, ' ', nm);
     const loo = fitted ? fitted.loo[i] : null;
-    const act = document.createElement('td'); act.className = 'georef-acts';
+    const facts = el('dl', undefined, 'georef-pcard-facts');
+    facts.append(fact('pixel', W.table.card.pixel, `${p.pixel[0]}, ${p.pixel[1]}`), fact('geo', W.table.card.geo, `${p.geo[0]}, ${p.geo[1]}`),
+      fact('miss', W.table.card.miss, fitted ? fmtMetres(fitted.metres[i]) : W.table.dash, 'num'), fact('loo', W.table.card.loo, loo === null || loo === undefined ? W.table.dash : fmtMetres(loo), 'num'));
+    li.append(head, facts);
+    const how = [W.table.origins[p.origin], p.note].filter(Boolean).join(' · ');
+    if (how) { const o = el('p', how, 'georef-pcard-origin'); o.dataset.cell = 'origin'; li.append(o); }
+    const act = el('p', undefined, 'georef-acts'); act.dataset.cell = 'acts';
     for (const [what, words] of [['again', W.table.again], ['remove', W.table.remove]]) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.dataset.act = what; b.textContent = words;
+      const b = el('button', words, what === 'remove' ? 'georef-pcard-remove' : ''); b.type = 'button'; b.dataset.act = what;
       b.setAttribute('aria-label', `${words}: ${W.table.point.toLowerCase()} ${i + 1}`);
       act.append(b, ' ');
     }
-    tr.append(th, ...(named ? [cell(W.table.nameAs(p.name, p.label), 'georef-point-name', p.name || p.label ? W.table.name : '')] : []), cell(`${p.pixel[0]}, ${p.pixel[1]}`, '', W.table.pixel), cell(`${p.geo[0]}, ${p.geo[1]}`, '', W.table.geo), cell(fitted ? fmtMetres(fitted.metres[i]) : W.table.dash, 'num', W.table.miss),
-      cell(loo === null || loo === undefined ? W.table.dash : fmtMetres(loo), 'num', W.table.loo), act);
-    return tr;
+    li.append(act);
+    return li;
   });
-  if (!rows.length) { const tr = document.createElement('tr'), td = cell(W.table.none, 'muted'); td.colSpan = columns; tr.append(td); rows.push(tr); }
-  // The focus is kept where it was in the table, which is drawn again whole: after "Delete" it is on the same button of the row that
-  // took the deleted one's place (the last row, when the last was deleted), and with no rows left on the line that says what to do next.
-  const tbody = $('points').tBodies[0], at = tbody.contains(document.activeElement) ? document.activeElement : null;
-  const held = at ? { act: at.dataset.act, row: Number(at.closest('tr')?.dataset.point) - 1 } : null;
-  tbody.replaceChildren(...rows);
-  if (held) (n ? tbody.rows[Math.max(0, Math.min(Number.isFinite(held.row) ? held.row : 0, n - 1))].querySelector(`button[data-act="${held.act === 'again' ? 'again' : 'remove'}"]`) : $('next'))?.focus();
+  if (!cards.length) cards.push(el('li', W.table.none, 'georef-pcard-none muted'));
+  // The focus is kept where it was in the list, which is drawn again whole: after "Delete" it is on the same button of the card that
+  // took the deleted one's place (the last card, when the last was deleted), and with no cards left on the line that says what to do next.
+  const list = $('points'), at = list.contains(document.activeElement) ? document.activeElement : null;
+  const held = at ? { act: at.dataset.act, row: Number(at.closest('li')?.dataset.point) - 1 } : null;
+  list.replaceChildren(...cards);
+  if (held) (n ? list.children[Math.max(0, Math.min(Number.isFinite(held.row) ? held.row : 0, n - 1))].querySelector(`button[data-act="${held.act === 'again' ? 'again' : 'remove'}"]`) : $('next'))?.focus();
   // The outputs: the control points as soon as there is one; the rest need the fit.
   // A world file, its projection and four corners say a straight fit only: not offered for one that bends, and why is said.
   const bentFit = !!fitted && !isStraight(fitted.fit);
@@ -2202,7 +2234,7 @@ function listen() {
   $('go-other').onclick = () => { const to = $('go-other').dataset.to; if (to === 'world' || to === 'image') visitPane(to, 'mark'); };
   $('visit-back').onclick = backFromVisit;
   $('finer').onclick = finerBasemap;
-  $('near-offer').onclick = () => { if (prefs.read().nearby === null) { near.phase = 'ask'; near.pixel = pending.pixel; render(); $('near-yes').focus({ preventScroll: true }); } else if (prefs.read().nearby === 'yes') startNear({ soon: true }); };
+  $('near-offer').onclick = offerNear;
   $('near-go').onclick = goToNear;
   $('near-yes').onclick = () => answerNear(true);
   $('near-no').onclick = () => answerNear(false);
@@ -2303,7 +2335,7 @@ function listen() {
   $('points').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
     if (!b) return;
-    const i = Number(b.closest('tr').dataset.point) - 1;
+    const i = Number(b.closest('li[data-point]').dataset.point) - 1;
     if (b.dataset.act === 'remove') removePoint(i);
     else {
       redo = i; pending = { pixel: null, geo: null }; clearNear(); endVisit();
@@ -2358,7 +2390,7 @@ export function mountGeoref(rootEl, given = {}) {
     reads: () => readsByItself({ setting: ui.read, gated: !hasToken(), image: !!image }),
     // The first reading asked for turns reading by itself on (a switch put off stays off); the page then searches once for what was read, from the point's place.
     readStarted: () => { if (ui.read === null) { setUi({ read: afterFirstRead(ui.read) }); renderFrame(); } },
-    searched: () => scheduleName(true),
+    searched: () => { scheduleName(true); showInColumn($('name-said')); },
     // The reading is put in the name field as if typed, but the search for it is not asked: reading and searching are two steps (Enter searches).
     fillName: (text) => { const f = $('name-label'); f.value = text; if (nearVisible()) near.shown = NEAR_SHOWN; renderName(); publish(); f.focus({ preventScroll: true }); f.select(); } });
   gtiff = geotiffPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, omitted: omittedNow, foldWith, meshOf, currentFit,

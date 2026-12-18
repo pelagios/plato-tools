@@ -214,10 +214,11 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
     if (s.boxes.length && s.current < s.boxes.length) s.boxes[s.current] = box; else { s.boxes.push(box); s.current = s.boxes.length - 1; }
     const linked = !!s.marking.linked;
     s.marking = null; cursor = null; say2(R.marked);
-    // A name kept for the point: the box is only drawn again, and held. With reading by itself on, a linked box is read at once, and sent with the point.
+    // A name kept for the point: the box is only drawn again, and held. With reading by itself on, a linked box is read at once, and sent with the point:
+    // in Linked box mode only (read-flow.js); a box underlined in Point mode waits for its Read button.
     if (kept()) { hold(); say2(''); update(); publish(); return true; }
     update(); publish();
-    if (linked && reads() && !failedLoad) { go(); return true; }
+    if (linked && mode() === 'box' && reads() && !failedLoad) { go(); return true; }
     layer().children[s.current]?.focus({ preventScroll: true });
     $('read-bar').scrollIntoView?.({ block: 'nearest' });   // ("Read this box" is in the column beside the map, which scrolls on its own)
     return true;

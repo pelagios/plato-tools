@@ -1104,6 +1104,18 @@ section.georef input:where(:not([type]), [type="text"], [type="password"], [type
 .georef-commons-progress progress { width: min(18rem, 100%); }
 .georef-image-line, .georef-next { margin: .5rem 0; }
 .georef-next { padding: .35rem .6rem; border-left: 4px solid var(--accent); background: var(--card); }
+.georef-next > p { margin: 0; }
+.georef-next-acts { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.georef-next-acts:not(:has(> button:not([hidden]))) { display: none; }
+#georef-next-words:not(:empty) + .georef-next-acts { margin-top: .4rem; }
+/* "Cancel this point": a button, in the colour of what is undone (light and dark both: --err on --card is above 4.5:1). */
+button.georef-cancel { border: 1.5px solid var(--err); color: var(--err); background: var(--card); font-weight: 600; }
+button.georef-cancel:hover, button.georef-cancel:focus-visible { background: var(--err); color: var(--card); }
+button.georef-cancel:focus-visible { outline: 2px solid var(--err); outline-offset: 2px; }
+/* A short line with the rest folded under it ("What this sends"). */
+.georef-why { margin: .2rem 0; font-size: .85rem; }
+.georef-why > summary { cursor: pointer; color: var(--accent); }
+.georef-why p { margin: .25rem 0; }
 /* The tabs, the panes and the column beside them: see "The frame", at the end of the tool's rules. */
 .georef-pane[hidden] { display: none; }
 .georef-near-ask { border-left-color: var(--accent); }
@@ -1194,28 +1206,32 @@ section.georef input:where(:not([type]), [type="text"], [type="password"], [type
 .georef-fit-line { margin: .4rem 0 .2rem; }
 .georef-flags { margin: .2rem 0 .6rem; padding-left: 1.2rem; color: var(--warn); }
 .georef-flags:empty { display: none; }
-.georef-points { border-collapse: collapse; width: 100%; margin: .4rem 0 .8rem; font-size: .92rem; }
-.georef-points caption { text-align: left; font-weight: 600; padding: .2rem 0; }
-.georef-points th, .georef-points td { border-bottom: 1px solid var(--line); padding: .25rem .5rem; text-align: left; vertical-align: baseline; }
-.georef-points td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.georef-points tr[data-doubt] { outline: 2px dashed var(--err); outline-offset: -2px; }
-.georef-points tr[data-again] { background: var(--card); }
+/* The control points: one card each (src/georef/app.js, render), in a list that scrolls within its pane. Nothing in a card is wider than the column: the
+   name wraps, the figures are on lines of their own, and the buttons wrap below. The number is the point's mark on the maps, with its classes. */
+.georef-points { list-style: none; margin: .3rem 0 .6rem; padding: 0; display: grid; gap: .35rem; max-height: min(26rem, 55vh); overflow-y: auto; overscroll-behavior: contain; }
+.georef-points .georef-pcard { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .45rem; padding: .3rem .45rem .35rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); min-width: 0; }
+.georef-points .georef-pcard > * { grid-column: 2; margin: 0; min-width: 0; }
+.georef-points .georef-pcard > .georef-pcard-head { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: start; }
+.georef-points .georef-pcard-num { display: contents; }
+.georef-points .georef-pcard .georef-mark.georef-pcard-n { position: static; transform: none; grid-column: 1; grid-row: 1 / span 2; align-self: start; box-shadow: none; border-color: transparent; }
+.georef-points .georef-pcard .georef-mark.georef-pcard-n.again { border-color: #1f45b8; }
+.georef-points .georef-pcard .georef-mark.georef-pcard-n.omitted { border-color: #a1261b; }
+.georef-points .georef-pcard-name { grid-column: 2; grid-row: 1; font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
+.georef-points .georef-pcard-name.muted { font-weight: 400; font-style: italic; }
+.georef-points .georef-pcard-flag { grid-column: 2; font-size: .8rem; }
+.georef-points .georef-pcard-facts { display: flex; flex-wrap: wrap; gap: 0 .8rem; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.georef-points .georef-pcard-fact { display: flex; gap: .3rem; min-width: 0; }
+.georef-points .georef-pcard-fact dt { color: var(--muted); }
+.georef-points .georef-pcard-fact dd { margin: 0; overflow-wrap: anywhere; }
+.georef-points .georef-pcard-origin { font-size: .76rem; color: var(--muted); overflow-wrap: anywhere; }
+.georef-points .georef-pcard .georef-acts { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .2rem; }
+.georef-column .georef-points .georef-pcard .georef-acts button { font-size: .78rem; padding: .08rem .5rem; }
+.georef-points .georef-pcard[data-doubt] { border: 2px dashed var(--err); }
+.georef-points .georef-pcard[data-omitted] { border: 2px dotted var(--err); }
+.georef-points .georef-pcard[data-omitted] .georef-pcard-fact.num dd { font-style: italic; }
+.georef-points .georef-pcard[data-again] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.georef-points .georef-pcard-none { padding: .2rem 0; font-size: .85rem; }
 .georef-doubt { color: var(--err); }
-.georef-acts { white-space: nowrap; }
-/* Where the tool is too narrow for the table's six columns (a phone: they need some 430 px), each point is a block of its own, every
-   figure on a line with its column's heading before it (data-label, src/georef/app.js), and the page does not scroll sideways. */
-@container (width < 36rem) {
-  .georef-points thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .georef-points, .georef-points caption, .georef-points tbody, .georef-points tr, .georef-points th, .georef-points td { display: block; }
-  .georef-points tr { border-bottom: 1px solid var(--line); padding: .35rem .3rem; }
-  .georef-points th, .georef-points td { border: 0; padding: .1rem 0; }
-  .georef-points td.num { text-align: left; white-space: normal; }
-  .georef-points th[data-label]::before { content: attr(data-label) " "; }
-  .georef-points td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
-  .georef-points td { overflow-wrap: anywhere; }
-  .georef-acts { white-space: normal; }
-  .georef-acts button { margin-right: 1rem; }
-}
 .georef-outputs { border-top: 1px solid var(--line); margin-top: .6rem; padding-top: .2rem; }
 .georef-outputs h3 { margin: .5rem 0 .2rem; font-size: 1rem; }
 /* Where a fit that bends folds the image over on itself (src/engine/georef/warp.js, foldOver). */
@@ -1224,8 +1240,6 @@ section.georef input:where(:not([type]), [type="text"], [type="password"], [type
 /* A control point left out of the fit (src/engine/georef/omit.js): on both maps a pale square with a broken edge and its number crossed out, where a point in use is
    round and filled; in the table the words "left out of the fit" beside its number (the look is never the only sign). */
 .georef-mark.omitted { background: #ffffff; color: #a1261b; border: 2px dashed #a1261b; border-radius: 2px; text-decoration: line-through; text-decoration-thickness: 2px; }
-.georef-points tr[data-omitted] { outline: 2px dotted var(--err); outline-offset: -2px; }
-.georef-points tr[data-omitted] td.num { font-style: italic; }
 .georef-omitted { color: var(--err); }
 .georef-flags li.georef-omitted, .georef-flags li.georef-gave-up { color: var(--err); font-weight: 600; }
 /* "Make web map tiles" (src/georef/tiles-panel.js): below the text outputs, apart from them. */
@@ -1326,12 +1340,22 @@ section.georef > #georef-root { flex: 1 1 auto; min-height: 0; display: flex; fl
 .georef-work .georef-image-line { margin: 0; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
 .georef-work > p.note, .georef-work > p.warn { margin: .2rem 0; font-size: .88rem; }
 /* The world map's tab: the token (folded once given) and the scope, in one row above the map. */
-.georef-worldbar { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; gap: .4rem .8rem; font-size: .9rem; }
-.georef-token-box { flex: 1 1 18rem; border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 6px; padding: .2rem .6rem; background: var(--card); }
+.georef-worldbar { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; gap: .4rem .6rem; font-size: .9rem; }
+/* Each pane starts at the same height: the page's rule for every <section> (a margin of 1.25rem, a padding of 1rem) is not theirs. */
+.georef-worldbar > * { margin: 0; box-sizing: border-box; }
+/* The image on the world map: how it is fitted and how solid it is, beside the token and the scope. */
+.georef-imagefit { flex: 1 1 15rem; display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .6rem; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: .2rem .6rem; background: var(--card); }
+.georef-imagefit h4 { margin: 0; font-size: .9rem; flex: 1 1 100%; }
+.georef-imagefit .georef-fit-choice { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .6rem; }
+.georef-imagefit .georef-fit-choice legend { float: left; padding: 0; margin-right: .2rem; color: var(--muted); }
+.georef-imagefit .georef-fit-choice label { margin: 0; white-space: nowrap; }
+.georef-imagefit .georef-opacity { margin: 0; flex: 1 1 10rem; }
+.georef-imagefit .georef-opacity label { color: var(--muted); white-space: nowrap; }
+.georef-token-box { flex: 1 1 15rem; border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 6px; padding: .2rem .6rem; background: var(--card); }
 .georef-token-box.georef-token-given { border-left-color: var(--ok); }
 .georef-token-box > summary { cursor: pointer; font-weight: 600; }
 .georef-token-box .token-help { font-size: .82rem; }
-.georef-scope { flex: 1 1 16rem; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 6px; padding: .2rem .6rem; background: var(--card); }
+.georef-scope { flex: 1 1 15rem; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 6px; padding: .2rem .6rem; background: var(--card); }
 .georef-scope.georef-scope-set { border-left-color: #6a2a8a; }
 .georef-scope h4 { margin: 0; font-size: .9rem; }
 .georef-scope-shape { width: 2.5rem; height: 1.9rem; }
@@ -1364,18 +1388,22 @@ dialog.georef-modal section { border: 0; border-radius: 0; background: none; box
 .georef-controls legend { float: left; padding: 0; margin-right: .6rem; font-weight: 600; font-size: .88rem; }
 .georef-controls label { font-size: .9rem; }
 .georef-controls p { margin: .25rem 0; font-size: .88rem; }
-/* The two-way switch: Point or Linked box. */
-.georef-mode label { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .6rem; border: 1px solid var(--line); margin: 0; cursor: pointer; }
-.georef-mode label:first-of-type { border-radius: 999px 0 0 999px; } .georef-mode label:last-of-type { border-radius: 0 999px 999px 0; margin-left: -1px; }
-.georef-mode label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 700; }
-.georef-mode label:has(input:disabled) { opacity: .5; cursor: not-allowed; }
-.georef-mode label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.georef-mode input { margin: 0; }
-.georef-controls .georef-fit-choice { border: 0; margin: .25rem 0; padding: 0; }
-.georef-controls .georef-fit-choice label { margin-right: 0; }
+/* The two-way switch, Point or Linked box: one joined control (the two labels share a border, with no gap; only the outer ends are rounded). The radios are
+   still there, over their labels and transparent, so that a click, the arrow keys and a screen reader use them as radios. */
+.georef-controls .georef-mode { gap: .2rem .6rem; }
+.georef-seg { display: inline-flex; gap: 0; }
+.georef-seg label { position: relative; display: inline-flex; align-items: center; padding: .2rem .85rem; border: 1px solid var(--line); background: var(--card); margin: 0; cursor: pointer; }
+.georef-seg label + label { margin-left: -1px; }
+.georef-seg label:first-child { border-radius: 999px 0 0 999px; } .georef-seg label:last-child { border-radius: 0 999px 999px 0; }
+.georef-seg label:has(input:checked) { z-index: 1; background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 700; }
+.georef-seg label:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+.georef-seg label:has(input:focus-visible) { z-index: 2; outline: 2px solid var(--accent); outline-offset: 2px; }
+.georef-seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 .georef-opacity { display: flex; align-items: center; gap: .5rem; }
 .georef-opacity input[type="range"] { flex: 1 1 6rem; min-width: 5rem; }
 .georef-col-scope { color: var(--muted); overflow-wrap: anywhere; }
+/* While the name panel is open it says the Scope itself, beside the names it is for: not twice. */
+.georef-column:has(#georef-name-body:not([hidden])) .georef-col-scope { display: none; }
 .georef-gate { margin: .3rem 0; padding: .25rem .5rem; border-left: 4px solid var(--warn); background: var(--card); font-size: .88rem; }
 .georef-gate[hidden] { display: none; }
 .georef-q { display: inline-flex; align-items: center; justify-content: center; width: 1.15rem; height: 1.15rem; border-radius: 50%; border: 1.5px solid var(--muted); color: var(--muted); font: 700 .72rem/1 var(--font-text); cursor: help; vertical-align: middle; }
@@ -1395,8 +1423,6 @@ dialog.georef-modal section { border: 0; border-radius: 0; background: none; box
 .georef-badge[hidden] { display: none; }
 .georef-fit-box { margin: .2rem 0 .3rem; font-size: .9rem; }
 .georef-fit-box > summary { cursor: pointer; }
-.georef-points-box .georef-points { font-size: .82rem; }
-.georef-points-box .georef-points th, .georef-points-box .georef-points td { padding: .2rem .3rem; }
 .georef-out-open { display: flex; flex-wrap: wrap; gap: .35rem; }
 .georef-out-open button { font-size: .88rem; padding: .25rem .6rem; }
 .georef-out-open button.georef-busy { border-color: var(--accent); font-weight: 700; }

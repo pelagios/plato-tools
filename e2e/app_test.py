@@ -14476,7 +14476,7 @@ def serve_site(directory):
 GEOREF_W, GEOREF_H = 2000, 1500
 GEOREF_STATE = '() => (window.__georef ? JSON.parse(JSON.stringify(window.__georef)) : null)'
 GEOREF_PAGE = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && (!!(e.offsetWidth || e.offsetHeight) || (!!e.closest('dialog.georef-modal:not([open])') && getComputedStyle(e).display !== 'none'));
-  const rows = [...document.querySelectorAll('#georef-points tbody tr[data-point]')].map((tr) => ({ n: tr.dataset.point, doubt: tr.hasAttribute('data-doubt'), cells: [...tr.cells].map((c) => c.textContent.trim()) }));
+  const rows = [...document.querySelectorAll('#georef-points li[data-point]')].map((tr) => ({ n: tr.dataset.point, doubt: tr.hasAttribute('data-doubt'), cells: ['point', 'pixel', 'geo', 'miss', 'loo', 'acts'].map((k) => (tr.querySelector(`[data-cell="${k}"] dd`) ?? tr.querySelector(`[data-cell="${k}"]`))?.textContent.trim() ?? '') }));
   return { section: v($('georef')), heading: $('georef-h')?.textContent.trim() ?? null, body: document.body.hasAttribute('data-georef'), hash: location.hash, toolbox: v($('toolbox')), files: v($('files')),
     current: document.querySelector('#toolbox .tool-link[href="#georef"]')?.getAttribute('aria-current') ?? null, drop: v($('georef-drop')), work: v($('georef-work')), whgNote: v(document.querySelector('.georef-whg-note')),
     whg: v($('georef-whg')) ? $('georef-whg').textContent : null, error: v($('georef-error')) ? $('georef-error').textContent : null, status: $('georef-status')?.textContent ?? null,
@@ -14716,12 +14716,12 @@ def georef_checks(pw, url, tmp):
         page.focus('#georef-map-centre'); page.keyboard.press('Enter')
         s = fitted(5); p = gp()
         new = s['points'][4]
-        page.locator('#georef-points tr[data-point="5"] button[data-act="again"]').press('Enter')
+        page.locator('#georef-points li[data-point="5"] button[data-act="again"]').press('Enter')
         until(page, '() => window.__georef.redo === 4', 10)
         again = gp()
         page.click('#georef-cancel')
         until(page, '() => window.__georef.redo === null', 10)
-        page.locator('#georef-points tr[data-point="5"] button[data-act="remove"]').press('Enter')
+        page.locator('#georef-points li[data-point="5"] button[data-act="remove"]').press('Enter')
         back = fitted(4)
         return (math.hypot(px[0] - GEOREF_W / 2, px[1] - GEOREF_H / 2) < 12 and georef_metres(new['geo'], georef_truth(*px)) < 5 and s['result']['metres'][4] < 60 and len(p['rows']) == 5
                 and 'Placing point 5 again' in (again['next'] or '') and len(back['points']) == 4 and abs(back['result']['rmsMetres'] - st['helmert']['rmsMetres']) < 1e-6), {
@@ -14732,7 +14732,7 @@ def georef_checks(pw, url, tmp):
         before = gs()
         out, name = saved('csv', 'grid-control-points.csv')
         rows = list(csv.reader(open(out, newline=''))) if out else []
-        page.locator('#georef-points tr[data-point="2"] button[data-act="remove"]').click()
+        page.locator('#georef-points li[data-point="2"] button[data-act="remove"]').click()
         fewer = fitted(3)
         page.set_input_files('#georef-import', str(files / 'places.csv'))
         until(page, '() => !document.getElementById("georef-import-error").hidden', 10)
@@ -14834,7 +14834,7 @@ def georef_checks(pw, url, tmp):
     def stale_fit():
         # A point placed again and a file asked for in the same breath, before the new fit is made: the file is of the points as they are.
         before = gs(); old = before['result']['metres'][5]
-        page.locator('#georef-points tr[data-point="6"] button[data-act="again"]').click()
+        page.locator('#georef-points li[data-point="6"] button[data-act="again"]').click()
         until(page, '() => window.__georef.redo === 5', 10)
         page.click('#georef-zoom-fit'); page.focus('#georef-image-view'); page.keyboard.press('Enter')
         until(page, '() => !!window.__georef.pending.pixel', 10)
@@ -14931,7 +14931,7 @@ def georef_checks(pw, url, tmp):
 
     def name_needs_permission():
         # The wrong point of above is deleted first: what follows needs a fit that is the map's own.
-        page.locator('#georef-points tr[data-point="6"] button[data-act="remove"]').click()
+        page.locator('#georef-points li[data-point="6"] button[data-act="remove"]').click()
         five = fitted(5)
         open_name(*NAMED['hertford'])
         opened = np(); s0 = nm()
@@ -14994,10 +14994,10 @@ def georef_checks(pw, url, tmp):
         return (allowed['permission'] is None and allowed['token'] and allowed['tokenValue'] == 0
                 and rs['refused'] == 'scope' and rs['requests'] == 0 and rs['where'] is False and (refused['refused'] or '').startswith('Nothing was sent: a name is looked up only within a Scope')
                 and 'the countries, a place in the gazetteer that contains your map' in refused['refused'] and refused['items'] == [] and sent_before == 0
-                and editing['editor'] and not editing['section'] and back['section'] and back['form'] and back['scope'] == 'Looked up within your Scope: GB.' and bs['phase'] == 'scope-changed' and kept_names == ['Hartford', 'Hertford'] and sent_scoped == 0
+                and editing['editor'] and not editing['section'] and back['section'] and back['form'] and back['scope'] == 'Scope: GB' and bs['phase'] == 'scope-changed' and kept_names == ['Hartford', 'Hertford'] and sent_scoped == 0
                 and len(reconciles) == 1 and reconciles[0]['authorised'] and not reconciles[0]['token in body']
                 and q == {'q0': {'countries': ['GB'], 'query': 'Hertford', 'type': 'Place', 'limit': 200}, 'q1': {'countries': ['GB'], 'query': 'Hartford', 'type': 'Place', 'limit': 200}}
-                and s['kind'] == 'found' and s['requests'] == 1 and 'Requests this tool has sent in this tab: at least 1 (' in (p['used'] or '') and '5,000 a day' in p['used']
+                and s['kind'] == 'found' and s['requests'] == 1 and 'Requests from this tab: at least 1 (of 5,000 a day)' in (p['used'] or '')
                 and LOOKUP_TOKEN not in page.evaluate('() => document.documentElement.outerHTML + JSON.stringify(window.__georef)')), {
             'refused': refused.get('refused'), 'state refused': rs, 'sent with no Scope': sent_before, 'scope line': back.get('scope'), 'sent': [r['queries'] for r in reconciles], 'authorised': [r['authorised'] for r in reconciles], 'used': p.get('used')}
     attempt('Georeference, by name: with the gazetteer allowed and a token given but no Scope, a name is refused in plain words that say how to set one, and the stand-in is sent nothing at all; with the Scope set in the page\'s editor (the United Kingdom) the same Enter sends one request of two queries, the modern name first, each within the Scope and asking for 200, the token in its header only; the requests used are counted against 5,000 a day', name_needs_scope)
@@ -15020,7 +15020,7 @@ def georef_checks(pw, url, tmp):
         return (ids == ['place:gn:2647042', 'place:osm:n27365306', 'place:gn:2647140'] and [c['foundBy'] for c in s['candidates']] == ['both', 'name', 'label']
                 and s['gate'] is True and 'kept as the name’s identity only' in (p['gate'] or '') and len(p['items']) == 3 and all(i['identity'] and not i['use'] for i in p['items'])
                 and 'Hertford' in first['text'] and 'gn' in first['text'] and 'https://w3id.org/whg/id/place:gn:2647042' in first['text'] and 'where the gazetteer puts it' in first['text'].lower()
-                and 'may not be where this map draws it' in (p['warning'] or '') and p['chosen'] == 0 and not any(i['looking'] for i in p['items']) and s['looking'] is None
+                and 'may not be where this map draws the place' in (p['warning'] or '') and p['chosen'] == 0 and not any(i['looking'] for i in p['items']) and s['looking'] is None
                 and not re.search(r'score|%|probab|likel|confiden', ' '.join(i['text'] for i in p['items']), re.I) and 'Kind of place' in first['text']
                 and len(before['points']) == 5 and before['pending']['pixel'] and kept_id['pending']['identity'] == 'https://w3id.org/whg/id/place:gn:2647042' and len(kept_id['points']) == 5
                 and 'Hertford is kept as this point’s identity' in (keptp['next'] or '') and 'The world map has not been moved to the gazetteer’s position' in keptp['next']
@@ -15118,7 +15118,7 @@ def georef_checks(pw, url, tmp):
         before = gs()
         out, name = saved('csv', 'grid-control-points.csv')
         rows = list(csv.reader(open(out, newline=''))) if out else []
-        page.locator('#georef-points tr[data-point="6"] button[data-act="remove"]').click()
+        page.locator('#georef-points li[data-point="6"] button[data-act="remove"]').click()
         fewer = fitted(6)
         page.set_input_files('#georef-import', str(out))
         until(page, 'r => window.__georef.points.length === 7 && !!window.__georef.result && Math.abs(window.__georef.result.rmsMetres - r) < 1e-9', 20, before['result']['rmsMetres'])
@@ -15196,7 +15196,7 @@ def georef_checks(pw, url, tmp):
                 and 'Suggested by the fit so far (8 points): about ' in (p['items'][1]['proposal'] or '')
                 and 'those nearer to where the fit so far puts this point are listed higher' in (p['said'] or '') and p['chosen'] == 0 and all(i['use'] and i['identity'] for i in p['items'])
                 and not re.search(r'score|%|probab|confiden', ' '.join(i['text'] for i in p['items']), re.I)
-                and 'Requests this tool has sent in this tab: at least %d (' % (n0 + 1) in (p['used'] or '')
+                and 'Requests from this tab: at least %d (' % (n0 + 1) in (p['used'] or '')
                 and new['origin'] == 'proposed' and new['id'] == 'https://w3id.org/whg/id/place:gn:9990002' and new['source'] == 'WHG' and new['label'] == 'Stanstead' and georef_metres(new['geo'], near) < 1
                 and 'it is recorded as proposed' in (said or '')
                 and bool(out) and len(rows) == 10 and rows[9][4:] == ['Stanstead', 'Stanstead Abbots', 'https://w3id.org/whg/id/place:gn:9990002', 'WHG', 'proposed', '']
@@ -15209,7 +15209,7 @@ def georef_checks(pw, url, tmp):
         nine = st.get('nine') or gs(); at = len(reconciles)
         for _ in range(8):
             n = len(gs()['points'])
-            page.locator('#georef-points tr[data-point="%d"] button[data-act="remove"]' % n).click()
+            page.locator('#georef-points li[data-point="%d"] button[data-act="remove"]' % n).click()
             until(page, 'n => window.__georef.points.length === n', 10, n - 1)
         one = gs()
         open_name(*NAMED['stanstead']); give_token_if_asked()
@@ -15297,7 +15297,7 @@ def georef_checks(pw, url, tmp):
         disc = nm(); disc_p = np(); disc_w = page.evaluate(WIDEN); disc_sent = list(reconciles[at + 2]['queries'].values()) if len(reconciles) > at + 2 else None
         page.click('#georef-name-found > li:first-child button[data-use]')
         added = fitted(count + 1); new = added['points'][-1]
-        page.locator(f'#georef-points tr[data-point="{count + 1}"] button[data-act="remove"]').click()
+        page.locator(f'#georef-points li[data-point="{count + 1}"] button[data-act="remove"]').click()
         back = fitted(count)
         if gs()['name']['open']: page.click('#georef-name-close'); until(page, '() => window.__georef.name.open === false', 10)
         return (empty['kind'] == 'none' and empty['offer'] is True and empty['widen'] is None and 'no place of that name within your Scope' in (empty_p['said'] or '')
@@ -15470,7 +15470,7 @@ def georef_checks(pw, url, tmp):
         back = bm(); s = gs()
         same = lambda v: bool(v) and all(abs(a - c) < 1e-6 for a, c in zip(v, v0))
         ten = place(600, 600); placed = bm()                                       # a click on the image and one on the world map, on OpenFreeMap
-        page.click('#georef-points tr[data-point="10"] button[data-act="remove"]')
+        page.click('#georef-points li[data-point="10"] button[data-act="remove"]')
         nine = fitted(9)
         return (ne['basemap'] == 'natural-earth' and ne['kept'] == '"natural-earth"' and same(ne['view']) and ne['layer'] and ne['points'] == 9 and (ne['overlay'] or {}).get('aboveBasemap') is True
                 and 'Background map: Natural Earth (this site).' in (ne['line'] or '') and 'Natural Earth (public domain)' in (ne['attribution'] or '') and OFM_CREDIT not in ne['attribution']
@@ -16219,7 +16219,7 @@ def georef_ux_checks(pw, url, tmp):
         until(page, '() => !!window.__georef.replace', 15)
         dropped = page.evaluate(ask)
         # The question is of the map as it is NOW: a point deleted while it is open, and it says three; put back, four.
-        page.evaluate('() => document.querySelector(\'#georef-points tr[data-point="4"] button[data-act="remove"]\').click()')
+        page.evaluate('() => document.querySelector(\'#georef-points li[data-point="4"] button[data-act="remove"]\').click()')
         until(page, '() => window.__georef.points.length === 3', 10); time.sleep(0.3)
         fewer = page.evaluate(ask)
         page.evaluate('() => document.getElementById("georef-undo-go").click()')
@@ -16269,12 +16269,12 @@ def georef_ux_checks(pw, url, tmp):
     def delete_focus():
         # The only point deleted: no row is left to take the focus, which goes to the line that says what to do next.
         by_numbers(100, 100)
-        page.focus('#georef-points tr[data-point="1"] button[data-act="remove"]'); page.keyboard.press('Enter')
-        until(page, '() => window.__georef.points.length === 0', 10); time.sleep(0.3); f0 = [focus(), page.evaluate('() => document.querySelectorAll("#georef-points tr[data-point]").length')]
+        page.focus('#georef-points li[data-point="1"] button[data-act="remove"]'); page.keyboard.press('Enter')
+        until(page, '() => window.__georef.points.length === 0', 10); time.sleep(0.3); f0 = [focus(), page.evaluate('() => document.querySelectorAll("#georef-points li[data-point]").length')]
         for xy in [(100, 100), (1900, 200), (1800, 1400), (200, 1300)]: by_numbers(*xy)
-        page.focus('#georef-points tr[data-point="2"] button[data-act="remove"]'); page.keyboard.press('Enter')
+        page.focus('#georef-points li[data-point="2"] button[data-act="remove"]'); page.keyboard.press('Enter')
         three = fitted(3); time.sleep(0.2); f1 = focus()
-        page.focus('#georef-points tr[data-point="3"] button[data-act="remove"]'); page.keyboard.press('Enter')
+        page.focus('#georef-points li[data-point="3"] button[data-act="remove"]'); page.keyboard.press('Enter')
         two = fitted(2); time.sleep(0.2); f2 = focus()
         by_numbers(1800, 1400)
         return (f0[0]['id'] == 'georef-next' and f0[1] == 0
@@ -16328,13 +16328,13 @@ def georef_ux_checks(pw, url, tmp):
     attempt('Georeference, in use: the background map\'s credit is written out whole on the world map and does not lie over the scale', credit_and_scale)
 
     def narrow():
-        wide = page.evaluate('() => [getComputedStyle(document.getElementById("georef-points")).display, document.documentElement.scrollWidth <= document.documentElement.clientWidth]')
+        wide = page.evaluate('() => [document.getElementById("georef-points").tagName, document.querySelectorAll("#georef-points li[data-point]").length, document.documentElement.scrollWidth <= document.documentElement.clientWidth]')
         seen = {}
         for w in (390, 360):
             page.set_viewport_size({'width': w, 'height': 800})
             until(page, 'w => innerWidth === w', 10, w); time.sleep(0.6)
-            seen[w] = page.evaluate('() => { const R = %s, d = document.documentElement; return { scroll: d.scrollWidth, client: d.clientWidth, rows: document.querySelectorAll("#georef-points tr[data-point]").length,'
-                                    ' acts: [...document.querySelectorAll("#georef-points button[data-act]")].map(R), cells: [...document.querySelectorAll("#georef-points tr[data-point] > *")].map(R), work: !document.getElementById("georef-work").hidden }; }' % RECT)
+            seen[w] = page.evaluate('() => { const R = %s, d = document.documentElement; return { scroll: d.scrollWidth, client: d.clientWidth, rows: document.querySelectorAll("#georef-points li[data-point]").length,'
+                                    ' acts: [...document.querySelectorAll("#georef-points button[data-act]")].map(R), cells: [...document.querySelectorAll("#georef-points li[data-point] :is([data-cell]:not([data-cell=point]), .georef-pcard-n)")].map(R), work: !document.getElementById("georef-work").hidden }; }' % RECT)
             page.click('#georef-whg button')
             until(page, '() => document.getElementById("permissions-panel")?.open === true', 10)
             seen[w]['close'] = page.evaluate('() => { const R = %s; return R(document.querySelector("#permissions-panel .panel-close button")); }' % RECT)
@@ -16345,8 +16345,8 @@ def georef_ux_checks(pw, url, tmp):
         until(page, '() => innerWidth === 1500', 10); time.sleep(0.4)
         ok = lambda w, v: (v['work'] and v['rows'] == 3 and len(v['acts']) == 6 and v['scroll'] <= v['client'] and v['scroll with panel'] <= w and all(0 <= r[0] and r[2] <= w and r[2] > r[0] for r in v['acts'] + v['cells'])
                            and 0 <= v['close'][0] and v['close'][2] <= w and v['close'][2] > v['close'][0])
-        return (wide == ['table', True] and all(ok(w, v) for w, v in seen.items())), {'at 1500': wide, **{str(w): {k: v[k] for k in ('scroll', 'client', 'rows', 'close', 'scroll with panel')} for w, v in seen.items()}}
-    attempt('Georeference, in use: on a phone (390 and 360 pixels wide) the page does not scroll sideways with control points in the table: every figure and both buttons of every point are within the width, and so is the Close button of Permissions; at a desk\'s width the table is a table', narrow)
+        return (wide == ['OL', 3, True] and all(ok(w, v) for w, v in seen.items()) and all(len(v['cells']) >= 3 * 6 for v in seen.values())), {'at 1500': wide, **{str(w): {k: v[k] for k in ('scroll', 'client', 'rows', 'close', 'scroll with panel')} for w, v in seen.items()}}
+    attempt('Georeference, in use: on a phone (390 and 360 pixels wide) the page does not scroll sideways with control points listed: every part and both buttons of every point\'s card are within the width, and so is the Close button of Permissions; at a desk\'s width the points are cards too (an ordered list)', narrow)
 
     def reload_in_sight():
         page.click('#georef-whg button')
@@ -16659,12 +16659,12 @@ def georef_read_checks(pw, url, tmp):
         page.click('#georef-read-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10); fit_box('Winchester')
         page.click('#georef-read-go'); until(page, '() => window.__georef.read.mode === "off"', T(120))
         got = rd(); text = said() or ''; f = field(); after = asked[a0:]
-        # The first reading asked for turns reading by itself on (so that a click would now open a box); the checks that follow are of the buttons, so it is switched off, as a user may.
-        by_itself = gs()['draw']['read']; focus_was = page.evaluate('() => document.activeElement.id'); refused_shown = vis('#georef-name-refused'); page.uncheck('#georef-read-auto', force=True)
+        # The first reading asked for turns reading by itself on. It applies to Linked box mode only, where its checkbox is: in Point mode (these checks) it is not shown and changes nothing.
+        by_itself = gs()['draw']['read']; focus_was = page.evaluate('() => document.activeElement.id'); refused_shown = vis('#georef-name-refused'); box_shown = vis('#georef-read-auto')
         foreign = sorted({urlparse(u).netloc for u in after if urlparse(u).scheme in ('http', 'https') and urlparse(u).netloc != own})
         model = [u for u in after if u.endswith('/reading/inference.onnx')]; wasm = [u for u in after if u.endswith('.wasm')]
         return (close(f, 'Winchester') and f == got['reading'] and 'It is a guess' in text and 'Enter searches again' in text and refused_shown and focus_was == 'georef-name-label'
-                and gs()['name']['requests'] == n0 and not reconciles and foreign == [] and len(model) == 1 and len(wasm) == 1 and got['offered'] is None and by_itself is True and gs()['draw']['read'] is False and not errors), {
+                and gs()['name']['requests'] == n0 and not reconciles and foreign == [] and len(model) == 1 and len(wasm) == 1 and got['offered'] is None and by_itself is True and gs()['draw']['mode'] == 'point' and box_shown is False and not errors), {
             'field': f, 'reading': got.get('reading'), 'said': text, 'foreign': foreign, 'model': len(model), 'wasm': len(wasm), 'requests': [n0, gs()['name']['requests']], 'errors': errors[:2]}
     attempt('Georeference, reading a name: the box confirmed reads the word under it in the page (the model and its WebAssembly asked of this site alone, once), puts the reading in the name field, says it is a guess, and, with no Scope (or permission) to search within, sends nothing to the gazetteer: the search that follows the reading is refused in words in the same panel', read_one)
 
@@ -16858,7 +16858,7 @@ def georef_flow_checks(pw, url, tmp):
     def box_stays():
         need(); fresh(); n0 = len(calls)
         click_at(*centre('Winchester')); until(page, '() => window.__georef.read.mode === "drawing" && window.__georef.read.stage === "start"', 10)
-        at_click = (len(calls) - n0, vis('#georef-near'), vis('#georef-name-found'))
+        at_click = (len(calls) - n0, vis('#georef-near'), vis('#georef-name-found')); box_mode_ui = (vis('#georef-near-offer'), vis('#georef-read-auto'))
         for xy in box_clicks('Winchester')[:2]: click_at(*xy)
         mid = len(calls) - n0
         click_at(*box_clicks('Winchester')[2]); until(page, '() => window.__georef.read.mode === "drawing" && window.__georef.read.boxes.length === 1', 10)
@@ -16868,12 +16868,12 @@ def georef_flow_checks(pw, url, tmp):
         after = held_look(); link = link_end()
         names_sent = names(); near_sent = nears()
         one_list = [vis('#georef-name-found li'), vis('#georef-near'), page.evaluate('() => document.querySelectorAll("#georef-name-found li").length')]
-        return (at_click == (0, False, False) and mid == 0 and drawn[0] == 0 and drawn[1] and drawn[2]['boxes'] == 1 and not drawn[2]['held']
+        return (at_click == (0, False, False) and box_mode_ui == (False, True) and mid == 0 and drawn[0] == 0 and drawn[1] and drawn[2]['boxes'] == 1 and not drawn[2]['held']
                 and after['boxes'] == 1 and after['held'] and after['events'] == 'none' and after['shown'] and after['link'] and link is not None
                 and len(names_sent) == 1 and len(near_sent) == 0 and names_sent[0]['queries'][0] and one_list == [True, False, 1]
                 and gs()['draw']['read'] is True and page.is_checked('#georef-read-auto') and not errors), {
-            'at the click, nothing sent': at_click, 'while drawing': mid, 'box complete, nothing sent yet': drawn, 'after the reading': after, 'link': link, 'name requests': names_sent, 'near requests': len(near_sent), 'one list': one_list, 'ui': gs()['draw'], 'errors': errors[:2]}
-    attempt('Georeference, the linked box: no search at the click or while the box is drawn or after it is complete; after the reading exactly one (for the name read, in the one list, and not the places near), and the box and its link line stay in view, held where they cannot be dragged; the first reading turns reading by itself on', box_stays)
+            'at the click, nothing sent': at_click, 'near button, reading checkbox': box_mode_ui, 'while drawing': mid, 'box complete, nothing sent yet': drawn, 'after the reading': after, 'link': link, 'name requests': names_sent, 'near requests': len(near_sent), 'one list': one_list, 'ui': gs()['draw'], 'errors': errors[:2]}
+    attempt('Georeference, the linked box: no search at the click (and no "Show places near here" in this mode) or while the box is drawn or after it is complete; after the reading exactly one (for the name read, in the one list, and not the places near), and the box and its link line stay in view, held where they cannot be dragged; the first reading turns reading by itself on', box_stays)
 
     def keep_stays():
         need(); n0 = len(calls)
@@ -16966,22 +16966,67 @@ def georef_flow_checks(pw, url, tmp):
         return (back == ('drawing', 'height', False, 0) and first == (False, 1, True) and second == (None, 0, True) and not errors), {'Backspace': back, 'Escape once': first, 'Escape twice': second, 'errors': errors[:2]}
     attempt('Georeference, the linked box: Backspace on a read box clicks its height again; Escape closes the name form and the box stays with its point; Escape again cancels the point and takes the box with it', undo_and_escape)
 
+    def three_points():
+        """Back to the three control points put in by their numbers: the checks above made points at the stand-in gazetteer's one position, which no fit can take."""
+        page.evaluate('() => { document.getElementById("georef-points-box").open = true; }')
+        while len(gs()['points']) > 3:
+            n = len(gs()['points']); page.click(f'#georef-points li[data-point="{n}"] button[data-act="remove"]'); until(page, 'n => window.__georef.points.length === n - 1', 20, n)
+        until(page, '() => !!window.__georef.result', 20)
+
     def point_mode():
-        need(); fresh()
-        page.check('input[name="georef-draw"][value="point"]', force=True); time.sleep(0.3); n0 = len(calls)
-        click_at(*centre('Alresford')); until(page, '() => window.__georef.read.mode === "drawing"', 10)
-        a = (len(calls) - n0, rd().get('boxes') and rd()['boxes'][0].get('kind'), vis('#georef-read-go'), vis('#georef-near'))
-        page.click('#georef-read-go'); read_done(); until(page, '() => window.__georef.name.kind === "found"', 20)
-        b = (len(names()), held_look()['held'], len(calls) - n0)
-        # Held: a click elsewhere only moves the point in Point mode as well (the reading and the list stay).
-        click_at(*centre('Kingsworthy')); time.sleep(0.3)
-        c = (held_look()['boxes'], gs()['name']['kind'], len(calls) - n0)
-        page.uncheck('#georef-read-auto', force=True); fresh(); m0 = len(calls)
-        click_at(*centre('Abbots')); time.sleep(0.5)
-        off = (rd().get('mode'), len(calls) - m0)
-        fresh(); page.check('#georef-read-auto', force=True); page.check('input[name="georef-draw"][value="box"]', force=True)
-        return (a[0] == 0 and a[1] == 'box' and a[2] and not a[3] and b[1] and b[2] == 1 and c == (1, 'found', 1) and off[0] == 'off' and not errors), {'click, reading on': a, 'read': b, 'moved': c, 'off': off, 'errors': errors[:2]}
-    attempt('Georeference, the linked box: with reading on, a click in Point mode opens the box to be read and searches for nothing; after the reading one search is made, and a click elsewhere only moves the point; with reading off a click opens no box', point_mode)
+        # Reading by itself is on (the readings above turned it on): it belongs to Linked box mode, and changes nothing in Point mode.
+        need(); fresh(); three_points()
+        page.check('input[name="georef-draw"][value="point"]', force=True); time.sleep(0.3); n0 = len(calls); near0 = len(nears())
+        setting = (gs()['draw']['read'], vis('#georef-read-auto'))
+        click_at(*centre('Alresford'))
+        until(page, '() => ["none", "found", "capped", "problem"].includes(window.__georef.near.phase)', 20)
+        looked = (rd().get('mode'), len(rd().get('boxes') or []), held_look()['boxes'], held_look()['layerHidden'], vis('#georef-read-go'), vis('#georef-draw-hint'))
+        sent = (len(nears()) - near0, len(names()), len(calls) - n0, vis('#georef-near'), gs()['name']['open'])
+        # A box can still be drawn in Point mode, by asking for one; it waits for its Read button (it is not read by itself).
+        page.click('#georef-read-under-open'); until(page, '() => window.__georef.read.stage === "start"', 10)
+        for xy in box_clicks('Alresford'): click_at(*xy)
+        time.sleep(1.0); asked = (rd().get('mode'), len(rd().get('boxes') or []), vis('#georef-read-go'), len(calls) - n0)
+        fresh(); page.check('input[name="georef-draw"][value="box"]', force=True); time.sleep(0.2)
+        return (setting == (True, False) and looked == ('off', 0, 0, True, False, False) and sent[0] == 1 and sent[2] == 1 and sent[3] and sent[4] is True
+                and asked[0] == 'drawing' and asked[1] == 1 and asked[2] and asked[3] == 1 and not errors), {
+            'reading setting, its checkbox shown': setting, 'after the click (reader mode, boxes, held, layer hidden, Read button, hint)': looked,
+            'requests (near, names, all), list shown, form open': sent, 'a box asked for in Point mode': asked, 'errors': errors[:2]}
+    attempt('Georeference, Point mode: a click makes only the point, with no box drawn and nothing read even with reading by itself on (whose checkbox is shown in Linked box mode only); the places near the click are looked up a moment later, one request, and listed; a box asked for by "Underline it" waits for its Read button', point_mode)
+
+    def near_button():
+        # With two control points the places near a click are asked for only by the button: it asks, and the list is brought into sight with the focus on its heading.
+        need(); fresh(); three_points()
+        page.check('input[name="georef-draw"][value="point"]', force=True); time.sleep(0.2)
+        n_pts = len(gs()['points'])
+        page.evaluate('() => { document.getElementById("georef-points-box").open = true; }')
+        page.click('#georef-points li[data-point="3"] button[data-act="remove"]'); until(page, 'n => window.__georef.points.length === n - 1 && !!window.__georef.result', 20, n_pts)
+        # The column scrolled down to the control points, where the list would come out of sight.
+        page.evaluate('() => { const c = document.getElementById("georef-column"); c.scrollTop = c.scrollHeight; }')
+        near0 = len(nears()); click_at(*centre('Barton')); time.sleep(1.0)
+        before = (len(nears()) - near0, vis('#georef-near-offer'), gs()['near']['phase'])
+        page.click('#georef-near-offer')
+        until(page, '() => ["none", "found", "capped", "problem"].includes(window.__georef.near.phase)', 20)
+        after = (len(nears()) - near0, vis('#georef-near'), page.evaluate('() => document.activeElement?.id'),
+                 page.evaluate('() => { const c = document.getElementById("georef-column").getBoundingClientRect(), h = document.getElementById("georef-near-h").getBoundingClientRect(); return h.top >= c.top - 1 && h.bottom <= c.bottom + 1; }'),
+                 bool(page.text_content('#georef-near-said').strip()))
+        # Pressed when it can ask nothing any more (another tab said no meanwhile): it says why, and sends nothing.
+        fresh(); click_at(*centre('Abbots')); time.sleep(0.6)
+        shown_again = vis('#georef-near-offer')
+        page.evaluate('() => localStorage.setItem("plato-tools.georef.prefs", JSON.stringify({ show: "both", nearby: "no" }))')
+        n1 = len(nears()); page.click('#georef-near-offer'); time.sleep(0.5)
+        refused = (len(nears()) - n1, page.text_content('#georef-status'))
+        page.evaluate('() => localStorage.setItem("plato-tools.georef.prefs", JSON.stringify({ show: "both", nearby: "yes" }))')
+        fresh()
+        # The point put back by its numbers, and Linked box mode again, as the checks above left it.
+        page.evaluate('() => { document.getElementById("georef-numbers").open = true; }')
+        for id_, v in (('georef-n-x', 1800), ('georef-n-y', 1400), ('georef-n-lon', round(-1.5 + 1800 * 0.0002, 6)), ('georef-n-lat', round(51.3 - 1400 * 0.00014, 6))): page.fill('#' + id_, repr(v))
+        page.click('#georef-numbers-form button[type=submit]'); until(page, 'n => window.__georef.points.length === n', 30, n_pts)
+        page.check('input[name="georef-draw"][value="box"]', force=True); time.sleep(0.2)
+        return (before == (0, True, 'idle') and after[0] == 1 and after[1] and after[2] == 'georef-near-h' and after[3] and after[4]
+                and shown_again and refused[0] == 0 and 'switched off' in (refused[1] or '') and not errors), {
+            'two points, after the click (requests, button, phase)': before, 'pressed (requests, list, focus, heading in the column\'s view, said)': after,
+            'button shown again': shown_again, 'pressed when it cannot ask (requests, status)': refused, 'errors': errors[:2]}
+    attempt('Georeference, Point mode: with two control points "Show places near here" asks once and brings the list into the column\'s view with the focus on its heading; pressed when nothing can be asked (the answer about nearby places changed meanwhile) it says why and sends nothing', near_button)
     ctx.close()
 
 def georef_layout_checks(pw, url, tmp):
@@ -17218,22 +17263,22 @@ def georef_layout_checks(pw, url, tmp):
 
     def near_used():
         before = gs(); n = len(before['points']); pixel = before['pending']['pixel']
-        heads0 = page.evaluate('() => [...document.querySelectorAll("#georef-points thead th")].map((t) => t.textContent.trim())')
+        CARD = 'n => { const c = document.querySelector(`#georef-points li[data-point="${n}"]`); return c ? { name: c.querySelector("[data-cell=name]").textContent.trim(), unnamed: c.querySelector("[data-cell=name]").classList.contains("muted"), origin: c.querySelector("[data-cell=origin]")?.textContent.trim() ?? null, cells: c.querySelectorAll("[data-cell]").length } : null; }'
+        card1_before = page.evaluate(CARD, 1)
         page.click('#georef-near-found > li[data-id="place:tgn:7"] > .georef-cand-acts button[data-use]') if shown('#georef-near-found > li[data-id="place:tgn:7"]') else page.click('#georef-near-found li[data-id="place:tgn:7"] button[data-use]')
         s = fitted(n + 1); new = s['points'][-1]; status = text('#georef-status'); time.sleep(0.2); gone = npg()
-        heads = page.evaluate('() => [...document.querySelectorAll("#georef-points thead th")].map((t) => t.textContent.trim())')
-        row = page.evaluate('n => [...document.querySelector(`#georef-points tr[data-point="${n}"]`).cells].map((c) => c.textContent.trim())', n + 1)
-        row1 = page.evaluate('() => [...document.querySelector(`#georef-points tr[data-point="1"]`).cells].map((c) => c.textContent.trim())')
+        row = page.evaluate(CARD, n + 1); row1 = page.evaluate(CARD, 1)
         with page.expect_download(timeout=T(20) * 1000) as dl: gclick(page, '#georef-root button[data-out="csv"]')
         csv_text = pathlib.Path(dl.value.path()).read_text()
         return (new['pixel'] == pixel and new['name'] == 'Kings Worthy' and new['id'] == 'https://w3id.org/whg/id/place:tgn:7' and new['origin'] == 'proposed' and new['source'] == 'WHG'
                 and new['note'].startswith('Found by position, not by a search for its name: it was among the places the gazetteer holds within') and new['note'].endswith('so it does not test the fit.')
                 and f'Point {n + 1} added at the gazetteer’s position for Kings Worthy' in status and 'found near where the fit put your click' in status
-                and 'Name' not in heads0 and heads[1] == 'Name' and row[1] == 'Kings Worthy' and row1[1] == '' and len(row) == len(row1) == 7
+                and row and row['name'] == 'Kings Worthy' and not row['unnamed'] and (row['origin'] or '').startswith('The gazetteer’s position, found with the fit’s help')
+                and row1 and row1['unnamed'] and row1['name'] == 'no name' and card1_before == row1 and row['cells'] == 8
                 and 'Found by position, not by a search for its name' in csv_text and 'Kings Worthy' in csv_text and s['near']['phase'] == 'idle'
                 # The list is gone, and its marks on the world map with it; the control points' marks stay.
-                and gone['marks'] == [] and gone['radii'] and all(r.startswith('point:') for r in gone['radii'])), {'point': new, 'status': status, 'heads': [heads0, heads], 'row': row, 'marks after': [gone.get('marks'), gone.get('radii')]}
-    attempt('Georeference, places near a click: a place chosen from them makes the point at the gazetteer\'s position, recorded as proposed, with a note (in the state and in the CSV) that it was found by position, where the fit put it, and does not test the fit; and a point placed by name shows that name in the control points table, in a column that is there only when a point has a name; the marks of the listed places leave the world map with the list', near_used)
+                and gone['marks'] == [] and gone['radii'] and all(r.startswith('point:') for r in gone['radii'])), {'point': new, 'status': status, 'cards': [card1_before, row1, row], 'marks after': [gone.get('marks'), gone.get('radii')]}
+    attempt('Georeference, places near a click: a place chosen from them makes the point at the gazetteer\'s position, recorded as proposed, with a note (in the state and in the CSV) that it was found by position, where the fit put it, and does not test the fit; and a point placed by name shows that name, and how its position was found, on its card in the control points (a point with none says "no name"); the marks of the listed places leave the world map with the list', near_used)
 
     def near_automatic():
         # With "yes" remembered and three points or more: asked without a question, a moment after the click, and the form opens without taking the focus.
@@ -17254,7 +17299,7 @@ def georef_layout_checks(pw, url, tmp):
         page.click('#georef-near-found > li:first-child > .georef-cand-acts button[data-use]')
         until(page, '() => !window.__georef.pending.pixel', 10)
         note = gs()['points'][-1].get('note') or ''
-        page.click(f"#georef-points tr[data-point=\"{len(gs()['points'])}\"] button[data-act=\"remove\"]"); time.sleep(0.3)
+        page.click(f"#georef-points li[data-point=\"{len(gs()['points'])}\"] button[data-act=\"remove\"]"); time.sleep(0.3)
         # "Show every kind of place", cut off and NOT in order: the list shown stands, the page says every kind could not be listed, and the button is gone.
         cancel(); click_image(870, 370); settled(); kept = npg()
         near['cap'] = 1; near['jumbled'] = True; m4 = len(sent); page.click('#georef-near-every')
@@ -17327,7 +17372,7 @@ def georef_layout_checks(pw, url, tmp):
         re = gs(); sent_re = len(sent) - n0
         mb = rect('#georef-map'); page.mouse.click((mb[0] + mb[2]) / 2, (mb[1] + mb[3]) / 2)
         new = fitted(n + 1)['points'][-1]
-        page.click(f'#georef-points tr[data-point="{n + 1}"] button[data-act="remove"]'); fitted(n)
+        page.click(f'#georef-points li[data-point="{n + 1}"] button[data-act="remove"]'); fitted(n)
         # Another tab of this browser says "no" (written to the storage both read): this one, which last saw "yes", sends nothing at the next click,
         # and does not put "yes" back when it changes which pane is shown.
         page.evaluate('() => { const k = "plato-tools.georef.prefs"; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), nearby: "no" })); }')
@@ -17350,7 +17395,7 @@ def georef_layout_checks(pw, url, tmp):
         cancel()
         # "Place again", with only the world map shown: the image is shown for the click, with the focus, and the world map comes back for the position.
         page.click('#georef-tab-world'); time.sleep(0.4)
-        page.click('#georef-points tr[data-point="1"] button[data-act="again"]')
+        page.click('#georef-points li[data-point="1"] button[data-act="again"]')
         until(page, '() => !!window.__georef.show.visit', 10); time.sleep(0.3)
         again = [gs()['show'], focus(), text('#georef-next-words'), shown('#georef-visit-back')]
         click_image(100, 100); time.sleep(0.4)
@@ -17430,9 +17475,10 @@ def georef_layout_checks(pw, url, tmp):
         click_image(700, 500); settled(); time.sleep(0.3)
         wide = { 'name': rect('#georef-name'), 'image': rect('#georef-pane-image'), 'world': rect('#georef-pane-world'), 'column': rect('#georef-column'), 'near': rect('#georef-near-h'), 'canvas': page.evaluate('() => [document.querySelector("#georef-map canvas").clientWidth, document.querySelector(".georef-mapwrap").clientWidth]') }
         go_wide = npg()['go']
-        size(650, 700); time.sleep(0.4); page.locator('#georef-next').scroll_into_view_if_needed(); time.sleep(0.2)
+        # (500 high: since the fit's choice and the opacity moved to the World map tab the column is shorter, and at 700 the list's first card came into the screen the next-step line is in)
+        size(650, 500); time.sleep(0.4); page.locator('#georef-next').scroll_into_view_if_needed(); time.sleep(0.2)
         mid = {'column': rect('#georef-column'), 'panes': rect('#georef-panes'), 'scroll': page.evaluate('() => document.documentElement.scrollWidth <= document.documentElement.clientWidth')}
-        below = npg(); n_places = len(gs()['near']['places']); in_next = page.evaluate('() => document.getElementById("georef-near-go").parentElement.id')
+        below = npg(); n_places = len(gs()['near']['places']); in_next = page.evaluate('() => document.getElementById("georef-near-go").closest(".georef-next")?.id ?? null')
         page.click('#georef-near-go'); time.sleep(0.3)
         went = npg(); f_go = focus(); described = page.evaluate('() => document.getElementById("georef-near-h").getAttribute("aria-describedby")')
         size(1500); cancel(); time.sleep(0.3)
@@ -17477,7 +17523,7 @@ def georef_layout_checks(pw, url, tmp):
                 and kept[0] == 'grid.png' and kept[1] == ask[2]['points'] and 'grid.png is kept' in kept[2] and kept[3] is False and kept[4] == 'georef-forget'
                 and finer == [True, 'Use a finer background map'] and (perm['key'] or '').startswith('basemap:') and perm['basemap'] == 'natural-earth' and 'allow it in Permissions, which is open' in perm['status'] and ext == 0
                 and unasked is False and gone is False
-                and one['hint'] and 'once two control points are placed' in one['hint'] and not one['box'] and not one['offer'] and one['ask'] is None
+                and one['hint'] and 'offered from two control points on' in one['hint'] and not one['box'] and not one['offer'] and one['ask'] is None
                 and sent_two == 0 and two['offer'] and not two['box'] and sent_offered == 1 and offered['box'] and len(offered['items']) >= 1 and dialogs == [] and not errors), {
             'forget asked': ask, 'kept': kept, 'finer': [finer, perm, ext], 'one point': [one.get('hint'), one.get('offer')], 'two points': [sent_two, two.get('offer'), sent_offered], 'dialogs': dialogs, 'errors': errors}
     attempt('Georeference: "Forget this map" asks first, in the page, when there are control points ("Keep this map" has the focus, and Enter keeps everything), and forgets at once when there are none; with no control point the next-step line offers a finer background map, which opens Permissions at that map\'s entry and asks nothing of its site; with one control point a click sends nothing and the form says why; with two nothing is sent until "Show places near here" is pressed', few_points)
@@ -17485,12 +17531,12 @@ def georef_layout_checks(pw, url, tmp):
     def undo_and_card():
         by_numbers(1800, 1400); by_numbers(200, 1300)
         before = [p['pixel'] for p in gs()['points']]
-        page.click('#georef-points tr[data-point="2"] button[data-act="remove"]'); fitted(3)
+        page.click('#georef-points li[data-point="2"] button[data-act="remove"]'); fitted(3)
         gone = [[p['pixel'] for p in gs()['points']], shown('#georef-undo'), text('#georef-undo'), shown('#georef-put-back')]
         page.click('#georef-undo-go'); s = fitted(4)
         back = [[p['pixel'] for p in s['points']], shown('#georef-undo'), text('#georef-status'), page.evaluate('() => document.activeElement?.getAttribute("aria-label")')]
         # A deletion followed by another change: there is nothing to put back any more.
-        page.click('#georef-points tr[data-point="4"] button[data-act="remove"]'); fitted(3); by_numbers(200, 1300); stale = shown('#georef-undo')
+        page.click('#georef-points li[data-point="4"] button[data-act="remove"]'); fitted(3); by_numbers(200, 1300); stale = shown('#georef-undo')
         # Left with a map in hand: the tool's card says it is still kept; forgotten, the card says nothing.
         page.click('#georef-leave'); until(page, '() => document.getElementById("georef").hidden', 10)
         card = text('#toolbox .tool:has(.tool-link[href="#georef"]) .tool-kept')
@@ -18068,7 +18114,7 @@ def georef_warp_checks(pw, url, tmp):
         save: v($('tiles-save')), see: v($('tiles-see')) ? [$('tiles-see').textContent, $('tiles-see').getAttribute('aria-pressed')] : null, showing: t('tiles-showing'), code: $('tiles-code')?.textContent ?? null,
         zooms: [...($('tiles-zoom')?.options || [])].map((o) => o.textContent), zoom: $('tiles-zoom')?.value ?? null, format: document.querySelector('input[name="georef-tiles-format"]:checked')?.value ?? null,
         fits: [...document.querySelectorAll('input[name="georef-fit"]')].map((r) => r.value), fitLine: $('fit-line')?.textContent ?? null, flags: [...document.querySelectorAll('#georef-flags li')].map((li) => li.textContent),
-        rows: [...document.querySelectorAll('#georef-points tbody tr[data-point]')].map((tr) => [tr.cells[3].textContent.trim(), tr.cells[4].textContent.trim()]), out, notStraight: t('not-straight'),
+        rows: [...document.querySelectorAll('#georef-points li[data-point]')].map((tr) => [tr.querySelector('[data-cell="miss"] dd').textContent.trim(), tr.querySelector('[data-cell="loo"] dd').textContent.trim()]), out, notStraight: t('not-straight'),
         foldMarks: [...document.querySelectorAll('#georef-image-marks .georef-mark.fold')].map((e) => e.textContent), licenceForm: v($('licence-form')),
         layers: m ? ['georef-image', 'georef-tiles'].filter((l) => m.getLayer(l)) : null, source: m && m.getSource('georef-image') ? (typeof m.getSource('georef-image').getCanvas === 'function' ? 'canvas' : m.getSource('georef-image').type) : null,
         titles: document.querySelectorAll('#georef [title]').length }; }"""
@@ -18323,7 +18369,7 @@ def georef_warp_checks(pw, url, tmp):
             return min(pos, neg) + int((sg == 0).sum()), len(sg)
         LOOK = """() => { const $ = (id) => document.getElementById('georef-' + id), v = (e) => !!e && !e.closest('[hidden]') && (!!(e.offsetWidth || e.offsetHeight) || (!!e.closest('dialog.georef-modal:not([open])') && getComputedStyle(e).display !== 'none')), t = (id) => (v($(id)) ? $(id).textContent : null);
           const marks = (id) => [...document.querySelectorAll('#georef-' + id + ' .georef-mark')].map((e) => { const c = getComputedStyle(e); return { n: e.textContent, omitted: e.classList.contains('omitted'), line: c.textDecorationLine, edge: c.borderTopStyle, radius: c.borderTopLeftRadius, background: c.backgroundColor }; });
-          return { rows: [...document.querySelectorAll('#georef-points tbody tr[data-point]')].map((tr) => ({ n: tr.dataset.point, omitted: 'omitted' in tr.dataset, head: tr.cells[0].textContent.trim(), words: tr.cells[0].querySelector('.georef-omitted')?.textContent.trim() ?? null })),
+          return { rows: [...document.querySelectorAll('#georef-points li[data-point]')].map((tr) => ({ n: tr.dataset.point, omitted: 'omitted' in tr.dataset, head: tr.querySelector('[data-cell="point"]').textContent.trim(), words: tr.querySelector('[data-cell="point"] .georef-omitted')?.textContent.trim() ?? null })),
             image: marks('image-marks'), map: marks('map-marks'), flags: [...document.querySelectorAll('#georef-flags li')].map((li) => ({ text: li.textContent, omitted: li.classList.contains('georef-omitted') })),
             fitLine: $('fit-line').textContent, tilesLine: t('tiles-omitted'), gtLine: t('gt-omitted'), tilesDone: t('tiles-done'), gtDone: t('gt-done'), status: $('status').textContent, start: !$('tiles-start').disabled, gtStart: !$('gt-start').disabled,
             titles: document.querySelectorAll('#georef [title]').length }; }"""
