@@ -416,7 +416,14 @@ function publish() {
     mesh: mesh ? { n: mesh.n, of: mesh.of, cells: mesh.cells, triangles: mesh.tris.length / 3, depth: mesh.depth, worst: mesh.worst, short: mesh.short ? { ...mesh.short } : null } : null,
   });
 }
-const keep = () => { if (image) store.keepWork(image.about.sha256, work).then((ok) => { state.workKept = ok; }); };
+// `state.workKept` says that what the page holds NOW is written: false from the moment a write is asked for until the last one asked has
+// ended (an earlier write ending first does not say so; it left a check reloading on 7 points of 8, plato-tools#41).
+let keeping = 0;
+const keep = () => {
+  if (!image) return;
+  const mine = ++keeping; state.workKept = false;
+  store.keepWork(image.about.sha256, work).then((ok) => { if (mine === keeping) state.workKept = ok; });
+};
 
 // ---- The image -------------------------------------------------------------------------------------
 /**
