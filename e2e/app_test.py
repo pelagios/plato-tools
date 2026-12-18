@@ -17202,6 +17202,7 @@ def georef_layout_checks(pw, url, tmp):
     def third_column():
         # Since December 2026 the column (the controls, the name form with the places near a click, the control points) is always beside the
         # panes, so a click changes the size of nothing; narrower than 44rem it is under them, and the list, out of sight, is reached by a button.
+        rect = lambda q: page.evaluate('(q) => { const e = document.querySelector(q); if (!e || e.closest("[hidden]")) return null; const r = e.getBoundingClientRect(); return r.width || r.height ? [r.left + scrollX, r.top + scrollY, r.right + scrollX, r.bottom + scrollY] : null; }', q)   # (in the page: it may scroll)
         size(1500); page.click('#georef-tab-both'); time.sleep(0.4)
         before = [rect('#georef-pane-image'), rect('#georef-pane-world'), rect('#georef-column')]
         click_image(700, 500); settled(); time.sleep(0.3)

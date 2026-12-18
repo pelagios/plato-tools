@@ -1408,7 +1408,10 @@ dialog.georef-modal .georef-outputs, dialog.georef-modal .georef-tiles { border-
 .georef-draw-hint[hidden] { display: none; }
 #georef-image-view[data-draw="box"] { cursor: cell; }
 @media (prefers-reduced-motion: reduce) { dialog.georef-modal { transition: none; } }
+/* "N places near here", a button to the list: needed only where the column is under the panes, out of sight. */
+.georef-next .georef-near-go { display: none; }
 @media (max-width: 44rem) {
+  .georef-next .georef-near-go:not([hidden]) { display: inline-block; }
   body[data-georef] section.georef:not([hidden]) { height: auto; min-height: 0; }
   .georef-shell { grid-template-columns: minmax(0, 1fr); }
   .georef-mainpane { min-height: 0; }
