@@ -167,6 +167,7 @@ const html = () => `
           <div id="georef-stage" class="georef-stage"><img id="georef-img" alt="" draggable="false"></div>
           <div id="georef-image-marks" class="georef-marks" aria-hidden="true"></div>
           <div id="georef-read-boxes" class="georef-readboxes" hidden></div>
+          <svg id="georef-read-link" class="georef-readlink" hidden aria-hidden="true"></svg>
           <span class="georef-cross" aria-hidden="true"></span>
         </div>
         <p id="georef-image-help" class="note">${esc(W.imageHelp)}</p>
@@ -574,7 +575,8 @@ function drawMapMarks() {
 // ---- Placing points --------------------------------------------------------------------------------
 /** A place marked on the image, at (x, y) of its view. */
 function markImage(x, y) {
-  if (!image || reader?.active()) return;   // (a box being drawn for a reading: a click is not a point)
+  if (!image) return;
+  if (reader?.active()) { reader.click(x, y); return; }   // (a box being drawn for a reading: a click is not a point; when a box is being underlined it marks a place of it)
   const p = toImage(view, x, y);
   if (!onImage(p, image.pw, image.ph)) return;
   pending.pixel = [round(Math.min(image.about.width, Math.max(0, p[0] * kx())), 2), round(Math.min(image.about.height, Math.max(0, p[1] * ky())), 2)];

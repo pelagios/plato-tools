@@ -2,27 +2,29 @@
 // image, confirms, and only that box is read, in the page, by a small model (read.worker.js). The reading goes into the name field, where
 // it is the user's to correct; it is never put over words the user has typed, and the search for the name stays a separate step (Enter).
 //
+// A box is drawn in one of two ways. An adjustable rectangle (upright), or, as Recogito's linked box was drawn, by underlining: two clicks on a line under the name
+// (below any letters that hang; it need not be level) and a third at the top of the tallest letters, which fixes the height. A line links the clicked point to the box.
 // The box is the user's: a rectangle on the image (in its pixels), moved by dragging it or with the arrow keys, sized by its corners or by
 // Shift and the arrow keys. More than one box may be drawn, one for each line of a name; each is read as a line, and the lines are joined.
 // The cut is taken from the file itself (as stored: its pixels, not the smaller copy shown), or from the copy shown when the file cannot be
 // cut (a TIFF, or a picture its note turns).
 import { READING_MODEL, readTensors, load } from './read.js';
-import { cutOf, drawSize, tensorOf, joinLines, READ_MAX_LINES } from '../engine/georef/read-box.js';
+import { cutOf, drawSize, tensorOf, joinLines, lineBoxOf, frameOf, levelMatrix, nearestOnBox, LINE_MIN, READ_MAX_LINES } from '../engine/georef/read-box.js';
 
 export function readPanel({ $, W, esc, state, image, view, toView, toImage, scales, naming, pending, nameInputs, fillName, say, publish, imageShown }) {
   const R = W.boxRead;
-  const s = state.read = { mode: 'off', boxes: [], current: 0, said: '', reading: null, offered: null, problem: null, cut: null };
+  const s = state.read = { mode: 'off', boxes: [], current: 0, said: '', reading: null, offered: null, problem: null, cut: null, marking: null };
   let at = null;          // the point the boxes were opened for (its pixel, as text): another point, or none, puts them away
   let seq = 0;            // the latest reading wanted; an older one that comes back is let go
   let owner = null;       // the point (its pixel as text) the message and the offer shown belong to
   const layer = () => $('read-boxes');
   const html = () => `
     <div id="georef-read" class="georef-read">
-      <p><button type="button" id="georef-read-open">${esc(R.open)}</button></p>
+      <p><button type="button" id="georef-read-open">${esc(R.open)}</button> <button type="button" id="georef-read-under-open">${esc(R.underOpen)}</button></p>
       <p id="georef-read-hint" class="note">${esc(R.hint)}</p>
       <div id="georef-read-bar" hidden>
         <p class="note">${esc(R.help)}</p>
-        <p><button type="button" id="georef-read-go" class="primary"></button> <button type="button" id="georef-read-add">${esc(R.add)}</button> <button type="button" id="georef-read-drop">${esc(R.drop)}</button> <button type="button" id="georef-read-cancel" class="link">${esc(R.cancel)}</button></p>
+        <p><button type="button" id="georef-read-go" class="primary"></button> <button type="button" id="georef-read-add">${esc(R.add)}</button> <button type="button" id="georef-read-drop">${esc(R.drop)}</button> <button type="button" id="georef-read-under">${esc(R.under)}</button> <button type="button" id="georef-read-cancel" class="link">${esc(R.cancel)}</button></p>
       </div>
       <p id="georef-read-said" class="georef-read-said" role="status" aria-live="polite"></p>
       <p><button type="button" id="georef-read-use" hidden>${esc(R.use)}</button></p>
@@ -42,30 +44,59 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
   };
   const say2 = (text, warn = false) => { const e = $('read-said'); e.textContent = text || ''; e.classList.toggle('warn', !!text && warn); e.classList.toggle('note', !!text && !warn); s.said = text || ''; };
 
+  /** Where a point of the image is in the view. */
+  const viewOf = (pt) => { const { kx, ky } = scales(); return toView(view(), pt[0] / kx, pt[1] / ky); };
+  /** A place of the view (as the image view gives it) as a place of the image, kept on it. */
+  const imageAt = (x, y) => { const { kx, ky } = scales(), img = image(), [px, py] = toImage(view(), x, y); return [Math.min(img.about.width, Math.max(0, px * kx)), Math.min(img.about.height, Math.max(0, py * ky))]; };
+  /** A line box on the screen: where its bottom left corner is, how long and high it is, and the angle it is turned through. */
+  const lineScreen = (b) => {
+    const { kx, ky } = scales(), v = view(), P0 = viewOf(b.p0), P1 = viewOf(b.p1), k = (kx + ky) / 2;
+    return { x: P0[0], y: P0[1], length: Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), height: (b.h / k) * v.s, angle: Math.atan2(P1[1] - P0[1], P1[0] - P0[0]) };
+  };
+  const GRIPS = { box: ['nw', 'ne', 'sw', 'se'], line: ['p0', 'p1', 'top'] };
+  const svg = () => $('read-link');
+  const svgEl = (name, attrs) => { const e = document.createElementNS('http://www.w3.org/2000/svg', name); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); return e; };
   function draw() {
     const on = s.mode !== 'off' && !!image();
-    layer().hidden = !on;
-    if (!on) { layer().replaceChildren(); return; }
+    layer().hidden = !on; svg().hidden = !on;
+    if (!on) { layer().replaceChildren(); svg().replaceChildren(); return; }
     // The elements are kept while they are dragged (a box made again would lose the focus and the pointer); only their number and places change.
     const L = layer();
     while (L.children.length > s.boxes.length) L.lastElementChild.remove();
-    while (L.children.length < s.boxes.length) {
-      const el = document.createElement('div'); el.className = 'georef-readbox'; el.tabIndex = 0; el.setAttribute('role', 'group');
-      for (const corner of ['nw', 'ne', 'sw', 'se']) { const h = document.createElement('span'); h.className = `georef-readgrip ${corner}`; h.dataset.grip = corner; el.append(h); }
-      L.append(el);
-    }
+    while (L.children.length < s.boxes.length) { const el = document.createElement('div'); el.tabIndex = 0; el.setAttribute('role', 'group'); L.append(el); }
     s.boxes.forEach((b, i) => {
-      const r = screenOf(b), el = L.children[i];
-      el.classList.toggle('current', i === s.current); el.dataset.line = String(i + 1);
-      el.setAttribute('aria-label', R.box(i + 1, s.boxes.length));
-      Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+      const el = L.children[i], kind = b.kind || 'box';
+      if (el.dataset.kind !== kind) {
+        el.dataset.kind = kind; el.replaceChildren();
+        for (const g of GRIPS[kind]) { const h = document.createElement('span'); h.className = `georef-readgrip ${g}`; h.dataset.grip = g; el.append(h); }
+      }
+      el.className = `georef-readbox${kind === 'line' ? ' georef-readline' : ''}${i === s.current ? ' current' : ''}`; el.dataset.line = String(i + 1);
+      el.setAttribute('aria-label', (kind === 'line' ? R.lineBox : R.box)(i + 1, s.boxes.length));
+      if (kind === 'line') {
+        const r = lineScreen(b);
+        Object.assign(el.style, { left: `${r.x}px`, top: `${r.y - r.height}px`, width: `${r.length}px`, height: `${r.height}px`, transformOrigin: '0 100%', transform: `rotate(${r.angle}rad)` });
+      } else {
+        const r = screenOf(b);
+        Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, transformOrigin: '', transform: '' });
+      }
     });
+    // The line that links the clicked point to the box (as Recogito's did), the places clicked so far for a box being underlined, and the line they make.
+    const S = svg(), p = pending().pixel, cur = s.boxes[s.current], marks = [];
+    S.replaceChildren();
+    if (p && cur) { const a = viewOf(p), b = viewOf(nearestOnBox({ kind: cur.kind || 'box', ...cur }, p)); S.append(svgEl('line', { class: 'georef-readlink-line', x1: a[0], y1: a[1], x2: b[0], y2: b[1] })); }
+    if (s.marking) {
+      const pts = s.marking.pts.map(viewOf);
+      if (pts.length >= 2) S.append(svgEl('line', { class: 'georef-readlink-under', x1: pts[0][0], y1: pts[0][1], x2: pts[1][0], y2: pts[1][1] }));
+      pts.forEach((q) => marks.push(svgEl('circle', { class: 'georef-readlink-dot', cx: q[0], cy: q[1], r: 4 })));
+      marks.forEach((m) => S.append(m));
+    }
   }
   function bar() {
-    const b = s.mode !== 'off';
+    const b = s.mode !== 'off', busy = s.mode === 'reading';
     $('read-bar').hidden = !b;
-    $('read-go').textContent = R.go(s.boxes.length); $('read-go').disabled = s.mode === 'reading';
-    $('read-add').disabled = s.mode === 'reading' || s.boxes.length >= READ_MAX_LINES; $('read-drop').disabled = s.mode === 'reading' || s.boxes.length < 2;
+    $('read-go').textContent = R.go(s.boxes.length); $('read-go').disabled = busy || !!s.marking || !s.boxes.length;
+    $('read-add').disabled = busy || !!s.marking || !s.boxes.length || s.boxes.length >= READ_MAX_LINES; $('read-drop').disabled = busy || !!s.marking || s.boxes.length < 2;
+    $('read-under').disabled = busy || !!s.marking;
   }
   /** Shown when there is a point to name, the name form is open, and the image is in sight. A box, a message or an offer belongs to the point it was made for: when the point, the form or the image goes, they go. */
   function update() {
@@ -75,33 +106,61 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
     const can = form && !!key && imageShown();
     $('read').hidden = !can && s.mode === 'off' && !s.said && !s.offered;
     $('read-open').hidden = s.mode !== 'off'; $('read-open').disabled = !can;
+    $('read-under-open').hidden = s.mode !== 'off'; $('read-under-open').disabled = !can;
     $('read-hint').hidden = s.mode !== 'off' || !can;
     draw(); bar();
     state.read = Object.assign(s, { boxes: s.boxes.map((b) => ({ ...b })) });
   }
   function close() {
-    s.mode = 'off'; s.boxes = []; s.current = 0; at = null; seq++;
-    layer().replaceChildren(); layer().hidden = true; bar();
+    s.mode = 'off'; s.boxes = []; s.current = 0; s.marking = null; at = null; seq++;
+    layer().replaceChildren(); layer().hidden = true; svg().replaceChildren(); svg().hidden = true; bar();
   }
   /** Everything put away: the image is gone or another has come. */
   function reset() { close(); owner = null; s.offered = null; s.reading = null; s.problem = null; $('read-use').hidden = true; say2(''); update(); }
-  function open() {
+  function open(how = 'box') {
     const img = image(), p = pending().pixel;
     if (!img || !p) return;
     const { kx, ky } = scales(), v = view();
-    // A box a hundred and forty by thirty pixels of the screen, with the click in its middle, on the image.
-    const w = 140 / v.s * kx, h = 30 / v.s * ky;
-    s.boxes = [{ x: Math.max(0, Math.min(img.about.width - w, p[0] - w / 2)), y: Math.max(0, Math.min(img.about.height - h, p[1] - h / 2)), w, h }].map((b) => ({ x: Math.round(b.x * 10) / 10, y: Math.round(b.y * 10) / 10, w: Math.round(b.w * 10) / 10, h: Math.round(b.h * 10) / 10 }));
-    s.current = 0; s.mode = 'drawing'; s.problem = null; at = p.join(','); owner = at;
+    s.problem = null; at = p.join(','); owner = at; s.current = 0; s.mode = 'drawing'; s.marking = null; s.boxes = [];
     $('read-use').hidden = true; s.offered = null; say2('');
+    if (how === 'under') startMarking();
+    else {
+      // A box a hundred and forty by thirty pixels of the screen, with the click in its middle, on the image.
+      const w = 140 / v.s * kx, h = 30 / v.s * ky, r10 = (n) => Math.round(n * 10) / 10;
+      s.boxes = [{ kind: 'box', x: r10(Math.max(0, Math.min(img.about.width - w, p[0] - w / 2))), y: r10(Math.max(0, Math.min(img.about.height - h, p[1] - h / 2))), w: r10(w), h: r10(h) }];
+    }
     update(); publish();
     layer().querySelector('.georef-readbox')?.focus({ preventScroll: true });
   }
-  function cancel(quiet = false) { if (s.mode === 'off') return false; close(); if (!quiet) say2(R.cancelled); update(); publish(); $('read-open').focus?.({ preventScroll: true }); return true; }
+  /** Marking a box by underlining: three clicks on the image (the ends of a line under the name, then the top of the tallest letters), for the box now current (or a new one). */
+  function startMarking() { s.marking = { pts: [] }; say2(R.mark[0]); bar(); draw(); }
+  /** A click on the image while a box is open: a place marked, when one is being underlined; else nothing (a click is no new point then). Returns whether it was used. */
+  function click(x, y) {
+    if (!s.marking || s.mode !== 'drawing' || !image()) return false;
+    const pts = s.marking.pts, here = imageAt(x, y).map((n) => Math.round(n * 10) / 10);
+    if (pts.length === 1 && Math.hypot(here[0] - pts[0][0], here[1] - pts[0][1]) < LINE_MIN) { say2(R.markShort, true); return true; }
+    pts.push(here);
+    if (pts.length < 3) { say2(R.mark[pts.length]); draw(); publish(); return true; }
+    const got = lineBoxOf(pts[0], pts[1], pts[2]);
+    if (got.problem) { pts.pop(); say2(got.problem === 'short' ? R.markShort : R.markBelow, true); if (got.problem === 'short') pts.length = 0; draw(); publish(); return true; }
+    const round = (q) => q.map((n) => Math.round(n * 10) / 10), box = { ...got, p0: round(got.p0), p1: round(got.p1), h: Math.round(got.h * 10) / 10 };
+    if (s.boxes.length && s.current < s.boxes.length) s.boxes[s.current] = box; else { s.boxes.push(box); s.current = s.boxes.length - 1; }
+    s.marking = null; say2(R.marked); update(); publish(); layer().children[s.current]?.focus({ preventScroll: true });
+    return true;
+  }
+  function cancel(quiet = false) {
+    if (s.mode === 'off') return false;
+    if (s.marking && s.boxes.length) { s.marking = null; say2(''); update(); publish(); return true; }   // (a box is there: only the underlining is given up)
+    close(); if (!quiet) say2(R.cancelled); update(); publish(); $('read-open').focus?.({ preventScroll: true }); return true; }
   function addLine() {
     if (s.boxes.length >= READ_MAX_LINES) return;
-    const img = image(), last = s.boxes[s.boxes.length - 1];
-    const next = { ...last, y: Math.min(img.about.height - last.h, last.y + last.h * 1.2) };
+    const img = image(), last = s.boxes[s.boxes.length - 1], r10 = (n) => Math.round(n * 10) / 10;
+    let next;
+    if (last.kind === 'line') {
+      // The next line is the same box a line below (down is at right angles to the underline, away from the text).
+      const a = Math.atan2(last.p1[1] - last.p0[1], last.p1[0] - last.p0[0]), d = [-Math.sin(a) * last.h * 1.2, Math.cos(a) * last.h * 1.2];
+      next = { ...last, p0: [r10(last.p0[0] + d[0]), r10(last.p0[1] + d[1])], p1: [r10(last.p1[0] + d[0]), r10(last.p1[1] + d[1])] };
+    } else next = { ...last, y: Math.min(img.about.height - last.h, last.y + last.h * 1.2) };
     s.boxes.push(next); s.current = s.boxes.length - 1; update(); publish(); layer().children[s.current]?.focus({ preventScroll: true });
   }
   function dropLine() {
@@ -127,18 +186,36 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
     if (src.close) src.close();
     return tensorOf(g.getImageData(0, 0, width, height).data, width);
   }
+  /** The picture of a line box for the model: the box and its margin, levelled (the underline along the bottom, left to right), 48 high. */
+  async function lineTensor(b) {
+    const img = image(), f = frameOf(b), { width, height } = drawSize(f.width, f.height), M = levelMatrix(b, f, width);
+    const x0 = Math.max(0, Math.floor(f.bbox.x0)), y0 = Math.max(0, Math.floor(f.bbox.y0)), x1 = Math.min(img.about.width, Math.ceil(f.bbox.x1)), y1 = Math.min(img.about.height, Math.ceil(f.bbox.y1));
+    if (x1 - x0 < 2 || y1 - y0 < 2) return null;
+    let src = null, own = false;
+    if (!img.orientation && img.about.type !== 'image/tiff') {
+      try { src = await createImageBitmap(img.file, x0, y0, x1 - x0, y1 - y0, { imageOrientation: 'none', colorSpaceConversion: 'none' }); own = true; } catch { src = null; }
+    }
+    const c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height });
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#fff'; g.fillRect(0, 0, width, height); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.setTransform(...M);
+    // (Drawn in the image's own coordinates: the part cut from the file at its own place, or the copy shown stretched to the whole image.)
+    if (own) g.drawImage(src, x0, y0); else g.drawImage($('img'), 0, 0, img.about.width, img.about.height);
+    if (src?.close) src.close();
+    return tensorOf(g.getImageData(0, 0, width, height).data, width);
+  }
   async function go() {
     if (s.mode !== 'drawing') return;
     const my = ++seq, img = image(), mine = at;
-    const cuts = s.boxes.map((b) => cutOf(b, img.about.width, img.about.height));
-    s.cut = cuts.map((c) => (c ? { ...c } : null));
+    const cuts = s.boxes.map((b) => (b.kind === 'line' ? b : cutOf(b, img.about.width, img.about.height)));
+    s.cut = cuts.map((c) => (c ? JSON.parse(JSON.stringify(c)) : null));
     s.mode = 'reading'; s.problem = null; bar(); say2(R.loading); publish();
     try {
       await load(({ phase }) => { if (my === seq) say2(phase === 'starting' ? R.starting : R.loading); });
       if (my !== seq) return;
       say2(R.reading);
       const tensors = [];
-      for (const c of cuts) { if (c) tensors.push(await pixelsOf(c)); }
+      for (const c of cuts) { const t = c ? (c.kind === 'line' ? await lineTensor(c) : await pixelsOf(c)) : null; if (t) tensors.push(t); }
       if (my !== seq) return;
       const text = tensors.length ? joinLines(await readTensors(tensors)) : '';
       if (my !== seq || !image() || !naming().open || !pending().pixel || pending().pixel.join(',') !== mine) return;
@@ -166,9 +243,21 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
     fillName(text); say2(R.used(text)); update(); publish();
   }
 
+  /** A line box changed by a drag: its body moves it, an end changes its length and tilt, its top its height. Places are kept on the image. */
+  function dragLine(drag, cx, cy, dx, dy) {
+    const b = drag.line, r10 = (n) => Math.round(n * 10) / 10, here = imageAt(cx, cy);
+    if (drag.grip === 'p0') return { ...b, p0: here.map(r10) };
+    if (drag.grip === 'p1') return { ...b, p1: here.map(r10) };
+    if (drag.grip === 'top') {
+      const l = Math.hypot(b.p1[0] - b.p0[0], b.p1[1] - b.p0[1]) || 1, vx = (b.p1[1] - b.p0[1]) / l, vy = -(b.p1[0] - b.p0[0]) / l;
+      return { ...b, h: r10(Math.max(LINE_MIN, (here[0] - b.p0[0]) * vx + (here[1] - b.p0[1]) * vy)) };
+    }
+    const a = imageAt(drag.x - drag.origin[0], drag.y - drag.origin[1]), d = [here[0] - a[0], here[1] - a[1]];
+    return { ...b, p0: [r10(b.p0[0] + d[0]), r10(b.p0[1] + d[1])], p1: [r10(b.p1[0] + d[0]), r10(b.p1[1] + d[1])] };
+  }
   // The boxes on the image: dragged, resized by a corner, moved by the arrow keys. Their events do not reach the image view (which would pan, or mark a point).
   function listen() {
-    $('read-open').onclick = open; $('read-go').onclick = go; $('read-add').onclick = addLine; $('read-drop').onclick = dropLine; $('read-cancel').onclick = () => cancel(); $('read-use').onclick = useIt;
+    $('read-open').onclick = () => open('box'); $('read-under-open').onclick = () => open('under'); $('read-under').onclick = startMarking; $('read-go').onclick = go; $('read-add').onclick = addLine; $('read-drop').onclick = dropLine; $('read-cancel').onclick = () => cancel(); $('read-use').onclick = useIt;
     const L = layer();
     let drag = null;
     const lineOf = (e) => { const el = e.target.closest('.georef-readbox'); return el ? { el, i: Number(el.dataset.line) - 1 } : null; };
@@ -178,13 +267,16 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
       if (s.mode === 'reading') return;
       s.current = hit.i;
       for (const [k, el] of [...L.children].entries()) el.classList.toggle('current', k === hit.i);
-      drag = { i: hit.i, grip: e.target.dataset.grip || null, x: e.clientX, y: e.clientY, from: screenOf(s.boxes[hit.i]), id: e.pointerId };
+      const b0 = s.boxes[hit.i], r = $('image-view').getBoundingClientRect(), vx = $('image-view').clientLeft, vy = $('image-view').clientTop;
+      drag = { i: hit.i, grip: e.target.dataset.grip || null, x: e.clientX, y: e.clientY, from: b0.kind === 'line' ? null : screenOf(b0), id: e.pointerId, line: b0.kind === 'line' ? JSON.parse(JSON.stringify(b0)) : null, origin: [r.left + vx, r.top + vy] };
       hit.el.setPointerCapture?.(e.pointerId); hit.el.focus({ preventScroll: true });
     });
     L.addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== drag.id) return;
       e.stopPropagation();
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y, f = drag.from;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (drag.line) { s.boxes[drag.i] = dragLine(drag, e.clientX - drag.origin[0], e.clientY - drag.origin[1], dx, dy); draw(); return; }
+      const f = drag.from;
       let { left, top, width, height } = f;
       if (!drag.grip) { left += dx; top += dy; }
       else {
@@ -202,7 +294,16 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
       const hit = lineOf(e); if (!hit) return;
       const step = e.shiftKey ? 3 : 1, big = 4, moves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
       if (moves[e.key]) {
-        const r = screenOf(s.boxes[hit.i]), [mx, my] = moves[e.key];
+        const b = s.boxes[hit.i], [mx, my] = moves[e.key];
+        if (b.kind === 'line') {
+          // Five pixels of the image a press; with Shift, Up and Down change the height and Left and Right the length (the right end moves).
+          const n = 5, a = Math.atan2(b.p1[1] - b.p0[1], b.p1[0] - b.p0[0]), r10 = (q) => Math.round(q * 10) / 10;
+          if (!e.shiftKey) s.boxes[hit.i] = { ...b, p0: [r10(b.p0[0] + mx * n), r10(b.p0[1] + my * n)], p1: [r10(b.p1[0] + mx * n), r10(b.p1[1] + my * n)] };
+          else if (my) s.boxes[hit.i] = { ...b, h: r10(Math.max(LINE_MIN, b.h - my * n)) };
+          else s.boxes[hit.i] = { ...b, p1: [r10(b.p1[0] + mx * n * Math.cos(a)), r10(b.p1[1] + mx * n * Math.sin(a))] };
+          draw(); layer().children[hit.i]?.focus({ preventScroll: true }); publish(); e.preventDefault(); e.stopPropagation(); return;
+        }
+        const r = screenOf(b);
         s.boxes[hit.i] = fromScreen(e.shiftKey ? { ...r, width: r.width + mx * big * step, height: r.height + my * big * step } : { ...r, left: r.left + mx * big * step, top: r.top + my * big * step });
         draw(); layer().children[hit.i]?.focus({ preventScroll: true }); publish();
       } else if (e.key === 'Enter') go();
@@ -210,6 +311,6 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
       e.preventDefault(); e.stopPropagation();
     });
   }
-  return { html, listen, update, reset, redraw: () => { if (s.mode !== 'off') draw(); }, active: () => s.mode !== 'off', cancel };
+  return { html, listen, update, reset, click, redraw: () => { if (s.mode !== 'off') draw(); }, active: () => s.mode !== 'off', cancel };
 }
 export { READING_MODEL };

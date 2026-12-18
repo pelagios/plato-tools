@@ -63,3 +63,33 @@ test('the model asked of this site is the one committed: its sha256 file says so
   assert.equal(R.go(1), 'Read this box'); assert.equal(R.go(2), 'Read these lines');
   for (const k of ['missing', 'wrong', 'fetch']) assert.ok(R.problem[k].length > 20);
 });
+
+import { lineBoxOf, frameOf, levelMatrix, nearestOnBox, LINE_MIN } from '../src/engine/georef/read-box.js';
+test('a box marked by underlining: the left end is first whichever was clicked first, the height is at right angles to the line, and a short line or a top below the line is refused', () => {
+  const b = lineBoxOf([200, 100], [100, 100], [150, 60]);
+  assert.deepEqual(b, { kind: 'line', p0: [100, 100], p1: [200, 100], h: 40 });
+  assert.equal(lineBoxOf([100, 100], [100 + LINE_MIN - 1, 100], [100, 50]).problem, 'short');
+  assert.equal(lineBoxOf([100, 100], [200, 100], [150, 130]).problem, 'below');
+  const t = lineBoxOf([100, 100], [200, 130], [120, 60]);      // up the slope: the height is measured at right angles to the line, not straight up the page
+  const l = Math.hypot(100, 30), vx = 30 / l, vy = -100 / l;
+  assert.ok(Math.abs(t.h - ((120 - 100) * vx + (60 - 100) * vy)) < 1e-9);
+});
+test('the levelled picture: the underline lies along the bottom, left to right, and the top of the box along the top, whatever the slope', () => {
+  for (const [a, c] of [[[100, 100], [200, 100]], [[100, 100], [200, 130]], [[300, 400], [180, 330]]]) {
+    const b = lineBoxOf(a, c, [(a[0] + c[0]) / 2 + (c[1] - a[1]) * 0.3, (a[1] + c[1]) / 2 - (c[0] - a[0]) * 0.3]);
+    if (b.problem) continue;
+    const f = frameOf(b), width = 400, M = levelMatrix(b, f, width), k = width / f.width, ap = (x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
+    const [x0, y0] = ap(...b.p0), [x1, y1] = ap(...b.p1);
+    assert.ok(Math.abs(y0 - y1) < 1e-6 && x1 > x0, 'the underline is level');
+    assert.ok(Math.abs(y0 - k * (f.h + f.m)) < 1e-6 && Math.abs(x0 - k * f.m) < 1e-6, 'it lies along the bottom, a margin in');
+    assert.ok(Math.abs((x1 - x0) - k * f.l) < 1e-6, 'its length is kept (no shear)');
+    const top = ap(b.p0[0] + f.v[0] * b.h, b.p0[1] + f.v[1] * b.h);
+    assert.ok(Math.abs(top[0] - x0) < 1e-6 && Math.abs(top[1] - k * f.m) < 1e-6, 'the top is a margin from the top of the picture');
+  }
+});
+test('the line that links the point to the box ends at its nearest edge, and at the point itself when the point is in the box', () => {
+  const b = lineBoxOf([100, 100], [200, 100], [150, 60]);
+  assert.deepEqual(nearestOnBox(b, [150, 200]).map(Math.round), [150, 100]);
+  assert.deepEqual(nearestOnBox(b, [150, 80]), [150, 80]);
+  assert.deepEqual(nearestOnBox({ kind: 'box', x: 10, y: 10, w: 20, h: 10 }, [0, 15]), [10, 15]);
+});

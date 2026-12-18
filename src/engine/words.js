@@ -2398,7 +2398,7 @@ export const GEOREF_WORDS = {
   // Reading a name from a box drawn round it on the map image (src/georef/read-ui.js; the model in src/georef/read.worker.js; the plan's section 15).
   boxRead: {
     open: 'Read the name from the image',
-    hint: 'Draw a box round the name on the map image and the tool reads it: a guess, from a model tuned on Saxton’s lettering, which read nearly nine names in ten to within two letters on a county map it had not seen. It may do worse with names of several words, and on other maps, which it has not been tried on. The image stays on your computer.',
+    hint: 'Draw a box round the name (or mark it by underlining it, which suits a name set along a slope) on the map image and the tool reads it: a guess, from a model tuned on Saxton’s lettering, which read nearly nine names in ten to within two letters on a county map it had not seen. It may do worse with names of several words, and on other maps, which it has not been tried on. The image stays on your computer.',
     help: 'Move the box over the name and size it to the letters, using its corners; the arrow keys move it, and with Shift they change its size. A name on two lines: add a line, and put a box round each.',
     go: (n) => (n === 1 ? 'Read this box' : 'Read these lines'),
     add: 'Add a line', drop: 'Remove this line', cancel: 'Cancel',
@@ -2419,6 +2419,18 @@ export const GEOREF_WORDS = {
       failed: (why) => `The reading model could not run in this browser${why ? ` (${why})` : ''}. Type the name instead.`,
     },
     cancelled: 'The box is put away; nothing was read.',
+    // Marking a box by underlining it (as the linked boxes of Recogito were drawn): the line under the name, then the height.
+    underOpen: 'Mark the name by underlining it',
+    under: 'Mark by underlining',
+    lineBox: (i, n) => `Underlined box ${i} of ${n} round the name, on the map image. Drag it to move it; its two ends and its top change its length, tilt and height; Enter reads it.`,
+    mark: [
+      'Click the left end of a line under the name: below any letters that hang down. The line need not be level.',
+      'Now click the right end of the line, still under the name.',
+      'Now click at the top of the tallest letters: that fixes the height of the box.',
+    ],
+    markShort: 'That is too close to the first end to be a line: click the other end of the line under the name, further along it.',
+    markBelow: 'That is not above the line: click at the top of the tallest letters, on the side of the line the letters stand on.',
+    marked: 'The box is marked. Move it or change its ends or height if it is not quite right, then read it. A line links it to the point.',
   },  // The fit that bends (a thin plate spline), and the fold-over check (src/engine/georef/warp.js, foldOver).
   spline: {
     // `left`: how many control points are left out of the fit (omit.js); `n` is then how many are used.

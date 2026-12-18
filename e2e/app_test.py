@@ -16328,6 +16328,15 @@ def georef_read_checks(pw, url, tmp):
     words = {'Winchester': (500, 300), 'Kingsworthy': (1200, 700), 'Abbots': (500, 1000), 'Barton': (500, 1062)}
     im = Image.new('RGB', (GEOREF_W, GEOREF_H), (236, 222, 188)); g = ImageDraw.Draw(im)
     for w_, (x, y) in words.items(): g.text((x, y), w_, font=font, fill=(52, 36, 28))
+    # A name set along a slope (14 degrees up to the right), and where its underline and the top of its letters are on the sheet: for the box marked by underlining.
+    import math
+    TILT = 14.0; lw, lh = 420, 120; layer = Image.new('RGBA', (lw, lh), (0, 0, 0, 0)); ImageDraw.Draw(layer).text((40, 30), 'Hertford', font=font, fill=(52, 36, 28, 255))
+    tb = ImageDraw.Draw(layer).textbbox((40, 30), 'Hertford', font=font); turned = layer.rotate(TILT, expand=True, resample=Image.BICUBIC); SLOPE_AT = (1300, 300)
+    im.paste(turned, SLOPE_AT, turned)
+    def slope(x, y):
+        t = math.radians(TILT); cx, cy = lw / 2, lh / 2; dx, dy = x - cx, y - cy
+        return (SLOPE_AT[0] + turned.width / 2 + dx * math.cos(t) + dy * math.sin(t), SLOPE_AT[1] + turned.height / 2 - dx * math.sin(t) + dy * math.cos(t))
+    slope_clicks = [slope(tb[0] - 4, tb[3] + 4), slope(tb[2] + 4, tb[3] + 4), slope(tb[0] - 4, tb[1] - 4)]
     im.save(d / 'lettered.png')
     centre = lambda w_: (words[w_][0] + g.textlength(w_, font=font) / 2, words[w_][1] + 30)
     ctx = pw.chromium.launch_persistent_context(str(tmp / 'georef-read-profile'), headless=True, accept_downloads=True, args=GL, viewport={'width': 1500, 'height': 1000}, reduced_motion='reduce')
@@ -16487,6 +16496,29 @@ def georef_read_checks(pw, url, tmp):
         after = [vis('#georef-read-use'), (said() or ''), rd().get('offered')]
         return (boxes == 0 and marked is not None and offered and after == [False, '', None]), {'info': info, 'boxes': boxes, 'marked': marked, 'offered': offered, 'after': after}
     attempt('Georeference, reading a name: a box, its message and an offered reading belong to their point: the form closed puts the box away and the image marks points again; another point clicked takes the offer and the message away', goes_with_point)
+
+    def underlined():
+        need()
+        click_image(*slope((tb[0] + tb[2]) / 2, (tb[1] + tb[3]) / 2)); pixel = gs()['pending']['pixel']
+        if vis('#georef-name-open'): page.click('#georef-name-open')
+        until(page, '() => window.__georef.name.open === true', 10)
+        page.fill('#georef-name-label', '')
+        offered_both = vis('#georef-read-open') and vis('#georef-read-under-open')
+        page.click('#georef-read-under-open'); until(page, '() => window.__georef.read.mode === "drawing"', 10)
+        prompts = [said()]
+        # The third click on the wrong side of the line is refused in words, and asked again.
+        click_image(*slope_clicks[0]); prompts.append(said()); click_image(*slope_clicks[1]); prompts.append(said())
+        below = slope(tb[0] - 4, tb[3] + 40); click_image(*below); refused = said()
+        click_image(*slope_clicks[2]); box = (rd().get('boxes') or [{}])[0]
+        ang = math.degrees(math.atan2(box.get('p1', [0, 0])[1] - box.get('p0', [0, 0])[1], box.get('p1', [0, 0])[0] - box.get('p0', [0, 0])[0])) if box.get('kind') == 'line' else None
+        linked = page.evaluate('() => !!document.querySelector("#georef-read-link .georef-readlink-line")')
+        same_point = gs()['pending']['pixel'] == pixel
+        page.click('#georef-read-go'); until(page, '() => window.__georef.read.mode === "off"', T(120))
+        got = field()
+        ok = (offered_both and 'left end' in (prompts[0] or '') and 'right end' in (prompts[1] or '') and 'top of the tallest' in (prompts[2] or '') and 'not above the line' in (refused or '')
+              and ang is not None and abs(ang + TILT) < 2.5 and 3 < box.get('h', 0) < 80 and linked and same_point and close(got, 'Hertford', 2))
+        return ok, {'offered_both': offered_both, 'prompts': prompts, 'refused': refused, 'angle': ang, 'box': box, 'linked': linked, 'same_point': same_point, 'read': got}
+    attempt('Georeference, reading a name: a name set along a slope is marked by underlining it (two clicks on a line under it, a third at the top of its letters), the third click on the wrong side of the line is refused in words, the box is turned to the slope and a line links it to the point, no new point is made, and the model reads the levelled name', underlined)
 
     def no_model():
         ctx.route(re.compile(r'.*/reading/inference\.onnx$'), lambda route: route.fulfill(status=404, body='not found'))

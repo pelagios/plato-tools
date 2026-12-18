@@ -68,3 +68,57 @@ export function editDistance(a, b) {
   }
   return prev[b.length];
 }
+
+// ---- A box drawn by underlining (as Recogito's linked box was) ----------------------------------------------------------------------
+// The user clicks the point, then two places on a line UNDER the name (below any letters that hang, and not necessarily level), then a
+// place at the top of the tallest letters, which fixes the box's height. The box is a line box: the underline from `p0` (left) to `p1`
+// (right), and `h`, how far above it the box goes, at right angles to it. All in the image's own pixels, y down.
+
+/** The shortest underline and the least height (image pixels) a line box may have. */
+export const LINE_MIN = 4;
+/**
+ * The line box from three clicks: the two ends of the underline (either way round) and a place above it. { kind: 'line', p0, p1, h } with p0 the
+ * left end; or { problem: 'short' | 'below' } when the underline is too short or the third click is not above it (on the side the text is read from).
+ */
+export function lineBoxOf(a, b, c) {
+  const [p0, p1] = a[0] <= b[0] ? [a, b] : [b, a], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+  if (l < LINE_MIN) return { problem: 'short' };
+  const ux = (p1[0] - p0[0]) / l, uy = (p1[1] - p0[1]) / l, vx = uy, vy = -ux;                    // v: at right angles to the line, upward (for a level line, up the page)
+  const h = (c[0] - p0[0]) * vx + (c[1] - p0[1]) * vy;
+  if (h < LINE_MIN) return { problem: 'below' };
+  return { kind: 'line', p0: [...p0], p1: [...p1], h };
+}
+/**
+ * Where a line box is: its length, its unit vectors (u along the underline, v up from it), the margin (READ_MARGIN of its height, all round, as cutOf's),
+ * the size of the cut with the margin, the four corners of that cut on the image and the smallest upright box that holds them.
+ */
+export function frameOf(b) {
+  const l = Math.hypot(b.p1[0] - b.p0[0], b.p1[1] - b.p0[1]), ux = (b.p1[0] - b.p0[0]) / l, uy = (b.p1[1] - b.p0[1]) / l, vx = uy, vy = -ux, m = b.h * READ_MARGIN;
+  const at = (s, t) => [b.p0[0] + s * ux + t * vx, b.p0[1] + s * uy + t * vy];
+  const corners = [at(-m, -m), at(l + m, -m), at(l + m, b.h + m), at(-m, b.h + m)];
+  const xs = corners.map((p) => p[0]), ys = corners.map((p) => p[1]);
+  return { l, h: b.h, m, u: [ux, uy], v: [vx, vy], width: l + 2 * m, height: b.h + 2 * m, corners, bbox: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) } };
+}
+/**
+ * The canvas matrix [a, b, c, d, e, f] that draws the image's own pixels so that the line box (with its margin) fills a canvas `width` across
+ * (`drawSize(frame.width, frame.height)`), level: the underline along the bottom, left to right. X = a x + c y + e, Y = b x + d y + f.
+ */
+export function levelMatrix(b, frame, width) {
+  const k = width / frame.width, [ux, uy] = frame.u, [vx, vy] = frame.v;
+  return [k * ux, -k * vx, k * uy, -k * vy, k * (frame.m - (b.p0[0] * ux + b.p0[1] * uy)), k * (frame.h + frame.m + (b.p0[0] * vx + b.p0[1] * vy))];
+}
+/** The point of a line box's outline nearest to `p`, for the line that links the clicked point to the box: [x, y] on the image. */
+export function nearestOnBox(box, p) {
+  const poly = box.kind === 'line'
+    ? (() => { const f = frameOf({ ...box, h: box.h }); const at = (s, t) => [box.p0[0] + s * f.u[0] + t * f.v[0], box.p0[1] + s * f.u[1] + t * f.v[1]]; return [at(0, 0), at(f.l, 0), at(f.l, box.h), at(0, box.h)]; })()
+    : [[box.x, box.y], [box.x + box.w, box.y], [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]];
+  const inside = (() => { let n = 0; for (let i = 0; i < 4; i++) { const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % 4]; if ((y1 > p[1]) !== (y2 > p[1]) && p[0] < ((x2 - x1) * (p[1] - y1)) / (y2 - y1) + x1) n++; } return n % 2 === 1; })();
+  if (inside) return [...p];
+  let best = null, bd = Infinity;
+  for (let i = 0; i < 4; i++) {
+    const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % 4], dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((p[0] - x1) * dx + (p[1] - y1) * dy) / (dx * dx + dy * dy || 1)));
+    const q = [x1 + t * dx, y1 + t * dy], d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (d < bd) { bd = d; best = q; }
+  }
+  return best;
+}

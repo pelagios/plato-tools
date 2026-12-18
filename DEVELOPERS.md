@@ -4000,6 +4000,10 @@ only if it is empty; otherwise the reading is offered ("Put it in the name field
   text is never written over, two lines, a blank box reads nothing, and a site with no model says so. Left for later: rotated boxes, matching a rough reading against the county's modern names,
   a better fine-tune, and recording in a point's note that its name was read from the image.
 
+#### The box drawn by underlining (December 2026)
+
+A second way to draw the box (`read-ui.js`, `read-box.js`: `lineBoxOf`, `frameOf`, `levelMatrix`, `nearestOnBox`). Three clicks on the image, while a box is open and marking (`state.read.marking`; `markImage` hands the click to `reader.click`, so it makes no point): the two ends of a line under the name, then the top of the tallest letters. The box is stored as `{ kind: 'line', p0, p1, h }` in the image's pixels: `p0` the left end, `p1` the right, `h` the height at right angles to the line, upward. The reading is taken by drawing the file's pixels through the matrix of `levelMatrix` onto a canvas 48 high, so that the underline lies along the bottom, with the same margin as an upright box has; the cut is read from the file as far as its bounding box and the copy shown is used for a TIFF or a turned picture, as for upright boxes. A line (`#georef-read-link`, an SVG over the image) links the point to the nearest place of the box, whichever way the box was drawn. The e2e check sets a name 14 degrees off level and marks it from its own geometry.
+
 ### The image as it is for GDAL: a GeoTIFF of the JPEG's own bytes, and two sidecars
 
 `src/engine/georef/geotiff.js` (pure; no page). Three files that give a GIS the ORIGINAL image where it
