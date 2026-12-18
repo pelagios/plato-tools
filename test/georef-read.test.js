@@ -55,7 +55,7 @@ test('the model asked of this site is the one committed: its sha256 file says so
   const worker = readFileSync(new URL('../src/georef/read.js', import.meta.url), 'utf8');
   assert.ok(worker.includes(sha), 'the page-side file names the same sha256'); assert.ok(worker.includes('8041927'));
   const fetcher = readFileSync(new URL('../scripts/fetch-reading-model.mjs', import.meta.url), 'utf8');
-  assert.ok(fetcher.includes('map-reading-v1'));
+  assert.ok(fetcher.includes('map-reading-v2'));
   try { assert.equal(createHash('sha256').update(readFileSync(new URL('../public/reading/inference.onnx', import.meta.url))).digest('hex'), sha); } catch (e) { if (e.code !== 'ENOENT') throw e; }   // (when the build has put it there, it is the committed one)
   const R = W.boxRead;
   assert.match(R.hint, /a guess/); assert.match(R.hint, /Saxton/); assert.match(R.hint, /stays on your computer/);

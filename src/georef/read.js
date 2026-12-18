@@ -1,6 +1,6 @@
 // The page's side of the label-reading worker (read.worker.js): started the first time a name is read from a box, and only then.
 // A worker that cannot start, or dies, fails what waits on it; the next reading starts another.
-export const READING_MODEL = { path: 'reading/inference.onnx', bytes: 8041927, sha256: '58a246abefd739bd710bece813b1bbf8c62411d99cdc044e8a444571186932df' };
+export const READING_MODEL = { path: 'reading/inference.onnx', bytes: 8041927, sha256: '7443403f8ef56d55d0822b12682032bf49d905755609cda6a6cb552d06f2fb70' };
 let worker = null, seq = 0, loaded = null, onPhase = null;
 const waiting = new Map();
 function start() {

@@ -1,5 +1,5 @@
 // The label-reading model, run here (src/georef/read.js is its page-side). Started the first time a name is read from a box and
-// only then; the model (public/reading/inference.onnx, 8 MB, the release map-reading-v1) and onnxruntime-web's WebAssembly are asked of THIS
+// only then; the model (public/reading/inference.onnx, 8 MB, the release map-reading-v2) and onnxruntime-web's WebAssembly are asked of THIS
 // SITE alone and only now. The pictures it is given are boxes cut from the map image in the page; nothing is sent anywhere.
 //
 // A worker made from a same-origin address takes its policy from its own response, not from the page's: WebAssembly runs in it

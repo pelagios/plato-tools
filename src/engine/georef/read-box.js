@@ -2,7 +2,7 @@
 // src/georef/read.worker.js). This file is the parts that need no browser: how a box becomes the picture the model is
 // given, and how the model's answer becomes letters. The plan's section 15.
 //
-// THE MODEL (release map-reading-v1): the PP-OCRv5 Latin mobile recogniser, fine-tuned on Saxton's lettering. It reads ONE LINE
+// THE MODEL (release map-reading-v2): the PP-OCRv5 Latin mobile recogniser, fine-tuned on Saxton's lettering and on Ordnance Survey six-inch names (v1 was Saxton only). It reads ONE LINE
 // of text from a picture 48 pixels high and as wide as the line is long (at least 320 wide, the rest blank), with the colours
 // in blue, green, red order, each value (v / 255 - 0.5) / 0.5. Its answer is, for each step across the picture, a score for each
 // of 838 symbols: nothing (0), the characters of read-chars.js, a space. Letters are those the best scores spell, with

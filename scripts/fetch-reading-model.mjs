@@ -1,5 +1,5 @@
 // Puts the label-reading model (src/georef/read.worker.js, "Read the name from a box" in the map-image tool) at
-// public/reading/inference.onnx, from the asset of the release map-reading-v1, checked against the sha256 committed
+// public/reading/inference.onnx, from the asset of the release map-reading-v2, checked against the sha256 committed
 // beside it (public/reading/inference.onnx.sha256). It is 8 MB and not committed (DEVELOPERS.md).
 //   - Already there with the right sha256: nothing is fetched.
 //   - Fetched and different: the build fails. A file that is not the one committed is never put in the site.
@@ -15,7 +15,7 @@ const file = `${here}/../public/reading/inference.onnx`, shaFile = `${file}.sha2
 const want = readFileSync(shaFile, 'utf8').split(/\s+/)[0];
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 // The release is the project's own, whichever repository (a fork's included) is building.
-const url = 'https://github.com/pelagios/plato-tools/releases/download/map-reading-v1/inference.onnx';
+const url = 'https://github.com/pelagios/plato-tools/releases/download/map-reading-v2/inference.onnx';
 
 if (existsSync(file) && sha(readFileSync(file)) === want) { console.log('The label-reading model is in place.'); process.exit(0); }
 const stop = (why) => {

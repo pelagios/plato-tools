@@ -3985,10 +3985,10 @@ each box is cut from the FILE (`createImageBitmap(file, x, y, w, h)`, as stored,
 drawn 48 high on a white canvas; turned into the model's input (`tensorOf`); read in `src/georef/read.worker.js`; and the lines joined. The name field takes the reading
 only if it is empty; otherwise the reading is offered ("Put it in the name field"). Nothing is searched: `fillName` sets the value without the input event that schedules a search.
 
-- **The model** is the release asset `inference.onnx` of `map-reading-v1` (8,041,927 bytes; sha256 in `public/reading/inference.onnx.sha256`), never committed (`.gitignore`).
+- **The model** is the release asset `inference.onnx` of `map-reading-v2` (v1 was Saxton only; v2 adds OS six-inch names, same dictionary, so no code changed but the sha256) (8,041,927 bytes; sha256 in `public/reading/inference.onnx.sha256`), never committed (`.gitignore`).
   `npm run build` runs `scripts/fetch-reading-model.mjs` (in `prebuild`): present and right, nothing is fetched; fetched and wrong, the build fails; not fetchable, CI fails and a local
   build goes on without it (the box then says in words that the model is not in this copy of the site: `read.problem.missing`). Its character list is `src/engine/georef/read-chars.js`
-  (from the release's `inference.yml`, Apache-2.0). To change the model: make a new release (`map-reading-v2`), and change the URL in the script and the sha256 and size in `src/georef/read.js`.
+  (from the release's `inference.yml`, Apache-2.0). To change the model: make a new release (`map-reading-v3`, say), and change the URL in the script and the sha256 and size in `src/georef/read.js`.
 - **The worker** is made from a same-origin address (`new Worker(new URL('./read.worker.js', import.meta.url))`), so it takes its policy from its own response, not from the page's `<meta>`:
   WebAssembly runs in it, as SQLite's does in the engine's worker, with no `'wasm-unsafe-eval'` in any page's policy. onnxruntime-web (`onnxruntime-web/wasm`) is bundled, its 14.8 MB
   `ort-wasm-simd-threaded.wasm` emitted by the build (`new URL('../../node_modules/…', import.meta.url)`); one thread (more needs cross-origin isolation). It loads on first use only

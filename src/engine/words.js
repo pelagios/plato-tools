@@ -2398,7 +2398,7 @@ export const GEOREF_WORDS = {
   // Reading a name from a box drawn round it on the map image (src/georef/read-ui.js; the model in src/georef/read.worker.js; the plan's section 15).
   boxRead: {
     open: 'Read the name from the image',
-    hint: 'Draw a box round the name (or mark it by underlining it, which suits a name set along a slope) on the map image and the tool reads it: a guess, from a model tuned on Saxton’s lettering, which read nearly nine names in ten to within two letters on a county map it had not seen. It may do worse with names of several words, and on other maps, which it has not been tried on. The image stays on your computer.',
+    hint: 'Draw a box round the name (or mark it by underlining it, which suits a name set along a slope) on the map image and the tool reads it: a guess, from a model tuned on Saxton’s lettering and on Ordnance Survey six-inch names in ordinary upright and italic letters. It read nearly nine of Saxton’s names in ten to within two letters on a county map it had not seen, and most six-inch names in a test that favours it. It does badly with names spaced out in capitals, may do worse with names of several words, and has not been tried on other maps. The image stays on your computer.',
     help: 'Move the box over the name and size it to the letters, using its corners; the arrow keys move it, and with Shift they change its size. A name on two lines: add a line, and put a box round each.',
     go: (n) => (n === 1 ? 'Read this box' : 'Read these lines'),
     add: 'Add a line', drop: 'Remove this line', cancel: 'Cancel',
