@@ -18290,8 +18290,10 @@ def georef_warp_checks(pw, url, tmp):
                 and kept is not None and 'image' in kept and tile_files(kept) == [] and not s['tiles']['left'] and later['tiles']['phase'] == 'cancelled'
                 and e['tiles']['phase'] == 'done' and r['format'] == 'webp' and r['tiles'] == r['checked'] == h['addressed'] and h['type'] == 4 and [h['min'], h['max']] == [0, ch['nearest']] and meta['format'] == 'webp'
                 and top[:4] == b'RIFF' and top[8:12] == b'WEBP' and name == 'big.pmtiles' and not errors), {
-            'choice': ch, 'planned': planned, 'mid run': mid_run.get('tiles', {}).get('progress'), 'kept mid run': kept_mid, 'said': mp.get('said'), 'view': [view0, view1], 'beat': beat,
-            'after': [s.get('tiles', {}).get('phase'), p.get('said'), kept], 'then made': r, 'header': h, 'another image mid-run': [running_files, swapped.get('tiles', {}).get('phase'), swapped_kept], 'errors': errors[:3]}
+            # The short ones first: the harness cuts a long detail short, and these say which part failed (plato-tools#41).
+            'beat': beat, 'view': [view0, view1], 'said': mp.get('said'), 'after': [s.get('tiles', {}).get('phase'), p.get('said'), p.get('cancel'), p.get('start'), later.get('tiles', {}).get('phase')],
+            'errors': errors[:3], 'then made': [e.get('tiles', {}).get('phase'), r.get('format'), r.get('tiles'), r.get('checked'), name],
+            'choice': ch, 'planned': planned, 'mid run': mid_run.get('tiles', {}).get('progress'), 'kept mid run': kept_mid, 'kept after': kept, 'header': h, 'another image mid-run': [running_files, swapped.get('tiles', {}).get('phase'), swapped_kept]}
     attempt('Georeference, web map tiles: a run in hand says how far it has got, in words, and can be cancelled; the page goes on answering while the worker works (a button pressed mid-run acts at once, and no frame is a second late); cancelled, nothing of the tiles is kept in the browser\'s storage and nothing is offered; the tiles can then be made to the end, as WebP, and the file says its tiles are WebP and they are; another image chosen while a run is in hand stops the run and lets its files go, with no error', cancelled)
 
     def guarded():
