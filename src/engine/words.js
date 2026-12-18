@@ -1932,6 +1932,57 @@ const georefBytes = (b) => (b < 1e5 ? `${Math.max(1, Math.round(b / 1000))} kB` 
 const georefKind = (mime) => ({ 'image/jpeg': 'a JPEG image', 'image/png': 'a PNG image', 'image/webp': 'a WebP image', 'image/tiff': 'a TIFF image', 'image/svg+xml': 'an SVG drawing', 'image/gif': 'a GIF image', 'image/vnd.djvu': 'a DjVu document' })[mime] || `a file of the kind ${mime}`;
 export const GEOREF_WORDS = {
   loading: 'Loading the tool…',
+  // The page's frame (src/georef/app.js, December 2026): the five steps to get started, the two tabs, the column beside them, the dialogs.
+  frame: {
+    steps: {
+      label: 'Getting started',
+      items: ['Load a map', 'World map: give your WHG token', 'Define the scope', 'Back to the map image', 'Choose Point or Linked box'],
+      tips: [
+        'Choose or drop a scan or photograph of a map on the Map image tab. It stays in your browser.',
+        'The World Historical Gazetteer answers only with your own token. Give it on the World map tab; it is kept for this tab unless you ask to remember it.',
+        'A name is looked up only within a scope: the countries, a place that contains your map, or an area you draw. Set it once for the whole map.',
+        'Places are clicked on the map image first.',
+        'Point: click a place, then the same place on the world map or name it. Linked box: click a place, then underline its name on the map and fix the height, and the name can be read from the box.',
+      ],
+      done: 'done', now: 'next',
+      ready: 'Ready: map loaded, token given, scope set, mode chosen.',
+      progress: (n) => `Getting started: ${n} of 5 done.`,
+      show: 'Show the steps', hide: 'Hide the steps',
+    },
+    tabs: { label: 'What is shown', image: 'Map image', world: 'World map', both: 'Side by side' },
+    column: 'Tools for this map',
+    controls: 'Controls',
+    mode: { legend: 'Draw', point: 'Point', box: 'Linked box',
+      tip: 'Point: a click on the map image marks a place. Linked box: a click marks the place, and three more draw a box round its name, linked to it: the start of a line under the name, its end, then the height.' },
+    gate: 'The gazetteer tools wait for your WHG token.',
+    goWorld: 'Go to the World map',
+    scopeNone: 'No scope yet: a name is looked up only within one.',
+    scopeLine: (line) => `Looked up within: ${line}`,
+    nameEmpty: 'Click a place on the map image to name it here.',
+    nameEmptyNoImage: 'Load a map on the Map image tab to begin.',
+    points: (n) => `Control points (${n})`,
+    fitBadge: (n) => `${n} ${n === 1 ? 'note' : 'notes'} on the fit`,
+    fitSummary: 'About the fit',
+    outputs: { save: 'Save the georeference…', tiles: 'Make the tiles…', geotiff: 'Make the GeoTIFF…', close: 'Close', running: 'running' },
+    token: { given: 'WHG token: given', needed: 'WHG token: needed', replace: 'replace or forget it' },
+    scope: { heading: 'Scope', none: 'Not set', define: 'Define the scope', change: 'Change the scope', anywhere: 'Anywhere',
+      countries: (cs) => `Countries: ${cs.join(', ')}`, place: (label) => `Within ${label}`, area: (n) => `An area drawn (${n} points)`,
+      types: (n) => (n ? `${n} ${n === 1 ? 'kind' : 'kinds'} of place` : 'Every kind of place'), shape: 'The scope’s area, as drawn' },
+    help: 'Help',
+    zoomFit: 'Whole image',
+    // The linked box being drawn: the stage, said beside the pointer (and to a screen reader), in a few words.
+    draw: {
+      point: 'Click the place on the map',
+      start: 'Click the start of a line under the name',
+      end: 'Click the end of the underline',
+      height: 'Click at the top of the letters',
+      keys: 'Backspace undoes a click · Esc stops',
+      short: 'Too short: click further along',
+      below: 'Above the line, where the letters stand',
+      undone: 'Click undone.',
+      stopped: 'Drawing stopped; the place you clicked is kept.',
+    },
+  },
   lede: 'Mark places you can find both on a scan or photograph of a map and on the world map, and the image is turned, scaled and moved to fit them. The image is read in your browser and is sent nowhere.',
   choose: ['Drop a map image here, or ', 'choose one', '.'],
   chooseSmall: 'A PNG, JPEG, WebP or TIFF file (a TIFF with no compression or LZW compression, 8 bits a colour) of up to about 100 megapixels. A photograph is used as its pixels are stored: a camera’s note to show it turned is not followed. It is kept with your control points in this browser’s private storage, so that a reload loses nothing, until you choose “Forget this map”.',
@@ -2397,7 +2448,8 @@ export const GEOREF_WORDS = {
   },
   // Reading a name from a box drawn round it on the map image (src/georef/read-ui.js; the model in src/georef/read.worker.js; the plan's section 15).
   boxRead: {
-    open: 'Read the name from the image',
+    lead: 'Read the name:',
+    open: 'Upright box',
     hint: 'Draw a box round the name (or mark it by underlining it, which suits a name set along a slope) on the map image and the tool reads it: a guess, from a model tuned on Saxton’s lettering and on Ordnance Survey six-inch names in ordinary upright and italic letters. It read nearly nine of Saxton’s names in ten to within two letters on a county map it had not seen, and most six-inch names in a test that favours it. It does badly with names spaced out in capitals, may do worse with names of several words, and has not been tried on other maps. The image stays on your computer.',
     help: 'Move the box over the name and size it to the letters, using its corners; the arrow keys move it, and with Shift they change its size. A name on two lines: add a line, and put a box round each.',
     go: (n) => (n === 1 ? 'Read this box' : 'Read these lines'),
@@ -2420,17 +2472,10 @@ export const GEOREF_WORDS = {
     },
     cancelled: 'The box is put away; nothing was read.',
     // Marking a box by underlining it (as the linked boxes of Recogito were drawn): the line under the name, then the height.
-    underOpen: 'Mark the name by underlining it',
+    underOpen: 'Underline it',
     under: 'Mark by underlining',
     lineBox: (i, n) => `Underlined box ${i} of ${n} round the name, on the map image. Drag it to move it; its two ends and its top change its length, tilt and height; Enter reads it.`,
-    mark: [
-      'Click the left end of a line under the name: below any letters that hang down. The line need not be level.',
-      'Now click the right end of the line, still under the name.',
-      'Now click at the top of the tallest letters: that fixes the height of the box.',
-    ],
-    markShort: 'That is too close to the first end to be a line: click the other end of the line under the name, further along it.',
-    markBelow: 'That is not above the line: click at the top of the tallest letters, on the side of the line the letters stand on.',
-    marked: 'The box is marked. Move it or change its ends or height if it is not quite right, then read it. A line links it to the point.',
+    marked: 'Box marked, linked to the point. Adjust it if need be, then read it (Enter); Backspace undoes the height.',
   },  // The fit that bends (a thin plate spline), and the fold-over check (src/engine/georef/warp.js, foldOver).
   spline: {
     // `left`: how many control points are left out of the fit (omit.js); `n` is then how many are used.

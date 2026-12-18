@@ -9,7 +9,7 @@ import { NEAR_SHOWN, NEAR_SAME_MAX_KM, NEAR_ALIAS_KM, NEAR_LIKELY_MIN_KM, nearMa
 import { roughKm } from '../src/engine/words.js';
 import { controlPoint, pointsCsv, readPointsCsv } from '../src/engine/georef/author.js';
 import { createLookup, memoryLedger, WHG_ENDPOINT } from '../src/engine/gazetteer/index.js';
-import { georefPrefs, prefsOf, PREFS, SHOW_CHOICES } from '../src/georef/store.js';
+import { georefPrefs, prefsOf, PREFS, SHOW_CHOICES, georefUi, uiOf, UI_PREFS } from '../src/georef/store.js';
 import { GEOREF_WORDS as W } from '../src/engine/words.js';
 
 /** A stand-in WHG: `answer(query)` gives the body for one query of a request; every request's body is kept. */
@@ -248,6 +248,20 @@ test('the tool remembers which pane is shown and whether to offer the places nea
   // A browser that refuses storage: kept for the page only, and nothing thrown.
   const refused = georefPrefs({ storage: () => { throw new Error('denied'); } });
   assert.deepEqual(refused.set({ nearby: 'no' }), { show: null, nearby: 'no' }); assert.deepEqual(refused.read(), { show: null, nearby: 'no' });
+});
+
+test('how the page is used (the drawing mode, the control points\' pane and the fit\'s notes left open) is kept under its own key, apart from the preferences, and checked as it is read back', () => {
+  const kept = new Map(), storage = () => ({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) });
+  const u = georefUi({ storage });
+  assert.deepEqual(u.read(), { draw: null, points: false, fit: false }, 'nothing chosen: Point, and both panes folded');
+  u.set({ draw: 'box' }); u.set({ points: true });
+  assert.deepEqual(JSON.parse(kept.get(UI_PREFS)), { draw: 'box', points: true, fit: false });
+  assert.equal(kept.get(PREFS), undefined, 'the preferences\' own key is not written');
+  assert.deepEqual(uiOf({ draw: 'lasso', points: 'yes', fit: 1 }), { draw: null, points: false, fit: false }, 'what is not one of its values is not believed');
+  kept.set(UI_PREFS, '{not json');
+  assert.deepEqual(georefUi({ storage }).read(), { draw: null, points: false, fit: false });
+  const refused = georefUi({ storage: () => { throw new Error('denied'); } });
+  assert.deepEqual(refused.set({ fit: true }), { draw: null, points: false, fit: true }); assert.deepEqual(refused.read(), { draw: null, points: false, fit: true });
 });
 
 test('two tabs of one browser: an answer changed in one is what the other reads next, and a tab that last saw "yes" does not write it back when it changes something else', () => {

@@ -150,3 +150,24 @@ export function georefPrefs({ storage = () => globalThis.localStorage } = {}) {
     },
   };
 }
+
+// How the tool's page is used (not working data): the drawing mode chosen (null: not chosen yet, so Point), and whether the control points'
+// pane and the fit's notes were left open. Kept in this browser apart from the preferences above, under its own key.
+export const UI_PREFS = 'plato-tools.georef.ui';
+export const DRAW_MODES = ['point', 'box'];
+/** What the kept text says, checked: { draw, points, fit }. */
+export function uiOf(o) {
+  return { draw: DRAW_MODES.includes(o?.draw) ? o.draw : null, points: o?.points === true, fit: o?.fit === true };
+}
+export function georefUi({ storage = () => globalThis.localStorage } = {}) {
+  let own = null;
+  const read = () => { try { return uiOf(JSON.parse(storage().getItem(UI_PREFS) ?? 'null')); } catch { return own ?? uiOf(null); } };
+  return {
+    read,
+    set(part) {
+      const next = uiOf({ ...read(), ...part });
+      try { storage().setItem(UI_PREFS, JSON.stringify(next)); own = null; } catch { own = next; }
+      return next;
+    },
+  };
+}

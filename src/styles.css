@@ -1104,24 +1104,8 @@ section.georef input:where(:not([type]), [type="text"], [type="password"], [type
 .georef-commons-progress progress { width: min(18rem, 100%); }
 .georef-image-line, .georef-next { margin: .5rem 0; }
 .georef-next { padding: .35rem .6rem; border-left: 4px solid var(--accent); background: var(--card); }
-.georef-show { border: 0; padding: 0; margin: .5rem 0; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem 1.1rem; }
-.georef-show legend { float: left; padding: 0; margin-right: 1.1rem; font-weight: 600; }
-.georef-show label[hidden] { display: none; }
-.georef-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 .9rem; align-items: start; }
-.georef-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; }
-.georef-panes[data-show="both"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* The tabs, the panes and the column beside them: see "The frame", at the end of the tool's rules. */
 .georef-pane[hidden] { display: none; }
-/* The name form (and the places near a click) as a third column beside the panes, only while it is open; it scrolls within the panes' height. */
-@container (width >= 80rem) {
-  .georef-body:has(> .georef-name:not([hidden])) { grid-template-columns: minmax(0, 1fr) 22rem; }
-  .georef-body > .georef-name { margin: 0; max-height: 52rem; overflow-y: auto; overscroll-behavior: contain; }
-  .georef-body > .georef-name .georef-fields input { width: 100%; }
-  .georef-body > .georef-name .georef-fields label { flex: 1 1 100%; }
-  /* The form is beside the panes, in sight: the button that goes to its list of places near the click is not needed. */
-  .georef-next .georef-near-go { display: none; }
-  /* A card's three buttons in one row of the column. */
-  .georef-body > .georef-name .georef-near .georef-cand-acts button { font-size: .8rem; padding: .1rem .36rem; }
-}
 .georef-near-ask { border-left-color: var(--accent); }
 .georef-near h4 { margin: .3rem 0 .1rem; font-size: .95rem; scroll-margin-top: .5rem; }
 /* The list comes first in the form: one line says how many, one warns, the rest is under "About this list"; a card is a few short lines. */
@@ -1151,7 +1135,7 @@ section.georef input:where(:not([type]), [type="text"], [type="password"], [type
 .georef-tools { margin: .2rem 0 .35rem; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; min-height: 2.3rem; }
 .georef-tools button { font-size: .85rem; padding: .15rem .55rem; }
 .georef-tools input[type="range"] { width: 7rem; }
-.georef-view { position: relative; height: min(62vh, 36rem); min-height: 18rem; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.georef-view { position: relative; height: 100%; min-height: 14rem; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--card); box-sizing: border-box; }
 #georef-image-view { cursor: crosshair; touch-action: none; }
 #georef-image-view.dragging { cursor: grabbing; }
 #georef-image-view:focus-visible, .georef-mapwrap:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -1186,9 +1170,9 @@ section.georef input:where(:not([type]), [type="text"], [type="password"], [type
 /* The centre of a view, marked while the keyboard is in it: where "Mark the centre" (or Enter) puts the point. */
 .georef-cross { position: absolute; left: 50%; top: 50%; width: 1.5rem; height: 1.5rem; margin: -.75rem 0 0 -.75rem; pointer-events: none; display: none;
   background: linear-gradient(#101a3a, #101a3a) center / 2px 100% no-repeat, linear-gradient(#101a3a, #101a3a) center / 100% 2px no-repeat; filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #ffffff); }
-.georef-view:focus-visible .georef-cross, .georef-view:focus-within .georef-cross, .georef-pane:has(.georef-tools :focus-visible) .georef-cross { display: block; }
+.georef-view:focus-visible .georef-cross, .georef-view:focus-within .georef-cross, .georef-viewwrap:has(.georef-tools :focus-visible) .georef-cross { display: block; }
 /* The name route's form, below the two panes: the names, the Scope it looks within, and the candidates, each a card of its own. */
-.georef-name { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; margin: .7rem 0; padding: .2rem .8rem .5rem; }
+.georef-name { border-left: 4px solid var(--accent); }
 .georef-name h3 { margin: .5rem 0 .2rem; font-size: 1rem; }
 .georef-name-scope { margin: .3rem 0; }
 .georef-name-token { margin: .3rem 0; display: grid; gap: .15rem; }
@@ -1277,3 +1261,149 @@ section.georef input:where(:not([type]), [type="text"], [type="password"], [type
 .georef-readlink-dot { fill: #fff; stroke: #d6481f; stroke-width: 2; }
 .georef-read { margin: .5rem 0; }
 .georef-read-said { margin: .3rem 0; font-weight: 600; }
+
+/* ---- The frame (src/georef/app.js, December 2026): one screen, no page scroll in the working state --------------------------------------
+   The section fills the window's height (openGeoref scrolls it to the top): the steps to get started and the status line at the top, then the
+   tabs with the map image or the world map (or both, side by side) filling what is left, and beside them ONE column that is always there (so
+   nothing is resized when a place is clicked), which scrolls within itself: the next step, the controls, the name panel, the control points
+   (folded), and the buttons that open the dialogs. Narrower than 44rem the column goes below the tabs and the page scrolls as any other. */
+body[data-georef] section.georef:not([hidden]) { display: flex; flex-direction: column; height: calc(100dvh - 1.25rem); min-height: 32rem; box-sizing: border-box; padding-bottom: .5rem; }
+section.georef > .georef-head { flex: none; margin-bottom: .2rem; }
+section.georef > #georef-root { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+#georef-root > .georef-status { flex: none; margin: .1rem 0; min-height: 1.3em; font-size: .92rem; }
+#georef-root > .georef-status:empty { min-height: 0; margin: 0; }
+#georef-root > #georef-error { flex: none; margin: .2rem 0; }
+.georef-shell { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: .75rem; }
+.georef-mainpane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.georef-panes { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+.georef-panes[data-show="both"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.georef-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; gap: .35rem; }
+.georef-viewwrap { position: relative; flex: 1 1 auto; min-height: 14rem; }
+.georef-viewwrap[hidden] { display: none; }
+.georef-viewwrap > .georef-view { position: absolute; inset: 0; height: auto; }
+/* "Mark the centre" (and the "?" of the view's help) at the top left of each view; the zoom buttons at its top right, as the world map has them. */
+.georef-viewbar { position: absolute; left: .5rem; top: .5rem; z-index: 3; margin: 0; min-height: 0; pointer-events: none; }
+.georef-viewbar > * { pointer-events: auto; }
+.georef-viewbar button { background: var(--card); box-shadow: 0 0 0 2px rgba(0, 0, 0, .1); }
+.georef-ctl-right { position: absolute; top: 10px; right: 10px; z-index: 3; }
+.georef-zoomctl { margin: 0; }
+.georef-ctrl-fit .georef-fit-icon, .maplibregl-ctrl .georef-ctrl-fit .georef-fit-icon { display: block; width: 15px; height: 15px; margin: auto; border: 2px solid #333; border-radius: 2px; box-sizing: border-box;
+  background: linear-gradient(#333, #333) center / 7px 2px no-repeat, linear-gradient(#333, #333) center / 2px 7px no-repeat; }
+.maplibregl-ctrl-group button.georef-ctrl-fit:disabled .georef-fit-icon { opacity: .25; }
+.georef-zoomctl button:focus-visible, .maplibregl-ctrl-group button.georef-ctrl-fit:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+/* The steps to get started: a numbered strip, each ticked when done, the current one marked; folded to a line once all are done. */
+.georef-start { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; margin: 0 0 .3rem; font-size: .88rem; }
+.georef-steps { list-style: none; display: flex; flex-wrap: wrap; gap: .3rem; margin: 0; padding: 0; }
+.georef-steps[hidden], .georef-steps-done[hidden] { display: none; }
+.georef-step { display: inline-flex; align-items: center; gap: .35rem; font-size: .85rem; padding: .15rem .55rem .15rem .25rem; border-radius: 999px; background: var(--card); color: var(--fg); border: 1px solid var(--line); }
+.georef-step-n { display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 1.5px solid var(--muted); font-weight: 700; font-size: .75rem; }
+.georef-steps li[data-done] .georef-step { color: var(--muted); }
+.georef-steps li[data-done] .georef-step-n { background: var(--ok); border-color: var(--ok); color: var(--bg); font-size: 0; }
+.georef-steps li[data-done] .georef-step-n::before { content: "✓"; font-size: .8rem; }
+.georef-steps li[data-now] .georef-step { border: 2px solid var(--accent); font-weight: 700; }
+.georef-steps li[data-now] .georef-step-n { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.georef-steps-done { margin: 0; color: var(--muted); }
+.georef-steps-toggle { font-size: .82rem; }
+/* The tabs. */
+.georef-tabs { flex: none; display: flex; gap: .2rem; border-bottom: 2px solid var(--line); margin-bottom: .4rem; }
+.georef-tabs [role="tab"] { font: inherit; font-weight: 600; font-size: .92rem; padding: .35rem .9rem; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; background: none; color: var(--muted); margin-bottom: -2px; }
+.georef-tabs [role="tab"][aria-selected="true"] { color: var(--fg); background: var(--card); border-color: var(--line); border-bottom: 2px solid var(--card); }
+.georef-tabs [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.georef-tabs [role="tab"][hidden] { display: none; }
+/* The map image's tab: the chooser while there is no map, else one line (its name, "Forget", and a smaller drop to choose another). */
+.georef-pane > #georef-choose:not(.georef-has-image) { flex: 1 1 auto; overflow-y: auto; }
+#georef-choose.georef-has-image { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.georef-has-image .georef-drop.drop { display: inline-block; padding: .1rem .6rem; font-size: .82rem; border-width: 1px; }
+.georef-has-image .georef-whg-line { display: none; }
+#georef-choose.georef-has-image > .georef-replace { flex: 1 1 100%; }
+.georef-work { flex: none; }
+.georef-work .georef-image-line { margin: 0; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+.georef-work > p.note, .georef-work > p.warn { margin: .2rem 0; font-size: .88rem; }
+/* The world map's tab: the token (folded once given) and the scope, in one row above the map. */
+.georef-worldbar { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; gap: .4rem .8rem; font-size: .9rem; }
+.georef-token-box { flex: 1 1 18rem; border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 6px; padding: .2rem .6rem; background: var(--card); }
+.georef-token-box.georef-token-given { border-left-color: var(--ok); }
+.georef-token-box > summary { cursor: pointer; font-weight: 600; }
+.georef-token-box .token-help { font-size: .82rem; }
+.georef-scope { flex: 1 1 16rem; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 6px; padding: .2rem .6rem; background: var(--card); }
+.georef-scope.georef-scope-set { border-left-color: #6a2a8a; }
+.georef-scope h4 { margin: 0; font-size: .9rem; }
+.georef-scope-shape { width: 2.5rem; height: 1.9rem; }
+.georef-scope-shape[hidden] { display: none; }
+.georef-scope-shape polygon { fill: rgba(106, 42, 138, .15); stroke: #6a2a8a; stroke-width: 1.2; stroke-linejoin: round; }
+.georef-scope-types > summary { cursor: pointer; }
+.georef-scope-types ul { margin: .2rem 0 .2rem 1.1rem; padding: 0; }
+.georef-scope-types.georef-scope-alltypes > summary { list-style: none; cursor: default; }
+.georef-scope-types.georef-scope-alltypes > summary::-webkit-details-marker { display: none; }
+.georef-scope button { font-size: .85rem; padding: .1rem .5rem; }
+.georef-pane > .georef-basemap { flex: none; margin: 0; font-size: .85rem; }
+#georef-basemaps > summary { cursor: pointer; color: var(--muted); }
+.georef-basemap-change { text-decoration: underline; }
+#georef-basemaps[open] { max-height: 40vh; overflow-y: auto; }
+/* The column. */
+.georef-column { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: .5rem; padding: 0 .2rem .3rem 0; }
+.georef-column > * { flex: none; margin: 0; }
+.georef-column .georef-next { font-size: .9rem; }
+.georef-box { border: 1px solid var(--line); border-radius: 6px; padding: .3rem .7rem .45rem; background: var(--bg); }
+.georef-box > h3, .georef-points-box > summary { margin: .1rem 0 .25rem; font-size: .95rem; }
+.georef-controls fieldset { border: 0; padding: 0; margin: .25rem 0; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .7rem; }
+.georef-controls legend { float: left; padding: 0; margin-right: .6rem; font-weight: 600; font-size: .88rem; }
+.georef-controls label { font-size: .9rem; }
+.georef-controls p { margin: .25rem 0; font-size: .88rem; }
+/* The two-way switch: Point or Linked box. */
+.georef-mode label { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .6rem; border: 1px solid var(--line); margin: 0; cursor: pointer; }
+.georef-mode label:first-of-type { border-radius: 999px 0 0 999px; } .georef-mode label:last-of-type { border-radius: 0 999px 999px 0; margin-left: -1px; }
+.georef-mode label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 700; }
+.georef-mode label:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+.georef-mode label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.georef-mode input { margin: 0; }
+.georef-controls .georef-fit-choice { border: 0; margin: .25rem 0; padding: 0; }
+.georef-controls .georef-fit-choice label { margin-right: 0; }
+.georef-opacity { display: flex; align-items: center; gap: .5rem; }
+.georef-opacity input[type="range"] { flex: 1 1 6rem; min-width: 5rem; }
+.georef-col-scope { color: var(--muted); overflow-wrap: anywhere; }
+.georef-gate { margin: .3rem 0; padding: .25rem .5rem; border-left: 4px solid var(--warn); background: var(--card); font-size: .88rem; }
+.georef-gate[hidden] { display: none; }
+.georef-q { display: inline-flex; align-items: center; justify-content: center; width: 1.15rem; height: 1.15rem; border-radius: 50%; border: 1.5px solid var(--muted); color: var(--muted); font: 700 .72rem/1 var(--font-text); cursor: help; vertical-align: middle; }
+.georef-q:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.georef-name h3 { margin: .1rem 0 .25rem; font-size: .95rem; }
+.georef-name-empty { margin: .2rem 0; font-size: .88rem; color: var(--muted); }
+.georef-name-empty[hidden] { display: none; }
+.georef-name .georef-fields input { width: 100%; }
+.georef-name .georef-fields label { flex: 1 1 100%; }
+.georef-name .georef-near .georef-cand-acts button { font-size: .8rem; padding: .1rem .36rem; }
+.georef-next .georef-near-go { display: none; }
+.georef-read-row { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: .3rem 0; }
+.georef-read-row button { font-size: .85rem; padding: .15rem .55rem; }
+.georef-read-lead { font-size: .88rem; font-weight: 600; }
+.georef-read-lead[hidden] { display: none; }
+.georef-points-box > summary { cursor: pointer; font-weight: 600; }
+.georef-badge { display: inline-block; margin-left: .3rem; padding: 0 .4rem; border-radius: 999px; background: var(--warn); color: var(--bg); font-size: .75rem; font-weight: 700; vertical-align: middle; }
+.georef-badge[hidden] { display: none; }
+.georef-fit-box { margin: .2rem 0 .3rem; font-size: .9rem; }
+.georef-fit-box > summary { cursor: pointer; }
+.georef-points-box .georef-points { font-size: .82rem; }
+.georef-points-box .georef-points th, .georef-points-box .georef-points td { padding: .2rem .3rem; }
+.georef-out-open { display: flex; flex-wrap: wrap; gap: .35rem; }
+.georef-out-open button { font-size: .88rem; padding: .25rem .6rem; }
+.georef-out-open button.georef-busy { border-color: var(--accent); font-weight: 700; }
+/* The dialogs. */
+dialog.georef-modal { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100dvh - 3rem); overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; padding: .6rem 1.1rem .9rem; background: var(--bg); color: var(--fg); box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
+dialog.georef-modal-small { width: min(32rem, calc(100vw - 2rem)); }
+dialog.georef-modal::backdrop { background: rgba(10, 16, 32, .45); }
+dialog.georef-modal .georef-outputs, dialog.georef-modal .georef-tiles { border-top: 0; margin-top: 0; padding-top: 0; }
+.georef-modal-acts { display: flex; justify-content: flex-end; margin: .6rem 0 0; }
+/* The linked box being drawn: the dashed line from the point, the solid underline, the box whose height follows the pointer, and the few words beside it. */
+.georef-draw-box { fill: rgba(214, 72, 31, .22); stroke: #d6481f; stroke-width: 2; }
+.georef-draw-hint { position: absolute; z-index: 4; max-width: 20rem; padding: .2rem .5rem; border-radius: 4px; background: rgba(16, 26, 58, .9); color: #fff; font-size: .8rem; line-height: 1.3; pointer-events: none; white-space: normal; }
+.georef-draw-hint.warn { background: #a1261b; }
+.georef-draw-hint[hidden] { display: none; }
+#georef-image-view[data-draw="box"] { cursor: cell; }
+@media (prefers-reduced-motion: reduce) { dialog.georef-modal { transition: none; } }
+@media (max-width: 44rem) {
+  body[data-georef] section.georef:not([hidden]) { height: auto; min-height: 0; }
+  .georef-shell { grid-template-columns: minmax(0, 1fr); }
+  .georef-mainpane { min-height: 0; }
+  .georef-viewwrap { height: 62vh; flex: none; }
+  .georef-column { overflow: visible; }
+}

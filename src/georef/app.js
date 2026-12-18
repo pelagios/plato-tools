@@ -67,7 +67,7 @@ import { version as toolsVersion } from '../../package.json';
 import { ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, fitView, zoomAt, panBy, toImage, toView, onImage, orientationWords } from './image.js';
 import { decodeStored, kindOf } from './orientation.js';
 import { tiffInWorker, cancelTiff } from './tiff-page.js';
-import { georefStore, georefPrefs, SHOW_CHOICES, PREFS } from './store.js';
+import { georefStore, georefPrefs, georefUi, uiOf, PREFS } from './store.js';
 import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js';   // an image from Wikimedia Commons: what it gave, to confirm (the form is ./commons-ui.js, loaded at mount)
 import { forwardMesh, previewPlan, drawMesh } from '../engine/georef/warp.js';
 import { soundFit } from '../engine/georef/omit.js';
@@ -77,7 +77,9 @@ import { geotiffPanel } from './geotiff-panel.js';
 import { fallbackOf, detailZoom, showZoom, creditOf, aboveBasemap, VILLAGE_ZOOM } from './basemap-choice.js';
 import { RELOADING, takeReloadFlag } from '../lib/georef-kept.js';   // sessionStorage: this load follows a reload for a permission (read by the page as it starts, or here)
 
-const REQUESTS = 'plato-tools.georef.requests';     // sessionStorage: how many requests the name route has sent in this tab (a number, nothing else)
+const REQUESTS = 'plato-tools.georef.requests';
+const SHOW_TABS = ['image', 'world', 'both'];   // the tabs, in their order (store.js keeps the one chosen as `show`)
+     // sessionStorage: how many requests the name route has sent in this tab (a number, nothing else)
 const LAYER = 'georef-image';   // the image (or, for a fit that bends, the image warped); the web map tiles read from their file have their own source and layer (tiles-view.js)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fitName = (k) => FIT_CHOICES[k].words.split(' (')[0];
@@ -100,6 +102,15 @@ const outputsSaved = new Set();
 // not chosen, the width decides), `wide` whether there is the width for both (50rem), `visit` the other pane shown for a moment in
 // place of the one chosen ({ to, why: 'mark' | 'show', from }): to mark the point's other half, or to look at a candidate.
 let prefs = null, showing = { choice: null, wide: true, visit: null }, wholeWaits = false, returned = '';
+// How the page is used, kept in this browser (store.js, georefUi; not working data): the drawing mode chosen, and whether the control points'
+// pane and the fit's notes were left open.
+let ui = uiOf(null), uiKept = null;
+function readUi() { uiKept ??= georefUi(); ui = uiKept.read(); return ui; }
+function setUi(part) { uiKept ??= georefUi(); ui = uiKept.set({ ...ui, ...part }); }
+/** Whether the gazetteer's tools may be used: they wait for a token (the World map tab asks for it). */
+const hasToken = () => permissions.token.get() !== null;
+/** The drawing mode in force: a linked box only with a token (it is for reading a name to look up), else a point. */
+const drawMode = () => (ui.draw === 'box' && hasToken() ? 'box' : 'point');
 // The places near a click (src/engine/georef/nearby.js): asked for a moment after a click on the image, once there is a fit.
 // `phase`: 'idle' | 'ask' (the one question, before the first request) | 'waiting' | 'asking' | 'found' | 'none' | 'capped' | 'problem'.
 // `everyFailed`: "Show every kind of place" could not be listed ({ kind: 'capped' | 'problem', km }), and the list is as it was; `back`: that list,
@@ -120,83 +131,135 @@ let shownBasemap = null, basemapError = null, chosenHere = null, listedBasemaps 
 const styleSources = new Map();   // the sources of the style shown, as the map has read them: { type, maxzoom } by id
 const $ = (id) => root.querySelector(`#georef-${id}`);
 
+const F = W.frame;
+/** A small "?" whose tooltip holds what would else be a paragraph on the page (src/lib/tooltip.js makes it focusable, and its tip its description). */
+const help = (text, id = '') => `<span class="georef-q"${id ? ` id="${id}"` : ''} data-tip="${esc(text)}" role="note" aria-label="${esc(F.help)}">?</span>`;
+/** The image's zoom buttons, as the world map's own (MapLibre's navigation control: its classes, its look, its place at the top right), with "Whole image" below them. */
+const zoomCtl = () => `<div class="maplibregl-ctrl maplibregl-ctrl-group georef-zoomctl" role="group" aria-label="${esc(W.zoomIn)}, ${esc(W.zoomOut)}">
+  <button type="button" id="georef-zoom-in" class="maplibregl-ctrl-zoom-in" aria-label="${esc(W.zoomIn)}" data-tip="${esc(W.zoomIn)}" data-tip-side="left"><span class="maplibregl-ctrl-icon" aria-hidden="true"></span></button>
+  <button type="button" id="georef-zoom-out" class="maplibregl-ctrl-zoom-out" aria-label="${esc(W.zoomOut)}" data-tip="${esc(W.zoomOut)}" data-tip-side="left"><span class="maplibregl-ctrl-icon" aria-hidden="true"></span></button>
+  <button type="button" id="georef-zoom-fit" class="georef-ctrl-fit" aria-label="${esc(F.zoomFit)}" data-tip="${esc(F.zoomFit)}" data-tip-side="left"><span class="georef-fit-icon" aria-hidden="true"></span></button>
+</div>`;
+
 const html = () => `
-  <p class="georef-lede">${esc(W.lede)}</p>
+  <nav id="georef-start" class="georef-start" aria-labelledby="georef-start-h">
+    <h3 id="georef-start-h" class="visually-hidden">${esc(F.steps.label)}</h3>
+    <ol id="georef-steps" class="georef-steps">
+      ${F.steps.items.map((t, i) => `<li data-step="${i + 1}"><button type="button" class="georef-step" data-step-go="${i + 1}" data-tip="${esc(F.steps.tips[i])}"><span class="georef-step-n" aria-hidden="true">${i + 1}</span> <span class="georef-step-t">${esc(t)}</span><span class="georef-step-state visually-hidden"></span></button></li>`).join('')}
+    </ol>
+    <p id="georef-steps-done" class="georef-steps-done" hidden><span id="georef-steps-done-words"></span></p>
+    <button type="button" id="georef-steps-toggle" class="link georef-steps-toggle" aria-controls="georef-steps" aria-expanded="true">${esc(F.steps.hide)}</button>
+  </nav>
   <p id="georef-status" class="georef-status" role="status" aria-live="polite"></p>
   <p id="georef-error" class="warn" role="alert" hidden></p>
-  <div id="georef-choose">
-    <label class="drop georef-drop" id="georef-drop">
-      <input type="file" id="georef-file" accept="${ACCEPT}">
-      <span>${esc(W.choose[0])}<u>${esc(W.choose[1])}</u>${esc(W.choose[2])}</span>
-      <small>${esc(W.chooseSmall)}</small>
-    </label>
-    <div id="georef-replace" class="georef-replace" role="group" aria-labelledby="georef-replace-ask" hidden>
-      <p id="georef-replace-ask" class="georef-replace-ask"></p>
-      <p class="note">${esc(W.replace.note)}</p>
-      <p class="georef-replace-acts"><button type="button" id="georef-replace-csv">${esc(W.replace.csv)}</button> <button type="button" id="georef-replace-keep" class="primary">${esc(W.replace.keep)}</button> <button type="button" id="georef-replace-go">${esc(W.replace.go)}</button></p>
-      <p id="georef-replace-said" class="note" role="status" aria-live="polite"></p>
+  <div id="georef-shell" class="georef-shell">
+  <div class="georef-mainpane">
+    <div id="georef-tabs" class="georef-tabs" role="tablist" aria-label="${esc(F.tabs.label)}">
+      ${SHOW_TABS.map((k) => `<button type="button" role="tab" id="georef-tab-${k}" data-view="${k}" aria-controls="${k === 'both' ? 'georef-panes' : `georef-pane-${k}`}" aria-selected="false" tabindex="-1">${esc(F.tabs[k])}</button>`).join('')}
     </div>
-    <div id="georef-commons" class="georef-commons"></div>
-    <p class="note georef-whg-note">${esc(W.whgNote)} <span class="georef-whg-needs">${esc(W.whgNeeds)}</span></p>
-    <p class="georef-whg-line"><span class="georef-whg-lead">${esc(W.whgLead)}</span> <span id="georef-whg" class="georef-whg" hidden></span></p>
+    <div class="georef-panes" id="georef-panes" data-show="image">
+      <div class="georef-pane" id="georef-pane-image" role="tabpanel" aria-labelledby="georef-tab-image">
+        <h3 id="georef-image-h" class="visually-hidden">${esc(W.imagePane)}</h3>
+        <div id="georef-choose">
+          <label class="drop georef-drop" id="georef-drop">
+            <input type="file" id="georef-file" accept="${ACCEPT}">
+            <span>${esc(W.choose[0])}<u>${esc(W.choose[1])}</u>${esc(W.choose[2])}</span>
+            <small>${esc(W.chooseSmall)}</small>
+          </label>
+          <div id="georef-replace" class="georef-replace" role="group" aria-labelledby="georef-replace-ask" hidden>
+            <p id="georef-replace-ask" class="georef-replace-ask"></p>
+            <p class="note">${esc(W.replace.note)}</p>
+            <p class="georef-replace-acts"><button type="button" id="georef-replace-csv">${esc(W.replace.csv)}</button> <button type="button" id="georef-replace-keep" class="primary">${esc(W.replace.keep)}</button> <button type="button" id="georef-replace-go">${esc(W.replace.go)}</button></p>
+            <p id="georef-replace-said" class="note" role="status" aria-live="polite"></p>
+          </div>
+          <div id="georef-commons" class="georef-commons"></div>
+          <p class="note georef-whg-note">${esc(W.whgNote)} <span class="georef-whg-needs">${esc(W.whgNeeds)}</span></p>
+          <p class="georef-whg-line"><span class="georef-whg-lead">${esc(W.whgLead)}</span> <span id="georef-whg" class="georef-whg" hidden></span></p>
+        </div>
+        <div id="georef-work" class="georef-work" hidden>
+          <p class="georef-image-line"><span id="georef-image-line"></span> <button type="button" id="georef-forget" class="link">${esc(W.forget)}</button></p>
+          <div id="georef-forget-ask" class="georef-replace" role="group" aria-labelledby="georef-forget-words" hidden>
+            <p id="georef-forget-words" class="georef-replace-ask"></p>
+            <p class="note">${esc(W.forgetAsk.note)}</p>
+            <p class="georef-replace-acts"><button type="button" id="georef-forget-csv">${esc(W.forgetAsk.csv)}</button> <button type="button" id="georef-forget-keep" class="primary">${esc(W.forgetAsk.keep)}</button> <button type="button" id="georef-forget-go">${esc(W.forgetAsk.go)}</button></p>
+            <p id="georef-forget-said" class="note" role="status" aria-live="polite"></p>
+          </div>
+          <p id="georef-turned" class="note" hidden></p>
+          <p id="georef-kept-warning" class="warn" hidden></p>
+        </div>
+        <div class="georef-viewwrap" id="georef-image-wrap" hidden>
+          <div id="georef-image-view" class="georef-view" tabindex="0" role="group" aria-labelledby="georef-image-h" aria-describedby="georef-image-help">
+            <div id="georef-stage" class="georef-stage"><img id="georef-img" alt="" draggable="false"></div>
+            <div id="georef-image-marks" class="georef-marks" aria-hidden="true"></div>
+            <div id="georef-read-boxes" class="georef-readboxes" hidden></div>
+            <svg id="georef-read-link" class="georef-readlink" hidden aria-hidden="true"></svg>
+            <span class="georef-cross" aria-hidden="true"></span>
+            <span id="georef-draw-hint" class="georef-draw-hint" role="status" aria-live="polite" hidden></span>
+          </div>
+          <div class="georef-viewbar georef-tools"><button type="button" id="georef-image-centre" aria-label="${esc(W.atCentreImage)}">${esc(W.atCentre)}</button> ${help(W.imageHelp, 'georef-image-help')}</div>
+          <div class="georef-ctl-right">${zoomCtl()}</div>
+        </div>
+      </div>
+      <div class="georef-pane" id="georef-pane-world" role="tabpanel" aria-labelledby="georef-tab-world" hidden>
+        <h3 id="georef-world-h" class="visually-hidden">${esc(W.worldPane)}</h3>
+        <div class="georef-worldbar">
+          <details id="georef-token-box" class="georef-token-box">
+            <summary><span id="georef-token-summary"></span></summary>
+            <div id="georef-name-token" class="georef-name-token"></div>
+            <p id="georef-token-permission" hidden></p>
+          </details>
+          <section id="georef-scope" class="georef-scope" aria-labelledby="georef-scope-h">
+            <h4 id="georef-scope-h">${esc(F.scope.heading)}</h4>
+            <svg id="georef-scope-shape" class="georef-scope-shape" viewBox="0 0 40 30" role="img" aria-label="${esc(F.scope.shape)}" hidden></svg>
+            <span id="georef-scope-where" class="georef-scope-where"></span>
+            <details id="georef-scope-types" class="georef-scope-types"><summary id="georef-scope-types-sum"></summary><ul id="georef-scope-type-list"></ul></details>
+            <button type="button" id="georef-scope-define"></button>
+          </section>
+        </div>
+        <div class="georef-viewwrap">
+          <div class="georef-view georef-mapwrap" role="group" aria-labelledby="georef-world-h" aria-describedby="georef-world-help">
+            <div id="georef-map"></div>
+            <div id="georef-map-marks" class="georef-marks" aria-hidden="true"></div>
+            <span class="georef-cross" aria-hidden="true"></span>
+          </div>
+          <div class="georef-viewbar georef-tools"><button type="button" id="georef-map-centre" aria-label="${esc(W.atCentreWorld)}">${esc(W.atCentre)}</button> ${help(W.worldHelp, 'georef-world-help')}</div>
+        </div>
+        <div id="georef-basemap" class="georef-basemap">
+          <details id="georef-basemaps"><summary><span id="georef-basemap-on"></span> <span class="georef-basemap-change">${esc(W.basemap.change)}</span></summary>
+            <p id="georef-basemap-line" class="georef-basemap-line"></p>
+            <p id="georef-basemap-credit" class="note"></p>
+            <p class="note">${esc(W.basemap.chooserNote)}</p>
+            <div id="georef-basemap-options"></div>
+            <p class="note">${esc(W.basemap.pastedNote)}</p>
+          </details>
+          <p id="georef-basemap-fallback" class="warn" role="status" hidden></p>
+          <div id="georef-basemap-needs"></div>
+        </div>
+      </div>
+    </div>
   </div>
-  <div id="georef-work" hidden>
-    <p class="georef-image-line"><span id="georef-image-line"></span> <button type="button" id="georef-forget">${esc(W.forget)}</button></p>
-    <div id="georef-forget-ask" class="georef-replace" role="group" aria-labelledby="georef-forget-words" hidden>
-      <p id="georef-forget-words" class="georef-replace-ask"></p>
-      <p class="note">${esc(W.forgetAsk.note)}</p>
-      <p class="georef-replace-acts"><button type="button" id="georef-forget-csv">${esc(W.forgetAsk.csv)}</button> <button type="button" id="georef-forget-keep" class="primary">${esc(W.forgetAsk.keep)}</button> <button type="button" id="georef-forget-go">${esc(W.forgetAsk.go)}</button></p>
-      <p id="georef-forget-said" class="note" role="status" aria-live="polite"></p>
-    </div>
-    <p id="georef-turned" class="note" hidden></p>
-    <p id="georef-kept-warning" class="warn" hidden></p>
+  <aside id="georef-column" class="georef-column" aria-label="${esc(F.column)}">
     <p id="georef-next" class="georef-next" tabindex="-1"><span id="georef-next-words"></span> <button type="button" id="georef-go-other" class="primary" hidden></button> <button type="button" id="georef-name-open" data-tip="${esc(W.name.openTip)}" hidden>${esc(W.name.open)}</button> <button type="button" id="georef-near-offer" hidden>${esc(W.name.near.offer)}</button> <button type="button" id="georef-near-go" class="georef-near-go" hidden></button> <button type="button" id="georef-finer" hidden>${esc(W.finer.offer)}</button> <button type="button" id="georef-visit-back" hidden></button> <button type="button" id="georef-cancel" class="link" hidden>${esc(W.cancelPending)}</button></p>
     <div id="georef-near-ask" class="georef-replace georef-near-ask" role="group" aria-labelledby="georef-near-ask-words" hidden>
       <p id="georef-near-ask-words">${esc(W.name.near.ask(WHG_REQUESTS_A_DAY))}</p>
       <p class="georef-replace-acts"><button type="button" id="georef-near-yes">${esc(W.name.near.yes)}</button> <button type="button" id="georef-near-no">${esc(W.name.near.no)}</button></p>
     </div>
-    <fieldset id="georef-show" class="georef-show"><legend>${esc(W.show.legend)}</legend>
-      ${SHOW_CHOICES.map((k) => `<label id="georef-show-${k}"><input type="radio" name="georef-show" value="${k}"> ${esc(W.show[k])}</label>`).join(' ')}
-    </fieldset>
-    <div class="georef-body">
-    <div class="georef-panes" id="georef-panes" data-show="both">
-      <div class="georef-pane" id="georef-pane-image">
-        <h3 id="georef-image-h">${esc(W.imagePane)}</h3>
-        <p class="georef-tools"><button type="button" id="georef-zoom-in">${esc(W.zoomIn)}</button> <button type="button" id="georef-zoom-out">${esc(W.zoomOut)}</button> <button type="button" id="georef-zoom-fit">${esc(W.zoomFit)}</button> <button type="button" id="georef-image-centre" aria-label="${esc(W.atCentreImage)}">${esc(W.atCentre)}</button></p>
-        <div id="georef-image-view" class="georef-view" tabindex="0" role="group" aria-labelledby="georef-image-h" aria-describedby="georef-image-help">
-          <div id="georef-stage" class="georef-stage"><img id="georef-img" alt="" draggable="false"></div>
-          <div id="georef-image-marks" class="georef-marks" aria-hidden="true"></div>
-          <div id="georef-read-boxes" class="georef-readboxes" hidden></div>
-          <svg id="georef-read-link" class="georef-readlink" hidden aria-hidden="true"></svg>
-          <span class="georef-cross" aria-hidden="true"></span>
-        </div>
-        <p id="georef-image-help" class="note">${esc(W.imageHelp)}</p>
-      </div>
-      <div class="georef-pane" id="georef-pane-world">
-        <h3 id="georef-world-h">${esc(W.worldPane)}</h3>
-        <p class="georef-tools"><button type="button" id="georef-map-centre" aria-label="${esc(W.atCentreWorld)}">${esc(W.atCentre)}</button> <button type="button" id="georef-map-fit" disabled>${esc(W.zoomFit)}</button>
-          <label for="georef-opacity">${esc(W.opacity)}</label> <input type="range" id="georef-opacity" min="0" max="100" step="5" value="70"></p>
-        <div class="georef-view georef-mapwrap" role="group" aria-labelledby="georef-world-h" aria-describedby="georef-world-help">
-          <div id="georef-map"></div>
-          <div id="georef-map-marks" class="georef-marks" aria-hidden="true"></div>
-          <span class="georef-cross" aria-hidden="true"></span>
-        </div>
-        <p id="georef-world-help" class="note">${esc(W.worldHelp)}</p>
-        <div id="georef-basemap" class="georef-basemap">
-          <p id="georef-basemap-line" class="georef-basemap-line"></p>
-          <p id="georef-basemap-credit" class="note"></p>
-          <p id="georef-basemap-fallback" class="warn" role="status" hidden></p>
-          <div id="georef-basemap-needs"></div>
-          <details id="georef-basemaps"><summary>${esc(W.basemap.change)}</summary>
-            <p class="note">${esc(W.basemap.chooserNote)}</p>
-            <div id="georef-basemap-options"></div>
-            <p class="note">${esc(W.basemap.pastedNote)}</p>
-          </details>
-        </div>
-      </div>
-    </div>
-    <section id="georef-name" class="georef-name" aria-labelledby="georef-name-h" hidden>
-      <h3 id="georef-name-h" tabindex="-1">${esc(W.name.heading)}</h3>
+    <section id="georef-controls" class="georef-box georef-controls" aria-labelledby="georef-controls-h">
+      <h3 id="georef-controls-h">${esc(F.controls)}</h3>
+      <fieldset id="georef-mode" class="georef-mode"><legend>${esc(F.mode.legend)} ${help(F.mode.tip)}</legend>
+        <label><input type="radio" name="georef-draw" value="point"> ${esc(F.mode.point)}</label><label><input type="radio" name="georef-draw" value="box"> ${esc(F.mode.box)}</label>
+      </fieldset>
+      <p id="georef-gate" class="georef-gate" hidden><span>${esc(F.gate)}</span> <button type="button" id="georef-gate-go" class="link">${esc(F.goWorld)}</button></p>
+      <fieldset class="georef-fit-choice"><legend>${esc(W.fit)}</legend>
+        ${Object.entries(FIT_CHOICES).map(([k, c]) => `<label data-tip="${esc(c.words)}"><input type="radio" name="georef-fit" value="${k}"> ${esc(fitName(k))}</label>`).join(' ')}
+      </fieldset>
+      <p class="georef-opacity"><label for="georef-opacity">${esc(W.opacity)}</label> <input type="range" id="georef-opacity" min="0" max="100" step="5" value="70"></p>
+      <p class="georef-col-scope"><span id="georef-col-scope"></span> <button type="button" id="georef-col-scope-edit" class="link"></button></p>
+    </section>
+    <section id="georef-name" class="georef-box georef-name" aria-labelledby="georef-name-h">
+      <h3 id="georef-name-h" tabindex="-1">${esc(W.name.heading)} ${help(W.name.lede, 'georef-name-lede')}</h3>
+      <p id="georef-name-empty" class="note georef-name-empty"></p>
+      <div id="georef-name-body" hidden>
       <div id="georef-near" class="georef-near" hidden>
         <h4 id="georef-near-h" tabindex="-1" aria-describedby="georef-near-said">${esc(W.name.near.heading)}</h4>
         <p id="georef-near-said" class="georef-name-said" role="status" aria-live="polite"></p>
@@ -212,12 +275,11 @@ const html = () => `
         <ol id="georef-near-found" class="georef-name-found" aria-labelledby="georef-near-h"></ol>
         <p class="georef-near-acts"><button type="button" id="georef-near-more" hidden></button> <button type="button" id="georef-near-every" hidden>${esc(W.name.near.every)}</button></p>
       </div>
-      <p class="note">${esc(W.name.lede)}</p>
       <p class="georef-near-switch"><label><input type="checkbox" id="georef-near-on"> ${esc(W.name.near.switch)}</label></p>
       <p id="georef-near-hint" class="note" hidden></p>
       <p class="georef-name-scope"><span id="georef-name-scope"></span> <button type="button" id="georef-scope-edit" class="link"></button></p>
       <p id="georef-name-permission" hidden></p>
-      <div id="georef-name-token" class="georef-name-token"></div>
+      <p id="georef-name-tokengate" class="georef-gate" hidden><span>${esc(F.gate)}</span> <button type="button" id="georef-name-tokengate-go" class="link">${esc(F.goWorld)}</button></p>
       <p class="georef-fields">
         <label>${esc(W.name.label)} <input id="georef-name-label" maxlength="200" size="26" autocomplete="off" spellcheck="false"></label>
         <label>${esc(W.name.modern)} <input id="georef-name-modern" maxlength="200" size="26" autocomplete="off" spellcheck="false"></label>
@@ -237,32 +299,44 @@ const html = () => `
       <ol id="georef-name-found" class="georef-name-found"></ol>
       <p><button type="button" id="georef-name-more" hidden></button></p>
       <p id="georef-name-used" class="note"></p>
+      </div>
     </section>
-    </div>
-    <p id="georef-fit-line" class="georef-fit-line"></p>
-    <ul id="georef-flags" class="georef-flags"></ul>
-    <details id="georef-numbers" class="georef-numbers"><summary>${esc(W.numbers)}</summary>
-      <form id="georef-numbers-form">
-        <p class="note">${esc(W.numbersHelp)}</p>
-        <p class="georef-fields">
-          <label>${esc(W.pixelX)} <input id="georef-n-x" inputmode="decimal" size="9" autocomplete="off"></label>
-          <label>${esc(W.pixelY)} <input id="georef-n-y" inputmode="decimal" size="9" autocomplete="off"></label>
-          <label>${esc(W.longitude)} <input id="georef-n-lon" inputmode="decimal" size="12" autocomplete="off"></label>
-          <label>${esc(W.latitude)} <input id="georef-n-lat" inputmode="decimal" size="12" autocomplete="off"></label>
-          <button type="submit">${esc(W.add)}</button>
-        </p>
-        <p id="georef-n-error" class="warn" role="alert" hidden></p>
-      </form>
+    <details id="georef-points-box" class="georef-box georef-points-box">
+      <summary><span id="georef-points-sum">${esc(F.points(0))}</span> <span id="georef-fit-badge" class="georef-badge" hidden></span></summary>
+      <details id="georef-fit-box" class="georef-fit-box"><summary>${esc(F.fitSummary)}</summary>
+        <p id="georef-fit-line" class="georef-fit-line"></p>
+        <ul id="georef-flags" class="georef-flags"></ul>
+      </details>
+      <table id="georef-points" class="georef-points">
+        <caption>${esc(W.table.caption)}</caption>
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+      <p id="georef-undo" class="georef-undo" hidden><span id="georef-undo-words"></span> <button type="button" id="georef-undo-go" class="link">${esc(W.putBackOne)}</button></p>
+      <details id="georef-numbers" class="georef-numbers"><summary>${esc(W.numbers)}</summary>
+        <form id="georef-numbers-form">
+          <p class="note">${esc(W.numbersHelp)}</p>
+          <p class="georef-fields">
+            <label>${esc(W.pixelX)} <input id="georef-n-x" inputmode="decimal" size="9" autocomplete="off"></label>
+            <label>${esc(W.pixelY)} <input id="georef-n-y" inputmode="decimal" size="9" autocomplete="off"></label>
+            <label>${esc(W.longitude)} <input id="georef-n-lon" inputmode="decimal" size="12" autocomplete="off"></label>
+            <label>${esc(W.latitude)} <input id="georef-n-lat" inputmode="decimal" size="12" autocomplete="off"></label>
+            <button type="submit">${esc(W.add)}</button>
+          </p>
+          <p id="georef-n-error" class="warn" role="alert" hidden></p>
+        </form>
+      </details>
+      <p class="georef-import"><label class="file-link">${esc(W.importCsv)} <input type="file" id="georef-import" accept=".csv,text/csv,text/plain"></label> <button type="button" id="georef-put-back" class="link" hidden>${esc(W.putBack)}</button></p>
+      <p id="georef-import-error" class="warn" role="alert" hidden></p>
     </details>
-    <fieldset class="georef-fit-choice"><legend>${esc(W.fit)}</legend>
-      ${Object.entries(FIT_CHOICES).map(([k, c]) => `<label><input type="radio" name="georef-fit" value="${k}"> ${esc(c.words)}</label>`).join(' ')}
-    </fieldset>
-    <table id="georef-points" class="georef-points">
-      <caption>${esc(W.table.caption)}</caption>
-      <thead></thead>
-      <tbody></tbody>
-    </table>
-    <p id="georef-undo" class="georef-undo" hidden><span id="georef-undo-words"></span> <button type="button" id="georef-undo-go" class="link">${esc(W.putBackOne)}</button></p>
+    <p class="georef-out-open" id="georef-out-open">
+      <button type="button" id="georef-open-out" data-dialog="georef-out-dialog" aria-haspopup="dialog">${esc(F.outputs.save)}</button>
+      <button type="button" id="georef-open-tiles" data-dialog="georef-tiles-dialog" aria-haspopup="dialog">${esc(F.outputs.tiles)}</button>
+      <button type="button" id="georef-open-gt" data-dialog="georef-gt-dialog" aria-haspopup="dialog">${esc(F.outputs.geotiff)}</button>
+    </p>
+  </aside>
+  </div>
+  <dialog id="georef-out-dialog" class="georef-modal" aria-labelledby="georef-out-h" aria-modal="true" data-opener="georef-open-out">
     <section class="georef-outputs" aria-labelledby="georef-out-h">
       <h3 id="georef-out-h">${esc(W.outputs)}</h3>
       <p class="note">${esc(W.outputsNote)} <span id="georef-need-fit">${esc(W.needFit)}</span></p>
@@ -286,24 +360,31 @@ const html = () => `
       <p id="georef-dataset-said" class="note" role="status" aria-live="polite" hidden></p>
       <p id="georef-dataset-error" class="warn" role="alert" hidden></p>
       <p id="georef-licence-line" class="georef-licence-line" hidden><span id="georef-licence-words"></span> <button type="button" id="georef-licence-change" class="link">${esc(W.licence.change)}</button></p>
-      <form id="georef-licence-form" class="georef-licence" hidden>
-        <p>${esc(W.licence.ask)}</p>
-        <p id="georef-licence-from" class="note" hidden></p>
-        <p><button type="button" id="georef-licence-pd" class="primary">${esc(W.licence.publicDomain)}</button></p>
-        <p>${esc(W.licence.or)}</p>
-        <p class="georef-fields">
-          <label>${esc(W.licence.licence)} <input id="georef-licence-text" maxlength="300" size="28" autocomplete="off"></label>
-          <label>${esc(W.licence.attribution)} <input id="georef-licence-credit" maxlength="300" size="28" autocomplete="off"></label>
-          <button type="submit">${esc(W.licence.use)}</button> <button type="button" id="georef-licence-cancel">${esc(W.licence.cancel)}</button>
-        </p>
-        <p id="georef-licence-error" class="warn" role="alert" hidden></p>
-      </form>
-      <p class="georef-import"><label class="file-link">${esc(W.importCsv)} <input type="file" id="georef-import" accept=".csv,text/csv,text/plain"></label> <button type="button" id="georef-put-back" class="link" hidden>${esc(W.putBack)}</button></p>
-      <p id="georef-import-error" class="warn" role="alert" hidden></p>
     </section>
+    <p class="georef-modal-acts"><button type="button" class="georef-modal-close">${esc(F.outputs.close)}</button></p>
+  </dialog>
+  <dialog id="georef-tiles-dialog" class="georef-modal" aria-labelledby="georef-tiles-h" aria-modal="true" data-opener="georef-open-tiles">
     ${tiles.html()}
+    <p class="georef-modal-acts"><button type="button" class="georef-modal-close">${esc(F.outputs.close)}</button></p>
+  </dialog>
+  <dialog id="georef-gt-dialog" class="georef-modal" aria-labelledby="georef-gt-h" aria-modal="true" data-opener="georef-open-gt">
     ${gtiff.html()}
-  </div>`;
+    <p class="georef-modal-acts"><button type="button" class="georef-modal-close">${esc(F.outputs.close)}</button></p>
+  </dialog>
+  <dialog id="georef-licence-dialog" class="georef-modal georef-modal-small" aria-labelledby="georef-licence-ask" aria-modal="true">
+    <form id="georef-licence-form" class="georef-licence" hidden>
+      <p id="georef-licence-ask">${esc(W.licence.ask)}</p>
+      <p id="georef-licence-from" class="note" hidden></p>
+      <p><button type="button" id="georef-licence-pd" class="primary">${esc(W.licence.publicDomain)}</button></p>
+      <p>${esc(W.licence.or)}</p>
+      <p class="georef-fields">
+        <label>${esc(W.licence.licence)} <input id="georef-licence-text" maxlength="300" size="28" autocomplete="off"></label>
+        <label>${esc(W.licence.attribution)} <input id="georef-licence-credit" maxlength="300" size="28" autocomplete="off"></label>
+        <button type="submit">${esc(W.licence.use)}</button> <button type="button" id="georef-licence-cancel">${esc(W.licence.cancel)}</button>
+      </p>
+      <p id="georef-licence-error" class="warn" role="alert" hidden></p>
+    </form>
+  </dialog>`;
 
 // ---- Saying, and the state the checks read ---------------------------------------------------------
 function say(text) { $('status').textContent = text; state.said = text; }
@@ -414,9 +495,9 @@ async function take(file, restored = null, source = null) {
 }
 function showWork() {
   const has = !!image;
-  $('work').hidden = !has; $('choose').classList.toggle('georef-has-image', has);
+  $('work').hidden = !has; $('image-wrap').hidden = !has; $('choose').classList.toggle('georef-has-image', has);
   for (const id of ['out-said', 'tiles-saved', 'gt-saved']) sayBy(id, '');
-  if (!has) { publish(); return; }
+  if (!has) { for (const d of root.querySelectorAll('dialog.georef-modal')) closeModal(d, false); renderEmpty(); publish(); return; }
   const a = image.about;
   $('image-line').textContent = [W.imageLine({ ...a, shown: image.pw === a.width ? null : [image.pw, image.ph] }), a.source ? W.commons.line(a.source, a) : ''].filter(Boolean).join(' ');
   const how = orientationWords(image.orientation), turnedLine = $('turned');
@@ -458,7 +539,7 @@ function mapSized() { const w = root.querySelector('.georef-mapwrap'); return !!
  */
 function sizeChanged() {
   if (!shown) return;
-  const width = root.clientWidth;
+  const width = $('panes').clientWidth || root.clientWidth;
   if (width) {
     const wide = width >= 50 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
     if (wide !== showing.wide) { showing.wide = wide; applyView(); render(); }
@@ -469,7 +550,7 @@ function sizeChanged() {
 
 // ---- Which pane is shown ---------------------------------------------------------------------------
 /** The pane chosen: both where there is the width and nothing else is chosen; below that width "Both" is not offered, and the image is shown unless the world map was chosen. */
-const homeView = () => (showing.wide ? showing.choice ?? 'both' : showing.choice === 'world' ? 'world' : 'image');
+const homeView = () => (showing.wide ? showing.choice ?? 'image' : showing.choice === 'world' ? 'world' : 'image');
 /** What is shown now: the pane visited for a moment, else the one chosen. */
 const viewNow = () => showing.visit?.to ?? homeView();
 /** Show what is to be shown: the pane not shown is hidden; one shown again is given its size at once and on the next frame, and its marks drawn. */
@@ -479,8 +560,9 @@ function applyView() {
   img.hidden = v === 'world'; world.hidden = v === 'image';
   reader?.update();
   $('panes').dataset.show = v;
-  $('show-both').hidden = !showing.wide;
-  for (const r of root.querySelectorAll('input[name="georef-show"]')) r.checked = r.value === v;
+  $('tab-both').hidden = !showing.wide;
+  for (const t of root.querySelectorAll('#georef-tabs [role="tab"]')) { const on = t.dataset.view === v; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; }
+  if (v !== 'image') ensureMap();   // the world map is made the first time it is shown (or when an image is taken)
   if (state) state.show = { view: v, choice: showing.choice, wide: showing.wide, visit: showing.visit ? { ...showing.visit } : null };
   if ((was[0] !== img.hidden || was[1] !== world.hidden) && shown) { layout(); requestAnimationFrame(() => { if (shown) layout(); }); }
 }
@@ -584,9 +666,16 @@ function markImage(x, y) {
   // The image was shown only for this click (the world map is the pane chosen), and the point still wants its position: the world map again.
   if (showing.visit?.why === 'mark' && showing.visit.to === 'image' && pending.pixel && !pending.geo) { const v = endVisit(); render(); say(W.show.returned[v.from]); mapFocus().focus({ preventScroll: true }); }
   nearAfterClick();
+  // In Linked box mode the place clicked is the start of its box: the name panel opens for it (the focus stays on the image), and the next clicks draw the box.
+  if (drawMode() === 'box' && pending.pixel && !pending.geo) startLinked();
   // Another place clicked while a name's candidates are listed: they are put in order again for it (no request), whatever
   // else the form is doing: a list in the order of another pixel would say "moved up by the fit" of the wrong place.
   if (naming.open && naming.answer?.kind === 'found') showAnswer(naming.answer, { key: naming.asked }, naming.marks);
+}
+/** The linked box begun for the place in hand: the name panel opened for it, quietly, and the reader's drawing started. */
+function startLinked() {
+  if (!naming.open) openName({ quiet: true });
+  if (naming.open) reader.startLinked();
 }
 /** A place marked on the world map. */
 function markWorld(lng, lat) {
@@ -648,19 +737,25 @@ function scopeNow() { try { return normaliseScope(host.scope?.() ?? null); } cat
 /** The map so small that a gazetteer's point cannot place it (author.js, scaleWarning): a candidate is then its point's identity only. */
 const scaleGate = () => !!fitted && !!scaleWarning(cornersOf(fitted));
 const whgAllowed = () => permissions.allowed('gazetteer', 'whg');
-function drawToken() { $('name-token').innerHTML = tokenFieldHtml(permissions.token, 'georef-token', esc); }
+function drawToken() {
+  $('name-token').innerHTML = tokenFieldHtml(permissions.token, 'georef-token', esc);
+  tokenSummary();
+}
+function tokenSummary() {
+  $('token-summary').textContent = hasToken() ? `${F.token.given} (${F.token.replace})` : F.token.needed;
+  $('token-box').classList.toggle('georef-token-given', hasToken());
+}
 /** `auto`: opened for the places near a click, not by "Name it": nothing is said yet of a Scope (a name needs one, the places near do not), and the focus stays where it is. */
-function openName({ auto = false } = {}) {
+function openName({ auto = false, quiet = false } = {}) {
   if (!image || !pending.pixel || pending.geo) return;
-  naming = { open: true, phase: 'idle', refused: auto || hasWhere(scopeNow()) ? null : 'scope', problem: null, answer: null, ranked: [], seed: null, shown: SHOWN_AT_ONCE, looking: null, asked: null, sent: naming.sent, widen: null, scopedEmpty: false };
+  naming = { open: true, phase: 'idle', refused: auto || quiet || hasWhere(scopeNow()) ? null : 'scope', problem: null, answer: null, ranked: [], seed: null, shown: SHOWN_AT_ONCE, looking: null, asked: null, sent: naming.sent, widen: null, scopedEmpty: false };
   // The names of the point being placed again are offered as they were.
   const was = redo !== null ? work.points[redo] : null;
   $('name-label').value = was?.label || ''; $('name-modern').value = was?.name || '';
-  drawToken();
   render();
-  if (auto) return;
+  if (auto || quiet) return;
   $('name').scrollIntoView({ block: 'nearest', behavior: 'auto' });
-  $(permissions.token.get() === null && whgAllowed() ? 'token' : 'name-label').focus({ preventScroll: true });
+  $(hasToken() ? 'name-label' : 'name-tokengate-go').focus({ preventScroll: true });
 }
 function closeName() {
   if (!naming.open) return;
@@ -668,8 +763,10 @@ function closeName() {
   rankSeq++;
   stopNear();   // a request for the places near the click is given up with the form; what was found stays for this click
   naming = { ...naming, open: false, phase: 'idle', refused: null, problem: null, answer: null, ranked: [], seed: null, looking: null, asked: null, widen: null, scopedEmpty: false };
-  $('name').hidden = true;
+  $('name-body').hidden = true; nameEmpty();
 }
+/** The name panel with no place to name: always in its place in the column (so that nothing moves when one is clicked), saying what to do. */
+function nameEmpty() { const e = $('name-empty'); e.hidden = naming.open; e.textContent = image ? F.nameEmpty : F.nameEmptyNoImage; }
 /** Nothing is sent, and why is said: no Where in the Scope, no permission, or no token. */
 function refuseName(why) {
   rankSeq++;
@@ -950,8 +1047,7 @@ function keepIdentity(id) {
   $('next').scrollIntoView({ block: 'nearest', behavior: 'auto' });
 }
 function renderName() {
-  const box = $('name');
-  box.hidden = !naming.open;
+  $('name-body').hidden = !naming.open; nameEmpty();
   // The places near the click have come (or could not): said in the next-step line, by a button that goes to them. Only where the form is below the maps
   // (styles.css): beside them it is in sight already.
   const came = nearVisible() && ['found', 'none', 'capped', 'problem'].includes(near.phase), go = $('near-go');
@@ -960,6 +1056,10 @@ function renderName() {
   reader?.update();   // (before the form's early return: a box goes with the form, the point and the image)
   if (!naming.open) { drawMapMarks(); return; }   // the marks of the places that were listed go with the form
   const scope = scopeNow(), where = hasWhere(scope);
+  // The gazetteer's tools wait for a token, given on the World map tab: the fields are not used until then, and the panel says where to go.
+  const gated = !hasToken();
+  $('name-tokengate').hidden = !gated;
+  for (const id of ['name-label', 'name-modern']) $(id).disabled = gated;
   $('name-scope').textContent = where ? W.name.scopeLine(SW.line(scope)) : '';
   $('scope-edit').textContent = where ? W.name.scopeEdit : W.name.scopeSet;
   $('scope-edit').classList.toggle('link', where);
@@ -1085,13 +1185,30 @@ function renderName() {
   $('name-used').textContent = W.name.used(requests, WHG_REQUESTS_A_DAY);
   drawMapMarks();
 }
+/** The token's field, on the World map tab: given to its one keeper (permissions.token) at Enter or when the field is left; remembered or forgotten by its buttons. */
+function listenToken() {
+  const box = $('token-box');
+  box.addEventListener('input', (e) => { if (e.target.id === 'georef-token') noteInput(e); });
+  box.addEventListener('focusout', (e) => { if (e.target.id === 'georef-token' && e.target.value && !$('name-token').contains(e.relatedTarget)) { giveToken(permissions.token, e.target); drawToken(); } });
+  // The token field is in no <form>: Enter gives the token to its one keeper, for the tab, and the focus goes on to the next step (the scope, or the map image).
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing || e.target.id !== 'georef-token') return;
+    e.preventDefault(); giveToken(permissions.token, e.target); drawToken();
+    if (hasToken()) (hasWhere(scopeNow()) ? $('tab-image') : $('scope-define')).focus({ preventScroll: true });
+  });
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b?.id === 'georef-token-remember') { rememberToken(permissions.token, $('token')); drawToken(); $('token').focus(); }
+    else if (b?.id === 'georef-token-forget') { forgetToken(permissions.token, host.lookup(), $('token')); drawToken(); $('token').focus(); }
+  });
+  box.addEventListener('toggle', () => { if (box.open && !$('token')) drawToken(); });
+}
 function listenName() {
   $('name-open').onclick = openName;
   $('name-close').onclick = () => { closeName(); render(); $('image-view').focus({ preventScroll: true }); };
   $('scope-edit').onclick = () => host.editScope?.('#georef-scope-edit');
   const box = $('name');
   box.addEventListener('input', (e) => {
-    if (e.target.id === 'georef-token') { noteInput(e); return; }
     // What is typed filters the places near the click at once, here; the gazetteer is asked for the name itself at the pause.
     if (e.target.id === 'georef-name-label' || e.target.id === 'georef-name-modern') { if (nearVisible()) { near.shown = NEAR_SHOWN; renderName(); publish(); } scheduleName(); }
   });
@@ -1102,19 +1219,14 @@ function listenName() {
     if (!e.target.checked) { clearNear(); render(); return; }
     if (pending.pixel && !pending.geo && nearReady() && seedPoints().length >= NEAR_AUTO_POINTS && !naming.answer && naming.phase !== 'asking') startNear({ soon: true }); else render();
   });
-  // The token typed, and the field left: given to its one keeper, for the tab (as at Enter).
-  box.addEventListener('focusout', (e) => { if (e.target.id === 'georef-token' && e.target.value && !$('name-token').contains(e.relatedTarget)) { giveToken(permissions.token, e.target); drawToken(); } });
   box.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing) return;
-    // The token field is in no <form>: Enter gives the token to its one keeper, for the tab, and the focus goes on to the name.
-    if (e.target.id === 'georef-token') { e.preventDefault(); giveToken(permissions.token, e.target); drawToken(); $('name-label').focus(); return; }
     if (e.target.id === 'georef-name-label' || e.target.id === 'georef-name-modern') { e.preventDefault(); scheduleName(true); }
   });
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.id === 'georef-token-remember') { rememberToken(permissions.token, $('token')); drawToken(); $('token').focus(); }
-    else if (b.id === 'georef-token-forget') { forgetToken(permissions.token, host.lookup(), $('token')); drawToken(); $('token').focus(); }
+    if (b.id === 'georef-name-tokengate-go') goStep(2);
     else if (b.id === 'georef-name-wide') widenName('wide');
     else if (b.id === 'georef-name-disc') widenName('disc');
     else if (b.id === 'georef-near-more') { near.shown += NEAR_SHOWN; renderName(); publish(); $('near-found').children[near.shown - NEAR_SHOWN]?.querySelector('button')?.focus(); }
@@ -1311,10 +1423,17 @@ function ensureMap() {
   mapApi = createMap($('map'), { state, onPlaceClick: () => {}, onNoMap: noWorldMap, onStyleError: (why) => basemapFailed(why, shownBasemap) });
   if (mapApi.none) { noWorldMap(); return; }
   window.__georef_map = mapApi.map;
+  // "Whole image" under the map's own zoom buttons, in a group of the same look (as the image's view has it).
+  const fit = document.createElement('button');
+  Object.assign(fit, { type: 'button', id: 'georef-map-fit', className: 'georef-ctrl-fit', disabled: !corners() });
+  fit.setAttribute('aria-label', F.zoomFit); fit.dataset.tip = F.zoomFit; fit.dataset.tipSide = 'left';
+  fit.innerHTML = '<span class="georef-fit-icon" aria-hidden="true"></span>';
+  fit.onclick = showWhole;
+  mapApi.map.addControl({ onAdd() { const d = document.createElement('div'); d.className = 'maplibregl-ctrl maplibregl-ctrl-group'; d.append(fit); return d; }, onRemove() { fit.parentElement?.remove(); } }, 'top-right');
   mapApi.onStyleLoad((m) => {
     // The layers the background map's style came with: all but Chora's own (added before this is called) and the image's.
     styleLayers = m.getStyle().layers.map((l) => l.id).filter((id) => !id.startsWith('chora-') && id !== LAYER && id !== tiles?.viewApi()?.LAYER);
-    styleReady = true; overlayUrl = null; state.overlay = null; drawOverlay(); drawMapMarks();
+    styleReady = true; overlayUrl = null; state.overlay = null; drawOverlay(); drawMapMarks(); drawScopeLayer();
   });
   mapApi.map.on('click', (e) => markWorld(e.lngLat.lng, e.lngLat.lat));
   mapApi.map.on('move', drawMapMarks);
@@ -1421,6 +1540,7 @@ function renderBasemaps() {
   const z = shown.local ? null : state.basemapDetailZoom ?? null;
   $('basemap-line').textContent = [W.basemap.on(shown.name), shown.local ? W.basemap.own : W.basemap.from(hostsOf(shown)), shown.note || '', z === null ? '' : W.basemap.detail(z, z >= VILLAGE_ZOOM)].filter(Boolean).join(' ');
   $('basemap-credit').textContent = W.basemap.credit(creditOf(shown));
+  $('basemap-on').textContent = W.basemap.on(shown.name);
   const said = $('basemap-fallback');
   const text = basemapError || (why === 'disabled' ? W.basemap.fallback.disabled(want.name, want.disabled) : why ? W.basemap.fallback[why](want.name) : '');
   said.textContent = text; said.hidden = !text;
@@ -1448,13 +1568,161 @@ function noWorldMap() {
   state.noMap = true;
   const box = $('map');
   if (box && !box.querySelector('.no-map-said')) { const p = document.createElement('p'); p.className = 'no-map-said'; p.textContent = W.noMap; box.replaceChildren(p); }
-  for (const id of ['map-centre', 'map-fit', 'opacity']) $(id).disabled = true;
+  for (const id of ['map-centre', 'map-fit', 'opacity']) if ($(id)) $(id).disabled = true;
   $('basemap').hidden = true;   // no world map: no background map to speak of
+}
+
+// ---- The frame: the steps to get started, the tabs, the column, the scope, the dialogs -----------------
+let stepsChoice = null;   // the steps shown ('open') or hidden ('closed') by hand in this load; null: hidden once all are done
+/** The column with no map in hand: what to do first, and nothing left of a map forgotten. */
+function renderEmpty() {
+  if (!root) return;
+  $('next-words').textContent = F.nameEmptyNoImage;
+  for (const id of ['go-other', 'name-open', 'near-offer', 'near-go', 'finer', 'visit-back', 'cancel', 'undo', 'put-back', 'near-ask']) $(id).hidden = true;
+  $('points').tHead.replaceChildren(); $('points').tBodies[0].replaceChildren();
+  $('fit-line').textContent = ''; $('flags').replaceChildren();
+  $('name-body').hidden = true; nameEmpty();
+  renderFrame();
+}
+/**
+ * The five steps to get started (a prompt, not a gate: each is a button that goes to its place), each ticked when it is done, the first
+ * not done marked as the current step; once all five are done they fold to one line, which opens them again.
+ */
+function renderSteps() {
+  const done = [!!image, hasToken(), hasWhere(scopeNow()), false, ui.draw !== null];
+  done[3] = done[0] && done[1] && done[2] && viewNow() !== 'world';
+  const now = done.indexOf(false), all = now === -1, count = done.filter(Boolean).length;
+  root.querySelectorAll('#georef-steps > li').forEach((li, i) => {
+    li.toggleAttribute('data-done', done[i]); li.toggleAttribute('data-now', i === now);
+    const b = li.querySelector('button');
+    if (i === now) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    li.querySelector('.georef-step-state').textContent = done[i] ? ` (${F.steps.done})` : i === now ? ` (${F.steps.now})` : '';
+  });
+  const open = stepsChoice === 'open' || (stepsChoice === null && !all);
+  $('steps').hidden = !open; $('steps-done').hidden = open;
+  $('steps-done-words').textContent = all ? F.steps.ready : F.steps.progress(count);
+  const t = $('steps-toggle'); t.textContent = open ? F.steps.hide : F.steps.show; t.setAttribute('aria-expanded', String(open));
+  state.steps = { done, now: all ? null : now + 1, open };
+}
+/** A step's button: the tab it is on, and the focus on what does it. */
+function goStep(n) {
+  if (n === 1 || n === 4) { chooseView('image', { quiet: true }); (image ? $('image-view') : $('file')).focus({ preventScroll: true }); return; }
+  if (n === 2) { chooseView('world', { quiet: true }); $('token-box').open = true; drawToken(); $('token').focus({ preventScroll: true }); return; }
+  if (n === 3) { chooseView('world', { quiet: true }); $('scope-define').focus({ preventScroll: true }); host.editScope?.('#georef-scope-define'); return; }
+  const r = root.querySelector('input[name="georef-draw"]:checked:not(:disabled)') ?? root.querySelector('input[name="georef-draw"]:not(:disabled)');
+  r?.focus({ preventScroll: true });
+}
+/** The tab chosen (or "Side by side"): remembered in this browser, as the choice of pane was; a visit to the other pane ends with it. */
+function chooseView(v, { quiet = false } = {}) {
+  if (!SHOW_TABS.includes(v) || (v === 'both' && !showing.wide)) return;
+  showing.choice = v; showing.visit = null;
+  prefs.set({ show: v });
+  applyView(); render();
+  // Said, so that the status line does not go on saying what an earlier step left there ("The map image is shown again", with the world map shown).
+  if (!quiet) say(W.show.chosen[viewNow()]);
+}
+/** The scope in force, in the World map tab (where it is set: its countries or place, its area drawn as a small outline, and the kinds of place in a list that opens), in a line of the column, and as an outline on the world map. */
+function renderScope() {
+  const sc = scopeNow(), w = sc.where, where = hasWhere(sc), S = F.scope;
+  const ring = w.mode === 'area' ? w.area?.coordinates?.[0] ?? [] : [];
+  $('scope-where').textContent = !where ? S.none : w.mode === 'countries' ? S.countries(w.countries) : w.mode === 'place' ? S.place(w.place.label) : w.mode === 'area' ? S.area(Math.max(0, ring.length - 1)) : S.anywhere;
+  $('scope-types-sum').textContent = S.types(sc.types.length);
+  $('scope-type-list').replaceChildren(...sc.types.map((t) => Object.assign(document.createElement('li'), { textContent: t.label || t.id })));
+  $('scope-types').classList.toggle('georef-scope-alltypes', !sc.types.length);
+  $('scope-define').textContent = where ? S.change : S.define;
+  $('scope').classList.toggle('georef-scope-set', where);
+  // The area drawn, as a small outline (longitude shortened by the cosine of the latitude, as on a map).
+  const shape = $('scope-shape');
+  shape.hidden = ring.length < 4;
+  if (ring.length >= 4) {
+    const lat0 = (Math.min(...ring.map((p) => p[1])) + Math.max(...ring.map((p) => p[1]))) / 2, k = Math.cos((lat0 * Math.PI) / 180) || 1;
+    const xs = ring.map((p) => p[0] * k), ys = ring.map((p) => -p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), sw = Math.max(...xs) - x0 || 1, sh = Math.max(...ys) - y0 || 1;
+    const f = Math.min(36 / sw, 26 / sh), ox = (40 - sw * f) / 2, oy = (30 - sh * f) / 2;
+    shape.innerHTML = `<polygon points="${ring.map((_, i) => `${(ox + (xs[i] - x0) * f).toFixed(1)},${(oy + (ys[i] - y0) * f).toFixed(1)}`).join(' ')}"></polygon>`;   // (figures only)
+  } else shape.replaceChildren();
+  $('col-scope').textContent = where ? F.scopeLine(SW.line(sc).replace(/^Scope: /, '')) : F.scopeNone;
+  $('col-scope-edit').textContent = where ? W.name.scopeEdit : W.name.scopeSet;
+  drawScopeLayer();
+  state.scopeShown = { where, mode: w.mode, types: sc.types.length, shape: ring.length >= 4 };
+}
+const SCOPE_LAYER = 'georef-scope';
+/** The scope's area drawn, outlined on the world map (nothing for countries or a containing place, whose outlines this page does not hold). */
+function drawScopeLayer() {
+  const m = mapApi?.map;
+  if (!m || mapApi.none || !styleReady) return;
+  const w = scopeNow().where, data = w.mode === 'area' && w.area ? { type: 'Feature', properties: {}, geometry: w.area } : { type: 'FeatureCollection', features: [] };
+  try {
+    if (m.getSource(SCOPE_LAYER)) m.getSource(SCOPE_LAYER).setData(data);
+    else {
+      m.addSource(SCOPE_LAYER, { type: 'geojson', data });
+      m.addLayer({ id: `${SCOPE_LAYER}-line`, type: 'line', source: SCOPE_LAYER, paint: { 'line-color': '#6a2a8a', 'line-width': 2, 'line-dasharray': [3, 2] } });
+    }
+  } catch (e) { console.warn('The scope could not be drawn on the world map:', e?.message || e); }
+}
+/** The parts of the frame that follow the state: the steps, the scope, the token's gate and the drawing mode, the count of control points and the fit's notes, the dialogs' buttons. */
+function renderFrame() {
+  if (!root) return;
+  renderSteps(); renderScope();
+  const gated = !hasToken(), mode = drawMode();
+  $('gate').hidden = !gated;
+  for (const r of root.querySelectorAll('input[name="georef-draw"]')) { r.checked = r.value === mode; r.disabled = r.value === 'box' && gated; }
+  $('image-view').dataset.draw = mode;
+  const n = image ? work.points.length : 0, notes = image ? $('flags').children.length + (!fitted && problem ? 1 : 0) : 0;
+  $('points-sum').textContent = F.points(n);
+  const badge = $('fit-badge');
+  badge.hidden = !notes; badge.textContent = notes ? `! ${notes}` : ''; badge.setAttribute('aria-label', notes ? F.fitBadge(notes) : '');
+  for (const b of root.querySelectorAll('#georef-out-open button')) b.disabled = !image;
+  markBusy();
+  state.draw = { mode, chosen: ui.draw, gated };
+}
+/** A dialog's button says when what it makes is being made (the dialog may be closed meanwhile). */
+function markBusy() {
+  for (const [id, words, phase] of [['open-tiles', F.outputs.tiles, state.tiles?.phase], ['open-gt', F.outputs.geotiff, state.geotiff?.phase]]) {
+    const b = $(id), busy = phase === 'running';
+    b.textContent = busy ? `${words.replace(/…$/, '')} (${F.outputs.running})` : words; b.toggleAttribute('aria-busy', busy); b.classList.toggle('georef-busy', busy);
+  }
+}
+// ---- The dialogs: the outputs, the tiles, the GeoTIFF, the licence ----------------------------------------------
+// Native modal dialogs (showModal: the rest of the page is inert, and the dialog is in the top layer), labelled by their headings; Tab and
+// Shift+Tab are kept within the dialog (a browser would else go on to its own controls), Escape closes it, and the focus goes back to what opened it.
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+const visible = (e) => !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+function openModal(d, back = document.activeElement) {
+  if (!d.open) { d.backTo = back; d.showModal(); }
+  [...d.querySelectorAll(FOCUSABLE)].find(visible)?.focus({ preventScroll: true });
+  state.dialog = d.id;
+}
+function closeModal(d, refocus = true) {
+  if (!d.open) return;
+  if (!refocus) d.backTo = null;
+  d.close();
+}
+function listenModals() {
+  for (const d of root.querySelectorAll('dialog.georef-modal')) {
+    d.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); return; }   // the dialog's own: its cancel closes it, and nothing behind it hears the key
+      if (e.key !== 'Tab') return;
+      const f = [...d.querySelectorAll(FOCUSABLE)].filter(visible), i = f.indexOf(document.activeElement);
+      if (!f.length) return;
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    });
+    d.addEventListener('close', () => {
+      // The licence form closed by Escape is the licence cancelled, as by its button.
+      if (d.id === 'georef-licence-dialog' && !$('licence-form').hidden) { afterLicence = null; $('licence-form').hidden = true; render(); }
+      const back = d.backTo; d.backTo = null;
+      state.dialog = [...root.querySelectorAll('dialog.georef-modal')].filter((x) => x.open).pop()?.id ?? null;
+      if (back?.isConnected && visible(back)) back.focus({ preventScroll: true });
+    });
+    d.addEventListener('click', (e) => { if (e.target.closest('.georef-modal-close')) closeModal(d); });
+  }
+  $('out-open').addEventListener('click', (e) => { const b = e.target.closest('button[data-dialog]'); if (b && !b.disabled) openModal(document.getElementById(b.dataset.dialog), b); });
+  // What the tiles and the GeoTIFF say as they are made: their buttons follow it, the dialog open or not.
+  if (typeof MutationObserver === 'function') { const mo = new MutationObserver(() => markBusy()); for (const id of ['tiles-said', 'gt-said']) if ($(id)) mo.observe($(id), { childList: true, characterData: true, subtree: true }); }
 }
 
 // ---- What is shown ---------------------------------------------------------------------------------
 function render() {
-  if (!image) { publish(); return; }
+  if (!image) { renderEmpty(); publish(); return; }
   const n = work.points.length;
   // A point whose pixel is clicked and whose position is not: the world map, or its name. (With no world map, its name alone.)
   const nameable = !!pending.pixel && !pending.geo;
@@ -1550,7 +1818,7 @@ function render() {
   state.gis = { wrap: image?.wrap && image.wrap !== 'checking' ? image.wrap.ok : image?.wrap ?? null, bands: image?.bands ?? null, off: { ...gis.off } };
   $('dataset-save').disabled = !n;
   $('need-fit').hidden = !!fitted;
-  $('map-fit').disabled = !corners() || !!mapApi?.none;
+  if ($('map-fit')) $('map-fit').disabled = !corners() || !!mapApi?.none;
   $('put-back').hidden = !putBack || !!putBack.deleted;
   $('undo').hidden = !putBack?.deleted;
   $('undo-words').textContent = putBack?.deleted ? W.deleted(putBack.deleted) : '';
@@ -1560,6 +1828,7 @@ function render() {
   $('licence-line').hidden = !l || !$('licence-form').hidden;
   $('licence-words').textContent = l ? W.licence.line(l) : '';
   drawMarks();
+  renderFrame();
   publish();
   tiles.render(); gtiff.render();
 }
@@ -1714,6 +1983,7 @@ function askLicence() {
   $('licence-credit').value = l ? l.attribution || '' : from?.attribution || '';
   $('licence-error').hidden = true;
   $('licence-form').hidden = false; $('licence-line').hidden = true;
+  openModal($('licence-dialog'));
   $(s ? 'licence-text' : 'licence-pd').focus();   // what Commons gave is in the fields: the one-click "public domain" is not put under the Enter key
 }
 function licenceGiven(l) {
@@ -1721,7 +1991,7 @@ function licenceGiven(l) {
   work.licence = licenceConfirmed(l, image.about.source); keep();
   tiles.licenceChanged();   // the licence is written inside the tiles' file: one made before says the old one
   gtiff.licenceChanged();   // and inside a GeoTIFF's
-  $('licence-form').hidden = true;
+  $('licence-form').hidden = true; closeModal($('licence-dialog'));
   render();
   const waiting = afterLicence; afterLicence = null;
   if (waiting === 'dataset') saveDataset(); else if (waiting === 'tiles') tiles.start(); else if (waiting === 'geotiff-tiled') gtiff.start(); else if (waiting === 'geotiff') output('geotiff'); else if (waiting) output('record');
@@ -1781,7 +2051,7 @@ async function forget() {
   clearNear(); closeName(); showing.visit = null; wholeWaits = false; applyView();
   drawOverlay();
   $('img').removeAttribute('src');
-  $('licence-form').hidden = true;
+  $('licence-form').hidden = true; closeModal($('licence-dialog'), false);
   phase = 'empty'; state.kept = null; state.workKept = null;
   commons?.reset();
   refuse(''); showWork(); say(W.forgotten);
@@ -1867,15 +2137,32 @@ function listen() {
   $('forget-keep').onclick = () => answerForget(false);
   $('forget-go').onclick = () => answerForget(true);
   $('cancel').onclick = cancelPending;
-  // Which pane is shown: chosen here, and remembered in this browser (a visit to the other pane ends with the choice).
-  $('show').addEventListener('change', (e) => {
-    if (e.target.name !== 'georef-show' || !e.target.checked || !SHOW_CHOICES.includes(e.target.value)) return;
-    showing.choice = e.target.value; showing.visit = null;
-    prefs.set({ show: showing.choice });
-    applyView(); render();
-    // Said, so that the status line does not go on saying what an earlier step left there ("The map image is shown again", with the world map shown).
-    say(W.show.chosen[viewNow()]);
+  // Which pane is shown: the tabs (WAI-ARIA tabs: the arrow keys, Home and End move between them, and choose), remembered in this browser.
+  $('tabs').addEventListener('click', (e) => { const t = e.target.closest('[role="tab"]'); if (t) chooseView(t.dataset.view); });
+  $('tabs').addEventListener('keydown', (e) => {
+    const tabs = [...root.querySelectorAll('#georef-tabs [role="tab"]')].filter((t) => !t.hidden), i = tabs.indexOf(e.target), n = tabs.length;
+    if (i < 0) return;
+    const to = { ArrowRight: tabs[(i + 1) % n], ArrowLeft: tabs[(i + n - 1) % n], Home: tabs[0], End: tabs[n - 1] }[e.key];
+    if (!to) return;
+    e.preventDefault(); chooseView(to.dataset.view); to.focus();
   });
+  // The steps to get started, and the gate's buttons: each goes to the place of its step.
+  $('start').addEventListener('click', (e) => { const b = e.target.closest('[data-step-go]'); if (b) goStep(Number(b.dataset.stepGo)); });
+  $('steps-toggle').onclick = () => { stepsChoice = $('steps').hidden ? 'open' : 'closed'; renderSteps(); };
+  $('gate-go').onclick = () => goStep(2);
+  $('scope-define').onclick = () => host.editScope?.('#georef-scope-define');
+  $('col-scope-edit').onclick = () => host.editScope?.('#georef-col-scope-edit');
+  // The drawing mode: remembered in this browser. A place already clicked, with no position yet, is given its linked box at once.
+  $('mode').addEventListener('change', (e) => {
+    if (e.target.name !== 'georef-draw' || !DRAW_MODES.includes(e.target.value)) return;
+    setUi({ draw: e.target.value });
+    if (drawMode() === 'box' && pending.pixel && !pending.geo && !reader.active()) startLinked();
+    else if (drawMode() === 'point' && reader.marking()) reader.cancel(true);
+    render();
+  });
+  // The control points' pane and the fit's notes are folded until opened, and stay as they were left.
+  $('points-box').addEventListener('toggle', () => setUi({ points: $('points-box').open }));
+  $('fit-box').addEventListener('toggle', () => setUi({ fit: $('fit-box').open }));
   $('go-other').onclick = () => { const to = $('go-other').dataset.to; if (to === 'world' || to === 'image') visitPane(to, 'mark'); };
   $('visit-back').onclick = backFromVisit;
   $('finer').onclick = finerBasemap;
@@ -1886,6 +2173,12 @@ function listen() {
   $('undo-go').onclick = putPointsBack;
   // Escape: back from a pane visited for a moment (a point being marked there is cancelled with it), else the name form is closed, else the point half placed is cancelled.
   root.addEventListener('keydown', (e) => {
+    // Backspace or Delete, while a linked box is being drawn: the last click undone (the height, the end, the start, and then the place itself).
+    if ((e.key === 'Backspace' || e.key === 'Delete') && !e.defaultPrevented && image && reader?.undoable() && !e.target.closest('input, textarea, select, [contenteditable]')) {
+      e.preventDefault();
+      if (reader.undo() === 'point') cancelPending();
+      return;
+    }
     if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !image) return;
     if (reader?.active()) reader.cancel();
     else if (forgetAsked) answerForget(false);
@@ -1899,16 +2192,22 @@ function listen() {
     else return;
     e.preventDefault();
   });
-  listenName();
+  listenName(); listenToken(); listenModals();
   tiles.listen(); gtiff.listen(); reader.listen();
 
   // The image: a click marks, a drag moves, the wheel zooms about the pointer; and the keyboard does each.
   const box = $('image-view');
   let down = null;
   const at = (e) => { const r = box.getBoundingClientRect(); return [e.clientX - r.left - box.clientLeft, e.clientY - r.top - box.clientTop]; };
-  box.addEventListener('pointerdown', (e) => { if (e.button) return; const [x, y] = at(e); down = { x, y, moved: false, id: e.pointerId }; box.setPointerCapture?.(e.pointerId); });
+  box.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    const [x, y] = at(e); down = { x, y, moved: false, id: e.pointerId }; box.setPointerCapture?.(e.pointerId);
+    if (e.pointerType !== 'mouse') reader.hover(x, y);   // (a finger or a pen has no hover: what is drawn follows where it touches)
+  });
   box.addEventListener('pointermove', (e) => {
-    if (!down || e.pointerId !== down.id) return;
+    // Not dragging: the linked box being drawn follows the pointer (its dashed line, its underline, its height), with the stage said beside it.
+    if (!down) { reader.hover(...at(e)); return; }
+    if (e.pointerId !== down.id) return;
     const [x, y] = at(e);
     if (!down.moved && Math.hypot(x - down.x, y - down.y) < 4) return;
     view = panBy(view, x - (down.moved ? down.lx : down.x), y - (down.moved ? down.ly : down.y)); viewAuto = false;
@@ -1920,13 +2219,14 @@ function listen() {
     if (!d.moved && e.type === 'pointerup') { const [x, y] = at(e); markImage(x, y); }
   };
   box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+  box.addEventListener('pointerleave', () => { if (!down) reader.leave(); });
   box.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = at(e); view = zoomAt(view, Math.exp(-e.deltaY * 0.0015), x, y); viewAuto = false; drawView(); }, { passive: false });
   const centre = () => [box.clientWidth / 2, box.clientHeight / 2];
   const zoom = (f) => { view = zoomAt(view, f, ...centre()); viewAuto = false; drawView(); };
   box.addEventListener('keydown', (e) => {
     const step = e.shiftKey ? 120 : 40;
     const moves = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
-    if (moves[e.key]) { view = panBy(view, ...moves[e.key]); viewAuto = false; drawView(); }
+    if (moves[e.key]) { view = panBy(view, ...moves[e.key]); viewAuto = false; drawView(); if (reader.marking()) reader.hover(...centre()); }
     else if (e.key === '+' || e.key === '=') zoom(1.25);
     else if (e.key === '-' || e.key === '_') zoom(0.8);
     else if (e.key === 'Enter' || e.key === ' ') markImage(...centre());
@@ -1938,7 +2238,6 @@ function listen() {
   $('zoom-fit').onclick = () => { viewFitted = false; layout(); };
   $('image-centre').onclick = () => markImage(...centre());
   $('map-centre').onclick = () => { const c = mapApi?.map.getCenter(); if (c && !mapApi.none) markWorld(c.lng, c.lat); };
-  $('map-fit').onclick = showWhole;
   $('opacity').oninput = (e) => { work.opacity = Number(e.target.value) / 100; drawOverlay(); publish(); };
   $('opacity').onchange = keep;
   // The background map: what is chosen is what was listed, not what storage holds by then.
@@ -1980,7 +2279,7 @@ function listen() {
   $('licence-change').onclick = () => { afterLicence = null; askLicence(); };
   $('licence-pd').onclick = () => licenceGiven({ licence: W.licence.publicDomainValue });
   $('licence-form').onsubmit = (e) => { e.preventDefault(); licenceGiven(licenceFromForm($('licence-text').value, $('licence-credit').value)); };
-  $('licence-cancel').onclick = () => { afterLicence = null; $('licence-form').hidden = true; render(); };
+  $('licence-cancel').onclick = () => { afterLicence = null; $('licence-form').hidden = true; closeModal($('licence-dialog')); render(); };
   $('dataset-save').onclick = saveDataset;
   $('import').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f && image) importCsv(f); };
   $('put-back').onclick = putPointsBack;
@@ -2009,6 +2308,7 @@ export function mountGeoref(rootEl, given = {}) {
   store = georefStore();
   prefs = georefPrefs();
   showing.choice = prefs.read().show;
+  readUi();
   tiles = tilesPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, omitted: omittedNow, foldWith, meshOf, currentFit,
     askLicence: (after) => { afterLicence = after; askLicence(); }, say, saveBlob, overlay: drawOverlay, others: () => gtiff?.mineNames() ?? [], canShow: () => !!mapApi && !mapApi.none && styleReady,
     saved: async (kind, name) => {
@@ -2018,6 +2318,7 @@ export function mountGeoref(rootEl, given = {}) {
     } });
   reader = readPanel({ $, W, esc, state, image: () => image, view: () => view, toView, toImage, scales: () => ({ kx: kx(), ky: ky() }), naming: () => naming, pending: () => pending,
     nameInputs: () => ({ label: $('name-label').value, label$: $('name-label') }), say, publish, imageShown: () => viewNow() !== 'world',
+    mode: () => drawMode(), gated: () => !hasToken(), imageView: () => $('image-view'),
     // The reading is put in the name field as if typed, but the search for it is not asked: reading and searching are two steps (Enter searches).
     fillName: (text) => { const f = $('name-label'); f.value = text; if (nearVisible()) near.shown = NEAR_SHOWN; renderName(); publish(); f.focus({ preventScroll: true }); f.select(); } });
   gtiff = geotiffPanel({ $, W, esc, state, version: toolsVersion, image: () => image, work: () => work, fitted: () => fitted, mesh: () => mesh, fold: () => fold, short: shortNow, omitted: omittedNow, foldWith, meshOf, currentFit,
@@ -2027,8 +2328,14 @@ export function mountGeoref(rootEl, given = {}) {
       if (told) { say(`${W.saved(name)} ${told}`); sayBy('gt-saved', `${W.saved(name)} ${told}`); }
     } });
   root.innerHTML = html();
+  $('points-box').open = ui.points; $('fit-box').open = ui.fit;
+  drawToken();
+  $('token-box').open = !hasToken();
+  // The gazetteer's permission, said beside the token too (the name route needs both).
+  try { permissions.needs($('token-permission'), 'gazetteer', 'whg'); } catch { /* the line in the name panel stands alone */ }
   applyView();
   listen();
+  renderEmpty();
   // A map named on Wikimedia Commons, in place of a file chosen: its form, and every request it makes, are a module of their own.
   import('./commons-ui.js').then((m) => { commons = m.mountCommons($('commons'), { state, version: toolsVersion, take: (file, source) => offer(file, source) }); publish(); })
     .catch((e) => { console.warn('The form for a map on Wikimedia Commons could not be loaded:', e?.message || e); });
@@ -2037,7 +2344,10 @@ export function mountGeoref(rootEl, given = {}) {
   // A request refused for want of permission stops the one in flight, with why (as Chora's adoption is told).
   host.onRefused?.((e) => { nameFlight?.ctl.abort(e); nearFlight?.ctl.abort(e); });
   permissions.token.onChange?.(() => {
-    if (naming.open) { drawToken(); if (naming.refused === 'token' && permissions.token.get() !== null) { naming.refused = null; scheduleName(true); } }
+    // The token's field and its summary; the gate the token lifts (or puts back), and the steps.
+    if (document.activeElement?.id !== 'georef-token') drawToken(); else tokenSummary();
+    renderFrame();
+    if (naming.open) { renderName(); if (naming.refused === 'token' && permissions.token.get() !== null) { naming.refused = null; scheduleName(true); } }
     // A token given after the click (it is kept for the tab only, so in every session): the places near that click are asked for now, or the button that asks is shown.
     nearNowReady();
   });
@@ -2060,10 +2370,11 @@ export function mountGeoref(rootEl, given = {}) {
   })().catch(() => {}).then(() => { loaded = true; publish(); });
   return {
     show() { shown = true; started.then(() => { if (shown) sizeChanged(); }); sizeChanged(); publish(); },
-    hide() { shown = false; publish(); },
+    hide() { shown = false; for (const d of root.querySelectorAll('dialog.georef-modal')) closeModal(d, false); publish(); },
     started,
     /** The Scope in force changed (src/scope-page.js told the page): the name route says the new one. */
     scopeChanged() {
+      renderFrame();
       if (!naming.open) return;
       // Nothing is asked by a change of Scope (the editor makes one at every tick of a box): what was found within the old one goes, and Enter asks within the new.
       clearTimeout(nameTimer);

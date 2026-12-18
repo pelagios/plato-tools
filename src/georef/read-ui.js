@@ -2,8 +2,13 @@
 // image, confirms, and only that box is read, in the page, by a small model (read.worker.js). The reading goes into the name field, where
 // it is the user's to correct; it is never put over words the user has typed, and the search for the name stays a separate step (Enter).
 //
-// A box is drawn in one of two ways. An adjustable rectangle (upright), or, as Recogito's linked box was drawn, by underlining: two clicks on a line under the name
-// (below any letters that hang; it need not be level) and a third at the top of the tallest letters, which fixes the height. A line links the clicked point to the box.
+// A box is drawn in one of two ways. An adjustable rectangle (upright), or, as Recogito's linked box was drawn, by underlining. In the page's Linked box
+// mode a click on the image makes the point, and then the drawing follows the pointer: a DASHED line from the point to the pointer until the start of
+// the underline is clicked; a SOLID underline from there to the pointer until its end is clicked (below any letters that hang; it need not be level);
+// then a semi-opaque box whose height follows the pointer until a click fixes it. Backspace or Delete undoes the last click (the height, the end, the
+// start, then the point itself: `undo`, which tells the page when it is the point); Escape stops drawing and the point stays. The stage is said in a
+// few words beside the pointer (#georef-draw-hint, a live region), not in a paragraph. A line links the clicked point to the box. On a touch screen,
+// with no hover, each tap places, and what is drawn follows the last touch. The box's geometry is src/engine/georef/read-box.js's (lineBoxOf).
 // The box is the user's: a rectangle on the image (in its pixels), moved by dragging it or with the arrow keys, sized by its corners or by
 // Shift and the arrow keys. More than one box may be drawn, one for each line of a name; each is read as a line, and the lines are joined.
 // The cut is taken from the file itself (as stored: its pixels, not the smaller copy shown), or from the copy shown when the file cannot be
@@ -11,20 +16,22 @@
 import { READING_MODEL, readTensors, load } from './read.js';
 import { cutOf, drawSize, tensorOf, joinLines, lineBoxOf, frameOf, levelMatrix, nearestOnBox, LINE_MIN, READ_MAX_LINES } from '../engine/georef/read-box.js';
 
-export function readPanel({ $, W, esc, state, image, view, toView, toImage, scales, naming, pending, nameInputs, fillName, say, publish, imageShown }) {
-  const R = W.boxRead;
-  const s = state.read = { mode: 'off', boxes: [], current: 0, said: '', reading: null, offered: null, problem: null, cut: null, marking: null };
+export function readPanel({ $, W, esc, state, image, view, toView, toImage, scales, naming, pending, nameInputs, fillName, say, publish, imageShown, mode = () => 'point', gated = () => false, imageView = () => $('image-view') }) {
+  const R = W.boxRead, D = W.frame.draw;
+  const s = state.read = { mode: 'off', boxes: [], current: 0, said: '', reading: null, offered: null, problem: null, cut: null, marking: null, stage: null, cursor: null };
+  let cursor = null;      // where the pointer is on the image (its pixels), while a linked box is drawn: what the drawing follows
+  let pointer = null;     // where it is in the view, for the hint beside it
+  let warned = null;      // a click refused (too short, or below the line): said in the hint until the next click or undo
   let at = null;          // the point the boxes were opened for (its pixel, as text): another point, or none, puts them away
   let seq = 0;            // the latest reading wanted; an older one that comes back is let go
   let owner = null;       // the point (its pixel as text) the message and the offer shown belong to
   const layer = () => $('read-boxes');
+  const tipQ = (text, id) => `<span class="georef-q" id="${id}" data-tip="${esc(text)}" role="note" aria-label="${esc(W.frame.help)}">?</span>`;
   const html = () => `
     <div id="georef-read" class="georef-read">
-      <p><button type="button" id="georef-read-open">${esc(R.open)}</button> <button type="button" id="georef-read-under-open">${esc(R.underOpen)}</button></p>
-      <p id="georef-read-hint" class="note">${esc(R.hint)}</p>
+      <p class="georef-read-row"><span class="georef-read-lead">${esc(R.lead)}</span> <button type="button" id="georef-read-under-open">${esc(R.underOpen)}</button> <button type="button" id="georef-read-open">${esc(R.open)}</button> ${tipQ(R.hint, 'georef-read-hint')}</p>
       <div id="georef-read-bar" hidden>
-        <p class="note">${esc(R.help)}</p>
-        <p><button type="button" id="georef-read-go" class="primary"></button> <button type="button" id="georef-read-add">${esc(R.add)}</button> <button type="button" id="georef-read-drop">${esc(R.drop)}</button> <button type="button" id="georef-read-under">${esc(R.under)}</button> <button type="button" id="georef-read-cancel" class="link">${esc(R.cancel)}</button></p>
+        <p class="georef-read-row"><button type="button" id="georef-read-go" class="primary"></button> <button type="button" id="georef-read-add">${esc(R.add)}</button> <button type="button" id="georef-read-drop">${esc(R.drop)}</button> <button type="button" id="georef-read-under">${esc(R.under)}</button> <button type="button" id="georef-read-cancel" class="link">${esc(R.cancel)}</button> ${tipQ(R.help, 'georef-read-help')}</p>
       </div>
       <p id="georef-read-said" class="georef-read-said" role="status" aria-live="polite"></p>
       <p><button type="button" id="georef-read-use" hidden>${esc(R.use)}</button></p>
@@ -85,11 +92,41 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
     S.replaceChildren();
     if (p && cur) { const a = viewOf(p), b = viewOf(nearestOnBox({ kind: cur.kind || 'box', ...cur }, p)); S.append(svgEl('line', { class: 'georef-readlink-line', x1: a[0], y1: a[1], x2: b[0], y2: b[1] })); }
     if (s.marking) {
-      const pts = s.marking.pts.map(viewOf);
-      if (pts.length >= 2) S.append(svgEl('line', { class: 'georef-readlink-under', x1: pts[0][0], y1: pts[0][1], x2: pts[1][0], y2: pts[1][1] }));
-      pts.forEach((q) => marks.push(svgEl('circle', { class: 'georef-readlink-dot', cx: q[0], cy: q[1], r: 4 })));
+      // What is drawn so far, and what follows the pointer: the dashed line from the point to the start of the underline (or to the pointer, before
+      // it is clicked); the solid underline (to the pointer, before its end is clicked); and the box, its height at the pointer, before that is clicked.
+      const pts = s.marking.pts, P = pts.map(viewOf), c = cursor ? viewOf(cursor) : null, a = p ? viewOf(p) : null;
+      const line = (cls, u, v) => S.append(svgEl('line', { class: cls, x1: u[0], y1: u[1], x2: v[0], y2: v[1] }));
+      if (a && (P[0] || c) && !cur) line('georef-readlink-line georef-draw-link', a, P[0] ?? c);
+      if (pts.length === 1 && c) line('georef-readlink-under georef-draw-under', P[0], c);
+      if (pts.length === 2) {
+        const g = cursor ? lineBoxOf(pts[0], pts[1], cursor) : null;
+        if (g && !g.problem) {
+          const f = frameOf(g), at = (u, t) => viewOf([g.p0[0] + u * f.u[0] + t * f.v[0], g.p0[1] + u * f.u[1] + t * f.v[1]]);
+          S.append(svgEl('polygon', { class: 'georef-draw-box', points: [at(0, 0), at(f.l, 0), at(f.l, g.h), at(0, g.h)].map((q) => q.join(',')).join(' ') }));
+        }
+        line('georef-readlink-under georef-draw-under', P[0], P[1]);
+      }
+      P.forEach((q) => marks.push(svgEl('circle', { class: 'georef-readlink-dot', cx: q[0], cy: q[1], r: 4 })));
       marks.forEach((m) => S.append(m));
     }
+    s.stage = stageOf(); s.cursor = cursor ? [...cursor] : null;
+    tip();
+  }
+  /** The stage of a linked box being drawn: 'start', 'end' or 'height' (the next click's), or null. */
+  function stageOf() { return s.marking ? ['start', 'end', 'height'][s.marking.pts.length] ?? null : null; }
+  /** The few words beside the pointer: the stage (or, in Linked box mode with no point yet, that a click makes it), and the keys. */
+  function tip() {
+    const el = $('draw-hint');
+    if (!el) return;
+    const stage = s.marking ? stageOf() : mode() === 'box' && s.mode === 'off' && image() && !gated() ? 'point' : null;
+    if (!stage || !pointer) { el.hidden = true; return; }
+    const text = `${warned ?? D[stage]}${s.marking ? ` · ${D.keys}` : ''}`;
+    if (el.textContent !== text) el.textContent = text;   // (a live region: said again only when it changes)
+    el.classList.toggle('warn', !!warned);
+    const v = imageView(), w = v.clientWidth, h = v.clientHeight;
+    el.hidden = false;
+    const x = Math.min(pointer[0] + 16, Math.max(4, w - el.offsetWidth - 4)), y = pointer[1] + 18 + el.offsetHeight > h ? pointer[1] - el.offsetHeight - 12 : pointer[1] + 18;
+    el.style.left = `${Math.max(4, x)}px`; el.style.top = `${Math.max(4, y)}px`;
   }
   function bar() {
     const b = s.mode !== 'off', busy = s.mode === 'reading';
@@ -105,14 +142,15 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
     if (owner !== null && (owner !== key || !form)) { owner = null; s.offered = null; s.reading = null; $('read-use').hidden = true; say2(''); }
     const can = form && !!key && imageShown();
     $('read').hidden = !can && s.mode === 'off' && !s.said && !s.offered;
-    $('read-open').hidden = s.mode !== 'off'; $('read-open').disabled = !can;
-    $('read-under-open').hidden = s.mode !== 'off'; $('read-under-open').disabled = !can;
+    $('read-open').hidden = s.mode !== 'off'; $('read-open').disabled = !can || gated();
+    $('read-under-open').hidden = s.mode !== 'off'; $('read-under-open').disabled = !can || gated();
     $('read-hint').hidden = s.mode !== 'off' || !can;
+    $('read').querySelector('.georef-read-lead').hidden = s.mode !== 'off';
     draw(); bar();
     state.read = Object.assign(s, { boxes: s.boxes.map((b) => ({ ...b })) });
   }
   function close() {
-    s.mode = 'off'; s.boxes = []; s.current = 0; s.marking = null; at = null; seq++;
+    s.mode = 'off'; s.boxes = []; s.current = 0; s.marking = null; at = null; seq++; cursor = null; warned = null; s.stage = null; s.cursor = null;
     layer().replaceChildren(); layer().hidden = true; svg().replaceChildren(); svg().hidden = true; bar();
   }
   /** Everything put away: the image is gone or another has come. */
@@ -132,26 +170,64 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
     update(); publish();
     layer().querySelector('.georef-readbox')?.focus({ preventScroll: true });
   }
-  /** Marking a box by underlining: three clicks on the image (the ends of a line under the name, then the top of the tallest letters), for the box now current (or a new one). */
-  function startMarking() { s.marking = { pts: [] }; say2(R.mark[0]); bar(); draw(); }
+  /** Marking a box by underlining, the pointer followed (above): the start of a line under the name, its end, then the height; for the box now current (or a new one). */
+  function startMarking() { s.marking = { pts: [], linked: s.mode === 'drawing' && !s.boxes.length }; warned = null; say2(''); bar(); draw(); publish(); }
+  /** Linked box mode: the point has just been clicked, and its box is drawn from it (the focus stays on the image, where the clicks are). */
+  function startLinked() {
+    if (!image() || !pending().pixel || gated()) return;
+    if (s.mode !== 'off' && at === pending().pixel.join(',')) { if (!s.marking && !s.boxes.length) startMarking(); return; }
+    open('under'); s.marking.linked = true;
+  }
+  const r1 = (q) => q.map((n) => Math.round(n * 10) / 10);
   /** A click on the image while a box is open: a place marked, when one is being underlined; else nothing (a click is no new point then). Returns whether it was used. */
   function click(x, y) {
     if (!s.marking || s.mode !== 'drawing' || !image()) return false;
-    const pts = s.marking.pts, here = imageAt(x, y).map((n) => Math.round(n * 10) / 10);
-    if (pts.length === 1 && Math.hypot(here[0] - pts[0][0], here[1] - pts[0][1]) < LINE_MIN) { say2(R.markShort, true); return true; }
-    pts.push(here);
-    if (pts.length < 3) { say2(R.mark[pts.length]); draw(); publish(); return true; }
-    const got = lineBoxOf(pts[0], pts[1], pts[2]);
-    if (got.problem) { pts.pop(); say2(got.problem === 'short' ? R.markShort : R.markBelow, true); if (got.problem === 'short') pts.length = 0; draw(); publish(); return true; }
-    const round = (q) => q.map((n) => Math.round(n * 10) / 10), box = { ...got, p0: round(got.p0), p1: round(got.p1), h: Math.round(got.h * 10) / 10 };
+    const pts = s.marking.pts, here = r1(imageAt(x, y));
+    cursor = here; pointer = [x, y]; warned = null;
+    if (pts.length === 1 && Math.hypot(here[0] - pts[0][0], here[1] - pts[0][1]) < LINE_MIN) { warned = D.short; draw(); publish(); return true; }
+    if (pts.length < 2) { pts.push(here); draw(); publish(); return true; }
+    const got = lineBoxOf(pts[0], pts[1], here);
+    if (got.problem) { warned = got.problem === 'short' ? D.short : D.below; draw(); publish(); return true; }
+    const box = { ...got, p0: r1(got.p0), p1: r1(got.p1), h: Math.round(got.h * 10) / 10, ...(s.marking.linked ? { linked: true } : {}) };
     if (s.boxes.length && s.current < s.boxes.length) s.boxes[s.current] = box; else { s.boxes.push(box); s.current = s.boxes.length - 1; }
-    s.marking = null; say2(R.marked); update(); publish(); layer().children[s.current]?.focus({ preventScroll: true });
+    s.marking = null; cursor = null; say2(R.marked); update(); publish(); layer().children[s.current]?.focus({ preventScroll: true });
     return true;
+  }
+  /** The pointer over the image (not dragging): what is being drawn follows it, and the hint beside it. */
+  function hover(x, y) {
+    pointer = [x, y];
+    if (s.marking && image()) { cursor = imageAt(x, y); draw(); } else tip();
+  }
+  function leave() { pointer = null; tip(); }
+  /** Whether Backspace has a click to undo: a linked box being drawn, or one just fixed and not yet read. */
+  const undoable = () => s.mode === 'drawing' && (!!s.marking || !!s.boxes[s.current]?.linked);
+  /**
+   * The last click undone: the height (the box goes back to following the pointer), the end of the underline, its start; and with none of those
+   * left, the point itself, which is the page's to let go: 'point' is returned for that, after the drawing is put away. 'click' otherwise; null with nothing to undo.
+   */
+  function undo() {
+    if (!undoable()) return null;
+    warned = null;
+    if (!s.marking) {
+      const b = s.boxes.splice(s.current, 1)[0];
+      s.current = Math.max(0, s.boxes.length);
+      s.marking = { pts: [b.p0, b.p1], linked: true };
+      if (!cursor) cursor = [b.p0[0], b.p0[1]];
+      say2(D.undone); update(); draw(); publish(); imageView().focus({ preventScroll: true }); return 'click';
+    }
+    if (s.marking.pts.length) { s.marking.pts.pop(); say2(D.undone); draw(); publish(); return 'click'; }
+    if (s.boxes.length) { s.marking = null; update(); publish(); return 'click'; }   // (underlining a box already there: given up, the box stays)
+    close(); update(); publish(); return 'point';
   }
   function cancel(quiet = false) {
     if (s.mode === 'off') return false;
-    if (s.marking && s.boxes.length) { s.marking = null; say2(''); update(); publish(); return true; }   // (a box is there: only the underlining is given up)
-    close(); if (!quiet) say2(R.cancelled); update(); publish(); $('read-open').focus?.({ preventScroll: true }); return true; }
+    if (s.marking && s.boxes.length) { s.marking = null; cursor = null; warned = null; say2(''); update(); publish(); return true; }   // (a box is there: only the underlining is given up)
+    const linked = !!s.marking?.linked && !s.boxes.length;
+    close(); update(); publish();
+    // A linked box stopped while it was being drawn: the point stays, and the focus stays on the image, where the drawing was.
+    if (linked) { if (!quiet) say2(D.stopped); imageView().focus({ preventScroll: true }); return true; }
+    if (!quiet) say2(R.cancelled);
+    $('read-open').focus?.({ preventScroll: true }); return true; }
   function addLine() {
     if (s.boxes.length >= READ_MAX_LINES) return;
     const img = image(), last = s.boxes[s.boxes.length - 1], r10 = (n) => Math.round(n * 10) / 10;
@@ -311,6 +387,6 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
       e.preventDefault(); e.stopPropagation();
     });
   }
-  return { html, listen, update, reset, click, redraw: () => { if (s.mode !== 'off') draw(); }, active: () => s.mode !== 'off', cancel };
+  return { html, listen, update, reset, click, hover, leave, undo, undoable, startLinked, redraw: () => { if (s.mode !== 'off') draw(); else tip(); }, active: () => s.mode !== 'off', marking: () => !!s.marking, cancel };
 }
 export { READING_MODEL };
