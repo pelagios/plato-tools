@@ -3350,7 +3350,7 @@ PROBE_REFUSED = """FileSystemFileHandle.prototype.createSyncAccessHandle = async
 # No navigator.storage at all, as WebKitGTK browsers come (GNOME Web).
 NO_NAVIGATOR_STORAGE = """Object.defineProperty(Navigator.prototype, 'storage', { configurable: true, get() { return undefined; } });"""
 SHELL_CSV = ROOT / 'test/fixtures/generic/with-ids.csv'
-SHELL_STATE = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && (!!(e.offsetWidth || e.offsetHeight) || (!!e.closest('dialog.georef-modal:not([open])') && getComputedStyle(e).display !== 'none')), p = window.__plato || {};
+SHELL_STATE = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), p = window.__plato || {};
   return { phase: p.phase || null, storage: p.storage || null, error: p.error || null, said: p.said || null, warning: v($('storage-warning')) ? $('storage-warning').textContent : null,
     off: ['check', 'convert', 'publish', 'match'].filter((id) => $(id)?.disabled), summary: v($('summary')) ? $('summary').textContent.trim() : null }; }"""
 # In the page's thread only, the browser's storage answers (with a folder that holds nothing), so that the page's
@@ -3358,7 +3358,7 @@ SHELL_STATE = """() => { const $ = (id) => document.getElementById(id), v = (e) 
 SHELL_PROBE_PASSES = """(() => { const none = () => { throw new DOMException('nothing kept', 'NotFoundError'); };
   const dir = { kind: 'directory', name: '', getDirectoryHandle: none, getFileHandle: none, removeEntry: none, entries: () => ({ [Symbol.asyncIterator]() { return this; }, next: () => ({ done: true }) }) };
   StorageManager.prototype.getDirectory = () => dir; })();"""
-SHELL_LOOKUP = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && (!!(e.offsetWidth || e.offsetHeight) || (!!e.closest('dialog.georef-modal:not([open])') && getComputedStyle(e).display !== 'none'));
+SHELL_LOOKUP = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight);
   return { open: $('lookup').open, panel: v($('lookup')), summary: [...$('lookup').querySelector('summary').childNodes].filter((n) => n.nodeType === 3 || v(n)).map((n) => n.textContent).join('').trim(),
     match: v($('match')), resume: v($('resume')), heading: $('action-what').textContent, title: v($('workflow-title')) ? $('workflow-title').textContent : null }; }"""
 def page_shell_checks(pw, url, tmp):
@@ -3432,7 +3432,7 @@ def page_shell_checks(pw, url, tmp):
 
     # A window without WebGL (Firefox with webgl.disabled: turned off in the browser, as a machine without it is to the page).
     # The map cannot be made. Before, its making threw out of Chora's mount: Chora stayed at 'loading', its engine never started.
-    NO_MAP = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && (!!(e.offsetWidth || e.offsetHeight) || (!!e.closest('dialog.georef-modal:not([open])') && getComputedStyle(e).display !== 'none')), c = window.__chora || {};
+    NO_MAP = """() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), c = window.__chora || {};
       const gl = document.createElement('canvas');
       return { phase: c.phase || null, map: c.map || null, error: c.error || null, 'WebGL in this window': !!(gl.getContext('webgl2') || gl.getContext('webgl')),
         panel: v($('chora-no-map')) ? $('chora-no-map').textContent : null, 'in the map': v($('chora-map')) ? $('chora-map').textContent.trim() : null, says: $('chora-phase')?.textContent || '',
@@ -8018,7 +8018,7 @@ def scope_checks(pw, url, tmp):
 # the review is brought to the top when the lookup ends; and leaving the page is asked about while decisions, or a
 # lookup's answers, are in the page alone. A fake WHG (never the real one). Each absence has its presence beside it.
 MYD_FIX = ROOT / 'test/fixtures/myd'
-MYD_DOOR = '''() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && (!!(e.offsetWidth || e.offsetHeight) || (!!e.closest('dialog.georef-modal:not([open])') && getComputedStyle(e).display !== 'none')), t = $('methodos-tracker');
+MYD_DOOR = '''() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), t = $('methodos-tracker');
   const top = (e) => (e ? Math.round(e.getBoundingClientRect().top) : null);
   return { quick: v($('methodos-quick')), banner: v($('methodos-banner')) ? $('methodos-banner').innerText.replace(/\\s+/g, ' ').trim() : null, ask: v($('methodos-ask')) ? $('methodos-ask').textContent : null,
     interview: v($('methodos')), tracker: v(t), status: t?.dataset.status || null, recipe: t?.dataset.recipe || null, title: v(t) ? (t.querySelector('h2')?.textContent || '') : null,
@@ -11468,7 +11468,7 @@ def stop_fixtures():
 # and steps the page shows are compared with test/methodos-predicted.json, the table the unit test
 # (test/methodos-interview.test.js) holds the engine to. Every absence is asserted beside a presence.
 METHODOS_PREDICTED = json.loads((ROOT / 'test/methodos-predicted.json').read_text())
-METHODOS_PAGE_STATE = '''() => { const v = (e) => !!e && !e.closest('[hidden]') && (!!(e.offsetWidth || e.offsetHeight) || (!!e.closest('dialog.georef-modal:not([open])') && getComputedStyle(e).display !== 'none'));
+METHODOS_PAGE_STATE = '''() => { const v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight);
   const steps = (sel) => [...document.querySelectorAll(sel + ' li.track-step')].map((li) => ({ id: li.dataset.step, state: li.dataset.state, current: li.getAttribute('aria-current'),
     words: li.querySelector('.track-state')?.textContent, why: li.querySelector('.track-why')?.textContent || null }));
   const m = document.getElementById('methodos'), t = document.getElementById('methodos-tracker'), n = document.getElementById('for-tool');
@@ -12534,7 +12534,7 @@ def iiif_checks(pw, url, tmp):
 # have none). Each feature is drawn as a user draws it, with no place chosen, named in the form over the map and
 # Enter; the save is read back from the file downloaded. Every absence is asserted beside a presence.
 TRACE_BASE = 'https://example.org/traced/'
-TRACE_STATE = '''() => { const c = window.__chora; if (!c) return null; const v = (e) => !!e && !e.closest('[hidden]') && (!!(e.offsetWidth || e.offsetHeight) || (!!e.closest('dialog.georef-modal:not([open])') && getComputedStyle(e).display !== 'none'));
+TRACE_STATE = '''() => { const c = window.__chora; if (!c) return null; const v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight);
   const items = [...document.querySelectorAll('#chora-traced-list li[data-draft]')].map((li) => ({ id: li.dataset.draft, text: li.textContent.replace(/\\s+/g, ' ').trim(),
     role: li.querySelector('select[data-field="role"]')?.value, precision: li.querySelector('select[data-field="precision"]')?.value, defaulted: !!li.querySelector('[data-defaulted]'), unnamed: li.hasAttribute('data-unnamed') }));
   return { trace: c.trace ? JSON.parse(JSON.stringify(c.trace)) : null, naming: c.naming || null, lastNamed: c.lastNamed || null, pending: c.pendingCount, phase: c.phase, places: c.places,
