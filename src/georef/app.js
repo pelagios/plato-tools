@@ -67,7 +67,7 @@ import { version as toolsVersion } from '../../package.json';
 import { ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, fitView, zoomAt, panBy, toImage, toView, onImage, orientationWords } from './image.js';
 import { decodeStored, kindOf } from './orientation.js';
 import { tiffInWorker, cancelTiff } from './tiff-page.js';
-import { georefStore, georefPrefs, georefUi, uiOf, PREFS } from './store.js';
+import { georefStore, georefPrefs, georefUi, uiOf, DRAW_MODES, PREFS } from './store.js';
 import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js';   // an image from Wikimedia Commons: what it gave, to confirm (the form is ./commons-ui.js, loaded at mount)
 import { forwardMesh, previewPlan, drawMesh } from '../engine/georef/warp.js';
 import { soundFit } from '../engine/georef/omit.js';
@@ -1056,10 +1056,11 @@ function renderName() {
   reader?.update();   // (before the form's early return: a box goes with the form, the point and the image)
   if (!naming.open) { drawMapMarks(); return; }   // the marks of the places that were listed go with the form
   const scope = scopeNow(), where = hasWhere(scope);
-  // The gazetteer's tools wait for a token, given on the World map tab: the fields are not used until then, and the panel says where to go.
+  // The gazetteer's tools wait for a token, given on the World map tab: the panel says so and where to go. The names may still be typed
+  // (to be kept with the point, and a search asked without a token is refused in words, as one without a Scope is); reading a name
+  // from the image and Linked box mode are what wait (read-ui.js `gated`, drawMode).
   const gated = !hasToken();
   $('name-tokengate').hidden = !gated;
-  for (const id of ['name-label', 'name-modern']) $(id).disabled = gated;
   $('name-scope').textContent = where ? W.name.scopeLine(SW.line(scope)) : '';
   $('scope-edit').textContent = where ? W.name.scopeEdit : W.name.scopeSet;
   $('scope-edit').classList.toggle('link', where);
@@ -1194,7 +1195,8 @@ function listenToken() {
   box.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing || e.target.id !== 'georef-token') return;
     e.preventDefault(); giveToken(permissions.token, e.target); drawToken();
-    if (hasToken()) (hasWhere(scopeNow()) ? $('tab-image') : $('scope-define')).focus({ preventScroll: true });
+    // Given: the field folds to its one line ("WHG token: given"), and the focus goes on.
+    if (hasToken()) { $('token-box').open = false; (hasWhere(scopeNow()) ? $('tab-image') : $('scope-define')).focus({ preventScroll: true }); }
   });
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button');

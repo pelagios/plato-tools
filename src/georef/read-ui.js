@@ -191,6 +191,7 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
     const box = { ...got, p0: r1(got.p0), p1: r1(got.p1), h: Math.round(got.h * 10) / 10, ...(s.marking.linked ? { linked: true } : {}) };
     if (s.boxes.length && s.current < s.boxes.length) s.boxes[s.current] = box; else { s.boxes.push(box); s.current = s.boxes.length - 1; }
     s.marking = null; cursor = null; say2(R.marked); update(); publish(); layer().children[s.current]?.focus({ preventScroll: true });
+    $('read-bar').scrollIntoView?.({ block: 'nearest' });   // ("Read this box" is in the column beside the map, which scrolls on its own)
     return true;
   }
   /** The pointer over the image (not dragging): what is being drawn follows it, and the hint beside it. */

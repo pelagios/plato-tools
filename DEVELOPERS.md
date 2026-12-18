@@ -4004,6 +4004,72 @@ only if it is empty; otherwise the reading is offered ("Put it in the name field
 
 A second way to draw the box (`read-ui.js`, `read-box.js`: `lineBoxOf`, `frameOf`, `levelMatrix`, `nearestOnBox`). Three clicks on the image, while a box is open and marking (`state.read.marking`; `markImage` hands the click to `reader.click`, so it makes no point): the two ends of a line under the name, then the top of the tallest letters. The box is stored as `{ kind: 'line', p0, p1, h }` in the image's pixels: `p0` the left end, `p1` the right, `h` the height at right angles to the line, upward. The reading is taken by drawing the file's pixels through the matrix of `levelMatrix` onto a canvas 48 high, so that the underline lies along the bottom, with the same margin as an upright box has; the cut is read from the file as far as its bounding box and the copy shown is used for a TIFF or a turned picture, as for upright boxes. A line (`#georef-read-link`, an SVG over the image) links the point to the nearest place of the box, whichever way the box was drawn. The e2e check sets a name 14 degrees off level and marks it from its own geometry.
 
+### The tool's frame: one screen, two tabs, a column, dialogs (December 2026)
+
+The owner's brief (plato-tools#44): the tool did the right things but asked for too much scrolling and showed far too much by
+default. `html()` in `src/georef/app.js` now builds, inside `#georef-root`:
+
+- **`nav#georef-start`**, the steps to get started (`renderSteps`, `goStep`): 1 Load a map, 2 World map: give your WHG token, 3
+  Define the scope, 4 Back to the map image, 5 Choose Point or Linked box. Each `li[data-step]` gets `data-done` and the first not
+  done `data-now` (and `aria-current="step"` on its button); a step's button goes to it. With every step done the list folds to one
+  line (`#georef-steps-done`) and `#georef-steps-toggle` opens it again (for this load only). Steps are prompts, never gates, except
+  the token (below). `window.__georef.steps` is `{ done, now, open }`.
+- **`.georef-shell`**, a grid of two: `.georef-mainpane` (the tabs and the panes) and `aside#georef-column`, which is ALWAYS there,
+  so nothing is resized when a place is clicked (it used to appear as a third column). The section is `100dvh` high in the
+  working state (`body[data-georef] section.georef`), the panes fill what is left, and the column scrolls inside itself. Below
+  44rem the column goes under the panes and the page scrolls as any other.
+- **The tabs** (`#georef-tabs`, WAI-ARIA tabs: `role=tab`, `aria-selected`, roving `tabIndex`, arrows/Home/End): "Map image",
+  "World map", and "Side by side" only where the panes area is at least 50rem wide. They replace the `#georef-show` radios; the
+  choice is still `prefs.show` (`store.js`), and the default is now the map image. A tab hidden keeps its state (the image's view,
+  the map's camera). The map image tab holds the chooser (`#georef-choose`, smaller once an image is loaded), the image's line and
+  "Forget this map", and the image view; its zoom buttons (`zoomCtl()`) are a `.maplibregl-ctrl-group` with MapLibre's own classes,
+  so they look and sit as the world map's do (and the world map's "Whole image" is a custom MapLibre control, `#georef-map-fit`).
+  The World map tab holds the token (`details#georef-token-box`, folded to "WHG token: given" once there is one), the scope
+  (`#georef-scope`: said in words, the area drawn small in `svg#georef-scope-shape`, the kinds of place in a folded list, and a
+  dashed outline `georef-scope-line` on the map for an area; country and place outlines are not held by the page, so only an
+  area is drawn), the map, and the background map's line, folded.
+- **The column**: the next step (`#georef-next`), the Controls (`#georef-controls`: Draw Point / Linked box, the fit, the
+  image's opacity, the scope in one line), the name panel (`#georef-name`, always there: `#georef-name-empty` says how to begin,
+  `#georef-name-body` is the old form), the control points (`details#georef-points-box`, folded by default, its summary giving
+  the count, with the fit's line and flags folded in `details#georef-fit-box` and a badge on the summary when the fit has notes),
+  and three buttons that open the dialogs.
+- **The gate.** Without a WHG token (`hasToken()`), Linked box cannot be chosen, the name fields and the reading buttons are
+  disabled, and `#georef-gate` / `#georef-name-tokengate` say so with a button to the World map tab (`goStep(2)`). Clicking
+  points on both maps, and by numbers, still works without one. The scope is not a gate: a search with no Where is refused in
+  words, as before.
+- **The dialogs** (`openModal`, `closeModal`, `listenModals`): native `<dialog class="georef-modal">` opened with `showModal()`
+  (so the rest is inert), `aria-modal`, labelled by their heading; Tab and Shift+Tab wrap inside, Escape closes (and, for the
+  licence, cancels), and the focus goes back to the button that opened it (`d.backTo`). `#georef-out-dialog` holds the outputs
+  and the dataset, `#georef-tiles-dialog` and `#georef-gt-dialog` the two panels, unchanged, and `#georef-licence-dialog` the
+  licence form, opened over another when a save needs it. A long job keeps running with its dialog closed; its button then says
+  "(running)" and has `aria-busy` (`markBusy`). `window.__georef.dialog` is the open one's id.
+- **Words**: `GEOREF_WORDS.frame` (`src/engine/words.js`). Long explanations became tooltips: `help(text, id)` makes a focusable
+  "?" (`.georef-q`, `data-tip`, described by the tooltip module); no `title` attribute anywhere.
+- **What the page remembers of how it is used** (`georefUi` in `store.js`, `plato-tools.georef.ui`: `{ draw, points, fit }`),
+  apart from `prefs`, which some checks compare whole.
+
+#### The linked box, drawn as Recogito drew it
+
+`read-ui.js` keeps `read-box.js`'s geometry and changes how the three clicks are made. In Linked box mode (`drawMode()`), a
+click on the image makes the point (`markImage`) and then `startLinked()` opens the reader on it (`open('under')`, with
+`marking.linked`). While marking, `hover(x, y)` (from `pointermove` on the view, with no button down) moves `cursor` and redraws:
+
+- stage `start` (no clicks yet): a dashed line (`.georef-readlink-line.georef-draw-link`) from the point to the pointer;
+- stage `end` (one click): that line to the first click, and a solid underline (`.georef-draw-under`) to the pointer;
+- stage `height` (two clicks): the underline and a semi-opaque box (`.georef-draw-box`) whose height is `lineBoxOf(p0, p1,
+  cursor)`; the third click fixes it, as `{ kind: 'line', p0, p1, h, linked: true }`.
+
+A click too near the first (`LINE_MIN`) or a height not above the line is refused, said in the hint (`warned`) and not taken.
+`#georef-draw-hint` (a live region) follows the pointer with the stage's few words and the keys. Keys, handled on `#georef-root`
+when the focus is not in a field: Backspace or Delete is `undo()`: the fixed height (the box goes back to following the pointer),
+the end, the start, and then `'point'`, on which the page cancels the point; Escape is `cancel()`: in a linked drawing the drawing
+stops, the point stays and the focus returns to the image view. `state.read.stage` and `.cursor` are published. On touch or pen
+there is no hover: each tap places, and the preview follows the last touch. "Underline it" and "Upright box" in the name panel
+open the same two ways for a point made in Point mode.
+
+**Not verified**: the pen and touch path (no device; Playwright drives a mouse); WebKit; screen readers beyond the roles and
+names the checks read; the look in dark mode was seen only in passing.
+
 ### The image as it is for GDAL: a GeoTIFF of the JPEG's own bytes, and two sidecars
 
 `src/engine/georef/geotiff.js` (pure; no page). Three files that give a GIS the ORIGINAL image where it

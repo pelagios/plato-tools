@@ -1978,7 +1978,7 @@ export const GEOREF_WORDS = {
       height: 'Click at the top of the letters',
       keys: 'Backspace undoes a click · Esc stops',
       short: 'Too short: click further along',
-      below: 'Above the line, where the letters stand',
+      below: 'That is not above the line: click at the top of the letters',
       undone: 'Click undone.',
       stopped: 'Drawing stopped; the place you clicked is kept.',
     },
