@@ -4033,8 +4033,8 @@ default. `html()` in `src/georef/app.js` now builds, inside `#georef-root`:
   `#georef-name-body` is the old form), the control points (`details#georef-points-box`, folded by default, its summary giving
   the count, with the fit's line and flags folded in `details#georef-fit-box` and a badge on the summary when the fit has notes),
   and three buttons that open the dialogs.
-- **The gate.** Without a WHG token (`hasToken()`), Linked box cannot be chosen, the name fields and the reading buttons are
-  disabled, and `#georef-gate` / `#georef-name-tokengate` say so with a button to the World map tab (`goStep(2)`). Clicking
+- **The gate.** Without a WHG token (`hasToken()`), Linked box cannot be chosen and the reading buttons are
+  disabled; the name fields stay usable (disabling them broke the by-name flows), and `#georef-gate` / `#georef-name-tokengate` say so with a button to the World map tab (`goStep(2)`). Clicking
   points on both maps, and by numbers, still works without one. The scope is not a gate: a search with no Where is refused in
   words, as before.
 - **The dialogs** (`openModal`, `closeModal`, `listenModals`): native `<dialog class="georef-modal">` opened with `showModal()`
