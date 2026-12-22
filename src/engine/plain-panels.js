@@ -76,6 +76,7 @@ export const PLAIN_REGION = {
   cost: (text, p) => `${text} (${many(p.queries, 'search', 'searches')})`,
   candidates: (k) => (k ? `${k === 1 ? 'One suggestion' : `${n(k)} suggestions`} from WHG:` : 'WHG suggested nothing.'),
   confirm: (d, c, name) => `This clears ${many(d, 'decision')} and ${many(c, 'suggestion')} below ${name}.`,
+  onlyThis: (name, others, region) => `Only ${name} is used for ${region} now, no longer ${others.join(' or ')}.`,
   cleared: (d, c, name) => `Cleared ${many(d, 'decision')} and ${many(c, 'suggestion')} below ${name}.`,
   unconstrained: 'Look up everywhere',
   unconstrainedAll: (k) => `Look up ${k === 1 ? 'it' : `all ${many(k, 'waiting place')}`} everywhere`,

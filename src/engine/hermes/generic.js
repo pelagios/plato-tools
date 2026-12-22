@@ -67,7 +67,7 @@ const opened = new WeakMap();
  */
 async function open(input, sheet = input.sheet) {
   const file = input.files[0];
-  const key = (input.container === 'workbook' ? `sheet:${sheet}` : input.firstRowIsPlace === true ? 'file:no-heading' : 'file') + (input.headingRow ? `:headings in row ${input.headingRow}` : '') + (input.withoutRows?.length ? `:without rows ${input.withoutRows}` : '');
+  const key = (input.container === 'workbook' ? `sheet:${sheet}` : input.firstRowIsPlace === true ? 'file:no-heading' : 'file') + (input.headingRow ? `:headings in row ${input.headingRow}` : '') + (input.withoutRows?.length ? `:without rows ${JSON.stringify(input.withoutRows)}` : '');
   if (!opened.has(file)) opened.set(file, new Map());
   const done = opened.get(file);
   if (done.has(key)) return done.get(key);
@@ -76,13 +76,27 @@ async function open(input, sheet = input.sheet) {
   done.set(key, t);
   return t;
 }
-/** A table opened, without the rows the user says are no places (a total at its foot), by their numbers in the file; said in the report. */
-async function leftOut(t, numbers, name) {
-  const out = new Set(numbers), rows = async function* (o) { for await (const r of t.rows(o)) if (!out.has(r.at)) yield r; };
+/**
+ * A table opened, without the rows the user says are no places (a total at its foot): each by its number in the file and
+ * by what it held, { row, cells }, since a row put into the file later moves the total and leaves a place where it was. A
+ * row that holds something else now is read, and that is said, as the rows left out are; `without` is those left out.
+ */
+async function leftOut(t, asked, name) {
+  const at = new Map(asked.map((x) => [x.row, x])), without = [], last = Math.max(...at.keys());
+  for await (const r of t.rows()) {
+    const x = at.get(r.at);
+    if (x && r.row && String(filledOf(t.headers, r.row)) === String(x.cells)) without.push(x);
+    if (r.at >= last) break;
+  }
+  const out = new Set(without.map((x) => x.row)), kept = asked.filter((x) => !out.has(x.row)), rows = async function* (o) { for await (const r of t.rows(o)) if (!out.has(r.at)) yield r; };
   const sample = [];
   for await (const r of rows()) { if (r.row) sample.push(r.row); if (sample.length >= SAMPLE) break; }
-  return { ...t, sample, rows, headProblems: [...(t.headProblems || []), ...numbers.map((k) => ({ kind: 'generic-row-left-out', example: `${name}: row ${k}` }))] };
+  return { ...t, sample, rows, without, headProblems: [...(t.headProblems || []), ...without.map(({ row }) => ({ kind: 'generic-row-left-out', example: `${name}: row ${row}` })),
+    ...kept.map(({ row, cells }) => ({ kind: 'generic-row-not-left-out', example: `${name}: row ${row} no longer holds ${cells.map((c) => `"${c}"`).join(', ')}` }))] };
 }
+/** What a row holds, its empty cells passed over. */
+const filledOf = (headers, row) => headers.map((h) => cellText(row[h])).filter(Boolean);
+const isLeftOut = (x) => !!x && typeof x === 'object' && Number.isInteger(x.row) && x.row >= 1 && Array.isArray(x.cells) && x.cells.length > 0 && x.cells.every((c) => typeof c === 'string');
 /**
  * A CSV input to be read with its first row as a place, not a heading (`on` true: the page's Reading
  * option "The first row is a place, not a heading", a run's options.firstRowIsPlace): its columns are
@@ -95,12 +109,12 @@ export function withFirstRow(input, on) {
 /**
  * An input to be read as a run's options say its rows stand: the first row a place (withFirstRow), or the
  * headings in the row `headingRow` (its number in the file, the first being 1), whatever these tools would
- * make of it (heading-row.js), and without the rows numbered in `withoutRows` (the total at a table's foot,
- * once the user has said to leave it out). GeoJSON has no rows, and is given back as it is.
+ * make of it (heading-row.js), and without the rows in `withoutRows` (the total at a table's foot,
+ * once the user has said to leave it out: [{ row, cells }], leftOut). GeoJSON has no rows, and is given back as it is.
  */
 export function withReading(input, { firstRowIsPlace, headingRow: row, withoutRows } = {}) {
   let read = withFirstRow(input, firstRowIsPlace);
-  if (read?.format === 'csv' && Array.isArray(withoutRows) && withoutRows.length && withoutRows.every((k) => Number.isInteger(k) && k >= 1) && String(read.withoutRows) !== String(withoutRows)) read = { ...read, withoutRows: [...withoutRows] };
+  if (read?.format === 'csv' && Array.isArray(withoutRows) && withoutRows.length && withoutRows.every(isLeftOut) && JSON.stringify(read.withoutRows) !== JSON.stringify(withoutRows)) read = { ...read, withoutRows: [...withoutRows] };
   return Number.isInteger(row) && row >= 1 && read?.format === 'csv' && read.firstRowIsPlace !== true && read.headingRow !== row ? { ...read, headingRow: row } : read;
 }
 /** The row of the headings, of the file's first rows: the row asked for (`asked`, from 1), else what they say (headingRow); a row asked for that is blank or not there is a DataError. */
@@ -395,7 +409,8 @@ async function openGeojson(file, input) {
  * How many rows a table has, for the page to say so before anything is run: { rows, empty, filled }, the blank
  * rows passed over between them, and for each column how many rows have something in it. With them, what can only
  * be told at the end of the table: `total`, its last row where that looks like a total and no place, { row, cells },
- * and `numbered`, the columns whose every row holds a whole number of its own. Streams the file once.
+ * and `numbered`, the columns whose every row holds a whole number of its own; and `without`, the rows left out
+ * as the user asked (leftOut), where any were asked for. Streams the file once.
  */
 export async function tableCounts(input) {
   const t = await open(input), filled = Object.create(null);
@@ -410,7 +425,7 @@ export async function tableCounts(input) {
     for (const [h, seen] of numbers) { const v = cellText(r.row[h]); if (/^\d{1,9}$/.test(v) && !seen.has(v)) seen.add(v); else numbers.delete(h); }
   }
   const cells = rows > 2 && last.at ? totalRow(t.headers.map((h) => cellText(last.row[h]))) : null;
-  return { rows, empty, filled, numbered: rows > 1 ? [...numbers.keys()] : [], ...(cells ? { total: { row: last.at, cells } } : {}) };
+  return { rows, empty, filled, numbered: rows > 1 ? [...numbers.keys()] : [], ...(cells ? { total: { row: last.at, cells } } : {}), ...(t.without ? { without: t.without } : {}) };
 }
 /**
  * The user's own table, for the flat table to give back as they know it (formats/flat.js): { headings, name,

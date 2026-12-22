@@ -124,7 +124,8 @@ export const CARD = {
   everywhere: (names, scoped) => `Looked up ${scoped ? 'as you narrowed the search' : 'everywhere'}, as ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]}.`,
   /** The place's own other name another suggestion bears, `k` its number. */
   otherNamed: (k, name) => `Number ${k} is called “${name}”, one of the other names your table gives this place: which one is yours to decide.`,
-  acceptedAs: (place, name) => (place === name ? `${place}` : `${place} as ${name}`), undoOne: (place) => `Undo ${place}`,
+  /** `own`: the place's name alone, where `place` tells it from another of that name. */
+  acceptedAs: (place, name, own = place) => (own === name ? place : `${place} as ${name}`), apart: (name, row) => `${name}, ${row}`, undoOne: (place) => `Undo ${place}`,
   moreAccepted: (k) => `${n(k)} more`,
   lastOpen: 'Last one. Decide, or go on without it.',
   zero: (total) => `The World Historical Gazetteer (WHG) found no match for ${total === 1 ? 'your 1 place' : `any of your ${n(total)} places`}.`,

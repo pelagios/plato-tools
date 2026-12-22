@@ -1727,6 +1727,7 @@ export const REGION_PAGE = {
   confirm: (d, c, name) => `This clears ${plural(d, 'decision')} and ${plural(c, 'candidate')} below ${name}.`,
   confirmYes: 'Clear them, and change it',
   confirmNo: 'Keep it as it was',
+  onlyThis: (name, others, region) => `Only ${name} is used for ${region} now, no longer ${others.join(' or ')}.`,
   cleared: (d, c, name) => `Cleared ${plural(d, 'decision')} and ${plural(c, 'candidate')} below ${name}.`,
   undo: 'Undo',
   undone: (name) => `Put back what was cleared below ${name}, and ${name} as it was.`,

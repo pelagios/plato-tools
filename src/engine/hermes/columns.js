@@ -138,7 +138,7 @@ export const GENERIC_KINDS = {
   'generic-no-location-read': 'warning',
   'generic-heading-row': 'warning',
   'generic-heading-row-doubt': 'warning',
-  'generic-row-left-out': 'warning',
+  'generic-row-left-out': 'warning', 'generic-row-not-left-out': 'warning',
   'generic-features-not-list': 'error',
   'generic-empty': 'warning',
   // A sheet of a workbook read as a table of places (generic.js, openSheet).

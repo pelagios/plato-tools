@@ -115,6 +115,7 @@ test('what a bulk accept is saved as is said at its button, by the kind chosen f
   assert.equal(R.savedAs('closeMatch', 1), 'It is saved as “much the same place”, until you confirm it with “Same place”.');
   assert.equal(R.savedAs('exactMatch', 2), 'They are saved as “the same place”.');
   assert.equal(CARD.acceptedAs('Barnard Castelle', 'Barnard Castle'), 'Barnard Castelle as Barnard Castle'); assert.equal(CARD.acceptedAs('Whitby', 'Whitby'), 'Whitby');
+  assert.equal(CARD.acceptedAs(CARD.apart('Whitby', 'row 6 of the sheet'), 'Whitby', 'Whitby'), 'Whitby, row 6 of the sheet');
 });
 test('a search again reports what it came to, and says what was asked and where', () => {
   assert.equal(CARD.foundAgain(['Mulgreve'], 3), 'Found suggestions for 1 of 3: “Mulgreve”.');

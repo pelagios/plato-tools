@@ -52,8 +52,11 @@ export const PLAIN_COLUMNS = {
   pasted: {
     title: 'Check your names', next: 'Look over the names, then press', go: 'Go on', line: (k) => `Your pasted list: ${k.toLocaleString('en-GB')} ${k === 1 ? 'name' : 'names'}`,
     head: (k) => (k === 1 ? '1 name. Is it right?' : `${k.toLocaleString('en-GB')} names. Do they look right?`), more: (k) => `and ${k.toLocaleString('en-GB')} more`,
-    listed: ({ count, example }) => `${count === 1 ? `“${example}” begins` : `${count.toLocaleString('en-GB')} names (such as “${example}”) begin`} with a number or a mark of your list. ${count === 1 ? 'It' : 'Each'} would be looked up with it.`, unlist: (count) => (count === 1 ? 'Take it off' : 'Take them off'),
-    followed: ({ count, example }) => `${count === 1 ? `“${example}” has` : `${count.toLocaleString('en-GB')} names (such as “${example}”) have`} a comma. Is what follows it the region the place is in?`, apart: 'Yes, it is the region', keep: 'Keep the names as they are',
+    listed: (k) => `${k === 1 ? 'This name begins' : `These ${k.toLocaleString('en-GB')} names begin`} with a number or a mark:`, listedAsk: 'Is that only the numbering of your list? What is kept is looked up with the name.',
+    unlist: (k) => (k === 1 ? 'Yes, take it off' : 'Yes, take them off'), keepListed: (k) => (k === 1 ? 'No, it is part of the name' : 'No, they are part of the names'),
+    unlisted: (k) => `The number or mark was taken off ${k === 1 ? '1 name' : `${k.toLocaleString('en-GB')} names`}.`, relist: (k) => (k === 1 ? 'Put it back' : 'Put them back'),
+    followed: (k) => `${k === 1 ? 'This name has' : `These ${k.toLocaleString('en-GB')} names have`} a comma:`, followedAsk: 'Is what follows it the region the place is in?', apart: 'Yes, it is the region', together: 'No, it is part of the name',
+    parted: (k) => `What follows the comma is read as the region, of ${k === 1 ? '1 name' : `${k.toLocaleString('en-GB')} names`}.`, rejoin: 'Put it back in the name',
     table: 'Show how the list is read', noTable: 'Hide how the list is read',
   },
   expertSummary: 'More about reading the table',

@@ -575,9 +575,9 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   const chain = (fn) => (queue = queue.then(fn).catch((e) => { say(e.message || String(e), true); render(false); }));
   const say = (words, warn = false) => { note = words ? { words, warn } : null; };
   const recipeOf = (r) => RECIPES[r.recipe?.key];
-  /** Whether the workflow followed is one said in plain words (a recipe's `plain`: Map your data). */
   /** A step's title as it is shown: the columns of a list pasted here are names to look over, which its user never put in columns. (No `state` yet: the workflow is planned, and waits for its file.) */
   const titleOf = (state, s) => (state && s.op === 'read.columns' && recipeOf(state)?.plain && state.files[fileKey(recipeOf(state))]?.[0]?.name === PASTED_FILE_NAME ? PLAIN_COLUMNS.pasted.title : s.title);
+  /** Whether the workflow followed is one said in plain words (a recipe's `plain`: Map your data). */
   const plainWf = () => !!(wf && recipeOf(wf)?.plain);
   // The key of the files a workflow begins with, step 1's; undefined for a recipe that begins from none (Trace a historical map).
   const fileKey = (recipe) => Object.keys(recipe?.files || {}).find((k) => !recipe.files[k].late);
@@ -950,7 +950,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     }
   }
   /** Whether anything was looked up in this workflow, or a review of it is open: what going back past the lookup, or another table, would lose. */
-  const lookedUp = () => !!wf && (!!page.reviewShown?.() || !!wf.earlier || wf.steps.some((x) => (WHG_STEPS.has(x.op) || x.op === 'review') && (x.state === 'done' || !!x.partial)));
+  const lookedUp = () => !!wf && (!!page.reviewShown?.() || !!wf.earlier || !!wf.reviewing || wf.steps.some((x) => (WHG_STEPS.has(x.op) || x.op === 'review') && (x.state === 'done' || !!x.partial)));
   /**
    * How many decisions the review of this workflow holds: the one open; else counted from the one kept (a workflow begun
    * under an earlier version has no count of its own). Null where there is a review and its decisions cannot be told: the
@@ -1577,7 +1577,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     wf = runner.invalidate(wf, id);
     if (earlier) wf.earlier = earlier; else delete wf.earlier;
     if (to.op === 'read.columns') wf.further = true;   // (no longer the beginning: another table here is asked about)
-    if (loses) page.putAwayReview?.();
+    if (loses) { page.putAwayReview?.(); delete wf.reviewing; }
     going = null; cameTo = null; bringing = null; asIs = null; loc = null; made = null; extra = null; quest = null;
     say(null); await keep(); render(false);
     if (to.op === 'read.columns') {
@@ -1599,8 +1599,19 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   }
   /** At a lookup gone back to: the review kept is open, so that what is looked up is added to it (after a reload too: src/app.js, reopenReview). */
   async function openEarlier() {
-    const s = atStep(), ref = wf && !changed && !viewing && s && WHG_STEPS.has(s.op) ? wf.earlier?.work?.[0] : null, f = ref && heldFor(ref);
-    if (f && !page.reviewShown?.()) await openKept(f);
+    const s = atStep();
+    if (!wf || changed || viewing || !s || !WHG_STEPS.has(s.op) || page.reviewShown?.()) return;
+    // Else the review its regions are decided in, which no step has given yet: as this browser keeps it while it is made
+    // (`reviewing`, its key: holdReview), or as the regions' step gave it.
+    const settled = wf.steps.find((x) => x.op === 'lookup.levels' && x.state === 'done')?.outputs?.work?.[0], ref = wf.earlier?.work?.[0] || settled;
+    const f = (ref && heldFor(ref)) || (wf.reviewing && await page.reviewKept?.(wf.reviewing));
+    if (f) await openKept(f);
+  }
+  /** The regions' review has begun: its key kept with the workflow, so that a reload finds it again, and that one alone. */
+  function holdReview(key) {
+    const s = atStep();
+    if (!plainWf() || !s || s.op !== 'lookup.levels' || wf.reviewing === key) return;
+    wf.reviewing = key; chain(keep);
   }
   onB.addEventListener('click', () => chain(async () => {
     const s = atStep();
@@ -2815,6 +2826,6 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   const stepNow = () => { const s = wf && !changed && !viewing ? atStep() : null; return s ? { id: s.id, op: s.op, next: followed(wf)[followed(wf).indexOf(s) + 1]?.op ?? null, answers: { ...wf.answers } } : null; };
   /** The map opened, or left: the step's own button is said, and marked, as it now stands. */
   const mapShown = () => { if (centred) { doneB.textContent = doneWords(atStep()?.op, onMapNow()); onePrimary(); } };
-  return { open, chosen, tableName, tableRead, offerMap, mapShown, onePrimary, reviewChanged, columnsChanged, allowWhgHere: (first) => (first ? page.allowWhg() : page.reloadPage()), openEarlier: () => chain(openEarlier), asIs: () => (atStep() ? downloadB : endEl.querySelector('[data-act="full"]') || endEl.querySelector('[data-act="again"]'))?.click(), carryOn: () => chain(carryOn), goBackTo: (id, more) => chain(() => goBackTo(id, more)), placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
+  return { open, chosen, tableName, tableRead, offerMap, mapShown, onePrimary, reviewChanged, columnsChanged, allowWhgHere: (first) => (first ? page.allowWhg() : page.reloadPage()), openEarlier: () => chain(openEarlier), holdReview, asIs: () => (atStep() ? downloadB : endEl.querySelector('[data-act="full"]') || endEl.querySelector('[data-act="again"]'))?.click(), carryOn: () => chain(carryOn), goBackTo: (id, more) => chain(() => goBackTo(id, more)), placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
     scope: scopeNow, setScope, scoped: () => !!(wf || pending || changed), viewShared, openFromWhg, shareTokens: () => [...shareTokens], tokenGiven };
 }

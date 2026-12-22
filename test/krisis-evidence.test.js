@@ -43,6 +43,9 @@ test('evidence: dates, a description and free notes; what is denied, the table g
   assert.equal(many.length, FACTS);
   assert.equal(many[0][1].length, FACT_CHARS);
   assert.deepEqual(many.at(-1), ['source', 'Pipe Roll']);
+  // L1: the row the file gives is beside the facts, not in the place of one: the source is still there.
+  const inFile = givenOf({ attestations: [{ notes: Array.from({ length: 20 }, (_, i) => `H${i}: x${i}`).join('\n'), citations: [{ source: { title: 'places.csv' }, locator: 'row 3' }, { source: { title: 'Pipe Roll' } }] }] });
+  assert.deepEqual([inFile[0], inFile.length, inFile.at(-1)], [['row', '3'], FACTS + 1, ['source', 'Pipe Roll']]);
   assert.deepEqual(givenOf({}), []);
 });
 

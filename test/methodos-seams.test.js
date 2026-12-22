@@ -235,4 +235,7 @@ test('the review of a lookup gone back to is a file of the workflow: kept, saved
   assert.deepEqual(refsIn(wf).map((r) => r.name), ['bay.csv', 'bay.krisis.json']);
   assert.deepEqual(runner.deserialise(runner.serialise(wf)).earlier, wf.earlier);
   assert.throws(() => runner.deserialise(runner.serialise({ ...wf, earlier: { work: ['x'] } })), /the review kept with it is not a reference/);
+  // The regions' review, which is no file of the workflow until its step is done, is named by its key.
+  assert.equal(runner.deserialise(runner.serialise({ ...wf, reviewing: 'f'.repeat(64) })).reviewing, 'f'.repeat(64));
+  assert.throws(() => runner.deserialise(runner.serialise({ ...wf, reviewing: 'bay.krisis.json' })), /the review it names is not named by its key/);
 });

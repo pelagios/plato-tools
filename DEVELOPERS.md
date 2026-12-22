@@ -6208,6 +6208,9 @@ and every other workflow and tool behaves as before.
   before the lookup its answers cannot stand, so it is asked first, with the decisions counted
   (`decisionsMade()`: from the review open, else from the file kept, as a record begun under an earlier
   version has no count).
+- **The regions' decisions survive a reload.** The review they are made in has no step's file until the step is done, so the
+  record holds its key (`reviewing`, `holdReview()`), and `openEarlier()` opens it from what the browser keeps of a review's
+  progress (`src/lib/review-progress.js`); at the places' lookup, from the regions' step's own result. Nothing is sent for it.
 - **Nothing is lost without asking.** Places still open when the review is said done, a lookup that found
   nothing, another table and "Stop and discard…" each ask (`#methodos-asked`, `#methodos-discard`).
 - **A lookup that failed** says why by its cause (`LOOKUP_WORDS.failure`: the token, the limit, the
@@ -6231,11 +6234,15 @@ and every other workflow and tool behaves as before.
   nothing at the start of this workflow (the other workflows that look places up still have the card there).
 - **The columns' questions stand under the title, before the button** (`renderColumnOffers()`, `asksUnder()`): a last row that
   reads as a total (`totalRow()` in `hermes/columns.js`) is asked about, and left out only when told to
-  (`withoutRows`, the sheet's row numbers, kept with the columns as `reading`, which `bin/plato-tools.mjs` honours); a
+  (`withoutRows`, each `{ row, cells }`, its number in the sheet and what it held, kept with the columns as `reading`,
+  which `bin/plato-tools.mjs` honours; a row that holds something else since the file changed is read, and reported:
+  `generic-row-not-left-out`); a
   column of the table's own numbers is offered as the ids before any are made up; and the regions. Nothing is
   left out, and no answer assumed, unasked.
 - **A pasted list is shown as names** (`drawPasted()`, `hermes/pasted.js`), its table of columns one press away: a list's
-  number before a name, and a region after a comma, are each asked about, and the list made again as answered.
+  number before a name, and a region after a comma, are each asked about, every such name shown ("1066: Hastings" begins so too), and
+  the list made again as answered, always from what was pasted (`pastedFrom()`; kept for the tab in sessionStorage,
+  `plato-tools.pasted`), so that either answer can be put back.
 - **The user's places are the rows of the table.** The regions a lookup adds to the dataset are not counted, listed on
   the map or written to the spreadsheet as rows; what each was matched to is in columns on the rows within it.
 - **In the list of steps a group that is done is folded to a line** where the list would not fit the window

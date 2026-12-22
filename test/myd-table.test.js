@@ -144,15 +144,28 @@ test('N14: a last row that looks like a total is found by its number in the file
     const input = await detect([f]), c = await G.tableCounts(input);
     assert.deepEqual(c.total, { row: 6, cells: ['Total', '2 places'] }, f.name); assert.deepEqual(c.numbered, [], 'its number is none');
     assert.deepEqual((await read(f)).places.length, 3, 'read unless it is left out');
-    const kept = await read(f, { withoutRows: [6] });
+    const total = c.total, kept = await read(f, { withoutRows: [total] });
     assert.deepEqual(labels(kept), ['Newport', 'Whitby']); assert.match(kept.of('generic-row-left-out').examples[0], /: row 6$/);
-    const after = await G.tableCounts(G.withReading(input, { withoutRows: [6] }));
-    assert.equal(after.rows, 2); assert.equal(after.total, undefined); assert.deepEqual(after.numbered, ['No.']);
+    const after = await G.tableCounts(G.withReading(input, { withoutRows: [total] }));
+    assert.deepEqual(after.without, [total]); assert.equal(after.rows, 2); assert.equal(after.total, undefined); assert.deepEqual(after.numbered, ['No.']);
   }
   // No total: a place of that name in a full row, and a last row like the rest.
   for (const last of ['3,Total,Wyoming', '3,Totnes,Devon', '3,Totalán,']) assert.equal((await G.tableCounts(await detect([csv([...plain.slice(2, 5), last])]))).total, undefined, last);
-  const given = splitMatching({ columns: { Place: 'name' }, reading: { withoutRows: [6] } });
-  assert.deepEqual(given.reading, { withoutRows: [6] });
+  const given = splitMatching({ columns: { Place: 'name' }, reading: { withoutRows: [{ row: 6, cells: ['Total', '2 places'] }] } });
+  assert.deepEqual(given.reading, { withoutRows: [{ row: 6, cells: ['Total', '2 places'] }] });
+});
+test('L2: a row left out is left out while it holds what it did: with a row put in above it, the place now at that number is read, and it is said', async () => {
+  const total = { row: 4, cells: ['Total', '2 places'] }, was = ['No.,Place,County', '1,Newport,Salop', '2,Whitby,Yorks', 'Total,2 places,'];
+  assert.deepEqual(labels(await read(csv(was), { withoutRows: [total] })), ['Newport', 'Whitby']);
+  const now = csv([...was.slice(0, 3), '3,Bath,Somerset', 'Total,3 places,']), r = await read(now, { withoutRows: [total] });
+  assert.ok(labels(r).includes('Bath'), 'the place is not lost'); assert.equal(r.of('generic-row-left-out'), undefined);
+  assert.match(r.of('generic-row-not-left-out').examples[0], /: row 4 no longer holds "Total", "2 places"$/);
+  const c = await G.tableCounts(G.withReading(await detect([now]), { withoutRows: [total] }));
+  assert.deepEqual([c.without, c.total], [[], { row: 5, cells: ['Total', '3 places'] }], 'and the total is asked about again');
+  // A number alone says nothing of what the row held: nothing is left out for it.
+  assert.equal((await read(csv(was), { withoutRows: [4] })).places.length, 3);
+  // The table shorter than it was.
+  assert.equal((await read(csv(was.slice(0, 3)), { withoutRows: [total] })).of('generic-row-not-left-out').count, 1);
 });
 test('N12: a column of whole numbers, each once and headed as a number, may be the table’s own reference numbers; years, repeats and columns already read as something are not', () => {
   const m = { 'No.': 'note', Place: 'name', Year: 'note', Population: 'note' };

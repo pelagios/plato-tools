@@ -4830,7 +4830,7 @@ def map_your_data_checks(pw, url, tmp):
                 and [c[0] for c in fc.get('choices') or []] == ['dataset', 'attestations'] and fc['choices'][0][2].startswith('Add my decisions to my places (the usual choice).')
                 and fc['choices'][1][2] == 'Only my decisions, as a file of their own, to add to a dataset later'
                 and [d[:3] for d in fc.get('draft') or []] == [['withdraw', False, True], ['replace', False, True]] and fc.get('candidates') == [False, True]
-                and 'attestation' not in fc.get('cites', '')
+                and fc.get('cites', '').startswith('Each decision is saved with its source: World Historical Gazetteer') and 'attestation' not in fc.get('cites', '')
                 and fo.get('open') is True and [d[:3] for d in fo.get('draft') or []] == [['withdraw', True, True], ['replace', True, True]] and fo.get('candidates') == [True, True]
                 and fo['draft'][0][3] == 'Keep the earlier answer on record, marked as withdrawn (this keeps the history)' and fo['draft'][1][3] == 'Remove the earlier answer, and write the new one in its place')
         step_is('relate', 'done', 90)
@@ -7086,7 +7086,8 @@ def myd_newcomer_checks(pw, url, tmp):
         for r in ('Salop', 'Pembs', 'Staffs'): w.region(r)
         w.region('Yorks', k=0); w.region('Yorks', k=1)
         chosen = lambda: p.evaluate("() => window.__plato.work.candidates.filter((c) => c.decision?.kind === 'match' && /York/.test(c.other.label)).map((c) => c.other.label)")
-        got['second'] = chosen(); w.region('Yorks', 'both'); got['both'] = chosen(); w.region('Yorks', 'match', 0)
+        got['second'] = chosen(); w.region('Yorks', 'both'); got['both'] = chosen(); w.region('Yorks', 'match', 0); got['only'] = [chosen(), p.inner_text('#regions-status')]
+        p.click('#regions-status [data-rundo]'); p.wait_for_timeout(200); got['only undone'] = chosen(); w.region('Yorks', 'match', 0)
         got['one left'] = w.said('#regions-open'); p.evaluate('() => scrollTo(0, 0)'); p.click('#regions-open [data-ropen]'); p.wait_for_timeout(300)
         got['its card'] = p.evaluate("() => { const a = document.activeElement, r = a.getBoundingClientRect(); return [a.querySelector('h5')?.textContent, r.top < innerHeight && r.bottom > 0]; }")
         w.region('?', 'none'); p.evaluate("() => document.querySelector('#regions-level article').scrollIntoView()"); p.wait_for_timeout(300)
@@ -7096,6 +7097,7 @@ def myd_newcomer_checks(pw, url, tmp):
         got['sent'] = w.said('#lookup-preview .lookup-sends'); w.shot('04-lookup')
         ok = (got['offer'] == ('Your table names 5 regions. Find them first, then your places inside them.', 'Look up 5 regions in WHG') and got['asked'] == ['?', 'Pembs', 'Salop', 'Staffs', 'Yorks'] and got['skip'] == 0
               and got['open'].startswith('5 regions still to decide: ') and got['lead'] == [] and got['second'] == ['County of York'] and sorted(got['both']) == ['County of York', 'Yorkshire']
+              and got['only'][0] == ['Yorkshire'] and got['only'][1].startswith('Only Yorkshire is used for Yorks now, no longer County of York. ') and sorted(got['only undone']) == ['County of York', 'Yorkshire']
               and got['one left'] == '1 region still to decide: ?. Choose a suggestion, or “None of these” to look for its places everywhere.' and got['its card'] == ['?', True]
               and got['foot'] == ['All 5 regions decided. Go on to your places', True] and len(got['lookup']) == 1 and re.match(r'^Look up \d+ places in WHG$', got['lookup'][0]) and not got['panel'] and got['in view']
               and 'and the regions they are in.' in got['sent'] and not got['nav'] and 'Shropshire' in got['cards'] and not any(x in got['cards'] for x in ('widest', 'Level 1', 'w3id.org', 'relative to the best', 'no region above')))
@@ -7153,6 +7155,8 @@ def myd_newcomer_checks(pw, url, tmp):
         p.click('#bulk-accept'); p.wait_for_timeout(700); got['accepted'] = [p.inner_text('#bulk-result'), p.eval_on_selector_all('#bulk-list li', 'ls => ls.map((l) => l.innerText.trim())')]; got['made'] = made(); w.shot('11-accepted')
         p.click('#bulk-list li:last-child button'); p.wait_for_timeout(300); got['one undone'] = [p.inner_text('#review-subject'), len(p.query_selector_all('#bulk-list li')), len(made())]
         p.locator('#review-place button[data-act="match"]').first.click(); p.wait_for_timeout(900); got['confirmed'] = [x for x in made() if x[0].startswith('Barnard')]
+        # Confirmed by hand, one the press accepted is accepted still, and none is said to be taken back (M1); each taken back, they are.
+        got['confirmed again'] = [p.locator('#bulk-list li').count(), p.inner_text('#bulk-result').startswith('3 matches accepted'), len(made())]
         got['line'] = p.inner_text('#chosen-line .chosen-what')
         w.card_at('Newport'); p.locator('#review-place button[data-act="match"]').nth(0).click(); p.wait_for_timeout(900); got['told'] = p.inner_text('#review-place .review-last')
         n = len(w.posts); p.click('#review-none button[data-again]'); until(p, "() => window.__plato.lookup.running === false && /^Found suggestions/.test(document.getElementById('review-none').textContent)", 30)
@@ -7165,13 +7169,70 @@ def myd_newcomer_checks(pw, url, tmp):
               and got['none'].startswith('WHG found nothing for “Mulgreve”, “Ravenser Odd”, “12 places”. ') and got['none'].endswith('with other forms of the names, and the other names in your table')
               and [x[2] for x in got['newcastle'][0]] == [False, False] and got['newcastle'][1] == 'Number 1 is called “Newcastle-under-Lyme”, one of the other names your table gives this place: which one is yours to decide.'
               and got['accepted'][0].startswith('3 matches accepted as yours, listed below. Undo all of them') and '1 place has another suggestion bearing one of the other names your table gives, and is left to you.' in got['accepted'][0]
-              and got['accepted'][1] == ['Whitby Undo', 'Whitby Undo', 'Barnard Castelle as Barnard Castle Undo'] and got['made'] == [['Barnard Castelle', 'Barnard Castle', 'match', 'closeMatch'], ['Whitby', 'Whitby', 'match', 'closeMatch'], ['Whitby', 'Whitby', 'match', 'closeMatch']]
-              and got['one undone'] == ['Barnard Castelle', 2, 2] and got['confirmed'] == [['Barnard Castelle', 'Barnard Castle', 'match', 'exactMatch']]
+              and got['accepted'][1] == ['Whitby, row 6 of the sheet Undo', 'Whitby, row 7 of the sheet Undo', 'Barnard Castelle as Barnard Castle Undo'] and got['made'] == [['Barnard Castelle', 'Barnard Castle', 'match', 'closeMatch'], ['Whitby', 'Whitby', 'match', 'closeMatch'], ['Whitby', 'Whitby', 'match', 'closeMatch']]
+              and got['one undone'] == ['Barnard Castelle', 2, 2] and got['confirmed again'] == [3, True, 3] and got['confirmed'] == [['Barnard Castelle', 'Barnard Castle', 'match', 'exactMatch']]
               and got['line'] == 'leland places v3 FINAL.csv: your places' and got['told'].startswith('Newport: matched to number 1, Newport (Newport, a market town in Shropshire).')
               and got['again'][0] == 'Found suggestions for 1 of 3: “Mulgreve”. Still nothing for “Ravenser Odd”, “12 places”.' and got['again'][1] == 0 and 'Mulgrave' in got['again'][2]
               and got['whitby'].get('Notes') == 'a line break in here' and not any(k.startswith(':') for k in got['whitby']) and 'Looked up everywhere, as Mulgreve and Mulgrave.' in got['mulgreve'] and 'To be looked up' not in got['mulgreve'])
         return ok, got
     walk('the review tells same-named suggestions apart by what WHG says of them, and by the map; a suggestion the table itself speaks against is no clear match; what one press accepted is listed, each with its Undo, and the button says how it is saved; a search again says what it found, and is not offered twice; and the row is the sheet\'s own', review_told)
+
+    def bulk_confirmed(w):
+        p, got = w.p, {}
+        w.to_review(regions=False); p.click('#bulk-accept'); p.wait_for_timeout(700); p.select_option('#review-filter', 'all')
+        says = lambda: [p.inner_text('#bulk-result'), p.locator('#bulk-list li').count(), p.locator('#bulk-undo').count()]
+        got['accepted'] = says()
+        p.set_viewport_size({'width': 390, 'height': 844}); p.wait_for_timeout(300)
+        got['a finger'] = p.evaluate("() => [document.getElementById('bulk-undo'), ...document.querySelectorAll('#bulk-list button')].map((b) => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); })"); w.shot('17-accepted')
+        ids = p.evaluate("() => window.__plato.work.candidates.filter((c) => c.decision?.batch).map((c) => c.candidate_source)")
+        for iri in ids:   # each place come to, and its match confirmed
+            while not p.is_disabled('#review-prev'): p.click('#review-prev')
+            while p.evaluate("() => document.querySelector('#review-place [data-fold^=\"place:\"] .iri').textContent") != iri and not p.is_disabled('#review-next'): p.click('#review-next')
+            p.wait_for_timeout(700); p.locator('#review-place button[data-act="match"]').first.click(); p.wait_for_timeout(900)
+        got['confirmed'] = says(); got['how'] = p.evaluate("() => window.__plato.work.candidates.filter((c) => c.decision?.kind === 'match').map((c) => [c.decision.identity_type || c.decision.identityType || null, c.decision.batch ?? null])")
+        for _ in ids: p.locator('#bulk-list button').first.click(); p.wait_for_timeout(300)
+        got['taken back'] = says()
+        ok = (len(ids) == 3 and got['accepted'][0].startswith('3 matches accepted') and got['accepted'][1:] == [3, 1] and min(got['a finger']) >= 44
+              and got['confirmed'][0].startswith('3 matches accepted') and got['confirmed'][1:] == [3, 0] and len(got['how']) == 3 and all(b is None for _, b in got['how'])
+              and got['taken back'][0].startswith('3 taken back') and got['taken back'][1:] == [0, 0])
+        return ok, got
+    walk('matches one press accepted, each confirmed by hand after, are still said to be accepted, and listed, and never said to be taken back; taken back one by one they are said to be; and on a phone each Undo is wide and high enough for a finger', bulk_confirmed)
+
+    TWO_LEVELS = out / 'two levels.csv'; TWO_LEVELS.write_text('Place,Parish,County\nMill Farm,Ashby,Salop\nWood Lane,Burton,Yorks\n')
+    def regions_kept(w):
+        p, got = w.p, {}
+        decided = lambda: p.evaluate("() => { const w = window.__plato.work; return w && Object.values(w.regions || {}).filter((r) => r.outcome !== null).map((r) => r.names[0]).sort(); }")
+        def reload(step):
+            p.wait_for_timeout(900); p.reload(); w.at(step); p.wait_for_timeout(2500)
+        w.begin(); w.columns(True); w.token(); until(p, "() => !document.getElementById('regions-offer').hidden", 30); p.click('#regions-start')
+        until(p, "() => document.querySelectorAll('#regions-level .region-review').length === 5", 60); w.region('Salop'); w.region('Pembs'); w.region('?', 'none')
+        got['before'] = decided(); n = len(w.posts); reload('regions')
+        got['after'] = decided(); got['open'] = w.said('#regions-open'); got['offer'] = w.seen('#regions-start'); got['asked again'] = len(w.posts) - n; w.shot('18-regions-reloaded')
+        # And at the places' lookup, before any is looked up: they are looked for inside their regions still.
+        w.region('Yorks'); w.region('Staffs'); p.click('#methodos-done'); w.at('lookup'); until(p, "() => !document.getElementById('regions-go').hidden", 30); reload('lookup')
+        got['at the lookup'] = [decided(), [b for b in w.buttons() if b.startswith('Look up')], len(w.posts) - n]
+        # Another workflow with the same table begins with none of them.
+        p.click('#methodos-leave'); p.click('#methodos-discard [data-act="yes"]'); until(p, "() => document.getElementById('methodos-tracker').hidden", 20); p.reload(); wait_state(p, lambda s: s.get('phase') in ('ready', 'detected'), T(60), 'ready')
+        w.begin(); w.columns(True); until(p, "() => !document.getElementById('regions-offer').hidden", 30); p.wait_for_timeout(800); got['another'] = [decided(), w.seen('#regions-start')]
+        ok = (got['before'] == ['?', 'Pembs', 'Salop'] and got['after'] == got['before'] and got['open'].startswith('2 regions still to decide: ') and not got['offer'] and got['asked again'] == 0
+              and got['at the lookup'][0] == ['?', 'Pembs', 'Salop', 'Staffs', 'Yorks'] and len(got['at the lookup'][1]) == 1 and got['at the lookup'][2] == 0 and not got['another'][0] and got['another'][1])
+        return ok, got
+    walk('the page loaded again while the regions are decided, or before the places are looked up, has the decisions made, and asks WHG nothing again; another workflow with the same table begins with none', regions_kept)
+
+    def regions_foot(w):
+        # While a level is looked up, the foot of the panel offers no button with nothing on it (L3).
+        p, got, held = w.p, {}, []
+        w.answers = lambda reply, qs: held.append((reply, qs)); say = lambda: [reply({'attribution': LOOKUP_ATTRIBUTION, **{k: {'result': (MYD_LELAND_ANSWERS.get(q.get('query')) or [leland_hit(61, q.get('query'), [-2.7, 52.6])])[:1]} for k, q in qs.items()}}) for reply, qs in [held.pop(0) for _ in list(held)]]
+        FOOT = "() => { const f = document.getElementById('regions-foot'); return { shown: f.checkVisibility(), buttons: [...f.querySelectorAll('button')].map((b) => [b.textContent.trim(), b.disabled]) }; }"
+        w.begin(TWO_LEVELS)
+        for h, l in (('Parish', None), ('County', None)): p.locator(f'#columns tbody tr:has(th code:text-is("{h}")) select[data-column]').select_option(value='within')
+        w.columns(True); w.token(); until(p, "() => !document.getElementById('regions-offer').hidden", 30); p.click('#regions-start')
+        until(p, "() => window.__plato.lookup?.running === true", 30); p.wait_for_timeout(600); say()
+        until(p, "() => window.__plato.lookup?.running === false && document.querySelectorAll('#regions-level .region-review').length === 2", 60); w.region('Salop'); w.region('Yorks'); got['level done'] = p.evaluate(FOOT)
+        p.click('#regions-foot button'); until(p, "() => window.__plato.lookup?.running === true", 30); p.wait_for_timeout(600); got['looking'] = p.evaluate(FOOT); say()
+        until(p, "() => window.__plato.lookup?.running === false", 60)
+        return (got['level done']['shown'] and got['level done']['buttons'][0][0].startswith('Look up 2 ') and not (got['looking']['shown'] and [b for b in got['looking']['buttons'] if not b[0]])), got
+    walk('while a deeper level of regions is looked up, the foot of the panel has no button with nothing on it', regions_foot)
 
     def on_a_phone(w):
         p, got = w.p, {}
@@ -7214,22 +7275,26 @@ def myd_newcomer_checks(pw, url, tmp):
     def pasted_list(w):
         p, got = w.p, {}
         p.click('#methodos-quick-paste'); until(p, "() => document.getElementById('paste').open", 10)
-        p.fill('#paste-text', 'Newport, Salop\n3. Whitby\nMulgrave\n'); p.click('#paste-use'); until(p, "() => /3 names/.test(document.getElementById('columns-pasted')?.textContent || '')", 30); p.wait_for_timeout(600); w.shot('15-pasted')
+        p.fill('#paste-text', 'Newport, Salop\n3. Whitby\n1066: Mulgrave\n'); p.click('#paste-use'); until(p, "() => /3 names/.test(document.getElementById('columns-pasted')?.textContent || '')", 30); p.wait_for_timeout(600); w.shot('15-pasted')
         LOOK = "() => ({ title: document.getElementById('workflow-title').textContent, said: document.getElementById('columns-pasted').innerText.replace(/\\s+/g, ' ').trim(), names: [...document.querySelectorAll('.pasted-names li')].map((l) => l.innerText), table: document.querySelector('#columns table').checkVisibility(), line: document.querySelector('#chosen-line .chosen-what').innerText, message: document.getElementById('methodos-message').innerText })"
         got['first'] = p.evaluate(LOOK); got['buttons'] = w.buttons(); got['above'] = p.evaluate("() => document.getElementById('columns-pasted').getBoundingClientRect().bottom <= document.getElementById('methodos-done').getBoundingClientRect().top")
         p.click('[data-pasted="table"]'); got['shown'] = p.evaluate(LOOK)['table']; p.click('[data-pasted="table"]')
+        p.click('[data-pasted="unlist"]'); until(p, "() => [...document.querySelectorAll('.pasted-names li')].some((l) => l.innerText === 'Whitby')", 30); p.wait_for_timeout(500)
+        # Taken off one that was no number of the list: put back, after the page is loaded again too (M2).
+        p.wait_for_timeout(600); p.reload(); wait_state(p, lambda s: s.get('phase') == 'detected' and s.get('columnsPending') is False, T(60), 'the list again'); until(p, "() => !!document.querySelector('[data-pasted=\"relist\"]')", 20); got['off'] = p.evaluate(LOOK)
+        p.click('[data-pasted="relist"]'); until(p, "() => [...document.querySelectorAll('.pasted-names li')].some((l) => l.innerText === '3. Whitby')", 30); p.wait_for_timeout(500); got['put back'] = p.evaluate(LOOK)['names']
         p.click('[data-pasted="unlist"]'); until(p, "() => [...document.querySelectorAll('.pasted-names li')].some((l) => l.innerText === 'Whitby')", 30); p.wait_for_timeout(500)
         p.click('[data-pasted="apart"]'); until(p, "() => document.getElementById('columns-regions')?.checkVisibility()", 30); p.wait_for_timeout(500); got['then'] = p.evaluate(LOOK); w.shot('16-pasted-answered')
         got['region'] = w.said('#columns-regions'); p.click('#columns-regions [data-regions="no"]'); p.wait_for_timeout(500)
         got['go'] = p.inner_text('#methodos-done'); p.click('#methodos-done'); w.at('lookup', 180); w.token()
         until(p, "() => /^Look up 3 places/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 30); p.click('#lookup-send'); w.at('review')
         got['sent'] = sorted({q['query'] for b in w.posts for q in b.values()}); f = got['first']
-        ok = (f['title'] == 'Step 1 of 11: Check your names' and f['names'] == ['Newport, Salop', '3. Whitby', 'Mulgrave'] and not f['table'] and got['shown'] and f['line'] == 'Your pasted list: 3 names' and f['message'] == got['then']['message'] == 'Look over the names, then press “Go on”.' and got['above']
-              and '3 names. Do they look right?' in f['said'] and '“3. Whitby” begins with a number or a mark of your list.' in f['said'] and '“Newport, Salop” has a comma.' in f['said'] and 'Go on' in got['buttons']
-              and got['then']['names'] == ['Newport (Salop)', 'Whitby', 'Mulgrave'] and 'begins with' not in got['then']['said'] and 'comma' not in got['then']['said'] and '“region”' in got['region'] and got['go'] == 'Go on'
+        ok = (f['title'] == 'Step 1 of 11: Check your names' and f['names'] == ['Newport, Salop', '3. Whitby', '1066: Mulgrave'] and not f['table'] and got['shown'] and f['line'] == 'Your pasted list: 3 names' and f['message'] == got['then']['message'] == 'Look over the names, then press “Go on”.' and got['above']
+              and '3 names. Do they look right?' in f['said'] and 'These 2 names begin with a number or a mark: 3. Whitby 1066: Mulgrave Is that only the numbering of your list?' in f['said'] and 'This name has a comma: Newport, Salop Is what follows it the region' in f['said'] and 'Go on' in got['buttons']
+              and got['then']['names'] == ['Newport (Salop)', 'Whitby', 'Mulgrave'] and 'begin with' not in got['then']['said'] and got['off']['names'] == ['Newport, Salop', 'Whitby', 'Mulgrave'] and 'was taken off 2 names. Put them back' in got['off']['said'] and got['put back'] == f['names'] and 'is read as the region, of 1 name. Put it back in the name' in got['then']['said'] and '“region”' in got['region'] and got['go'] == 'Go on'
               and got['sent'] == ['Mulgrave', 'Newport', 'Whitby'])
         return ok, got
-    walk('a pasted list is shown as its names, not as columns its user never made; a number of the list before a name is taken off, and what follows a comma is read as its region, each only when asked for; and one press goes on', pasted_list)
+    walk('a pasted list is shown as its names, not as columns its user never made; a number of the list before a name is taken off, and what follows a comma is read as its region, each only when asked for, of names all shown, and each put back again if it was wrong; and one press goes on', pasted_list)
 
     walk('the front page: a table chosen there is offered the map, and the page stops at the offer; a table with no column of names is not, until one is chosen; and on a phone the way in is on the first screen, the introduction after it', front_page)
 

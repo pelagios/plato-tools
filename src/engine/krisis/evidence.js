@@ -8,7 +8,7 @@
 // the file downloaded, and into any project that holds the review, one saved to WHG or shared by a link among them.
 import { chainOfNote } from '../hermes/within.js';
 
-/** How much is kept of one place: this many facts, each this long. */
+/** How much is kept of one place: this many facts, each this long; and with them the row it is, which is no fact of it. */
 export const FACTS = 8, FACT_CHARS = 240;
 /** The facts with no heading of their own in the record, each under a key the page words (plain-panels.js, GIVEN_WORDS). */
 export const GIVEN_KEYS = ['row', 'within', 'date', 'source', 'description', 'note'];
@@ -69,7 +69,7 @@ export function givenOf(record, { chain = null } = {}) {
   for (const [k, v] of [...dates, ...columns, ...sources]) add(k, v);
   // Where there is more than is kept, the source stays: it is what the reader checks a match against.
   const at = row ? [['row', row]] : [];
-  return facts.length <= FACTS ? [...at, ...facts] : [...at, ...facts.filter(([k]) => k !== 'source').slice(0, FACTS - 1), ...facts.filter(([k]) => k === 'source').slice(0, 1)].slice(0, FACTS);
+  return facts.length <= FACTS ? [...at, ...facts] : [...at, ...facts.filter(([k]) => k !== 'source').slice(0, FACTS - 1), ...facts.filter(([k]) => k === 'source').slice(0, 1)];
 }
 /** Whether `v` is what givenOf() makes, as a work file is checked to hold it. */
 export const isGiven = (v) => Array.isArray(v) && v.every((f) => Array.isArray(f) && f.length === 2 && f.every((x) => typeof x === 'string'));

@@ -6,7 +6,7 @@ import { fmtBytes, formatName, progressText, summary, groups, draftNote, explain
 import { COLUMN_CHOICES, COLUMN_WORDS, columnWarnings, columnProblem, READING_WORDS, PASTE_WORDS } from './engine/words.js';
 import { mappingToSave, levelChoices, ROW_NUMBER, ROW_NUMBER_REASON, rowNumberId, noDegrees, commaWords } from './engine/hermes/columns.js';
 import { ownNumbers, PLAIN_COLUMNS, PLAIN_CHOICES, choiceGroups, plainReason, plainWarning, plainFile, whgMissing, regionColumns } from './engine/plain-columns.js';
-import { pastedListFile, pastedLines, pastedDoubts, PASTED_FILE_NAME } from './engine/hermes/pasted.js';
+import { pastedListFile, pastedLines, pastedDoubts, pastedFrom, linesOf, PASTED_FILE_NAME } from './engine/hermes/pasted.js';
 // Hermes: grouping similar spellings for lookup, a panel of its own (src/hermes-spellings.js).
 import { spellingsPanel } from './hermes-spellings.js';
 import { splitMatching } from './engine/hermes/cluster.js';
@@ -517,8 +517,8 @@ const isTable = (inp) => inp?.format === 'csv' || inp?.format === 'geojson';
 // chosen), sent with every command that reads the table.
 const isSheet = (inp) => inp?.format === 'csv' && inp.container === 'workbook';
 const sheetOption = () => ({ ...(isSheet(input) && input.sheet !== undefined ? { sheet: input.sheet } : {}), ...(headingFor === input && headingRow ? { headingRow } : {}), ...(totalFor === input && withoutRows.length ? { withoutRows } : {}) });
-// The rows the user says are no places (the total at the table's foot), by their numbers in the file; what they said; and whether the total found was kept.
-let totalFor = null, withoutRows = [], totalSaid = null, totalKept = false;
+// The rows the user says are no places (the total at the table's foot), each { row, cells }: its number in the file and what it held; and whether the total found was kept.
+let totalFor = null, withoutRows = [], totalKept = false;
 // The row the headings are in, once the user has said (the engine's own reading of it otherwise: hermes/heading-row.js),
 // for the file detected and the sheet read; sent with the sheet, by every command that reads the table.
 let headingFor = null, headingRow = null, headingBefore = null, headingFault = null;
@@ -533,7 +533,7 @@ function applyReading(r) {
   if (!r) return;
   if (isSheet(input) && input.sheets.some((s) => s.name === r.sheet)) input.sheet = r.sheet;
   if (Number.isInteger(r.headingRow)) { headingFor = input; headingRow = r.headingRow; }
-  if (Array.isArray(r.withoutRows)) { totalFor = input; withoutRows = [...r.withoutRows]; totalSaid = null; totalKept = false; }
+  if (Array.isArray(r.withoutRows)) { totalFor = input; withoutRows = [...r.withoutRows]; totalKept = false; }
   if (typeof r.firstRowIsPlace === 'boolean') { firstRowOption(); firstRowOn = r.firstRowIsPlace; if ($('reading-firstRowIsPlace')) $('reading-firstRowIsPlace').checked = firstRowOn; }
 }
 // A table of one column that may have no heading row (input.js, headingDoubt): its first row is read as
@@ -601,6 +601,7 @@ function onColumns(d) {
 function onColumnsCount(d) {
   if (d.id !== columnsAsked || !columns || d.rows === undefined) return;
   columns.counts = { rows: d.rows, empty: d.empty, numbered: d.numbered || [], total: d.total || null, filled: Object.assign(Object.create(null), d.filled) };
+  if (totalFor === input && withoutRows.length) withoutRows = d.without || [];   // (one that no longer holds what it did, the file changed since, is read: it is not said to be left out)
   sayChosen();
   renderColumnWarnings();   // (a total at the foot, and a column of numbers, are known once every row is read)
   state.columns.counted = countedWords();
@@ -646,10 +647,10 @@ function chooseSheet(name) {
 }
 /** The total at the foot of the table left out, or put back: the table is read again, its columns as they are. */
 let sameColumns = null;
-function leaveOut(rows, said = null) {
+function leaveOut(rows) {
   if (!columns || state.columnsLocked) return;
   if (totalFor !== input) totalFor = input;
-  withoutRows = rows; totalSaid = said; totalKept = !rows.length;
+  withoutRows = rows; totalKept = !rows.length;
   const was = columns;
   requestColumns(columnOptions(), columnsFrom);
   sameColumns = { id: columnsAsked, was };
@@ -806,7 +807,7 @@ function renderColumnOffers() {
   if (!hint || !columns) return;
   const o = regionsOffered(), P = PLAIN_COLUMNS, step = columnsStep(), press = (act, words) => `<button type="button" data-total="${act}">${escapeHtml(words)}</button>`;
   const left = step && totalFor === input && withoutRows.length, total = step ? columns.counts?.total : null;
-  const totals = [left ? `<p>${escapeHtml(P.totalGone(totalSaid))} ${press('back', P.totalBack)}</p>` : '',
+  const totals = [left ? `<p>${escapeHtml(P.totalGone(withoutRows.flatMap((x) => x.cells)))} ${press('back', P.totalBack)}</p>` : '',
     !total ? '' : totalAsked() ? `<p>${escapeHtml(P.total(total.cells))}</p><p>${press('out', P.totalOut)} ${press('keep', P.totalKeep)}</p>` : `<p>${escapeHtml(P.totalKept)} ${press('out', P.totalOut)}</p>`].join('');
   sums.hidden = !totals;
   if (sums.innerHTML !== totals) sums.innerHTML = totals;
@@ -822,31 +823,43 @@ function renderColumnOffers() {
 // A list pasted here has columns its user never made ("id", "name"): its names are shown in their place, with the two things
 // a list has that no name does, a number before it and a region after it, each asked about and never taken off unasked.
 const pastedKept = new Set();   // what was asked of the list and answered "Keep": for this list, until another is pasted
-let pastedOf = null, pastedTable = false;   // { file, names, regions } of the list chosen; whether its table of columns is shown
+let pastedOf = null, pastedTable = false;   // of the list chosen, { file, text, unlisted, regions, names, within }: what was pasted, how it is read (pastedFrom), and the names and regions that gives; whether its table of columns is shown
+const PASTED_KEY = 'plato-tools.pasted';   // what was pasted, kept for this tab alone, so that after a reload too what was taken off can be put back
 const isPasted = () => files.length === 1 && files[0].name === PASTED_FILE_NAME && !!columns && columns.headers[0] === 'id' && columns.headers[1] === 'name';
+const pastedKeep = (v) => { try { if (v) sessionStorage.setItem(PASTED_KEY, JSON.stringify(v)); else sessionStorage.removeItem(PASTED_KEY); } catch { /* no storage: put back until the page is left */ } pastedNow = v; };
+let pastedNow = null;
+const pastedHeld = () => { if (pastedNow) return pastedNow; try { return JSON.parse(sessionStorage.getItem(PASTED_KEY)); } catch { return null; } };
+/** A list pasted, or read otherwise as the user has said: made from what was pasted, never from what an answer before made of it. */
+function choosePasted(text, how = {}) {
+  const f = pastedListFile(text, how);
+  if (f) { pastedKeep({ text, unlisted: false, regions: false, ...how }); choose([f]); keepChoice([f]); }
+  return !!f;
+}
 function drawPasted(box, step) {
   const on = step && isPasted(), P = PLAIN_COLUMNS.pasted;
   box.hidden = !on; $('columns').classList.toggle('is-pasted', on && !pastedTable);
   if (!on) return;
   if (pastedOf?.file !== files[0]) {
     const file = files[0];
-    pastedOf = { file, names: [], regions: null };
-    file.text().then((t) => { if (pastedOf.file === file) { Object.assign(pastedOf, pastedLines(t)); renderColumnOffers(); sayChosen(); } });
+    pastedOf = { file, names: [], within: null };
+    file.text().then((t) => { if (pastedOf.file === file) { const l = pastedLines(t); Object.assign(pastedOf, pastedFrom(t, pastedHeld()), { names: l.names, within: l.regions }); renderColumnOffers(); sayChosen(); } });
   }
-  const { names, regions } = pastedOf, doubts = pastedDoubts(names), press = (act, words) => `<button type="button" data-pasted="${act}">${escapeHtml(words)}</button>`;
+  const { names, within, unlisted, regions } = pastedOf, press = (act, words) => `<button type="button" data-pasted="${act}">${escapeHtml(words)}</button>`;
   if (!names.length) { box.innerHTML = ''; return; }
-  const asks = [doubts.listed && !pastedKept.has('listed') ? `<div class="columns-offer" data-asks="listed"><p>${escapeHtml(P.listed(doubts.listed))}</p><p>${press('unlist', P.unlist(doubts.listed.count))} ${press('keep-listed', P.keep)}</p></div>` : '',
-    doubts.followed && !regions && !pastedKept.has('followed') ? `<div class="columns-offer" data-asks="followed"><p>${escapeHtml(P.followed(doubts.followed))}</p><p>${press('apart', P.apart)} ${press('keep-followed', P.keep)}</p></div>` : ''].join('');
-  const html = `<h3>${escapeHtml(P.head(names.length))}</h3><ul class="pasted-names">${names.slice(0, 12).map((n, i) => `<li>${escapeHtml(n)}${regions?.[i] ? ` <span class="muted">(${escapeHtml(regions[i])})</span>` : ''}</li>`).join('')}${names.length > 12 ? `<li class="muted">${escapeHtml(P.more(names.length - 12))}</li>` : ''}</ul>${asks}`
+  // Of what was pasted: the names each question is about, every one, as no answer is right of a name it does not show.
+  const { listed, followed } = pastedDoubts(linesOf(pastedOf.text)), item = (x) => `<li>${escapeHtml(x)}</li>`;
+  const list = (xs) => `<ul class="pasted-asked">${xs.slice(0, 12).map(item).join('')}</ul>${xs.length > 12 ? `<details><summary>${escapeHtml(P.more(xs.length - 12))}</summary><ul class="pasted-asked">${xs.slice(12).map(item).join('')}</ul></details>` : ''}`;
+  const offer = (asks, html) => `<div class="columns-offer" data-asks="${asks}">${html}</div>`;
+  const about = (d, asks, { done, said, back, head, ask, yes, no }) => (!d ? '' : done ? offer(asks, `<p>${escapeHtml(said)} ${back}</p>`) : pastedKept.has(asks) ? '' : offer(asks, `<p>${escapeHtml(head)}</p>${list(d.names)}<p>${escapeHtml(ask)}</p><p>${yes} ${no}</p>`));
+  const k = listed?.names.length, m = followed?.names.length;
+  const asks = about(listed, 'listed', { done: unlisted, said: P.unlisted(k), back: press('relist', P.relist(k)), head: P.listed(k), ask: P.listedAsk, yes: press('unlist', P.unlist(k)), no: press('keep-listed', P.keepListed(k)) })
+    + about(followed, 'followed', { done: regions, said: P.parted(m), back: press('rejoin', P.rejoin), head: P.followed(m), ask: P.followedAsk, yes: press('apart', P.apart), no: press('keep-followed', P.together) });
+  const html = `<h3>${escapeHtml(P.head(names.length))}</h3><ul class="pasted-names">${names.slice(0, 12).map((n, i) => `<li>${escapeHtml(n)}${within?.[i] ? ` <span class="muted">(${escapeHtml(within[i])})</span>` : ''}</li>`).join('')}${names.length > 12 ? `<li class="muted">${escapeHtml(P.more(names.length - 12))}</li>` : ''}</ul>${asks}`
     + `<p><button type="button" class="link" data-pasted="table" aria-expanded="${pastedTable}" aria-controls="columns">${escapeHtml(pastedTable ? P.noTable : P.table)}</button></p>`;
   if (box.innerHTML !== html) box.innerHTML = html;
 }
-/** The list made again as the user has said its lines are to be read, and chosen in place of the one before. */
-function pastedAgain(how) {
-  const { names, regions } = pastedOf, text = names.map((n, i) => (regions?.[i] ? `${n}, ${regions[i]}` : n)).join('\n');
-  const f = pastedListFile(text, { regions: !!regions, ...how });
-  if (f) { choose([f]); keepChoice([f]); }
-}
+/** The list made again from what was pasted, read as the user has now said. */
+const pastedAgain = (how) => choosePasted(pastedOf.text, { unlisted: !!pastedOf.unlisted, regions: !!pastedOf.regions, ...how });
 function asksUnder(on) {
   const title = $('workflow-title');
   if (on && title.nextElementSibling !== asksBox) title.after(asksBox);
@@ -1092,6 +1105,8 @@ asksBox.addEventListener('click', (e) => {
   if (pasted) {
     if (pasted === 'unlist') pastedAgain({ unlisted: true });
     else if (pasted === 'apart') pastedAgain({ regions: true });
+    else if (pasted === 'relist') pastedAgain({ unlisted: false });
+    else if (pasted === 'rejoin') pastedAgain({ regions: false });
     else if (pasted === 'table') { pastedTable = !pastedTable; renderColumnOffers(); asksBox.querySelector('[data-pasted="table"]')?.focus(); }
     else { pastedKept.add(pasted.replace('keep-', '')); renderColumnOffers(); }
   } else if (regions) {
@@ -1099,9 +1114,9 @@ asksBox.addEventListener('click', (e) => {
     regionsRefused = yes ? null : methodos.id();
     if (s && s.answers['has-regions'] !== yes) methodos.answer('has-regions', yes);
     renderColumnWarnings();   // the offer goes, or says what was chosen once the plan is made again (onStep)
-  } else if (total === 'out') leaveOut([...(totalFor === input ? withoutRows : []), columns.counts.total.row], [...(totalSaid || []), ...columns.counts.total.cells]);
+  } else if (total === 'out') leaveOut([...(totalFor === input ? withoutRows : []), columns.counts.total]);
   else if (total === 'back') leaveOut([]);
-  else if (total === 'keep') { if (totalFor !== input) { totalFor = input; withoutRows = []; totalSaid = null; } totalKept = true; renderColumnWarnings(); }
+  else if (total === 'keep') { if (totalFor !== input) { totalFor = input; withoutRows = []; } totalKept = true; renderColumnWarnings(); }
 });
 $('columns').addEventListener('click', (e) => {
   if (e.target.id === 'columns-number') numberRows({ goOn: 'goOn' in e.target.dataset });
@@ -1299,10 +1314,8 @@ $('picker').onchange = (e) => { const list = [...e.target.files]; choose(list); 
     + `<label for="paste-text">${escapeHtml(P.label)}</label><textarea id="paste-text" rows="6" spellcheck="false" aria-describedby="paste-note"></textarea>`
     + `<p class="actions"><button type="button" id="paste-use">${escapeHtml(P.use)}</button> <small id="paste-note">${escapeHtml(P.note)}</small></p><p id="paste-message" class="warn" aria-live="polite"></p>`;
   $('paste-use').onclick = () => {
-    const f = pastedListFile($('paste-text').value);
-    $('paste-message').textContent = f ? '' : P.empty;
     pastedKept.clear();
-    if (f) { choose([f]); keepChoice([f]); }
+    $('paste-message').textContent = choosePasted($('paste-text').value) ? '' : P.empty;
   };
 }
 // ---- The kept file (src/lib/kept-file.js; Stephen, 12 October 2026) --------------------------------
@@ -1926,7 +1939,7 @@ methodos = mountMethodos({
     reviewShown: () => !!work && !$('review').hidden,
     openWork: (f) => resume(f),
     pickWork: () => $('workfile').click(),
-    forgetKept: () => { clearAllProgress(); return kept.forget(); },   // "Clear them" lets the kept file go too, and the reviews' progress kept (review-progress.js)
+    forgetKept: () => { clearAllProgress(); pastedKeep(null); return kept.forget(); },   // "Clear them" lets the kept file go too, and the reviews' progress kept (review-progress.js)
     letGo: (list) => keepChoice(list, { force: true }),   // a workflow let go hands its user's file over: one copy at a time
     ownTarget: () => (input && readable(input) ? INPUT_TO_TARGET[input.format] ?? null : null),
     base: () => $('base').value,
@@ -1972,6 +1985,8 @@ methodos = mountMethodos({
     askToken: () => { showWhgToken(); $('whgp-token').focus(); },
     collaborate: (el) => permissions.needs(el, 'collaborate', 'whg'),
     shareBase: () => location.href,
+    // The review of this key as this browser keeps it (review-progress.js), as a file to open; null where it keeps none.
+    reviewKept: async (key) => { let r = null; try { r = await keptProgress.get(key); } catch { /* none kept */ } return r ? new File([serialiseWork(r.work)], r.name, { type: 'application/json' }) : null; },
     openReview: async (f, list) => {
       if (list.length && !files.length && await whenReady !== false) { const dt = new DataTransfer(); for (const x of list) dt.items.add(x); $('picker').files = dt.files; choose(list); }
       await detectionSettled();
@@ -3031,12 +3046,13 @@ function drawBulk() {
   $('bulk-accept').disabled = !n || busy || !!looking;
   $('bulk-accept').hidden = plain && !n;
   $('bulk-clear').hidden = !plain || !n; $('bulk-clear').textContent = plain && n ? `${savedAs($('bulk-type').value, n)} ${GW.clear}` : '';
-  const res = $('bulk-result'), mine = plain && lastBulk?.batch ? work.candidates.filter((c) => c.decision?.batch === lastBulk.batch) : [];
-  if (plain && lastBulk?.batch && !mine.length && lastBulk.undone === undefined) lastBulk = { ...lastBulk, undone: lastBulk.accepted };   // each taken back by itself
+  // What the press accepted, by its candidates, not by the batch their decisions name: one confirmed since, by hand, is a decision of its own, and still a match.
+  const res = $('bulk-result'), of = plain && lastBulk?.ids ? work.candidates.filter((c) => lastBulk.ids.has(c.id)) : [], mine = of.filter((c) => c.decision?.kind === 'match');
+  if (of.length && lastBulk.undone === undefined && of.every((c) => !c.decision)) lastBulk = { ...lastBulk, undone: of.length };   // each taken back by itself
   drawAccepted(mine);
   if (lastBulk?.undone !== undefined) res.textContent = GW.undone(lastBulk.undone);
   else if (lastBulk) {
-    res.innerHTML = (lastBulk.batch ? `${escapeHtml(GW.accepted(plain ? mine.length : lastBulk.accepted))} <button type="button" id="bulk-undo" class="link">${escapeHtml(GW.undo)}</button> ` : `${escapeHtml(GW.none)} `)
+    res.innerHTML = (lastBulk.batch ? `${escapeHtml(GW.accepted(plain ? mine.length : lastBulk.accepted))} ${!plain || mine.some((c) => c.decision.batch === lastBulk.batch) ? `<button type="button" id="bulk-undo" class="link">${escapeHtml(GW.undo)}</button> ` : ''}` : `${escapeHtml(GW.none)} `)
       + escapeHtml(GW.leftOut(lastBulk.leftOut, lastBulk.several, lastBulk.tied, lastBulk.flagged, lastBulk.named));
   } else res.textContent = plain ? '' : GW.leftOut(plan.leftOut, plan.several, plan.tied.map((t) => t.count), plan.flagged.length, plan.named.length);
 }
@@ -3045,8 +3061,10 @@ function drawAccepted(mine) {
   const box = $('bulk-list'), was = box.contains(document.activeElement);
   box.hidden = !mine.length; if (!mine.length) { box.replaceChildren(); return; }
   const open = box.querySelector('details')?.open ? ' open' : '';
-  const row = (c) => { const place = work.places[c.candidate_source]?.label || c.candidate_source, told = toldBy(c, false);
-    return `<li>${escapeHtml(CARD.acceptedAs(place, candLabel(c)))}${told ? ` <span class="note">(${escapeHtml(told)})</span>` : ''} <button type="button" class="link" data-undo-one="${escapeHtml(c.id)}" aria-label="${escapeHtml(CARD.undoOne(place))}">${escapeHtml(CARD.undo)}</button></li>`; };
+  // Two of the table's places of one name are told apart by their rows, as their cards are.
+  const nameAt = (iri) => work.places[iri]?.label || iri, times = new Map(); for (const iri of Object.keys(work.places)) times.set(nameAt(iri), (times.get(nameAt(iri)) || 0) + 1);
+  const row = (c) => { const iri = c.candidate_source, name = nameAt(iri), apart = times.get(name) > 1 ? placeId(iri) : null, place = apart ? CARD.apart(name, apart) : name, told = toldBy(c, false);
+    return `<li>${escapeHtml(CARD.acceptedAs(place, candLabel(c), name))}${told ? ` <span class="note">(${escapeHtml(told)})</span>` : ''} <button type="button" class="link" data-undo-one="${escapeHtml(c.id)}" aria-label="${escapeHtml(CARD.undoOne(place))}">${escapeHtml(CARD.undo)}</button></li>`; };
   box.innerHTML = `<ul>${mine.slice(0, 6).map(row).join('')}</ul>` + (mine.length > 6 ? `<details${open}><summary>${escapeHtml(CARD.moreAccepted(mine.length - 6))}</summary><ul>${mine.slice(6).map(row).join('')}</ul></details>` : '');
   if (was) (box.querySelector('button') || $('bulk-undo'))?.focus({ preventScroll: true });
 }
@@ -3061,6 +3079,7 @@ function bulkAccept() {
   if (!reviewer()) return askName(true, W.nameNeeded, isPlain() ? bulkAccept : null);
   const problem = reviewerProblem(); if (problem) return showWarning(problem);
   lastBulk = acceptGuarded(work, { reviewer: reviewer(), identityType: $('bulk-type').value });
+  if (lastBulk.batch) lastBulk.ids = new Set(work.candidates.filter((c) => c.decision?.batch === lastBulk.batch).map((c) => c.id));
   unsaved += lastBulk.accepted;
   Object.assign(state, { bulk: { ...lastBulk } });
   reorder();
@@ -3289,6 +3308,7 @@ function gatherPlaces() {
 function onPlaces(data) {
   const w = placesWaiting; placesWaiting = null;
   busy = false; buttons(!!looking);   // a lookup running keeps them disabled
+  if (!looking && hasRegions() && !$('review').hidden && $('regions-level').querySelector('button:disabled')) drawRegions();   // (a review opened again while the places were being read was drawn with its buttons off)
   gathered = { files: w.files, base: w.base, cols: w.cols, subjects: data.subjects || null, places: data.places || null, regions: data.regions || [],
     unaddressed: data.places ? data.report?.counts?.unaddressed || 0 : 0 };   // the places with no id, which no lookup can take (S2, robust-R-07)
   lookupSay('');
@@ -3805,6 +3825,7 @@ async function startRegions() {
   if (existing) render(false);
   else beginReview(w, `${(files[0]?.name || 'review').replace(/\.gz$/i, '').replace(/\.[^.]+$/, '')}.krisis.json`, { focus: false });
   $('regions-offer').hidden = true;
+  methodos.holdReview?.(reviewKey(w));   // so that a reload opens it again, with what is decided in it
   methodos.reviewChanged?.();
   $('regions-h').focus();
 }
@@ -3858,7 +3879,8 @@ function regionsLead(names, may) {
     open.innerHTML = `${escapeHtml(w.head)} ${left.slice(0, 6).map((n) => `<button type="button" class="link" data-ropen="${escapeHtml(n.key)}">${escapeHtml(n.names[0])}</button>`).join(', ')}${left.length > 6 ? ` ${escapeHtml(CARD.andMore(left.length - 6))}` : ''}. ${escapeHtml(w.tail)}`;
   } else open.replaceChildren();
   // The level just finished: the last, or the one above the level still to be looked up.
-  const done = !here || op !== 'lookup.levels' || left.length ? null : at === 'places' ? levels.at(-1) : levels[levels.indexOf(at) - 1] ?? null;
+  // (While it is looked up, or where it cannot be, there is no way on to offer.)
+  const done = !here || looking || op !== 'lookup.levels' || left.length || (at !== 'places' && !ready.length) ? null : at === 'places' ? levels.at(-1) : levels[levels.indexOf(at) - 1] ?? null;
   foot.hidden = done === null;
   foot.innerHTML = done === null ? '' : `<p role="status">${escapeHtml(regionsDecided(at === 'places' ? Object.keys(work.regions).length : levelRegions(work, done).length, at === 'places' ? '' : called(done)))}</p><button type="button" data-rfoot="1"${off()}>${escapeHtml(at === 'places' ? doneWords(op) : go.textContent)}</button>`;
   methodos?.onePrimary?.();
@@ -3968,24 +3990,26 @@ function focusRegion(key) { $('regions-level').querySelector(`[data-rkey="${CSS.
  * the snapshot of what it cleared. Tried on a copy first: a change that would clear decisions or
  * candidates below is asked on the page, never with window.confirm.
  */
-function changeRegion(key, act) {
+function changeRegion(key, act, said = '') {
   regionChange = null;
   let counts;
   try { counts = wouldClear(work, act); } catch (e) { regionSay(e.message, true); return drawRegions(); }
-  if (counts) { regionChange = { key, act, counts }; drawRegions(); $('regions-confirm').querySelector('[data-rconfirm="no"]')?.focus(); return; }
-  commitRegion(key, act);
+  if (counts) { regionChange = { key, act, counts, said }; drawRegions(); $('regions-confirm').querySelector('[data-rconfirm="no"]')?.focus(); return; }
+  commitRegion(key, act, said);
 }
-function commitRegion(key, act) {
+function commitRegion(key, act, said = '') {
   const prior = priorOf(work, key), snap = act(work);
   unsaved++;
-  if (snap && (snap.counts.decisions || snap.counts.candidates)) { regionCleared = { key, snapshot: snap, prior }; regionSay(RP.cleared(snap.counts.decisions, snap.counts.candidates, nameOf(work, key))); }
+  if (snap && (snap.counts.decisions || snap.counts.candidates)) { regionCleared = { key, snapshot: snap, prior }; regionSay([said, RP.cleared(snap.counts.decisions, snap.counts.candidates, nameOf(work, key))].filter(Boolean).join(' ')); }
+  else if (said) { regionCleared = { key, snapshot: null, prior }; regionSay(said); }
   else { regionCleared = null; regionSay(''); }
   render(false); focusRegion(key);
 }
 /** Undo: what the change cleared (invalidate's snapshot, regions.js undo), and the change itself. */
 function undoRegionChange() {
   const c = regionCleared; if (!c) return;
-  undoRegion(work, c.snapshot); restorePrior(work, c.key, c.prior);
+  if (c.snapshot) undoRegion(work, c.snapshot);
+  restorePrior(work, c.key, c.prior);
   regionCleared = null; unsaved++;
   regionSay(RP.undone(nameOf(work, c.key)));
   render(false); focusRegion(c.key);
@@ -4051,7 +4075,10 @@ async function regionRun(kind, { level, relax, only, unconstrained = false } = {
 }
 
 // In a scholar-facing workflow the one press begins them and looks the widest up.
-$('regions-start').onclick = async () => { await startRegions(); if (isPlain() && workflowStep?.op === 'lookup.levels' && hasRegions() && firstOpen(work) !== 'places') regionsLeadOn(); };
+$('regions-start').onclick = async () => {
+  if (isPlain() && !work && !busy && !looking) { await methodos.openEarlier(); if (hasRegions()) return; }   // (the review kept is being opened again, or was not yet: it is not begun anew over what was decided)
+  await startRegions(); if (isPlain() && workflowStep?.op === 'lookup.levels' && hasRegions() && firstOpen(work) !== 'places') regionsLeadOn();
+};
 $('regions-go').onclick = regionsLeadOn;
 $('regions-open').addEventListener('click', (e) => { const k = e.target.closest('[data-ropen]')?.dataset.ropen; if (!k || !work?.regions[k]) return; if (work.regions[k].level !== regionLevel) { regionLevel = work.regions[k].level; drawRegions(); } showRegion(k); });
 $('regions-stop').onclick = () => looking?.abort();
@@ -4059,7 +4086,7 @@ $('regions').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.rlevel !== undefined) { regionLevel = d.rlevel === 'places' ? 'places' : Number(d.rlevel); regionChange = null; drawRegions(); $('regions-level').querySelector('[data-rkey], button')?.focus(); return; }
-  if (d.rconfirm) { const ch = regionChange; regionChange = null; if (!ch) return; if (d.rconfirm === 'yes') commitRegion(ch.key, ch.act); else { drawRegions(); focusRegion(ch.key); } return; }
+  if (d.rconfirm) { const ch = regionChange; regionChange = null; if (!ch) return; if (d.rconfirm === 'yes') commitRegion(ch.key, ch.act, ch.said); else { drawRegions(); focusRegion(ch.key); } return; }
   if (d.rfoot) { $('workflow-title').focus({ preventScroll: true }); return regionsLeadOn(); }   // (from the step's title, so that the next step is shown from its own)
   if (d.rundo) return undoRegionChange();
   if (d.rmore) { regionShown.set(regionLevel, (regionShown.get(regionLevel) || REGION_PAGE_SIZE) + REGION_PAGE_SIZE); return drawRegions(); }
@@ -4078,7 +4105,10 @@ $('regions').addEventListener('click', (e) => {
   }
   if (d.rcand && isPlain() && ['match', 'both'].includes(d.ract)) {
     const how = regionMatchOptions({ identityType: $('region-identity').value, certainty: $('region-certainty').value });
-    return changeRegion(key, (w) => chooseRegion(w, d.rcand, how, { both: d.ract === 'both' }));
+    // Of records kept together ("Use both"), the one pressed alone is used from now on: said, with the way back, as nothing else on the page would say it.
+    const kept = matchesOf(work, key), others = d.ract === 'match' && kept.length > 1 ? kept.filter((c) => c.id !== d.rcand).map(candLabel) : [];
+    changeRegion(key, (w) => chooseRegion(w, d.rcand, how, { both: d.ract === 'both' }), others.length ? RP.onlyThis(candLabel(work.candidates.find((c) => c.id === d.rcand)), others, nameOf(work, key)) : '');
+    return;
   }
   if (d.rcand) {
     const kind = d.ract === 'undo' ? null : d.ract, how = regionMatchOptions({ identityType: $('region-identity').value, certainty: $('region-certainty').value });
