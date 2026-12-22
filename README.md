@@ -389,7 +389,8 @@ checks follow.
 
 **Results that must be citable.** `npx github:pelagios/plato-tools` runs whatever the branch holds
 when it is fetched (npx may also reuse a copy it has cached), and npm does not use a git
-dependency's lockfile, so its dependencies can differ from those the tools were tested with. For a
+dependency's lockfile: the packages the tools name are those they were tested with (`package.json`
+gives each at one version), but the packages those need in turn can be newer. For a
 result someone must be able to reproduce, run a named ref from a clone, with that ref's own
 lockfile, and record the two commits:
 

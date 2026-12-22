@@ -5867,8 +5867,10 @@ another site, and `src/lib/permissions-panel.js` the panel; its words are in
 
 ```bash
 npm test                                  # the engine and the command line, in Node
+pip install -r e2e/requirements.txt       # once, in a .venv: Playwright and what the browser checks read pictures with
 python3 e2e/app_test.py                   # the page itself, in Playwright's bundled Chromium
-python3 e2e/app_test.py --url=https://plato.pelagios.org/tools/   # the deployed page
+python3 e2e/app_test.py --sections=whg,scope   # those sections alone (python3 e2e/sections.py --list)
+python3 e2e/app_test.py --url=https://plato.pelagios.org/tools/   # the deployed page, once it is made from the commit checked out here
 python3 e2e/app_test.py --prove-it-fails  # every check pointed at a page with no tools: all must fail
 python3 e2e/walkthrough.py                # Map your data walked through, recorded: a video and screenshots (below)
 python3 e2e/walkthrough.py --headed --slow   # the same in a window, paced for showing it live
@@ -5884,10 +5886,22 @@ PERSEUS_P4_FILE=/path/to/text.xml node scripts/check-perseus-p4.mjs   # TEI P4 a
 
 **The full gates run on GitHub, not here.** Every branch pushed (any but `main`) runs
 `.github/workflows/gates.yml`: its jobs side by side, each with PLATO checked out at the pinned
-commit, on every branch: **unit**, **e2e** and **prove-it-fails**, plus **same-checks**. They also run
-every night on `main` (03:17 UTC), and by hand with `gh workflow run Gates --ref <branch>`.
-**same-checks** runs whenever prove-it-fails does, and compares the two.
+commit: **unit**, **e2e** and **prove-it-fails** (each in several jobs, numbered), **same-checks**,
+and last **gates**, which passes only if all the others did and is the one name to ask of a commit.
+They also run every night on `main` (03:17 UTC), and by hand with `gh workflow run Gates --ref <branch>`.
 
+- **The sections**: `e2e/app_test.py` is run in sections, each in a browser profile of its own, and
+  `e2e/sections.py` is the one list of them, with about how long each takes. The job **plan** shares
+  them out among the browser jobs from that list (`--plan=e2e:5,prove-it-fails:3` in `gates.yml`: more
+  jobs are asked for there), so no list of a job's checks is kept by hand. **A new section** (a function
+  `(pw, url, tmp)` that makes its own profile) is one line in `SECTIONS`; a new check in a section needs
+  nothing. The main page is one section and cannot be divided: its checks share a page, and one of
+  them is that nothing before it asked another site. A section that raises is one failed check, and
+  the next still runs. Here: `python3 e2e/app_test.py --sections=whg,scope`, and `--list` of
+  `sections.py` for the names. How long each took is in every job's log (`section …`): put a figure
+  right when the jobs grow uneven.
+- **What keeps a check from being dropped unseen**: functions of checks that no section reaches fail
+  `test/e2e-sections.test.js` (and the job **plan**); the rest is **same-checks**, below.
 - **unit**: `npm test`, `scripts/install-test.mjs` (the tools installed as npx installs them, and
   the command run) and `npm run build`. It installs `librsvg2-bin`, `fonts-dejavu-core` and
   `fonts-noto-core` first, for the test that draws a map as Commons does (`test/chora-export-rsvg.test.js`),
@@ -5912,15 +5926,21 @@ every night on `main` (03:17 UTC), and by hand with `gh workflow run Gates --ref
   wait on what the page has, an absence after a wait that timed out, a state set 3 s later by a
   script tag, by `evaluate()`, by an init script) were each caught, October 2026. The run's last
   lines give the number of checks and of waits cut short, and a run that cut none short fails (the
-  shortener no longer recognises the page). The step takes some twelve minutes on GitHub and the job
-  about thirteen; it is given 20. Most of what is left is the pages whose init scripts define an
+  shortener no longer recognises the page; of a run in parts, same-checks asks it of them all). Most of
+  the time left is the pages whose init scripts define an
   async function (the stand-ins for `navigator.storage`, which Chora's context has), waited on in
   full by the rule above.
-- **same-checks**: the names of the checks run in **e2e** and in **prove-it-fails**, sorted (a check
-  run twice counts twice), must be the same list. prove-it-fails says only that every check that ran
-  failed; a check it never reached (a section stopped early) would otherwise go unnoticed. A
-  difference is shown as a diff, and an empty list from **e2e** fails too.
-- **The walkthrough** (below) runs in both browser jobs after the checks, with no pauses, as a step
+- **A pause in the browser checks** is `time.sleep()`, which in `e2e/app_test.py` is not the module's: Playwright's
+  synchronous API delivers events (a download, a request, a routed request) only while it is called, so over a plain
+  sleep a list a listener fills cannot grow, a wait for it is in vain and an absence read from it cannot fail. The
+  file's own (`pause()`) lets Playwright go on working, and every run first checks that it does
+  (`delivers_events()`), or stops. In another script, give it the Playwright (`A.deliver_through(pw)`).
+- **same-checks**: `e2e/sections.py --join` over what each browser job recorded (`--record=`): every
+  section listed was run to its end once in each mode; every `check()` and `attempt()` in the source
+  was reached in each mode (by its line); the names of the checks run in **e2e** and in
+  **prove-it-fails** are the same list (a check run twice counts twice); there are at least
+  `CHECKS_AT_LEAST` of them; and the walkthrough was run in each. Each thing left out is said by name.
+- **The walkthrough** (below) runs in one browser job of each mode after the checks, with no pauses, as a step
   of its own: in **e2e** every one of its steps must hold, and in **prove-it-fails** every one must
   fail. Its `RESULT:` or `PROVE-IT-FAILS:` line is in the summary, and its screenshots are kept with
   the logs when the job fails.
@@ -5933,7 +5953,8 @@ gh run watch <id> --interval 300 --exit-status          # exits non-zero if any 
 
 A branch lands on `main` when its Gates run is green: the hour-long browser runs on this desktop are
 no longer needed for landing. A new push to the branch cancels its run in progress. A job that
-fails uploads its log as an artifact (`gh run download <id>`). The run is given no secrets: what
+fails uploads its log as an artifact (`gh run download <id>`), and every browser job the details of its
+failures in full (`ran-<mode>-<n>`; the log cuts each short). The run is given no secrets: what
 needs a token (`WHG_TOKEN`) is skipped, as it is locally without one. Keep quick, targeted checks
 local while working (`node --test test/x.test.js`, `npm test`), and push for the full gates.
 

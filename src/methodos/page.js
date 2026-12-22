@@ -1576,7 +1576,13 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     render(false);
     // Chosen for the step once the engine is ready, unless the user has chosen a file meanwhile.
     const ok = await page.ready?.();
-    if (ok !== false && !chosenRefs && !page.files().length) page.choose(ready);
+    if (ok !== false && !chosenRefs && !page.files().length) {
+      // What is said here stays: the user did not choose the file, so what the tracker says of it (chosen(), next in the queue) comes after, not in
+      // its place. A project opened said that every part was checked, and what was left out of it, for a quarter of a second.
+      const taken = note;
+      page.choose(ready);
+      chain(async () => { if (!wf || !taken?.words || !note || note.words === taken.words) return; say(`${taken.words} ${note.words}`, taken.warn || note.warn); render(false); });
+    }
     return true;
   }
   // The files chosen are recognised (their format known): what the step at hand offers may change with it.
