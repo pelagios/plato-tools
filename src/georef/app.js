@@ -755,7 +755,7 @@ function drawMapMarks() {
 // ---- Placing points --------------------------------------------------------------------------------
 /** A place marked on the image, at (x, y) of its view. */
 function markImage(x, y) {
-  if (!image) return;
+  if (!image || phase === 'reading') return;            // another image is being read, as the status says, to take this one's place: a point marked now would go with it
   if (reader?.active()) { reader.click(x, y); return; }   // (a box being drawn for a reading: a click is not a point; when a box is being underlined it marks a place of it)
   const p = toImage(view, x, y);
   if (!onImage(p, image.pw, image.ph)) return;
@@ -781,7 +781,7 @@ function startLinked() {
 }
 /** A place marked on the world map. */
 function markWorld(lng, lat) {
-  if (!image) return;
+  if (!image || phase === 'reading') return;            // as markImage
   const lon = ((((lng + 180) % 360) + 360) % 360) - 180;
   pending.geo = [round(lon, 7), round(lat, 7)];
   half();

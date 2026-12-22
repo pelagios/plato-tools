@@ -30,6 +30,15 @@ try {
     if (!v.includes(pkg.plato.commit)) throw new Error(`--version says "${v}", not the pinned commit ${pkg.plato.commit}`);
     return v;
   });
+  // npm does not read a package's own lock file when it is installed as npx installs it: what the tools are built and tested with
+  // is what a user gets only where package.json gives the version itself. (The packages THOSE need are still npm's choice on the day: said, not failed.)
+  step('the packages the tools name are installed at the versions they were tested with', () => {
+    const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')).packages, at = (name) => JSON.parse(readFileSync(join(app, 'node_modules', name, 'package.json'), 'utf8')).version;
+    const names = Object.keys(pkg.dependencies), off = names.filter((n) => at(n) !== lock[`node_modules/${n}`].version).map((n) => `${n} ${at(n)}, tested with ${lock[`node_modules/${n}`].version}`);
+    if (!names.length || off.length) throw new Error(off.join('; ') || 'no package is named');
+    const got = JSON.parse(readFileSync(join(app, 'node_modules', '.package-lock.json'), 'utf8')).packages, others = Object.keys(got).filter((k) => lock[k] && got[k].version !== lock[k].version);
+    return `${names.length} of ${names.length}; of the packages they need in turn, ${others.length} newer than those tested with${others.length ? ` (${others.map((k) => k.replace('node_modules/', '')).join(', ')})` : ''}`;
+  });
   // A document with a U+FEFF leading a name exercises the vendored JSON parser, as installed.
   const doc = { profile: 'place-centric', gazetteer: { '@id': 'https://example.org/g', title: 't' },
     spatialEntities: [{ '@id': 'https://example.org/p/1', label: 'P', attestations: [{ names: [{ toponym: '﻿Lead' }], sources: [{ title: 's' }] }] }] };

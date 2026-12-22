@@ -179,7 +179,7 @@ export async function decodeStored(blob, { tiff = null, onProgress = null } = {}
   if (turned) {
     const { width, height } = storedSize(orientation, bitmap.width, bitmap.height);
     const c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height });
-    const g = c.getContext('2d');
+    const g = c.getContext('2d', { willReadFrequently: true });   // in ordinary memory, as the TIFF's (src/georef/tiff-bitmap.js says why)
     g.imageSmoothingEnabled = false;
     g.setTransform(...inverse(showMatrix(orientation, width, height)));
     g.drawImage(bitmap, 0, 0);
