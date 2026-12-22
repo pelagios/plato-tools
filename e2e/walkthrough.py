@@ -261,7 +261,7 @@ def begin(w, table, regions, reviewer):
     def choose():
         w.click('#methodos-start'); w.until("['pending', 'idle'].includes(document.getElementById('methodos-tracker').dataset.status)", 10)
         w.page.set_input_files('#picker', [str(table)])
-        w.until("() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && !document.getElementById('methodos-done').hidden", 30)
+        w.until("() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && (!document.getElementById('methodos-done').hidden || !!document.getElementById('columns-number'))", 30)
         w.show('#methodos-tracker', 'start')
         t = w.track()
         return t['steps'].get('columns') == 'current', {'steps': t['steps'], 'columns': w.page.evaluate('() => window.__plato.columns')}

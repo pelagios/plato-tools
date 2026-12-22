@@ -1018,6 +1018,9 @@ body[data-plain] .workflow-head .step-actions:not([hidden]) { display: flex; fle
 .step-own .actions { margin: 0; }
 .step-own .actions .or, .step-own #check { display: none; }
 .step-own .lookup-go { margin-top: .6rem; }
+.step-own .lookup-go:not(:has(> button:not([hidden]))) { display: none; }
+.step-own:has(> .lookup-allow:not([hidden])) > #lookup-permission { display: none; }
+.step-own .lookup-allow p, .step-own .columns-ids p { margin: .6rem 0 0; max-width: 46rem; }
 .step-own .regions-offer { margin: 0; padding: 0; border: 0; background: none; }
 .step-own .regions-offer p { margin: 0 0 .6rem; }
 .lookup-progress details { margin-top: .3rem; color: var(--muted); font-size: .92rem; }
@@ -1043,6 +1046,7 @@ body[data-plain]:not([data-step-op="lookup"], [data-step-op="lookup.levels"], [d
 .flow-asked .methodos-buttons { margin: .5rem 0 0; }
 .track-stage { list-style: none; margin: .55rem 0 .15rem; font-family: var(--font-headings); font-weight: 700; font-size: .92rem; color: var(--muted); }
 .track-stage:first-child { margin-top: 0; }
+.track-stage.is-cut { visibility: hidden; }
 .track-foot { margin-top: .8rem; padding-top: .5rem; border-top: 1px solid var(--line); }
 .track-foot:not(:has(> :not([hidden]))) { display: none; }
 .track-foot #methodos-leave { margin-top: .3rem; }

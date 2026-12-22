@@ -57,6 +57,11 @@ the commit of PLATO the tools are checked against is pinned in `package.json`.
   button under its title; the rest is in a fold, and a finished step's result is in its row. The last
   step is one press: it makes the file, downloads it under your table's name and ends on a card that
   says what is in it and what may be done next.
+- Map your data: "Back a step" from your suggestions keeps your decisions, also after the page is loaded
+  again; going back to the columns, or choosing another table, once places were looked up asks first and
+  says how many decisions would go. The step that looks places up has one button to allow WHG where it
+  is not allowed yet; a location that cannot be read is named by its row; places of one name with no
+  match are told apart at the end.
 - Map your data: a file that is no table does not begin it, a different table is asked about, places
   left undecided are asked about, "Stop and discard" asks first, and a lookup that failed says why
   (the token, the service, the connection), keeps what was answered and asks only for the rest.

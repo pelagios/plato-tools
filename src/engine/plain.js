@@ -134,8 +134,16 @@ export function decisionsSummary(report) {
   return { problems, counted: `${made} Your ${many(c.places, 'place', 'places')} had ${many(v.earlier, 'statement', 'statements')} about them, and now have ${n(v.later)}, with ${n(v.added)} added; ${kept}.` };
 }
 
+/** A lookup whose gazetteer is not allowed yet: the step's one button, by what stands in the way, and what pressing it does (src/app.js, allowShown). */
+export const ALLOW_WHG = {
+  allow: { button: 'Allow WHG, and load the page again', why: 'The World Historical Gazetteer (WHG) is another site, so this page may reach it only if you allow it. Nothing is sent by allowing it: you see what would be sent, and send it yourself. Your work is kept.' },
+  reload: { button: 'Load the page again', why: 'The World Historical Gazetteer (WHG) is allowed. This page can reach it once it has loaded again. Your work is kept.' },
+  never: { button: 'Open Permissions', why: 'You set the World Historical Gazetteer (WHG) to Never, so nothing can be looked up there. Change it in Permissions to go on.' },
+};
 /** At the review: its own button, under the step's title, does the step (src/app.js, goOnLabel), so none is offered beside it. */
 export const PLAIN_REVIEW_NEXT = 'Decide on each suggestion below, then press the button above.';
+/** The same while there is nothing to save yet: the button is then at the review's end, as a way on without matches. */
+export const PLAIN_REVIEW_FIRST = 'Decide on each suggestion below. The button to save them comes here with your first decision.';
 /**
  * What a step that is the scholar's own waits for, in plain words, by its operation, where the tools' own words
  * (operations.js, waitsFor) are an expert's: completes "This step is yours: it waits for …".

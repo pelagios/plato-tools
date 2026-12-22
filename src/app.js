@@ -44,7 +44,7 @@ import { seedRegions, decideRegion, settleRegion, undo as undoRegion, selectLeve
 import { REGION_WORDS } from './engine/words.js';
 // The panels' words in a scholar-facing workflow (plain-panels.js): the tools' own outside one.
 import { REGION_SAID as RP, PAGE_REPORT, PLAIN_SUGGESTIONS, PLAIN_SUGGESTIONS_REPORT, plainExported } from './engine/plain-panels.js';
-import { shows, regionOffer, FIND_REGIONS, reviewTally } from './engine/plain-flow.js';
+import { shows, regionOffer, FIND_REGIONS, reviewTally, runsItself } from './engine/plain-flow.js';
 import { levelNames, levelLabel, navigator as levelNavigator, firstOpen, chainOf, placeChain, constraintLine, notesOf, relaxOptions, costOf, levelRegions, unsettledOf, placesToLook, lockedPlaces, wouldClear, priorOf, restorePrior, nameOf, regionDomId, certaintyChoices, CERTAINTY_DEFAULT, regionMatchOptions } from './krisis/region-page.js';
 import { tallyOf } from './engine/krisis/tally.js';
 import { namedApart } from './krisis/map-fit.js';
@@ -58,7 +58,7 @@ import { whgProjects } from './methodos/whg.js';
 import { workbench, sharedToken, isId } from './engine/workbench.js';
 import { chosenWords, wentOn, resultLabel } from './methodos/layout.js';
 import { outcome, targetList, PLAIN_TOOLS, PLAIN_REPORT, decisionsSummary, DECISION_HINT, COUNTRY_HINT, TYPE_CODE, EXPERT_SUMMARY, EXPERT_NOTE,
-  PLAIN_FINISH, PLAIN_PARTS, FINISH_EXPERT_SUMMARY, FINISH_EXPERT_NOTE, LOOKUP_EXPERT_SUMMARY, LOOKUP_EXPERT_NOTE, LOOKUP_SENT, plainCites, PLAIN_RECORDED } from './engine/plain.js';
+  PLAIN_FINISH, PLAIN_PARTS, FINISH_EXPERT_SUMMARY, FINISH_EXPERT_NOTE, LOOKUP_EXPERT_SUMMARY, LOOKUP_EXPERT_NOTE, LOOKUP_SENT, ALLOW_WHG, plainCites, PLAIN_RECORDED } from './engine/plain.js';
 import { isCountryHeading } from './engine/hermes/columns.js';
 const $ = (id) => document.getElementById(id);
 const state = (window.__plato = { phase: 'loading' });
@@ -634,6 +634,13 @@ function chooseSheet(name) {
 // saved matching keeps it, and the command line reads it), shown last in the table as made up, with
 // a button to take it away. Nothing is made from a name, and nothing unasked. Choosing a column of
 // the file as the id or the address takes the numbers away: one column only can be either.
+const idsBox = Object.assign(document.createElement('div'), { id: 'columns-ids', className: 'columns-ids' });
+function idsUnder(on) {
+  if (on === !!idsBox.parentElement) return;
+  if (on) { idsBox.innerHTML = `<button type="button" id="columns-number"></button><p id="columns-no-ids">${escapeHtml(PLAIN_COLUMNS.noIds)}</p>`; $('step-own').prepend(idsBox); } else { idsBox.remove(); idsBox.replaceChildren(); }
+  $('step-own').hidden = !$('step-own').children.length;
+  methodos?.columnsChanged();
+}
 const rowsNumbered = () => !!columns && columns.mapping[ROW_NUMBER] === 'id' && columns.headers.includes(ROW_NUMBER);
 // As many examples as the file's own columns show (three, or fewer for a short file).
 const rowNumberExamples = () => Array.from({ length: Math.max(1, ...columns.headers.filter((h) => h !== ROW_NUMBER).map((h) => (columns.examples[h] || []).length)) }, (_, k) => rowNumberId(k + 1));
@@ -647,7 +654,8 @@ function numberRows({ goOn = false } = {}) {
   renderColumns();
   gateOnColumns();
   const done = $('methodos-done');
-  if (goOn && canGoOn() && done && !done.hidden && !done.disabled) done.click();
+  // (That button is not shown while the rows need numbers: src/methodos/page.js.)
+  if (goOn && canGoOn() && done && !done.disabled) done.click();
 }
 /** Whether nothing but the rows' numbers stands between the columns and the next step: no other warning, and no question about regions open. */
 const canGoOn = () => !!regionStep() && !regionsAsked() && !state.columns.warnings.some((w) => w !== COLUMN_WORDS.noIds);
@@ -883,14 +891,16 @@ function renderColumnWarnings() {
   const W = COLUMN_WORDS, plain = isPlain(), P = PLAIN_COLUMNS;
   if (state.columns) state.columns.warnings = warnings;
   else state.columns = { warnings };
-  const html = warnings.map((w) => (w === W.noIds && !columns.headers.includes(ROW_NUMBER)
-    ? plain ? `<p class="warn" id="columns-no-ids">${escapeHtml(P.noIds)}<br><button type="button" id="columns-number"></button></p>`
-      : `<p class="warn" id="columns-no-ids">${escapeHtml(W.noIdsOffer)} <button type="button" id="columns-number" data-tip="${escapeHtml(W.numberRowsTip)}">${escapeHtml(W.numberRows)}</button> <small>${escapeHtml(W.numberRowsNote)}</small></p>`
+  // (In a scholar-facing workflow that press is the step's one button, under its title, and goes on by itself: #columns-ids.)
+  const noIds = warnings.includes(W.noIds) && !columns.headers.includes(ROW_NUMBER), under = plain && workflowStep?.op === 'read.columns' && noIds;
+  idsUnder(under);
+  const html = warnings.map((w) => (w === W.noIds && noIds && plain ? '' : w === W.noIds && noIds
+    ? `<p class="warn" id="columns-no-ids">${escapeHtml(W.noIdsOffer)} <button type="button" id="columns-number" data-tip="${escapeHtml(W.numberRowsTip)}">${escapeHtml(W.numberRows)}</button> <small>${escapeHtml(W.numberRowsNote)}</small></p>`
     : `<p class="warn">${escapeHtml(plain ? plainWarning(w) : w)}</p>`)).join('');
   // Drawn again only when it says something else, and the button's words changed on the button there: this is called at every
   // drawing of the step, and a press begun on one button and ended on another put in its place is no press.
   const box = $('columns-warnings'), number = () => $('columns-number');
-  if (box.dataset.drawn !== html) { box.innerHTML = html; box.dataset.drawn = html; }
+  if (box.dataset.drawn !== html) { box.innerHTML = html; box.dataset.drawn = html; if (plain) methodos?.columnsChanged(); }
   if (number() && plain) {
     const go = canGoOn(), words = go ? P.numberAndGo : P.number;
     if (number().textContent !== words) number().textContent = words;
@@ -989,6 +999,7 @@ async function loadMatching(file) {
   }
   requestColumns(mapping, file.name);
 }
+idsBox.addEventListener('click', (e) => { if (e.target.id === 'columns-number') numberRows({ goOn: 'goOn' in e.target.dataset }); });
 $('columns').addEventListener('click', (e) => {
   if (e.target.id === 'columns-number') numberRows({ goOn: 'goOn' in e.target.dataset });
   else if (e.target.dataset.headingRow) useHeadings(Number(e.target.dataset.headingRow));
@@ -1366,7 +1377,7 @@ function put(node, into = null) {
 // The parts of the box of step 2 that are one step's own in a scholar-facing workflow, by the keys of plain-flow.js (SHOWS): hidden at every other step.
 const STEP_PARTS = { columns: ['#columns'], reading: ['#reading'], spellings: ['#spellings'], preview: ['#action > .previewing', '#preview-result'] };
 const stepNodes = Object.entries(STEP_PARTS).map(([k, sels]) => [k, sels.map((x) => document.querySelector(x))]);
-const LOOKUP_GO = ['regions-offer', 'lookup-permission', 'lookup-go', 'lookup-progress'];   // what a lookup is run with, put under the step's title
+const LOOKUP_GO = ['lookup-allow-card', 'regions-offer', 'lookup-permission', 'lookup-go', 'lookup-progress'];   // what a lookup is run with, put under the step's title
 // The folds within a step's own panel, in a scholar-facing workflow: in the lookup, the service, the other names and spellings, the language, the
 // filters and the queries exactly as sent (which places, and the button, are the choices left); at the review's end, the two ways of treating a
 // changed decision and the candidate set (but not at the step that records the decisions with the region each place is in, which asks for the
@@ -1430,6 +1441,7 @@ function expertFold() {
   if (!plain) box.open = false;
   box.querySelector('summary').textContent = EXPERT_SUMMARY; box.querySelector('.expert-note').textContent = EXPERT_NOTE;
   plainWords(plain);
+  if (!plain || op !== 'read.columns' || !columns) idsUnder(false);
   if (columns && $('columns-warnings')) renderColumnWarnings();   // what is said of the columns follows the step, and the answer on regions
   // The step is said in the centre's title: step 2's own heading ("Check it, convert it, …") is for the tools used on their own.
   $('action-h').hidden = plain;
@@ -1476,7 +1488,9 @@ function chooseTool(key) {
   if (tool && isPlain()) {
     // A scholar-facing workflow: the step is said in its title; here only where the guide explains it, and the tool's own name, small.
     const [anchor, words] = TOOLS[tool].guide, name = TOOLS[tool].name;
-    note.insertAdjacentHTML('beforeend', `<a href="${GUIDE}#${anchor}">${words}</a> <span class="greek-name">${escapeHtml(PLAIN_TOOLS[name])} · ${name}</span>`);
+    // (No help is offered under a step that runs by itself: there is nothing to do there to be helped with.)
+    const link = runsItself($('methodos-tracker').dataset.recipe, workflowStep?.id) ? '' : `<a href="${GUIDE}#${anchor}">${words}</a> `;
+    note.insertAdjacentHTML('beforeend', `${link}<span class="greek-name">${escapeHtml(PLAIN_TOOLS[name])} · ${name}</span>`);
   } else if (tool) {
     const [anchor, words] = TOOLS[tool].guide, name = TOOLS[tool].name;
     note.insertAdjacentHTML('beforeend', `For <strong>${escapeHtml(PLAIN_TOOLS[name])}</strong> <span class="greek-name">${name}</span>, ${escapeHtml(TOOLS[tool].what)}. <a href="${GUIDE}#${anchor}">${words}</a>. `);
@@ -1837,6 +1851,8 @@ methodos = mountMethodos({
     },
     lookupSaid: () => $('lookup-progress').classList.contains('failed'),
     regionsBegun: () => hasRegions() && !$('review').hidden,
+    regionsSettled: () => hasRegions() && !$('review').hidden && Object.values(work.regions).every((r) => r.outcome !== null),
+    needsIds: () => !!idsBox.parentElement,
     // The step's own button is in the regions' panel, below: a level is still to be looked up or decided on, or its places are.
     panelLeads: () => hasRegions() && !$('review').hidden && (workflowStep?.op === 'lookup' || (workflowStep?.op === 'lookup.levels' && firstOpen(work) !== 'places')),
     // The project file (src/engine/methodos/project.js): where it is saved, asked at the click; what it must never hold; a review read from it.
@@ -1851,6 +1867,7 @@ methodos = mountMethodos({
       if (list.length && !files.length && await whenReady !== false) { const dt = new DataTransfer(); for (const x of list) dt.items.add(x); $('picker').files = dt.files; choose(list); }
       await detectionSettled();
       await resume(f);
+      if (LOOKUP_STEPS[workflowStep?.op]) { fillChoices(); await refreshPreview(); }   // counted with its answers in view: what is already looked up is not offered to be sent again
     },
     // Shown again, with its label, until the user next acts on the step at hand.
     reopenResult: () => { if (!parked) return; lingering = parked; parked = null; $('result').hidden = false; resultOf(lingering.label); methodos.detected(); showNext($('result-h'), { asked: true }); },
@@ -2561,12 +2578,14 @@ const savesSomething = () => work.candidates.some((c) => c.decision && c.decisio
 function finishWords(plain = isPlain()) {
   const note = $('finish-note'), reviewing = plain && workflowStep?.op === 'review';
   if (plain) $('finish').textContent = reviewing ? goOnLabel() : PLAIN_FINISH.button;
-  // At the review it is under the step's title, where every step has its one button; elsewhere at the review's end.
-  const above = reviewing && !!work && !$('review').hidden && !document.body.hasAttribute('data-review-zero');
+  // Not the thing to press first while there is everything still to decide.
+  const lead = !(reviewing && work && tally().open && !savesSomething());
+  // At the review it is under the step's title, where every step has its one button, once there is something to save or
+  // nothing left to decide; until then, and elsewhere, at the review's end, as a way on without matches.
+  const above = lead && reviewing && !!work && !$('review').hidden && !document.body.hasAttribute('data-review-zero');
   for (const e of [$('finish'), note]) put(e, above ? $('step-own') : null);
   $('step-own').hidden = !$('step-own').children.length;
-  // Not the thing to press first while there is everything still to decide.
-  $('finish').classList.toggle('primary', !(reviewing && work && tally().open && !savesSomething()));
+  $('finish').classList.toggle('primary', lead);
   // Until then it is the clear matches, where there are any (the panel of them drawn or not yet).
   $('bulk-accept')?.classList.toggle('primary', reviewing && !$('finish').classList.contains('primary'));
   note.textContent = reviewing && work && tally().open ? CARD.still : ''; note.hidden = !note.textContent;
@@ -2599,6 +2618,7 @@ function reviewAtStep() {
 async function reopenReview() {
   if (await whenReady === false) return;
   await methodos.takenUp();
+  if (isPlain() && !work && !busy && !looking && LOOKUP_STEPS[workflowStep?.op]) { methodos.openEarlier(); return; }   // a lookup gone back to: what was found and decided is there to be added to
   const b = $('methodos-open-review');
   if (isPlain() && !work && !busy && !looking && ['review', 'wikidata.items', 'apply', 'relate.containment'].includes(workflowStep?.op) && !b.hidden && !b.closest('[hidden]')) b.click();
 }
@@ -3191,6 +3211,22 @@ function fillChoices() {
 // Each refresh is numbered: one overtaken while it waited for the places draws nothing, so an older
 // preview (made before the dataset's language was refused, say) never covers a newer one.
 let previewRun = 0;
+const existingReview = () => !!reviewWork() && !$('review').hidden;
+/**
+ * In a scholar-facing workflow, a lookup whose gazetteer is not yet allowed has one button, under the step's title: to allow
+ * it (or, set to Never, to open Permissions, where that was said; or, allowed but not yet in this load's policy, to load the
+ * page again), with what allowing it does. Elsewhere the module's one line stands (needsLine).
+ */
+function allowShown(svc) {
+  const card = $('lookup-allow-card'), on = isPlain() && !!LOOKUP_STEPS[workflowStep?.op] && !svc.problem && !mayLookUp(svc) && !!svc.whg;
+  card.hidden = !on;
+  if (!on) return;
+  const st = permissions.state('gazetteer', 'whg'), w = ALLOW_WHG[st === 'never' ? 'never' : st === 'allowed' ? 'reload' : 'allow'];
+  $('lookup-allow').textContent = w.button; $('lookup-allow-why').textContent = w.why;
+  // Allowed by this click and no other, in the one place the page records it (the host's allowWhg, below).
+  $('lookup-allow').onclick = () => (st === 'never' ? permissions.open({ focus: permissions.keyOf('gazetteer', 'whg') }) : methodos.allowWhgHere(st !== 'allowed'));
+  methodos?.onePrimary?.();
+}
 async function refreshPreview() {
   const box = $('lookup-preview'), send = $('lookup-send'), run = ++previewRun;
   if (!$('lookup').open) return;
@@ -3199,6 +3235,7 @@ async function refreshPreview() {
   // Send is offered once the permission allows it; until then, the module's one line in its place.
   needsLine($('lookup-permission'), svc);
   // (In a scholar-facing workflow one button is offered: not Send beside the one that looks up the rest, nor before the regions are settled, nor beside theirs.)
+  allowShown(svc);
   send.hidden = !mayLookUp(svc) || (isPlain() && (!$('lookup-resume').hidden || workflowStep?.op === 'lookup.levels' || (hasRegions() && !$('review').hidden)));
   methodos?.onePrimary?.();
   if (svc.problem) { const w = document.createElement('p'); w.className = 'warn'; withCodes(w, svc.problem); box.replaceChildren(w); $('lookup-expert-sent').replaceChildren(); return; }
@@ -3227,6 +3264,8 @@ async function refreshPreview() {
   $('lookup-expert-sent').innerHTML = folded && queries ? `<p class="lookup-sent">${escapeHtml(lead)}</p>${queries}` : '';
   send.textContent = LW.send(p.queries, shortName(svc.service));
   send.disabled = !p.queries || !!looking;
+  // Gone back to with its answers kept: with nothing left to ask, the way on is "Go on to your suggestions", not a Send of nothing.
+  if (isPlain() && !p.queries && existingReview()) { send.hidden = true; methodos?.onePrimary?.(); }
   // `scope`: the keys of the Scope this preview was drawn with, so that a check can wait for the preview of the Scope in force (it is drawn again, asynchronously, after each change).
   lookupState({ preview: { places: p.places, queries: p.queries, requests: p.requests, first: p.first, scope: p.scope?.keys ?? [], noIds } });
 }
@@ -3245,8 +3284,8 @@ async function lookUp({ only = null, query = null, allNames, variants, which, un
     // Methodos: a workflow at its lookup waits for the permission, and says so.
     if (!only) { methodos.began({ op: 'lookup', files }); methodos.ended({ op: 'lookup', waiting: 'the gazetteer to be allowed in the Permissions panel; then look the places up again.' }); }
     $('lookup').open = true; lookupSay('');
-    needsLine($('lookup-permission'), svc);
-    $('lookup-permission').querySelector('button')?.focus();
+    needsLine($('lookup-permission'), svc); allowShown(svc);
+    ($('lookup-allow-card').hidden ? $('lookup-permission').querySelector('button') : $('lookup-allow'))?.focus();
     return;
   }
   if (svc.whg && !token.get()) { lookupSay(LW.needToken, true); focusToken(); return; }
@@ -3564,6 +3603,7 @@ function showRegionOffer(g) {
   const names = regionNames();
   $('regions-offer-text').textContent = isPlain() ? regionOffer(n, [...new Set(g.regions.map((r) => r.level))].sort((a, b) => a - b).map((l) => levelLabel(l, names))) : RP.offer(n, levels);
   $('regions-start').textContent = isPlain() ? FIND_REGIONS : RP.start;
+  $('regions-start').hidden = !$('lookup-allow-card').hidden;
   // At a workflow's regions step this is the one thing to press: the primary button, brought into view once as the step is come to.
   const here = workflowStep?.op === 'lookup.levels' ? workflowStep.id : null;
   $('regions-start').classList.toggle('primary', !!here);

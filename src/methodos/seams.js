@@ -42,8 +42,8 @@ export const startFiles = (state) => (state?.files ? Object.values(state.files).
 export const notKept = (notes, refs, missed) => [...(notes || []).filter((m) => !refs.some((r) => r.sha256 === m.sha256)), ...missed];
 /** Every file the workflow's steps made, as references. */
 export const madeBy = (state) => (state?.steps ? state.steps.flatMap((x) => [...Object.values(x.outputs || {}), ...Object.values(x.partial || {})].flat()) : []);
-/** Everything a workflow keeps in this browser: the user's own files it began with, and what its steps made. Let go together. */
-export const keptBy = (state) => [...startFiles(state), ...madeBy(state)];
+/** Everything a workflow keeps in this browser: the user's own files it began with, what its steps made, and the review of a lookup gone back to (`earlier`: page.js, goBackTo). Let go together. */
+export const keptBy = (state) => [...startFiles(state), ...madeBy(state), ...(state?.earlier?.work || [])];
 /**
  * The files to choose in step 1 for what a step made (`refs`, each kept already: outputs.js put()): the copies kept
  * for the workflow (`held(ref)`), not the run's own files (`made`), which are in the engine's outputs folder, cleared

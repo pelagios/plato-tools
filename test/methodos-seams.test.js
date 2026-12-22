@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RECIPES, runner } from '../src/engine/methodos/index.js';
 import { stepAt, currentInput, startFiles, madeBy, keptBy, keptFor, keptWords } from '../src/methodos/seams.js';
+import { refsIn } from '../src/engine/methodos/project.js';
 import { outputStore } from '../src/methodos/outputs.js';
 import { fakeOpfs } from './opfs-fake.js';
 
@@ -225,4 +226,13 @@ test('what a step made is chosen in step 1 from the copy kept for the workflow, 
   assert.deepEqual(keptFor([r], [made], () => undefined), [made]);
   assert.deepEqual(keptFor([r, { ...r, sha256: 'c'.repeat(64) }], [made, made], store.held), [made, made]);
   assert.deepEqual(keptFor([], [made], store.held), [made]);
+});
+
+test('the review of a lookup gone back to is a file of the workflow: kept, saved in its project, and checked in its record', () => {
+  const work = ref('work.krisis', 'bay.krisis.json', 'e'), table = ref('files', 'bay.csv', 'a');
+  const wf = { ...runner.start(RECIPES['map-your-data'], { target: 'table-flat' }, { [Object.keys(RECIPES['map-your-data'].files)[0]]: [table] }), id: 'w', earlier: { work: [work], answered: true } };
+  assert.deepEqual(keptBy(wf).map((r) => r.name), ['bay.csv', 'bay.krisis.json']);
+  assert.deepEqual(refsIn(wf).map((r) => r.name), ['bay.csv', 'bay.krisis.json']);
+  assert.deepEqual(runner.deserialise(runner.serialise(wf)).earlier, wf.earlier);
+  assert.throws(() => runner.deserialise(runner.serialise({ ...wf, earlier: { work: ['x'] } })), /the review kept with it is not a reference/);
 });

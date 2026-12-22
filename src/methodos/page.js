@@ -19,8 +19,8 @@ import { stepAt, currentInput, startFiles, keptBy, keptFor, keptWords, distinct,
 import { regionsSettled, notReviewed, relateProblem, unexported, reviewDiffers, writesItself, columnsProblem } from '../engine/methodos/containment.js';
 import { stepMark, whereWords, lower } from './layout.js';
 import { whgAsk as whgUpFront, WHG_ASK, WHG_OPS } from './whg-ask.js';
-import { lossyWords, toolTip, PLAIN_WAITS, PLAIN_REVIEW_NEXT, PLAIN_MAP, PLAIN_PUBLISH, plainPart, publishNext, PRESS_SAVE, onlyDecisions, decisionsSummary, outcome } from '../engine/plain.js';
-import { FLOW, STAGES, stagesOf, runsItself, backTo as lastOwn, reviewTally, downloadName, flatTally, brief, endCard } from '../engine/plain-flow.js';
+import { lossyWords, toolTip, PLAIN_WAITS, PLAIN_REVIEW_NEXT, PLAIN_REVIEW_FIRST, PLAIN_MAP, PLAIN_PUBLISH, plainPart, publishNext, PRESS_SAVE, onlyDecisions, decisionsSummary, outcome } from '../engine/plain.js';
+import { FLOW, STAGES, stagesOf, runsItself, backTo as lastOwn, reviewTally, downloadName, flatTally, brief, endCard, anyAnswer, faultyRows } from '../engine/plain-flow.js';
 import { whyWords, shareLink, ENROL, WorkbenchError, WORDS, capWords } from '../engine/workbench.js';
 import { stateOf, fromSnapshot } from './whg.js';
 
@@ -475,7 +475,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   useB.after(' ', compareB);
   // In a workflow in plain words, a step that runs by itself and is not running (it stopped, the page was loaded again, it was gone back to): the button that runs it.
   const runB = el('button', { type: 'button', id: 'methodos-run', className: 'primary', hidden: true });
-  compareB.after(' ', runB);
+  const onB = el('button', { type: 'button', id: 'methodos-go-on', hidden: true });   // at a lookup gone back to: on to the review as it was (goBackTo)
+  compareB.after(' ', runB, ' ', onB);
   /** The file(s) the compare step at hand compares with, when an earlier step made them and this browser holds every one; or null. */
   function compareInput(s) {
     if (!s || s.op !== 'compare' || !wf || changed || viewing || s.state === 'running') return null;
@@ -668,13 +669,13 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
             if (runOf(s.op) === 'apply' && outputs.dataset?.length && !run.outputs?.length) words = FLOW.nothingToSave;
             // The last step of a workflow in plain words: the file is made, and the step is done when it has been downloaded.
             if (plainWf() && writesResult(s)) { made = await madeFile(id, outputs, run.target, run.report); wf = runner.waiting(wf, id, 'the file to be downloaded.'); }
-            else { wf = runner.complete(wf, id, outputs, plainWf() && runsItself(wf.recipe.key, id) ? { result: { said: words || saidOf(s.op, run.report) } } : {}); clean = true; }
+            else { wf = runner.complete(wf, id, outputs, plainWf() && runsItself(wf.recipe.key, id) ? { result: { said: words || saidOf(s.op, run.report) } } : {}); clean = true; if (s.op === 'lookup') delete wf.earlier; }
             // Locations the table gives that could not be read: the check is done, and the workflow waits, so that the columns can be put right before anything is made of them.
-            if (plainWf() && s.op === 'check') { const sum = summary(run.report, 'check'); if (sum.warn) { lost = sum.problems; clean = false; } }
+            if (plainWf() && s.op === 'check') { const sum = summary(run.report, 'check'); if (sum.warn) { lost = [sum.problems, run.report.counts['locations lost'] < run.report.counts['locations given'] ? faultyRows(run.report) : '']; clean = false; } }
           } catch (e) { wf = runner.fail(wf, id, e); }
         }
       }
-      say(lost ? FLOW.lost(lost) : words, !!lost);
+      say(lost ? FLOW.lost(...lost, atStep()?.title) : words, !!lost);
       if (clean) arrive();
       await keep(); render(false);
       if (made?.id === id) await deliver(); else await carryOn();
@@ -753,7 +754,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     try {
       if (target === 'table-flat' && !/\.gz$/i.test(file.name) && file.size < 40e6) {
         const kept = (await ownTable())?.kept, of = kept && splitMatching(kept).columns;   // the heading the user's table has its names under
-        return brief(flatTally(await file.text(), of ? Object.keys(of).find((h) => of[h] === 'name') : null));
+        return brief(flatTally(await file.text(), of ? Object.keys(of).find((h) => of[h] === 'name') : null, of ? Object.keys(of).filter((h) => of[h] === 'within') : []));
       }
       const by = wf.steps.find((x) => x.op === 'review' && x.state === 'done'), ref = by?.outputs?.work?.[0], f = ref && (heldFor(ref) || await outs.get(ref));
       return f ? brief(reviewTally(JSON.parse(await f.text()))) : null;
@@ -819,7 +820,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (act === 'save') { saveP.click(); return; }
     if (act === 'map') { location.hash = '#chora'; return; }
     if (act === 'other') { page.otherFormats?.(); return; }
-    if (act === 'another') { const again = () => banner.querySelector('#methodos-quick')?.click(); if (!askDiscard(again)) leave(again); return; }
+    if (act === 'another') { const again = () => banner.querySelector('#methodos-quick')?.click(); chain(async () => { if (!await askDiscard(again)) leave(again); }); return; }
     chain(async () => {
       const last = lastWritten();
       if (!last) return;
@@ -837,8 +838,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   // ---- Another table chosen (M1) ------------------------------------------------------------------------------
   /**
    * The file chosen in step 1 is recognised, for a workflow in plain words: `table`, its columns are read; else it is no table.
-   * The workflow begins with a table and with nothing else; at the columns another table takes the place of the first,
-   * nothing having been made yet; at any later step it is asked whether to start again with it.
+   * The workflow begins with a table and with nothing else; at the columns another table takes the place of the first
+   * without a word where nothing has been made yet, nor ever was (`further`); else it is asked whether to start again with it.
    */
   function tableRead(table) {
     return chain(async () => {
@@ -857,12 +858,12 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
         else if (s && !onMap(s.op)) { say(FLOW.keptFirst(names(first)), false); going = null; render(false); bring(s); }
         return;
       }
-      if (s?.op === 'read.columns') { await startAgain(FLOW.nowUsing(names(chosenRefs)), false); return; }
-      const decided = decisionsMade(), same = names(chosenRefs) === names(first);
+      if (s?.op === 'read.columns' && !wf.further && !lookedUp()) { await startAgain(FLOW.nowUsing(names(chosenRefs)), false); return; }
+      const was = leftAs, decided = await decisionsMade() || 0, same = names(chosenRefs) === names(first);
       const w = FLOW.otherTable({ name: names(chosenRefs), first: names(first), same, decided });
       ask({ kind: 'other-table', head: w.head, text: w.text, acts: [
         { act: 'yes', words: w.yes, primary: true, run: () => startAgain(FLOW.startedAgain(names(chosenRefs)), true) },
-        { act: 'no', words: w.no, run: async () => { const step = atStep(); if (step && !bring(step) && first.every((r) => !!heldFor(r))) page.choose(first.map(heldFor)); say(FLOW.keptFirst(names(first))); render(false); } }] });
+        { act: 'no', words: w.no, run: async () => { const step = atStep(); bringing = null; if (step?.op === 'read.columns') putBack = was; if (step && !bring(step) && first.every((r) => !!heldFor(r))) page.choose(first.map(heldFor)); say(FLOW.keptFirst(names(first))); render(false); } }] });
     });
   }
   /** Begun with the files chosen: the workflow pending becomes the runner's state. */
@@ -891,14 +892,28 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       if (Object.keys(kept).length) page.applyMapping?.(kept, ref.name);
     }
   }
-  /** How many decisions the review of this workflow holds: the one open, or none known. */
-  const decisionsMade = () => page.reviewTally?.()?.decided ?? wf?.steps.find((x) => x.op === 'review' && x.state === 'done')?.result?.decided ?? 0;
+  /** Whether anything was looked up in this workflow, or a review of it is open: what going back past the lookup, or another table, would lose. */
+  const lookedUp = () => !!wf && (!!page.reviewShown?.() || !!wf.earlier || wf.steps.some((x) => (WHG_STEPS.has(x.op) || x.op === 'review') && (x.state === 'done' || !!x.partial)));
+  /**
+   * How many decisions the review of this workflow holds: the one open; else counted from the one kept (a workflow begun
+   * under an earlier version has no count of its own). Null where there is a review and its decisions cannot be told: the
+   * lookup's own file, as the decisions made since are in the review alone.
+   */
+  async function decisionsMade() {
+    const open = page.reviewTally?.();
+    if (open) return open.decided;
+    const done = wf?.steps.find((x) => x.op === 'review' && x.state === 'done');
+    if (Number.isInteger(done?.result?.decided)) return done.result.decided;
+    const ref = done?.outputs?.work?.[0] || wf?.earlier?.work?.[0];
+    try { const f = ref && (heldFor(ref) || await outs.get(ref)); if (f) return reviewTally(JSON.parse(await f.text())).decided; } catch { /* not to be read: not known */ }
+    return lookedUp() ? null : 0;
+  }
 
   // ---- Something asked, in the centre, in place of the step's buttons until it is answered ---------------------
   let quest = null;   // { kind, head, text, acts: [{ act, words, primary, run }] }
   const questEl = el('div', { id: 'methodos-asked', className: 'flow-asked', role: 'group', hidden: true });
   questEl.setAttribute('aria-labelledby', 'methodos-asked-h');
-  function ask(q) { quest = q; render(false); questEl.querySelector('button')?.focus({ preventScroll: true }); questEl.scrollIntoView({ block: 'nearest', behavior: 'auto' }); }
+  function ask(q) { quest = q; closeStrip(); render(false); questEl.querySelector('button')?.focus({ preventScroll: true }); questEl.scrollIntoView({ block: 'nearest', behavior: 'auto' }); }
   questEl.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]'), now = quest || shownQuest;
     const a = b && now?.acts.find((x) => x.act === b.dataset.act);
@@ -949,6 +964,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
 
   /** Files chosen in step 1: they begin a workflow that is pending, and are checked against the step's file in one under way. */
   function chosen(files) {
+    // At the columns, the matching shown is held as another file takes its place: "Keep the first file" puts it back.
+    if (plainWf() && atStep()?.op === 'read.columns' && sameRefs(currentInput(wf, atStep()), chosenRefs)) { const m = matchingNow(); leftAs = m ? { mapping: JSON.parse(JSON.stringify(m)), name: 'columns.json' } : null; }
     chain(async () => {
       files = [...(files || [])];
       if (!files.length) return;
@@ -1006,7 +1023,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
    * recognised; said in the tracker. Where the matching is no longer held (working data not kept, and the tab reloaded),
    * that is said instead, as a warning: the columns shown are then guesses, and a run takes the matching shown.
    */
-  let matchingDue = false;
+  let matchingDue = false, leftAs = null;
   async function restoreMatching() {
     // Gone back to the columns: shown as they were matched, the step not being done any more.
     if (putBack && atStep()?.op === 'read.columns' && sameRefs(currentInput(wf, atStep()), chosenRefs)) { if (page.applyMapping?.(putBack.mapping, putBack.name)) putBack = null; matchingDue = false; return; }
@@ -1039,6 +1056,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   }
 
   // ---- What only the user can say: an interactive step's result, taken from the page as it stands.
+  /** The columns as they are matched on the page, with how the table is read where that is not simply; or null. */
+  function matchingNow() { const m = page.mapping(), reading = m && page.reading?.(); return m ? (reading ? { columns: m, reading } : m) : null; }
   async function resultOf(s) {
     if (s.op === 'read.columns') {
       const m = page.mapping();
@@ -1047,8 +1066,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       const why = columnsProblem(m, { recipe: wf.recipe?.key, numbered: !!page.numbered?.() });
       if (why) throw new Error(why);
       // With how the table is read (its sheet, the row of its headings), where that was not simply its first row: the steps after read it so too.
-      const reading = page.reading?.();
-      return { mapping: await refsHeld([new File([JSON.stringify(reading ? { columns: m, reading } : m, null, 2)], 'columns.json', { type: 'application/json' })], 'mapping') };
+      return { mapping: await refsHeld([new File([JSON.stringify(matchingNow(), null, 2)], 'columns.json', { type: 'application/json' })], 'mapping') };
     }
     if (s.op === 'lookup.levels') {
       // The region review open on the page, of the dataset this step takes, with every region settled.
@@ -1229,11 +1247,14 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       ask({ kind: 'still-open', head: w.head, text: w.text, acts: [{ act: 'yes', words: w.yes, primary: true, run: () => sayDone(true) }, { act: 'no', words: w.no, run: () => page.toReview?.() }] });
       return;
     }
-    try { await finishInteractive(s, await resultOf(s)); } catch (e) { say(e.message, true); render(false); return; }
+    try { await finishInteractive(s, await resultOf(s)); } catch (e) { say(e.message, true); if (s.op === 'read.columns' && note) note.columns = true; render(false); return; }
+    if (wf.earlier && s.op === 'lookup.levels') { wf.earlier.work = wf.steps.find((x) => x.id === s.id).outputs.work; await keep(); }
     if (!atStep()) q(tracker, '#methodos-leave').focus();
     await carryOn();
   }
   doneB.addEventListener('click', () => chain(() => sayDone()));
+  /** The columns are not as they were (one chosen, the rows numbered): what was said of them when the step was refused is said no more. */
+  const columnsChanged = () => { if (!centred || atStep()?.op !== 'read.columns') return; if (note?.columns) say(null); reviewChanged(); };
   // ---- The matched places' locations, taken together (the step "Use the locations of the places you matched";
   // src/engine/chora/locate.js). The tracker first says what would be done, in counts (asked of the engine once for the
   // dataset and the review the step takes, both the workflow's own, held in this browser: nothing is chosen in step 1, and
@@ -1386,7 +1407,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   const discardEl = el('div', { id: 'methodos-discard', className: 'flow-asked', role: 'group', hidden: true });
   discardEl.setAttribute('aria-labelledby', 'methodos-discard-h');
   q(tracker, '#methodos-said').before(discardEl, footEl);
-  const CENTRE = [questEl, tMsg, locEl], IN_HERE = [pickB, useB, compareB, runB, downloadB, choraB, reopenB, reviewB, restartB, doneB, asIsB];
+  const CENTRE = [questEl, tMsg, locEl], IN_HERE = [pickB, useB, compareB, runB, onB, downloadB, choraB, reopenB, reviewB, restartB, doneB, asIsB];
   const placesOf = new Map();
   let centred = false;
   const own = document.getElementById('step-own');   // the step's own controls, put there by the host (src/app.js, stepParts)
@@ -1408,7 +1429,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
    */
   function onePrimary() {
     if (!centred) return;
-    const lead = [questEl.querySelector('button.primary'), pickB, useB, compareB, runB, reviewB, downloadB, locGoB, locSkipB, ...['regions-start', 'lookup-resume', 'lookup-send', 'convert', 'publish'].map((id) => document.getElementById(id)).filter((b) => own?.contains(b)), choraB, doneB, reopenB, restartB].filter(Boolean);
+    const lead = [questEl.querySelector('button.primary'), pickB, useB, compareB, runB, onB, reviewB, downloadB, locGoB, locSkipB, ...['columns-number', 'lookup-allow', 'regions-start', 'lookup-resume', 'lookup-send', 'convert', 'publish'].map((id) => document.getElementById(id)).filter((b) => own?.contains(b)), choraB, doneB, reopenB, restartB].filter(Boolean);
     const shown = (b) => !b.hidden && !b.closest('[hidden]');
     // Where the step's own button is in a panel below the title (the regions being settled), none of these is marked.
     const first = page.panelLeads?.() ? null : lead.find(shown);
@@ -1477,33 +1498,72 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   /**
    * Back to the step `id`, in a workflow in plain words: it and what followed it are to be done again, with what the user
    * chose there as it was (the columns as they were matched; the review with its decisions), and its file chosen.
+   * Back at a lookup, the review its answers were in is kept with the workflow (`earlier`), so that nothing decided is
+   * lost: "Go on to your suggestions" goes on with it, and a lookup adds to it. Back before the lookup its answers
+   * cannot stand, as they are of the places made from the columns: that is asked first (`sure`: it was).
    */
-  async function goBackTo(id, { then = null } = {}) {
+  async function goBackTo(id, { then = null, sure = false } = {}) {
     const to = wf?.steps.find((x) => x.id === id && x.state === 'done');
     if (!to || active) return;
+    const loses = lookedUp() && wf.steps.indexOf(to) < wf.steps.findIndex((x) => WHG_STEPS.has(x.op) || x.op === 'review');
+    if (loses && !sure) {
+      const w = FLOW.goBack({ decided: await decisionsMade() });
+      ask({ kind: 'go-back', head: w.head, text: w.text, acts: [{ act: 'no', words: w.no, primary: true }, { act: 'yes', words: w.yes, run: () => goBackTo(id, { then, sure: true }) }] });
+      return;
+    }
+    const earlier = !loses && WHG_STEPS.has(to.op) ? await reviewNow(to) : null;
     const [ref] = to.op === 'read.columns' ? to.outputs?.mapping || [] : to.op === 'review' ? to.outputs?.work || [] : [], f = ref && (heldFor(ref) || await outs.get(ref));
     if (wf.status === 'waiting') wf = runner.cancel(wf, wf.current);
     wf = runner.invalidate(wf, id);
+    if (earlier) wf.earlier = earlier; else delete wf.earlier;
+    if (to.op === 'read.columns') wf.further = true;   // (no longer the beginning: another table here is asked about)
+    if (loses) page.putAwayReview?.();
     going = null; cameTo = null; bringing = null; asIs = null; loc = null; made = null; extra = null; quest = null;
     say(null); await keep(); render(false);
     if (to.op === 'read.columns') {
       if (f && !sameRefs(currentInput(wf, to), chosenRefs)) { try { putBack = { mapping: JSON.parse(await f.text()), name: ref.name }; } catch { putBack = null; } }
       bring(atStep());
     } else if (to.op === 'review') { if (f && !page.reviewShown?.()) await openKept(f); }
-    else bring(atStep());
+    else if (!bring(atStep())) await openEarlier();
     bringing = null;
     render(false); then?.();
     if (backB.disabled) doneB.focus();
   }
+  /** The review as it now is, to be kept with the workflow while the lookup `to` is gone back to: { work: references, answered: whether any place has an answer in it }; or null. */
+  async function reviewNow(to) {
+    const r = page.reviewShown?.() ? page.review() : null, done = wf.steps.find((x) => x.op === 'review' && x.state === 'done');
+    const work = r ? await refsHeld([new File([r.text], r.name, { type: 'application/json' })], 'work.krisis') : done?.outputs?.work || wf.earlier?.work || to?.outputs?.work;
+    const f = work?.[0] && (heldFor(work[0]) || await outs.get(work[0]));
+    if (!f) return null;
+    try { return { work, answered: anyAnswer(JSON.parse(await f.text())) }; } catch { return null; }
+  }
+  /** At a lookup gone back to: the review kept is open, so that what is looked up is added to it (after a reload too: src/app.js, reopenReview). */
+  async function openEarlier() {
+    const s = atStep(), ref = wf && !changed && !viewing && s && WHG_STEPS.has(s.op) ? wf.earlier?.work?.[0] : null, f = ref && heldFor(ref);
+    if (f && !page.reviewShown?.()) await openKept(f);
+  }
+  onB.addEventListener('click', () => chain(async () => {
+    const s = atStep();
+    if (!plainWf() || s?.op !== 'lookup' || active || changed || viewing) return;
+    const now = await reviewNow();
+    if (!now) return;
+    wf = runner.complete(locateTake(s), s.id, { work: now.work });
+    delete wf.earlier;
+    say(null); await keep();
+    if (!page.reviewShown?.()) await openKept(heldFor(now.work[0]));
+    render(false);
+  }));
   // In a workflow in plain words, "Stop and discard…", at the foot of the rail: asked first, wherever anything would be lost, with a way to keep a copy.
   let afterDiscard = null;
-  function askDiscard(then = null) {
-    const steps = wf ? wf.steps.filter((x) => x.state === 'done').length : 0, decided = decisionsMade();
+  async function askDiscard(then = null) {
+    const steps = wf ? wf.steps.filter((x) => x.state === 'done').length : 0, decided = plainWf() ? await decisionsMade() || 0 : 0;
     if (!plainWf() || (!steps && !decided)) return false;
     const mine = new Set(startFiles(wf).map((r) => r.sha256)), w = FLOW.discard({ decided, made: distinct(keptBy(wf)).filter((r) => !mine.has(r.sha256)).length });
     afterDiscard = then;
     const button = (act, words) => { const b = el('button', { type: 'button', textContent: words }); b.dataset.act = act; return b; };
     discardEl.replaceChildren(el('h3', { id: 'methodos-discard-h', textContent: w.head }), el('p', { textContent: w.text }), el('p', { className: 'methodos-buttons' }, button('save', w.save), ' ', button('yes', w.yes), ' ', button('no', w.no)));
+    // Asked where it was pressed: under the card the workflow ends on, or at the foot of the rail (which is folded away at a phone's width).
+    if (then) endEl.after(discardEl); else footEl.before(discardEl);
     discardEl.hidden = false; discardEl.scrollIntoView({ block: 'nearest', behavior: 'auto' }); discardEl.querySelector('[data-act="no"]').focus({ preventScroll: true });
     return true;
   }
@@ -1512,9 +1572,9 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (!act) return;
     if (act === 'save') { saveP.click(); return; }   // asked still: the copy first, then the choice
     discardEl.hidden = true;
-    if (act === 'yes') leave(afterDiscard); else leaveB.focus();
+    if (act === 'yes') leave(afterDiscard); else (afterDiscard ? endEl.querySelector('[data-act="another"]') : leaveB)?.focus();
   });
-  leaveB.addEventListener('click', () => { if (!askDiscard()) leave(); });
+  leaveB.addEventListener('click', () => chain(async () => { if (!await askDiscard()) leave(); }));
   const leave = (then = null) => chain(async () => {
     const id = wf?.id || changed?.record.id, was = pending?.id;
     if (wf || changed) await handOver(wf || changed.record);
@@ -1673,7 +1733,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     // The confirmation is shown once, for the workflow it was allowed in: with nothing to say of it any more, it is forgotten.
     if (just && asked?.kind !== 'allowed' && steps && page.whg?.().inPolicy) tabSet(ASK_ALLOWED, null);
     askEl.hidden = !asked;
-    if (askSaid && (asked || !steps)) { askSaid.hidden = true; askSaid.textContent = ''; }
+    if (askSaid && (asked || !steps || steps.some((x) => WHG_STEPS.has(x.op) && x.st !== 'todo'))) { askSaid.hidden = true; askSaid.textContent = ''; }
     if (!asked) { delete askEl.dataset.kind; return; }
     const w = WHG_ASK[asked.kind];
     askEl.dataset.kind = asked.kind;
@@ -1803,6 +1863,11 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     tSaid.textContent = [where, run, message].filter(Boolean).join(' ');
     // Not for the map's step: its download in Chora does it (mapped), and nothing chosen here could.
     doneB.hidden = !(s && op.kind === 'interactive' && s.op !== 'map.export' && !(plain && s.op === 'review') && !changed && wf);   // (in plain words the review has one button at its end, which does this step too: src/app.js, saveAndGoOn)
+    if (plain && s) {
+      // Not before it could be said: while the rows need numbers (that button goes on by itself), and until every region is settled.
+      if (s.op === 'read.columns' && page.needsIds?.()) doneB.hidden = true;
+      if (s.op === 'lookup.levels' && !page.regionsSettled?.()) doneB.hidden = true;
+    }
     asIsB.hidden = !(s && s.op === 'place' && asIs === s.id && wf && !changed);
     backB.disabled = !wf || changed || !wf.steps.some((x) => x.state === 'done');
     restartB.hidden = changed?.action !== 'changed';
@@ -1861,11 +1926,13 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       runB.hidden = !(ready_ && (runsItself(wf.recipe.key, s.id) || RECORDS.has(s.op)));
       runB.textContent = s.title;
       if (!runB.hidden) reviewB.hidden = true;
+      onB.hidden = !(ready_ && s.op === 'lookup' && wf.earlier?.answered && heldFor(wf.earlier.work[0]));
+      onB.textContent = FLOW.goOnToReview;
       // The file made and not yet on the computer: the same press again, and the list of formats beside it.
       downloadB.hidden = made?.id !== s.id;
       if (!downloadB.hidden) downloadB.textContent = FLOW.download.again(made.name);
       if (s.op === 'review' && toReview) doneB.hidden = true;   // nothing is decided on a review that is not open
-    } else runB.hidden = true;
+    } else runB.hidden = onB.hidden = true;
     if (partial) reopenB.textContent = heldFor(partial) ? `Reopen ${partial.name}` : `Choose ${partial.name} again`;
     if (s && !changed && !viewing) {
       const p = wf ? { title: recipeOf(wf)?.title } : plan(pending.key, pending.answers);
@@ -1886,10 +1953,11 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     sharedEl.hidden = !viewing;
     projectEl.hidden = !!viewing; backB.hidden = !!viewing; leaveB.hidden = !!viewing;
     if (viewing) {
-      for (const b of [doneB, asIsB, pickB, useB, compareB, reopenB, reviewB, restartB, downloadB, choraB, locEl]) b.hidden = true;
+      for (const b of [doneB, asIsB, pickB, useB, compareB, reopenB, reviewB, restartB, downloadB, choraB, locEl, runB, onB]) b.hidden = true;
       q(sharedEl, '#methodos-shared-words').textContent = `Read-only: “${viewing.title || shown.name || tTitle.textContent}”, shared with you through the World Historical Gazetteer, as it was last saved there (version ${viewing.version}). Nothing in it can be changed or run here: make your own copy to carry on with it, or download it as a project file.`;
     }
     drawQuest(); drawEnd(centred);
+    requestAnimationFrame(headings);
     showKept();
     projectShow();
     stepButtons();
@@ -1905,13 +1973,14 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (!s) return '';
     if (made?.id === s.id || quest) return '';
     if (run && s.state !== 'waiting') return s.state === 'running' || (WHG_STEPS.has(s.op) && page.lookupSaid?.()) ? '' : run;
-    if (s.op === 'read.columns') return page.table?.() === 'table' ? 'Check what each column of your table holds, below. Then say this step is done.' : '';
-    if (s.op === 'lookup.levels') return page.reviewShown?.() ? 'Decide on each region below, the widest first. Then say this step is done.' : '';
+    if (s.op === 'read.columns') return page.table?.() === 'table' ? `Check what each column of your table holds, below.${page.needsIds?.() ? '' : ' Then say this step is done.'}` : '';
+    if (s.op === 'lookup.levels') return page.regionsSettled?.() ? 'Every region is settled: say this step is done.' : page.reviewShown?.() ? 'Decide on each region below, the widest first.' : '';
     if (s.op === 'review') {
       const t = page.reviewTally?.();
       if (!t) return 'Your suggestions are ready to decide on.';
-      return t.none.length === t.total && !t.decided ? '' : PLAIN_REVIEW_NEXT;   // (nothing found for any: the review says so, with the ways on)
+      return t.none.length === t.total && !t.decided ? '' : t.open && !t.toSave ? PLAIN_REVIEW_FIRST : PLAIN_REVIEW_NEXT;   // (nothing found for any: the review says so, with the ways on)
     }
+    if (s.op === 'lookup' && !onB.hidden) return FLOW.stillThere;
     if (s.op === 'lookup') return page.regionsBegun?.() ? 'Look your places up inside the regions you settled, below.' : 'WHG is sent the names of your places, and nothing else of your table unless you say so below.';
     if (s.op === VIEW) { const went = currentInput(wf, s), n = went ? locationsOf(went) : null;
       return n === 0 ? 'None of your places has a location yet, so there is nothing to see: say this step is done, or put them on the map by hand and save there.' 
@@ -1950,6 +2019,15 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   const pendingNotes = (state) => (state ? (!RECIPES[state.recipe.key] ? [] : state.steps.filter((s) => s.unavailable).map((s) => plan(state.recipe.key, state.answers).notes[plan(state.recipe.key, state.answers).unavailable.indexOf(s.id)]).filter(Boolean))
     : plan(pending.key, pending.answers).notes);
 
+  /** In the rail the list scrolls where it is longer than the room: a heading whose first step is below the edge would head nothing, and is not shown until it does. */
+  function headings() {
+    const edge = tList.getBoundingClientRect().bottom, all = [...tList.querySelectorAll('.track-stage')];
+    const cut = all.map((h) => !!h.nextElementSibling && h.nextElementSibling.getBoundingClientRect().top + 12 > edge && tList.scrollHeight > tList.clientHeight + 1);
+    all.forEach((h, i) => h.classList.toggle('is-cut', cut[i]));
+  }
+  tList.addEventListener('scroll', headings, { passive: true });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(headings).observe(tList);
+
   /** The tracker's list: each step with its checkbox and its state in words, and the step at hand with how its run went. */
   function trackList(list, rows, notes, plain = false) {
     list.replaceChildren();
@@ -1963,11 +2041,11 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
         s.findings ? el('span', { className: 'track-findings warn', textContent: findingsWords(s.findings) }) : null,
         n === rows.length - 1 && notes.length ? el('span', { className: 'track-end', textContent: notes.join(' ') }) : null);
       if (s.run && s.run.state !== 'pending') li.dataset.run = s.run.state;
-      // In plain words a step done is summed up in its row, with its result behind a button; and the columns may be gone back to while nothing is decided on.
+      // In plain words a step done is summed up in its row, with its result behind a button; and the columns may be gone back to (asked first, once anything was looked up: goBackTo).
       if (plain && centred && s.st === 'done' && s.op) {
         const kept = page.resultOf?.(s.id), acts = [];
         if (kept) { const b = el('button', { type: 'button', className: 'link track-see', textContent: FLOW.seeResult }); b.dataset.step = s.id; acts.push(b); }
-        if (s.op === 'read.columns' && wf?.status !== 'running' && !active && !decisionsMade()) { const b = el('button', { type: 'button', className: 'link track-columns', textContent: FLOW.changeColumns }); acts.push(b); }
+        if (s.op === 'read.columns' && wf?.status !== 'running' && !active) { const b = el('button', { type: 'button', className: 'link track-columns', textContent: FLOW.changeColumns }); acts.push(b); }
         if (s.said || acts.length) li.append(el('span', { className: 'track-result' }, ...(s.said ? [`${s.said} `] : []), ...acts.flatMap((b) => [b, ' '])));
       }
       list.append(li);
@@ -2624,6 +2702,6 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     } catch { return null; }
   }
   const stepNow = () => { const s = wf && !changed && !viewing ? atStep() : null; return s ? { id: s.id, op: s.op, next: followed(wf)[followed(wf).indexOf(s) + 1]?.op ?? null, answers: { ...wf.answers } } : null; };
-  return { open, chosen, tableRead, onePrimary, reviewChanged, asIs: () => (atStep() ? downloadB : endEl.querySelector('[data-act="full"]') || endEl.querySelector('[data-act="again"]'))?.click(), carryOn: () => chain(carryOn), goBackTo: (id, more) => chain(() => goBackTo(id, more)), placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
+  return { open, chosen, tableRead, onePrimary, reviewChanged, columnsChanged, allowWhgHere: (first) => (first ? page.allowWhg() : page.reloadPage()), openEarlier: () => chain(openEarlier), asIs: () => (atStep() ? downloadB : endEl.querySelector('[data-act="full"]') || endEl.querySelector('[data-act="again"]'))?.click(), carryOn: () => chain(carryOn), goBackTo: (id, more) => chain(() => goBackTo(id, more)), placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
     scope: scopeNow, setScope, scoped: () => !!(wf || pending || changed), viewShared, openFromWhg, shareTokens: () => [...shareTokens], tokenGiven };
 }

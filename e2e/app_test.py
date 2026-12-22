@@ -4779,8 +4779,9 @@ def map_your_data_checks(pw, url, tmp):
             n = len(posts)
             page.click('#regions-level button[data-rgo="level"]')
             wait_state(page, lambda s: (s.get('lookup') or {}).get('running') is False and len(posts) > n, T(60), f'level {level}')
-            if level == 1:   # the step is not done while a level is open: said, and still waiting
-                page.click('#methodos-done')
+            if level == 1:   # the step is not done while a level is open: its button is not there; and pressed all the same, it says so, and still waits
+                offered = page.is_visible('#methodos-done')
+                page.evaluate("() => document.getElementById('methodos-done').click()")
                 soon(page, "() => /not settled yet/.test(document.getElementById('methodos-message').textContent)", 10)
                 early = track()
             keys = [k for k, g in (W().get('regions') or {}).items() if g['level'] == level]
@@ -4790,10 +4791,10 @@ def map_your_data_checks(pw, url, tmp):
         r['level 2 sent'] = sorted(json.dumps(q.get('contained_in')) for q in posts[-1]['queries'].values()) if posts else []
         page.click('#methodos-done'); step_is('regions', 'done', 15)
         t = track(); r['regions done'] = True
-        return (early['steps'].get('regions') == 'current' and 'not settled yet' in early['message']
+        return (not offered and early['steps'].get('regions') == 'current' and 'not settled yet' in early['message']
                 and r['level 2 sent'] == ['["gn:2644974"]', '["gn:2644974"]', '["gn:2653941"]', '["gn:2653941"]'] and t['steps'].get('lookup') == 'current'), \
-            {'early': {'step': early['steps'].get('regions'), 'message': early['message'][:200]}, 'level 2 sent': r['level 2 sent'], 'steps': t['steps']}
-    attempt('Map your data: the regions reviewed level by level on the dataset (level 2 sent within the county matched); "This step is done" is refused while a level is open, and taken once every region is settled', regions)
+            {'early': {'offered': offered, 'step': early['steps'].get('regions'), 'message': early['message'][:200]}, 'level 2 sent': r['level 2 sent'], 'steps': t['steps']}
+    attempt('Map your data: the regions reviewed level by level on the dataset (level 2 sent within the county matched); "This step is done" is not offered while a level is open, nor taken, and taken once every region is settled', regions)
 
     def places_and_review():
         need('regions done')
@@ -5342,7 +5343,7 @@ def match_two_checks(pw, url, tmp):
         pending = late()
         choose([MATCH_CSV])
         until(page, "document.getElementById('methodos-tracker').dataset.status === 'idle'", 30)
-        until(page, "() => window.__plato?.columns?.headers && !document.getElementById('methodos-done').hidden", 30)
+        until(page, "() => window.__plato?.columns?.headers && (!document.getElementById('methodos-done').hidden || !!document.getElementById('columns-number'))", 30)
         t = track(); r['begun'] = t; begun = late()
         ok = (asked_now == ['into-dataset', 'will-publish', 'will-mint'] and into == {'legend': 'Add the decisions to your dataset, or keep them in a file of their own about it?',
               'labels': ['Add them to my dataset', 'Keep them in a file of their own'], 'checked': 'yes'} and before is True and planned == steps
@@ -5613,7 +5614,7 @@ def tracker_review_checks(pw, url, tmp):
         follow(page)
         choose(page, [TRACKER_CSV])
         until(page, "document.getElementById('methodos-tracker').dataset.status === 'idle'", 30)
-        until(page, "() => window.__plato?.columns?.headers && !document.getElementById('methodos-done').hidden", 30)
+        until(page, "() => window.__plato?.columns?.headers && (!document.getElementById('methodos-done').hidden || !!document.getElementById('columns-number'))", 30)
     CHOSEN = "() => [...document.querySelectorAll('#chosen li .name')].map((e) => e.textContent)"
     MAPPING = "() => { const c = window.__plato?.columns; return c && c.headers ? Object.fromEntries(c.headers.map((h) => [h, c.mapping[h]])) : null; }"
 
@@ -5660,7 +5661,7 @@ def tracker_review_checks(pw, url, tmp):
             follow(page)
             choose(page, [MATCH_CSV])
             until(page, "document.getElementById('methodos-tracker').dataset.status === 'idle'", 30)
-            until(page, "() => window.__plato?.columns?.headers && !document.getElementById('methodos-done').hidden", 30)
+            until(page, "() => window.__plato?.columns?.headers && (!document.getElementById('methodos-done').hidden || !!document.getElementById('columns-number'))", 30)
             page.click('#methodos-done'); step_is(page, 'columns', 'done', 15)
             run(page, '#check'); step_is(page, 'check', 'done')
             page.select_option('#target', 'plato-json')
@@ -5807,7 +5808,7 @@ def myd_columns_checks(pw, url, tmp):
         until(page, "() => !document.getElementById('methodos-start').hidden", 5)
         page.click('#methodos-start'); until(page, "['pending', 'idle'].includes(document.getElementById('methodos-tracker').dataset.status)", 10)
         page.set_input_files('#picker', [str(table)])
-        until(page, "() => window.__plato?.columns?.headers && !document.getElementById('methodos-done').hidden", 30)
+        until(page, "() => window.__plato?.columns?.headers && (!document.getElementById('methodos-done').hidden || !!document.getElementById('columns-number'))", 30)
     mapping = lambda page: page.evaluate('() => ({ ...window.__plato.columns.mapping })')
     steps = lambda page: page.evaluate("() => [...document.querySelectorAll('#methodos-track li[data-step]')].map((l) => l.dataset.step)")
     text = lambda page, sel: re.sub(r'\s+', ' ', page.inner_text(sel)).strip()
@@ -6149,7 +6150,7 @@ def myd_flow_checks(pw, url, tmp):
             p = f.page; f.begin(None)
             p.evaluate("() => { window.__buttons = new Set(); new MutationObserver(() => { const b = document.getElementById('columns-number'); if (b) window.__buttons.add(b); }).observe(document.body, { childList: true, subtree: true }); }")
             names = out / 'no-ids.csv'; names.write_text('Place,Folio\nWhalley,12r\nClitheroe,14v\n')
-            f.choose(names); f.begun(); until(p, "() => !!document.getElementById('columns-number') && !document.getElementById('methodos-done').hidden", 30); p.wait_for_timeout(1500)
+            f.choose(names); f.begun(); until(p, "() => !!document.getElementById('columns-number')", 30); p.wait_for_timeout(1500)
             n, words = p.evaluate("() => [window.__buttons.size, document.getElementById('columns-number').textContent]")
             p.click('#columns-number'); f.at('lookup')
             return n == 1 and words == 'Number the rows and continue', {'buttons made': n, 'words': words}
@@ -6168,7 +6169,7 @@ def myd_flow_checks(pw, url, tmp):
             blue = p.evaluate("() => [...document.querySelectorAll('button.primary, a.button.primary')].filter((b) => b.checkVisibility()).map((b) => b.id)")
             if len(blue) != 1: return False, {'blue': blue, 'steps': stopped, 'said': said}
             p.click('#' + blue[0]); f.at('lookup')
-            return (stopped.get('check') == 'done' and stopped.get('dataset') == 'current' and 'could not be read as degrees' in said and 'press “Change the columns” in the list of steps. Or go on as it is.' in said and seen
+            return (stopped.get('check') == 'done' and stopped.get('dataset') == 'current' and 'could not be read as degrees' in said and 'press “Change the columns” in the list of steps. Or press “Prepare your places” to go on without them.' in said and seen
                     and f.steps().get('dataset') == 'done'), {'steps': stopped, 'said': said, 'blue': blue, 'then': f.steps()}
         finally: f.ctx.close()
     attempt('Map your data (flow): coordinates that could not be read stop the workflow after the check, which says so and how to put it right, with nothing prepared by itself; one press goes on as it is', lost_locations)
@@ -6192,6 +6193,123 @@ def myd_flow_checks(pw, url, tmp):
             return got['headers'] == ['id', 'Dorf', 'Blatt'] and got['mapping'].get('Blatt') == 'alternativeNames', got
         finally: f.ctx.close()
     attempt('Map your data (flow): another table begun again with is read from its own headings, not the row the first one\'s were in, and keeps the choices made for the headings both have', headings_of_its_own)
+    # ---- The review of the branch (22 December 2026): nothing decided is lost without being asked, and each step's one button is one that can be pressed
+    messy = out / 'messy.csv'; messy.write_text('Place Name,County,Year,Lat,Long,Notes\nAquae Sulis,Somerset,43,51.3811,-2.3590,spa\nEboracum,Yorkshire,71,,,fortress\nDeva Victrix,Cheshire,79,53.1905,-2.8908,\n,,,,,\nEboracum,Yorkshire,71,,,dup\nNowhereton,,,abc,def,bad coords\n')
+    hit = lambda i, name, pt: {'id': f'place:gn:80000{i:02d}', 'name': name, 'score': 100, 'match': True, 'description': 'Country: GB', 'ccodes': ['GB'], 'repr_point': pt, 'namespace': 'gn', 'alt_names': [], 'has_geom': True, 'confidence': 100}
+    MESSY = {'Aquae Sulis': [hit(1, 'Aquae Sulis', [-2.359, 51.3811])], 'Eboracum': [hit(2, 'Eboracum', [-1.0815, 53.959]), hit(3, 'Eboracum', [-1.2, 54.1])], 'Deva Victrix': [hit(4, 'Deva Victrix', [-2.8908, 53.1905])]}
+    messy_answers = lambda names, k: MESSY
+    DECIDED = "() => document.getElementById('review-progress').textContent.match(/\\d+ decided.*/)?.[0] || ''"
+    BLUES = "() => [...document.querySelectorAll('button.primary, a.button.primary')].filter((b) => b.checkVisibility()).map((b) => b.id || b.textContent)"
+    def again(f, op=None):
+        f.page.reload(); wait_state(f.page, lambda s: s.get('phase') in ('ready', 'detected', 'done', 'reviewing'), T(60), 'the page again'); f.page.wait_for_timeout(2500)
+    def back_keeps(f):
+        p, got = f.page, {}
+        f.begin(); p.click('#methodos-done'); f.look_up(); p.click('#review-place li.candidate button[data-act="match"]'); p.wait_for_timeout(400)
+        got['decided'] = p.evaluate(DECIDED)
+        p.click('#methodos-back'); f.at('lookup'); b = f.blue('16-back-at-the-lookup'); got['at the lookup'] = {'said': f.said(), 'send': f.seen('#lookup-send') and p.inner_text('#lookup-send')}
+        again(f); f.at('lookup'); until(p, "() => document.getElementById('review').hidden === false", 20); p.wait_for_timeout(800); b2 = f.blue('17-back-and-loaded-again'); got['send, loaded again'] = f.seen('#lookup-send') and p.inner_text('#lookup-send')
+        n = len(f.posts); p.click('#methodos-go-on'); f.at('review'); until(p, "() => document.getElementById('review').checkVisibility()", 20)
+        got['on again'] = p.evaluate(DECIDED); got['asked of WHG again'] = len(f.posts) - n
+        # Back past the lookup is asked first, says how many decisions, and can be declined; agreed to, the columns are there.
+        p.click('#methodos-back'); f.at('lookup'); p.click('#methodos-back'); until(p, "() => !document.getElementById('methodos-asked').hidden", 10)
+        got['asked'] = re.sub(r'\s+', ' ', p.inner_text('#methodos-asked')); f.blue('18-go-back-asked'); p.click('#methodos-asked [data-act="no"]'); got['declined'] = f.steps().get('lookup')
+        p.click('#methodos-back'); p.click('#methodos-asked [data-act="yes"]'); f.at('columns')
+        return (got['decided'].startswith('1 decided') and one(b, 'methodos-go-on') and one(b2, 'methodos-go-on') and not got['at the lookup']['send'] and not got['send, loaded again'] and got['on again'] == got['decided'] and not got['asked of WHG again']
+                and 'the decision you made' in got['asked'] and got['declined'] == 'current'), {**got, 'blue': b, 'loaded again': b2}
+    flow('"Back a step" at the review keeps the decisions, at once and after a reload, with "Go on to your suggestions" as the one button; back past the lookup is asked first, with the decisions counted', back_keeps)
+
+    def old_record(f):
+        p = f.page
+        f.begin(); p.click('#methodos-done'); f.look_up(); p.click('#bulk-accept'); p.wait_for_timeout(500); p.click('#finish'); p.wait_for_timeout(500)
+        if p.is_visible('#methodos-asked'): p.click('#methodos-asked [data-act="yes"]')
+        f.at('see', 180)
+        # As a record of the version before has it: no step says what it came to.
+        stripped = p.evaluate("""async () => { const db = await new Promise((ok) => { const r = indexedDB.open('plato-tools-methodos'); r.onsuccess = () => ok(r.result); }); const st = db.transaction('workflows', 'readwrite').objectStore('workflows');
+          const all = (q) => new Promise((ok) => { q.onsuccess = () => ok(q.result); }), keys = await all(st.getAllKeys()); let n = 0, decided = null;
+          for (const k of keys) { const v = await all(st.get(k)), r = typeof v === 'string' ? JSON.parse(v) : v; for (const s of r.steps || []) if (s.result) { if (s.op === 'review') decided = s.result.decided; delete s.result; n++; } await all(st.put(typeof v === 'string' ? JSON.stringify(r) : r, k)); }
+          db.close(); return { n, decided }; }""")
+        again(f); f.at('see'); p.click('#methodos-track .track-columns'); p.wait_for_timeout(1500)
+        asked = re.sub(r'\s+', ' ', p.inner_text('#methodos-asked')) if p.is_visible('#methodos-asked') else ''; steps = f.steps()
+        return stripped['n'] > 0 and bool(re.search(r'the (\d+ )?decisions? you made', asked)) and steps.get('see') == 'current' and steps.get('review') == 'done', {'taken out': stripped, 'asked': asked, 'steps': steps}
+    flow('a workflow begun under the version before, whose record counts no decisions, still asks before "Change the columns" throws them away, and says how many there are', old_record)
+
+    def other_after(f):
+        p, got = f.page, {}
+        f.begin(); p.locator('#columns tbody tr:has(th code:text-is("name")) select[data-column]').select_option(value='name')
+        kept = p.evaluate("() => ({ ...window.__plato.columns.mapping })"); p.click('#methodos-done'); f.look_up(); p.click('#bulk-accept'); p.wait_for_timeout(400)
+        p.click('#methodos-back'); f.at('lookup'); p.click('#methodos-back'); p.click('#methodos-asked [data-act="yes"]'); f.at('columns'); until(p, "() => !!window.__plato?.columns?.headers", 20); p.wait_for_timeout(500)
+        i = p.evaluate("() => { const s = [...document.querySelectorAll('#columns select[data-column]')].find((x) => x.value !== 'name' && x.value !== 'id'); s.value = 'skip'; s.dispatchEvent(new Event('change', { bubbles: true })); return window.__plato.columns.mapping; }")
+        f.choose(other); p.wait_for_timeout(1200); got['asked'] = p.is_visible('#methodos-asked') and p.evaluate("() => document.getElementById('methodos-asked').dataset.kind")
+        if not got['asked']: return False, got
+        p.click('#methodos-asked [data-act="no"]'); until(p, "() => /with-ids\\.csv/.test(document.getElementById('chosen-line').textContent)", 20); p.wait_for_timeout(1500)
+        got['kept'] = {k: [i.get(k), v] for k, v in p.evaluate("() => ({ ...window.__plato.columns.mapping })").items() if i.get(k) != v}; got['skipped'] = 'skip' in i.values()
+        return got['asked'] == 'other-table' and got['skipped'] and not got['kept'], got
+    flow('another table chosen at the columns after the workflow has been further is asked about, and "Keep the first file" puts the first back with its columns as they were chosen', other_after)
+
+    def keep_twice(f):
+        p, got = f.page, []
+        f.begin(); p.click('#methodos-done'); f.at('lookup'); p.fill('#whg-token', LOOKUP_TOKEN); p.press('#whg-token', 'Enter')
+        for _ in (1, 2):
+            f.choose(other); until(p, "() => document.getElementById('methodos-asked').dataset.kind === 'other-table'", 20); p.click('#methodos-asked [data-act="no"]'); p.wait_for_timeout(2500)
+            got.append((p.inner_text('#chosen-line'), p.inner_text('#lookup-send') if f.seen('#lookup-send') else None))
+        return all('with-ids.json' in a and b and re.search(r'Send [1-9]', b) for a, b in got), {'each time': got}
+    flow('"Keep the first file" keeps it the second time too, with its places ready to be sent', keep_twice)
+
+    def messy_table(f):
+        p, got = f.page, {}
+        f.begin(messy); until(p, "() => !!document.getElementById('columns-number')", 30); p.wait_for_timeout(600)
+        b = f.blue('19-rows-to-number'); got['done offered'] = f.seen('#methodos-done'); p.click('#columns-number'); p.wait_for_timeout(600)
+        if f.steps().get('columns') != 'done': got['after'] = p.evaluate(BLUES); p.click('#methodos-done')
+        f.at('dataset'); b2 = f.blue('20-one-location-lost'); got['said'] = f.said(); got['help'] = f.seen('#for-tool a'); got['button'] = p.inner_text('#methodos-run')
+        # No heading in the list of steps stands over nothing, wherever the list is cut.
+        ORPHANS = "() => { const l = document.getElementById('methodos-track'), e = l.getBoundingClientRect(), seen = (r) => r.top + 12 <= e.bottom && r.bottom > e.top; return [...l.querySelectorAll('.track-stage')].filter((h) => getComputedStyle(h).visibility !== 'hidden' && seen(h.getBoundingClientRect()) && !seen(h.nextElementSibling.getBoundingClientRect())).map((h) => h.textContent); }"
+        got['headings over nothing'] = []
+        for h in range(620, 960, 20): p.set_viewport_size({'width': 1440, 'height': h}); p.wait_for_timeout(60); got['headings over nothing'] += [(h, x) for x in p.evaluate(ORPHANS)]
+        p.set_viewport_size({'width': 1440, 'height': 900}); p.click('#methodos-run'); f.look_up(); p.wait_for_timeout(500)
+        PLACE = "() => ({ seen: document.getElementById('finish').checkVisibility(), under: !!document.getElementById('finish').closest('#workflow-head'), below: document.getElementById('finish').getBoundingClientRect().top > document.getElementById('review-place').getBoundingClientRect().bottom - 1, words: document.getElementById('finish').textContent })"
+        got['before a decision'] = p.evaluate(PLACE); f.blue('21-review-undecided'); p.click('#bulk-accept'); p.wait_for_timeout(500); got['after one'] = p.evaluate(PLACE); f.blue('22-review-decided')
+        p.click('#finish'); p.wait_for_timeout(500)
+        if p.is_visible('#methodos-asked'): p.click('#methodos-asked [data-act="yes"]')
+        f.at('see', 180); p.click('#methodos-done'); f.at('out')
+        with p.expect_download(timeout=T(60) * 1000): p.click('#convert')
+        until(p, "() => !document.getElementById('methodos-end').hidden", 20); p.wait_for_timeout(300); got['card'] = p.inner_text('#methodos-end')
+        # At a phone's width "Start another list" asks where it was pressed, not in the folded rail.
+        p.set_viewport_size({'width': 390, 'height': 844}); p.click('#methodos-end [data-act="another"]'); p.wait_for_timeout(500)
+        got['asked at 390'] = p.evaluate("() => { const d = document.getElementById('methodos-discard'), r = d.getBoundingClientRect(); return { seen: d.checkVisibility(), inView: r.height > 0 && r.top >= 0 && r.bottom <= innerHeight, text: d.innerText }; }")
+        if shots and not PROVE: p.screenshot(path=str(pathlib.Path(shots) / '23-start-another-390.png'))
+        ok = {'one button': one(b, 'columns-number') and not got['done offered'] and one(b2, 'methodos-run'), 'row': 'Row 7 of your file has “abc, def”.' in got['said'] and f"press “{got['button']}” to go on without" in got['said'] and 'as it is' not in got['said'] and not got['help'],
+              'headings': not got['headings over nothing'], 'way on': got['before a decision']['seen'] and not got['before a decision']['under'] and got['before a decision']['below'] and got['before a decision']['words'] == 'Go on without matches' and got['after one']['under'],
+              'told apart': 'Eboracum (row 2), Eboracum (row 4), Nowhereton' in got['card'], 'asked at 390': got['asked at 390']['seen'] and got['asked at 390']['inView'] and 'Discard this work?' in got['asked at 390']['text']}
+        return all(ok.values()), {'right': ok, **got, 'blue': [b, b2]}
+    flow('a table with rows to number, a location that cannot be read and two places of one name: the rows are numbered with the one button; the row at fault and the button that goes on are named; no help is offered under a step that runs by itself, and no heading stands over nothing; the way on without matches is below the places until one is decided; the end tells the namesakes apart, and "Start another list" asks in view on a phone', messy_table, answer=messy_answers)
+
+    def not_allowed(f):
+        p = f.page; p.evaluate("() => localStorage.removeItem('plato-tools.permissions')"); again(f)
+        f.begin(None)
+        if p.is_visible('#whg-ask-later'): p.click('#whg-ask-later')
+        f.choose(MYD_BASELINE); f.begun(); p.click('#methodos-done'); f.at('lookup'); b = f.blue('24-not-allowed'); said = f.said(); late = f.seen('#whg-ask-said')
+        if not one(b, 'lookup-allow'): return False, {'blue': b, 'said': said}
+        p.click('#lookup-allow'); p.wait_for_timeout(1500); again(f); f.at('lookup'); b2 = f.blue('25-allowed'); f.look_up()
+        return 'Needs permission' not in said and not late and one(b2, 'lookup-send') and f.steps().get('review') == 'current', {'blue': b, 'said': said, 'still "you will be asked"': late, 'allowed': b2, 'steps': f.steps()}
+    flow('a lookup with WHG not yet allowed has one button, which allows it and loads the page again, with the work kept; the places are then sent', not_allowed)
+
+    def regions_done(f):
+        p, got = f.page, []
+        f.begin(MYD_REGIONS, regions=True); until(p, "() => window.__plato?.columns?.headers", 30)
+        p.locator('#columns tbody tr:has(th code:text-is("place")) select[data-column]').select_option(label='Name')
+        p.click('#methodos-done'); f.at('regions'); until(p, "() => !document.getElementById('regions-offer').hidden", 30); got.append(f.seen('#methodos-done'))
+        p.fill('#whg-token', LOOKUP_TOKEN); p.press('#whg-token', 'Enter'); p.click('#regions-start'); until(p, "() => !document.getElementById('regions').hidden", 20); got.append(f.seen('#methodos-done'))
+        p.click('#regions button[data-rgo]'); until(p, "() => !!document.querySelector('#regions button[data-ract=\"match\"], #regions button[data-ract=\"none\"]')", 30); p.wait_for_timeout(400); got.append(f.seen('#methodos-done')); f.blue('26-regions-found')
+        for _ in range(8):
+            x = p.query_selector('#regions .region-review button[data-ract="match"]') or p.query_selector('#regions .region-review button[data-ract="none"]')
+            if not x: break
+            x.click(); p.wait_for_timeout(500)
+        got.append(f.seen('#methodos-done')); b = f.blue('27-regions-settled')
+        # Gone back to from the lookup, the regions are still settled as they were, with nothing asked; and gone on from again.
+        p.click('#methodos-done'); f.at('lookup'); p.click('#methodos-back'); f.at('regions'); until(p, "() => document.getElementById('review').checkVisibility()", 20); p.wait_for_timeout(500)
+        back = (f.seen('#methodos-asked'), f.seen('#methodos-done'), p.inner_text('#regions-nav')); p.click('#methodos-done'); f.at('lookup')
+        return got == [False, False, False, True] and one(b, 'methodos-done') and back[:2] == (False, True) and '2/2' in back[2] and f.steps().get('regions') == 'done', {'back at the regions': back, '"This step is done" at the offer, begun, found, settled': got, 'blue': b}
+    flow('at the regions "This step is done" is offered once every region is settled, and is then the one button; gone back to, they are settled still', regions_done, answer=lambda names, k: {n: [hit(40 + i, n, [-2.5, 53.2])] for i, n in enumerate(names)})
     try: browser.close()
     except Exception: pass
 
@@ -6240,7 +6358,7 @@ def myd_tracker_checks(pw, url, tmp):
         before = track(page)['message']
         choose(page, [table])
         until(page, "document.getElementById('methodos-tracker').dataset.status === 'idle'", 30)
-        until(page, "() => window.__plato?.columns?.headers && !document.getElementById('methodos-done').hidden", 30)
+        until(page, "() => window.__plato?.columns?.headers && (!document.getElementById('methodos-done').hidden || !!document.getElementById('columns-number'))", 30)
         return before
     CHOSEN = "() => [...document.querySelectorAll('#chosen li .name')].map((e) => e.textContent)"
     SHOWN = "(id) => { const b = document.getElementById(id); return b && !b.hidden && !b.closest('[hidden]') ? b.textContent : null; }"
@@ -6259,22 +6377,21 @@ def myd_tracker_checks(pw, url, tmp):
         ctx, page = fresh()
         try:
             before = begin(page, MYD_ONE_COLUMN)
-            page.click('#methodos-done')
-            until(page, "() => /Number the rows/.test(document.getElementById('methodos-message').textContent)", 15)
-            t = track(page); warned = page.evaluate(WARNED)
+            until(page, "() => document.getElementById('columns-number')?.checkVisibility() && !document.getElementById('methodos-done').checkVisibility()", 15)
+            t = track(page); said = page.inner_text('#columns-no-ids'); primary = page.evaluate("() => document.getElementById('columns-number').classList.contains('primary')")
             # The control, in the same browser: a table with an id column is accepted, and the workflow goes on.
             page.click('#methodos-leave')
             until(page, "() => document.getElementById('methodos-tracker').hidden", 10)
             begin(page, MYD_BASELINE)
             page.click('#methodos-done'); step_is(page, 'lookup', 'current', 120)
             t2 = track(page)
-            ok = (t['steps'].get('columns') == 'current' and t['steps'].get('check') == 'todo' and warned
-                  and 'a place needs an id for that: no column is read as the place\'s id. Press "Number the rows", or read a column as the Place id.' in t['message']
+            ok = (t['steps'].get('columns') == 'current' and t['steps'].get('check') == 'todo' and primary
+                  and 'no column of reference numbers, so its rows need numbers' in said and 'choose “Place id” for it instead' in said
                   and before == 'Choose your table to begin (or paste a list of names).'
                   and t2['steps'].get('columns') == 'done' and t2['steps'].get('check') == 'done' and 'Number the rows' not in t2['message'])
-            return ok, {'before the file': before, 'one column': t['steps'], 'said': t['message'], 'a warning': warned, 'with ids': t2['steps'], 'said then': t2['message']}
+            return ok, {'before the file': before, 'one column': t['steps'], 'said': said, 'the one button': primary, 'with ids': t2['steps'], 'said then': t2['message']}
         finally: ctx.close()
-    attempt('Map your data (tracker): a one-column table, which could not be looked up, is refused at its columns with "Number the rows" named, the step still current; a table with ids is accepted, and checked and prepared by the workflow itself', refused_at_the_columns)
+    attempt('Map your data (tracker): a one-column table, which could not be looked up, has the numbering of its rows as the one button of the step at its columns, with why, and no "This step is done" until then; a table with ids is accepted, and checked and prepared by the workflow itself', refused_at_the_columns)
 
     # ---- The remedy the refusal names works: the rows numbered, the step is accepted and the lookup takes every place
     #      (the batches landed together, 13 November 2026: the refusal is the tracker's, the button the Columns panel's)
@@ -6282,8 +6399,7 @@ def myd_tracker_checks(pw, url, tmp):
         ctx, page = fresh()
         try:
             begin(page, MYD_ONE_COLUMN)
-            page.click('#methodos-done')
-            until(page, "() => /Number the rows/.test(document.getElementById('methodos-message').textContent)", 15)
+            until(page, "() => document.getElementById('columns-number')?.checkVisibility()", 15)
             refused = track(page)['steps']
             # One press numbers the rows and goes on (audit of December 2026, M25): nothing else on the step waits for an answer.
             page.click('#columns-number'); step_is(page, 'columns', 'done', 15)
@@ -6296,7 +6412,7 @@ def myd_tracker_checks(pw, url, tmp):
                   and 'Would look up 5 places' in preview and 'can be looked up yet' not in preview)
             return ok, {'refused': refused, 'numbered': t['steps'], 'said': t['message'], 'lookup': preview}
         finally: ctx.close()
-    attempt('Map your data (tracker): the one-column table refused at its columns is accepted once "Number the rows" is pressed, and at the lookup all 5 of its places would be looked up', numbered_goes_on)
+    attempt('Map your data (tracker): the one-column table is accepted at its columns once "Number the rows" is pressed, and at the lookup all 5 of its places would be looked up', numbered_goes_on)
 
     # ---- At the regions step the dataset made is offered, and nothing points at "step 5" (simple S4, rich R12)
     def regions_step():
@@ -6343,7 +6459,7 @@ def myd_tracker_checks(pw, url, tmp):
             def at(step): seen[step] = page.evaluate(SCREEN)
             page.click('#methodos-quick'); until(page, "['pending', 'idle'].includes(document.getElementById('methodos-tracker').dataset.status)", 10)
             choose(page, [MYD_BASELINE])
-            until(page, "() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && !document.getElementById('methodos-done').hidden", 30)
+            until(page, "() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && (!document.getElementById('methodos-done').hidden || !!document.getElementById('columns-number'))", 30)
             at('columns')
             page.click('#expert > summary'); page.wait_for_timeout(200)
             opened = page.evaluate(SCREEN)
@@ -6565,7 +6681,7 @@ def myd_review_checks(pw, url, tmp):
     def to_review(page):
         page.click('#methodos-quick'); until(page, "['pending', 'idle'].includes(document.getElementById('methodos-tracker').dataset.status)", 10)
         page.set_input_files('#picker', [str(table)])
-        until(page, "() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && !document.getElementById('methodos-done').hidden", 60)
+        until(page, "() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && (!document.getElementById('methodos-done').hidden || !!document.getElementById('columns-number'))", 60)
         if page.is_visible('#columns-regions [data-regions="no"]'): page.click('#columns-regions [data-regions="no"]')
         # In one act, not a press and a release: the columns are drawn again shortly after the file is read, and in Firefox a press begun on the one button and ended on the next is no click.
         page.evaluate("() => document.getElementById('columns-number').click()"); step_is(page, 'columns', 'done', 15)   # one press numbers the rows and goes on; the check and the conversion run by themselves
@@ -6861,7 +6977,7 @@ def locate_checks(pw, url, tmp):
         until(page, "() => !document.getElementById('methodos-start').hidden", 5)
         page.click('#methodos-start'); until(page, "['pending', 'idle'].includes(document.getElementById('methodos-tracker').dataset.status)", 10)
         page.set_input_files('#picker', [str(table)])
-        until(page, "() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && !document.getElementById('methodos-done').hidden", 30)
+        until(page, "() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && (!document.getElementById('methodos-done').hidden || !!document.getElementById('columns-number'))", 30)
         page.click('#methodos-done'); step_is('columns', 'done', 15)
         step_is('lookup', 'current', 120)
         page.fill('#whg-token', LOOKUP_TOKEN); page.press('#whg-token', 'Tab')
@@ -12245,7 +12361,7 @@ def methodos_page_checks(browser, url):
             a['done shown'] = page.evaluate("() => !document.getElementById('methodos-done').hidden")
             a['message'] = page.evaluate("() => document.getElementById('methodos-message').textContent")
             page.set_input_files('#picker', [str(ROOT / 'test/fixtures/generic/with-ids.csv')])
-            until(page, "() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && !document.getElementById('methodos-done').hidden", 30)
+            until(page, "() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && (!document.getElementById('methodos-done').hidden || !!document.getElementById('columns-number'))", 30)
             page.click('#methodos-done'); until(page, "() => document.querySelector('#methodos-track li[data-step=\"check\"]')?.dataset.state === 'done' && document.querySelector('#methodos-track li[data-step=\"dataset\"]')?.dataset.state === 'done'", 90); page.wait_for_timeout(500); b = st(page)
             page.click('#methodos-back'); until(page, "() => document.querySelector('#methodos-track li[data-step=\"columns\"]')?.dataset.state === 'current'", 10); c = st(page)
             page.click('#methodos-leave'); until(page, "() => document.getElementById('methodos-tracker').hidden", 10); d = st(page)
