@@ -14785,6 +14785,13 @@ def georef_forget(page):
     """"Forget this map", and "Forget it" where the page asks first (it does when there are control points)."""
     page.click('#georef-forget')
     if page.evaluate('() => { const q = document.getElementById("georef-forget-ask"); return !!q && !q.hidden; }'): page.click('#georef-forget-go')
+def georef_import(page, file):
+    """Control points read from a CSV file, and "Replace" where the page asks first (it does when there are control points)."""
+    had = page.evaluate('() => window.__georef?.points?.length ?? 0')
+    page.set_input_files('#georef-import', file)
+    if had:
+        until(page, '() => !!window.__georef.importAsk', 15)
+        page.click('#georef-import-go')
 def georef_take(page, file, timeout=60):
     """Choose `file` as the map image, and wait until it is the one in hand: a map kept from before may have its very name, so that "ready, with that
     name" is true before the file is read (a check then clicked on the old image, and its point went with it, December 2026). `chosen` is each choice's own."""
@@ -14970,7 +14977,7 @@ def georef_checks(pw, url, tmp):
         page.set_input_files('#georef-import', str(files / 'places.csv'))
         until(page, '() => !document.getElementById("georef-import-error").hidden', 10)
         bad = gp(); still = gs()
-        page.set_input_files('#georef-import', str(out))
+        georef_import(page, str(out))
         until(page, 'r => window.__georef.points.length === 4 && !!window.__georef.result && Math.abs(window.__georef.result.rmsMetres - r) < 1e-6', 20, before['result']['rmsMetres'])
         after = gs(); p = gp()
         return (bool(out) and rows[0] == ['pixel_x', 'pixel_y', 'longitude', 'latitude', 'label', 'name', 'identifier', 'source', 'origin', 'note'] and len(rows) == 5 and all(r[8] == 'clicked' for r in rows[1:])
@@ -15269,7 +15276,7 @@ def georef_checks(pw, url, tmp):
         whg_scale['s'] = 40
         wide = files / 'wide.csv'
         wide.write_text('pixel_x,pixel_y,longitude,latitude\n' + ''.join('%d,%d,%r,%r\n' % (x, y, *[round(v, 7) for v in georef_truth(x, y, 40)]) for x, y in WANT + [(1000, 700)]))
-        page.set_input_files('#georef-import', str(wide))
+        georef_import(page, str(wide))
         until(page, '() => window.__georef.points.length === 5 && !!window.__georef.result && window.__georef.result.rmsMetres < 1 && window.__georef.name.gate === false', 30)
         base_fit = gs()
         # One: both names, at Enter (the label spelt another way than before: the same two names would be answered from what was kept, with no request).
@@ -15353,7 +15360,7 @@ def georef_checks(pw, url, tmp):
         rows = list(csv.reader(open(out, newline=''))) if out else []
         page.locator('#georef-points li[data-point="6"] button[data-act="remove"]').click()
         fewer = fitted(6)
-        page.set_input_files('#georef-import', str(out))
+        georef_import(page, str(out))
         until(page, 'r => window.__georef.points.length === 7 && !!window.__georef.result && Math.abs(window.__georef.result.rmsMetres - r) < 1e-9', 20, before['result']['rmsMetres'])
         after = gs()
         return (bool(out) and len(rows) == 8 and rows[6][4:] == ['Hertforde', 'Hertford', 'https://w3id.org/whg/id/place:gn:2647042', 'WHG', 'named', ''] and rows[7][4:] == ['Ware', 'Ware', 'https://w3id.org/whg/id/place:gn:2634723', 'WHG', 'named', '']
@@ -15453,7 +15460,7 @@ def georef_checks(pw, url, tmp):
         page.click('#georef-name-found > li:first-child button[data-use]')
         two = fitted(2); new = two['points'][1]
         # Back to the nine points, from the file saved with them.
-        page.set_input_files('#georef-import', str(st['nine csv']))
+        georef_import(page, str(st['nine csv']))
         until(page, 'r => window.__georef.points.length === 9 && !!window.__georef.result && Math.abs(window.__georef.result.rmsMetres - r) < 1e-6', 20, nine['result']['rmsMetres'])
         back = gs()
         return (len(nine['points']) == 9 and len(one['points']) == 1 and sent == 0 and s['requests'] == nine['name']['requests'] and s['seed'] is None
@@ -15933,7 +15940,7 @@ def georef_checks(pw, url, tmp):
             'said under its name': bool('From Wikimedia Commons: File:Grid map.png, the original file.' in (p['imageLine'] or '')),
             'two points fitted': bool(len(two['points']) == 2 and two['result'] and two['result']['maxMetres'] < 1 and all(georef_metres(pt['geo'], georef_truth(*xy)) < 150 for pt, xy in zip(two['points'], [(400, 300), (1600, 1100)]))),
             'the licence form': bool((form['from'] or '').startswith('Wikimedia Commons gives this for the file: licence Public domain; author Christopher Saxton <i>of Ware</i>. This tool has not checked it.')),
-            'offered not taken': bool('confirm it here, or correct it' in form['from'] and form['licence'] == 'Public domain' and form['credit'] == 'Christopher Saxton <i>of Ware</i>' and form['focus'] == 'georef-licence-text' and early == []),
+            'offered not taken': bool('confirm it here, or correct it' in form['from'] and form['licence'] == 'Public domain' and form['credit'] == 'Christopher Saxton <i>of Ware</i>' and form['focus'] == 'georef-licence-ask' and early == []),
             'the record': bool(dl.value.suggested_filename == 'Grid map-georeference.json' and rec['image'] == {'name': 'Grid map.png', 'sha256': sha, 'width': GEOREF_W, 'height': GEOREF_H, 'source': src}),
             'the record licence': bool(rec['licence'] == 'Public domain' and rec['attribution'] == 'Christopher Saxton <i>of Ware</i>' and len(rec['controlPoints']) == 2 and 'credit Christopher Saxton' in (line or '')),
             'after the reload': bool(after['image']['sha256'] == sha and after['image'].get('source') == src and after['points'] == two['points'] and after['licence'] == {'licence': 'Public domain', 'attribution': 'Christopher Saxton <i>of Ware</i>'}),
@@ -15941,7 +15948,7 @@ def georef_checks(pw, url, tmp):
             'no page error': not errors}
         return all(parts.values()), {'not so': [k for k, v in parts.items() if not v], 'image': s.get('image'), 'kept': k, 'images asked for': got, 'the licence form': form, 'record': {k2: rec.get(k2) for k2 in ('image', 'licence', 'attribution')},
                                   'after a reload': {'image': after.get('image'), 'points': len(after.get('points', [])), 'licence': after.get('licence')}, 'asked of Commons in all': len(commons_seen), 'page errors': errors}
-    attempt('Georeference, from Commons: "Use this map" fetches the original once, from the image server, by a GET with no Authorization, no cookie and no header of the tool\'s; it is then a map like any other: its bytes and fingerprint are the file\'s, it is kept in the browser\'s storage with where it came from (its title, its page, its version, "original"), two points are placed on it and fitted, the record asks the licence once with what Commons gave offered to confirm (not under the Enter key as "public domain"), and writes it with the source; a reload brings it all back and asks Commons nothing more', commons_used)
+    attempt('Georeference, from Commons: "Use this map" fetches the original once, from the image server, by a GET with no Authorization, no cookie and no header of the tool\'s; it is then a map like any other: its bytes and fingerprint are the file\'s, it is kept in the browser\'s storage with where it came from (its title, its page, its version, "original"), two points are placed on it and fitted, the record asks the licence once with what Commons gave offered to confirm (the focus on the question, so that no key pressed too soon records it), and writes it with the source; a reload brings it all back and asks Commons nothing more', commons_used)
 
     def forget_map():
         georef_forget(page)
@@ -16371,7 +16378,8 @@ def georef_ux_checks(pw, url, tmp):
     page = ctx.pages[0] if ctx.pages else ctx.new_page()
     errors = []; dialogs = []
     page.on('pageerror', lambda e: errors.append(str(e)[:200]))
-    page.on('dialog', lambda d: (dialogs.append(d.type), d.dismiss()))
+    # The browser's own question before leaving points or files not saved is answered yes: these pages are loaded again between cases.
+    page.on('dialog', lambda d: d.accept() if d.type == 'beforeunload' else (dialogs.append(d.type), d.dismiss()))
     gs = lambda: page.evaluate(GEOREF_STATE) or {}
     st = {}
     RECT = '(e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }'
@@ -16756,6 +16764,199 @@ def georef_frame_checks(pw, url, tmp):
         return (all(big) and sec[1] >= 0 and sec[3] <= ih + 1 and view[3] <= ih and col[3] <= ih and view[3] - view[1] > 300 and col[0] > view[2]
                 and narrow[0] and narrow[1] and narrow[1][1] >= narrow[0][3] - 1 and narrow[2] and narrow[3] >= 2), {'1366x768': big, 'height': ih, 'narrow': narrow}
     attempt('Georeference, the frame: at 1366 by 768 the tool with a map loaded fits the window (the map image more than 300 pixels high, the column beside it, nothing below the fold); narrower than a tablet the column goes below the map and the tabs stay', one_screen)
+    ctx.close()
+
+def georef_safety_checks(pw, url, tmp):
+    """The audit of December 2026: control points that are not kept, two tabs over one kept map, and what is said of a file that is not whole."""
+    base = url.rstrip('/') + '/'
+    files = georef_image(tmp); png = files / 'grid.png'
+    from PIL import Image
+    Image.new('RGB', (400, 300), (200, 210, 190)).save(files / 'other.png')
+    ctx = pw.chromium.launch_persistent_context(str(tmp / 'georef-safety-profile'), headless=True, accept_downloads=True, args=GL,
+                                                viewport={'width': 1500, 'height': 1000}, reduced_motion='reduce')
+    ctx.add_init_script('window.__plato_forceDownload = true;')
+    ctx.add_init_script(GEOREF_AS_BEFORE)
+    ctx.set_default_timeout(T(30) * 1000)
+    errors = []; page = ctx.pages[0] if ctx.pages else ctx.new_page(); two = ctx.new_page()
+    for x in (page, two): x.on('pageerror', lambda e: errors.append(str(e)[:200])); x.on('dialog', lambda d: d.accept())
+    LEAVE = "() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; }"
+    # What a user can see of the warning (its box inside the window, whatever pane is shown), and whether leaving the page is asked about.
+    LOOK = """() => { const g = window.__georef, b = document.getElementById('georef-kept-warning'), r = b.getBoundingClientRect(), go = document.getElementById('georef-unkept-go');
+      return { warned: !b.hidden && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight, words: document.getElementById('georef-unkept-words').textContent, quiet: b.classList.contains('georef-quiet'), csv: !document.getElementById('georef-unkept-csv').hidden, go: go.hidden ? null : go.textContent, points: g.points.length, image: g.image && g.image.name,
+        why: g.unkept ? g.unkept.why : null, licence: g.licence, focus: document.activeElement.id, dialog: g.dialog ?? null, said: document.getElementById('georef-status').textContent }; }"""
+    def look(x): return {**x.evaluate(LOOK), 'asks': x.evaluate(LEAVE)}
+    def opened(x):
+        x.goto('about:blank'); x.goto((NOTOOLS if PROVE else base) + '#georef'); until(x, '() => !!window.__georef && window.__georef.phase !== "loading" && window.__georef.phase !== "reading"', 90)
+    def take(x, file):
+        georef_take(x, file)
+    def csv_of(name, geo, at=((100, 100), (1900, 200), (1800, 1400), (200, 1300))):
+        f = files / name; f.write_text('pixel_x,pixel_y,longitude,latitude\n' + ''.join('%d,%d,%r,%r\n' % (x, y, *geo(x, y)) for x, y in at)); return f
+    four = csv_of('four.csv', georef_truth); three = csv_of('three.csv', georef_truth, ((100, 100), (1900, 200), (1800, 1400)))
+    small = csv_of('small.csv', lambda x, y: georef_truth(x * 5, y * 5), ((10, 10), (390, 20), (380, 290)))
+    def points(x, file, n):
+        georef_import(x, str(file)); until(x, 'n => window.__georef.points.length === n && !!window.__georef.result', 30, n)
+    kept = '() => window.__georef.workKept === true'
+    def download(x, sel):
+        with x.expect_download(timeout=T(30) * 1000) as dl: x.click(sel)
+        out = files / ('safety-' + dl.value.suggested_filename); dl.value.save_as(out); return out
+
+    def two_tabs():
+        opened(two); opened(page)
+        take(page, png); points(page, four, 4); until(page, kept, 15)
+        # The other tab was open before there was a map: the image chosen there does not take the place of the four points.
+        take(two, files / 'other.png'); first = look(two); points(two, small, 3); until(two, '() => window.__georef.unkept?.lost', 15)
+        unkept = look(two); safe = look(page)
+        page.reload(); until(page, '() => window.__georef?.phase === "ready" && window.__georef.points.length === 4', 90); back = look(page)
+        # "Keep this map instead": the first tab is told, without a click in it, and asks before it is left until its points are saved to disk.
+        two.click('#georef-unkept-go'); until(two, '() => !window.__georef.unkept && window.__georef.workKept === true', 20); now = look(two)
+        until(page, '() => window.__georef.unkept?.why === "elsewhere"', 20); told = look(page)
+        rows = download(page, '#georef-unkept-csv').read_text().strip().split('\n'); saved = look(page)
+        # The image this tab read back from the storage went with it: pressing the button says so, and does not take the other map away for nothing.
+        page.click('#georef-unkept-go'); until(page, '() => window.__georef.unkept?.why !== "elsewhere"', 20); lost = look(page)
+        two.reload(); until(two, '() => window.__georef?.phase === "ready" && window.__georef.points.length === 3', 90); after = look(two)
+        return (first['warned'] and 'grid.png, with 4 control points' in first['words'] and first['go'] == 'Keep this map instead' and not first['asks'] and first['quiet'] and not first['csv'] and not unkept['quiet'] and unkept['csv']
+                and unkept['warned'] and unkept['asks'] and not safe['warned'] and not safe['asks'] and back['points'] == 4 and not back['warned']
+                and not now['warned'] and not now['asks'] and told['warned'] and 'other.png, with 3 control points' in told['words'] and told['asks'] and len(rows) == 5 and not told['quiet'] and saved['warned'] and saved['quiet'] and 'Its control points are in the CSV file you saved' in saved['words'] and not saved['asks']
+                and lost['why'] == 'lost' and lost['warned'] and lost['go'] is None and lost['points'] == 4 and after['image'] == 'other.png' and after['points'] == 3), {'first': first, 'unkept': unkept, 'safe': safe, 'back': back, 'now': now, 'told': told, 'saved': saved, 'lost': lost, 'after': after}
+    attempt('Georeference, two tabs: a map chosen in one never takes the place of the control points kept from the other unasked; whichever map is not kept is said at the top of its own tab, which asks before it is left until the points are saved to disk', two_tabs)
+
+    def same_map():
+        opened(page); opened(two)
+        until(two, '() => window.__georef.points.length === 3', 30); until(page, '() => window.__georef.points.length === 3', 30)
+        two.click('#georef-points li[data-point="3"] button[data-act="remove"]'); until(two, '() => window.__georef.points.length === 2 && window.__georef.workKept === true', 15)
+        until(page, '() => window.__georef.unkept?.why === "newer"', 15); told = look(page)
+        page.click('#georef-points li[data-point="1"] button[data-act="remove"]'); until(page, '() => window.__georef.unkept?.lost', 15); stale = look(page)
+        two.reload(); until(two, '() => window.__georef?.phase === "ready" && window.__georef.points.length === 2', 60)
+        return told['warned'] and not told['asks'] and 'changed in another tab' in told['words'] and stale['asks'] and stale['go'] == 'Keep these points instead' and look(two)['points'] == 2, {'told': told, 'stale': stale}
+    attempt('Georeference, two tabs with the same map: the tab left behind is told, and what it holds is not written over the newer points', same_map)
+    two.close()
+
+    def write_fails():
+        opened(page); page.click('#georef-forget'); page.click('#georef-forget-go'); until(page, '() => window.__georef.phase === "empty"', 20)
+        take(page, png); points(page, three, 3); until(page, kept, 15); fine = look(page)
+        page.click('#georef-tab-world')
+        page.evaluate("() => { const P = FileSystemFileHandle.prototype, was = P.createWritable; window.__mend = () => { P.createWritable = was; }; P.createWritable = function (...a) { return this.name === 'work.json' ? Promise.reject(new DOMException('full', 'QuotaExceededError')) : was.apply(this, a); }; }")
+        page.click('#georef-points li[data-point="3"] button[data-act="remove"]'); until(page, '() => window.__georef.unkept?.why === "write"', 15); bad = look(page)
+        page.evaluate('() => window.__mend()'); page.click('#georef-unkept-go'); until(page, '() => !window.__georef.unkept', 15); good = look(page)
+        page.evaluate("() => { localStorage.setItem('plato-tools.keep-working-data', 'no'); document.getElementById('georef-undo-go').click(); }"); until(page, '() => window.__georef.unkept?.why === "off" && window.__georef.points.length === 3', 15); off = look(page)
+        page.evaluate("() => { localStorage.removeItem('plato-tools.keep-working-data'); document.querySelector('#georef-points button[data-act=remove]').click(); }"); until(page, '() => !window.__georef.unkept && window.__georef.workKept', 15); on = look(page)
+        page.click('#georef-tab-both')
+        return (not fine['warned'] and not fine['asks'] and bad['warned'] and 'latest changes are not saved' in bad['words'] and bad['asks'] and not good['warned'] and not good['asks']
+                and off['warned'] and off['asks'] and not on['warned'] and not on['asks']), {'fine': fine, 'bad': bad, 'good': good, 'off': off, 'on': on}
+    attempt('Georeference: control points the browser would not store are said not to be saved, with only the world map shown too, and the page asks before it is left; "Try again" stores them; with working data not kept, the same is said and asked', write_fails)
+
+    def import_asks():
+        points(page, four, 4)
+        page.set_input_files('#georef-import', str(three)); until(page, '() => !!window.__georef.importAsk', 15)
+        words = page.evaluate('() => document.getElementById("georef-import-words").textContent'); page.keyboard.press('Enter'); time.sleep(0.4); entered = look(page)
+        page.set_input_files('#georef-import', str(three)); until(page, '() => !!window.__georef.importAsk', 15); page.click('#georef-import-go'); until(page, '() => window.__georef.points.length === 3', 15)
+        return words == 'Replace the 4 control points here with the 3 control points in three.csv?' and entered['points'] == 4 and look(page)['points'] == 3, {'words': words, 'entered': entered}
+    attempt('Georeference: a file of control points read when there are some in hand asks first; Enter keeps those there', import_asks)
+
+    def licence_keys():
+        got = []; hear = lambda d: got.append(d.suggested_filename); page.on('download', hear)
+        gshow(page, '#georef-root button[data-out="record"]'); page.focus('#georef-root button[data-out="record"]'); page.keyboard.press('Enter')
+        until(page, '() => window.__georef.dialog === "georef-licence-dialog"', 10); asked = look(page)
+        for k in ('Enter', 'Space', 'Enter'): page.keyboard.press(k); time.sleep(0.2)
+        pressed = look(page); early = list(got); page.click('#georef-licence-pd'); until(page, '() => !!window.__georef.licence', 10); time.sleep(0.5)
+        page.remove_listener('download', hear); gshut(page)
+        return asked['focus'] == 'georef-licence-ask' and pressed['licence'] is None and pressed['dialog'] == 'georef-licence-dialog' and early == [] and look(page)['licence'] == {'licence': 'Public domain'} and got == ['grid-georeference.json'], {'asked': asked, 'pressed': pressed, 'early': early, 'then': got}
+    attempt('Georeference: no licence is recorded, and no file written, by Enter or Space pressed as the licence question opens; the button pressed records it', licence_keys)
+
+    def past_the_edge():
+        R = 6378137.0; my = lambda lat: math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)); lat_of = lambda y: math.degrees(2 * math.atan(math.exp(y)) - math.pi / 2)
+        sheet = lambda lon0: (lambda x, y: [lon0 + x * 0.002, lat_of(my(-15) - math.radians(y * 0.002))])
+        at = ((100, 100), (1400, 200), (1300, 1400), (200, 1300))
+        TOLD = "() => { const t = (id) => { const e = document.getElementById(id); return e.hidden ? null : e.textContent; }; return { tiles: t('georef-tiles-beyond'), gt: t('georef-gt-beyond'), done: t('georef-tiles-done'), gtDone: t('georef-gt-done'), gis: t('georef-gis-note'), corners: !document.querySelector('[data-out=corners]').disabled, world: !document.querySelector('[data-out=world]').disabled, flag: document.querySelector('.georef-beyond')?.textContent ?? null }; }"
+        points(page, csv_of('inside.csv', sheet(170), at), 4); page.wait_for_timeout(300); inside = page.evaluate(TOLD)
+        georef_import(page, str(csv_of('past.csv', sheet(177), at))); until(page, '() => !!document.querySelector(".georef-beyond") && !!window.__georef.tiles.estimate', 30); past = page.evaluate(TOLD)
+        low = page.evaluate('() => String(Math.min(...window.__georef.tiles.choice.choices))'); page.select_option('#georef-tiles-zoom', low); page.click('#georef-tiles-start')
+        until(page, '() => window.__georef.tiles.phase === "done"', 120); made = page.evaluate(TOLD); unsaved = page.evaluate(LEAVE)
+        data = download(page, '#georef-tiles-save').read_bytes(); until(page, '() => window.__georef.tiles.result.saved', 15); saved = page.evaluate(LEAVE); meta = pmtiles_archive(data)[2]
+        gshow(page, '#georef-gt-start'); page.check('input[name="georef-gt-kind"][value="warped"]'); page.select_option('#georef-gt-zoom', low); page.click('#georef-gt-start')
+        until(page, '() => window.__georef.geotiff.phase === "done"', 120); gt = page.evaluate(TOLD); gt_unsaved = page.evaluate(LEAVE)
+        from io import BytesIO
+        text = str(Image.open(BytesIO(download(page, '#georef-gt-save').read_bytes())).tag_v2.get(270) or '').encode('latin-1', 'replace').decode('utf-8', 'replace'); gshut(page)   # (the tag is UTF-8; Pillow reads it as Latin-1)
+        part = 'About 25% of the image lies past the edge of the world map (east of 180°).'
+        return (inside['flag'] is None and inside['tiles'] is None and inside['gt'] is None and inside['corners'] and part not in (inside['gis'] or '')
+                and part in past['flag'] and part in past['tiles'] and part in past['gt'] and part in past['gis'] and not past['corners'] and past['world']
+                and f'Not the whole map: {part} That part is not in the file.' in made['done'] and unsaved and not saved and part in meta['description'] and part in gt['gtDone'] and gt_unsaved and part in text), {'inside': inside, 'past': past, 'made': made, 'asks': [unsaved, saved, gt_unsaved], 'metadata': meta.get('description'), 'gt': gt, 'tiff': text}
+    attempt('Georeference: a map a quarter of which lies past 180° is said to, before the tiles and the north-up GeoTIFF are made, of the files made and inside them; its four corners are not written; and a file made and not yet saved is asked about before the page is left', past_the_edge)
+
+    def not_opened():
+        points(page, four, 4); until(page, kept, 15)
+        held = lambda: page.evaluate('async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("georef-map"); return JSON.parse(await (await (await d.getFileHandle("work.json")).getFile()).text()).points.length; }')
+        page.evaluate("async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'), h = await d.getFileHandle('about.json'), a = JSON.parse(await (await h.getFile()).text()), w = await h.createWritable(); await w.write(JSON.stringify({ ...a, width: a.width + 1 })); await w.close(); }")
+        page.reload(); until(page, '() => window.__georef?.unkept?.why === "unread"', 60)
+        s = look(page); still = held(); rows = download(page, '#georef-unkept-csv').read_text().strip().split('\n')
+        take(page, files / 'other.png'); then = look(page); after = held()
+        # The earlier map's points can still be saved while the other image is in hand.
+        earlier = download(page, '#georef-unkept-earlier').read_text().strip().split('\n')
+        page.click('#georef-forget'); until(page, '() => window.__georef.phase === "empty"', 20)
+        return (s['warned'] and 'grid.png' in s['words'] and '4 control points are still here' in s['words'] and s['image'] is None and still == 4 and len(rows) == 5 and then['why'] == 'elsewhere' and after == 4 and held() == 4 and earlier == rows), {'state': s, 'still': still, 'rows': len(rows), 'then': then, 'after': after, 'earlier': len(earlier)}
+    attempt('Georeference: a kept map that cannot be opened again is not thrown away: it is said, its control points are offered to be saved, and another image does not take its place unasked', not_opened)
+
+    KEPT = "async () => { try { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'), out = {}; for await (const [n, h] of d.entries()) out[n] = (await h.getFile()).size; return out; } catch { return {}; } }"
+    def afresh():
+        """The tool with no map, whatever the check before left: the storage is emptied with the tool closed, then it is opened."""
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base)
+        page.evaluate("async () => { try { await (await navigator.storage.getDirectory()).removeEntry('georef-map', { recursive: true }); } catch (e) { if (e.name !== 'NotFoundError') throw e; } }")
+        opened(page)
+    def damaged():
+        # The image cut short in the storage: its points are still offered, and the same image chosen again takes them up.
+        afresh()
+        take(page, png); points(page, four, 4); until(page, kept, 15)
+        page.evaluate("async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'), w = await (await d.getFileHandle('image')).createWritable(); await w.write('cut'); await w.close(); }")
+        page.reload(); until(page, '() => window.__georef?.unkept?.why === "unread"', 60); s = look(page)
+        take(page, png); until(page, '() => window.__georef.points.length === 4 && !!window.__georef.result', 20); back = look(page)
+        page.reload(); until(page, '() => window.__georef?.phase === "ready" && window.__georef.points.length === 4', 60); again = look(page)
+        # "Delete these points" in a tab that could not open them, when another tab has put its own map there since: that map stays.
+        page.evaluate("async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'), w = await (await d.getFileHandle('image')).createWritable(); await w.write('cut'); await w.close(); }")
+        page.reload(); until(page, '() => window.__georef?.unkept?.why === "unread"', 60)
+        other = ctx.new_page(); other.on('dialog', lambda d: d.accept()); opened(other); take(other, files / 'other.png'); points(other, small, 3); other.click('#georef-unkept-go'); until(other, '() => !window.__georef.unkept && window.__georef.workKept === true', 20)
+        page.click('#georef-unkept-go'); until(page, '() => !window.__georef.unkept', 15); said = look(page)['said']
+        other.reload(); until(other, '() => window.__georef?.phase === "ready" && window.__georef.points.length === 3', 60); theirs = look(other); other.close()
+        return (s['warned'] and '4 control points are still here' in s['words'] and back['points'] == 4 and not back['warned'] and again['points'] == 4 and 'Nothing was deleted' in said and theirs['image'] == 'other.png' and theirs['points'] == 3), {'state': s, 'back': back, 'again': again, 'said': said, 'theirs': theirs}
+    attempt('Georeference: a kept map whose image is damaged keeps its control points: the same image chosen again takes them up; "Delete these points" does not take a map that another tab has kept since', damaged)
+
+    def held_open():
+        # A file in the folder held open (as while tiles are made in another tab): the browser then refuses to remove the folder, and the map must go all the same.
+        afresh(); take(page, png); points(page, four, 4); until(page, kept, 15); hold = ctx.new_page(); hold.goto(base)
+        hold.evaluate("async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'); window.__held = await (await d.getFileHandle('held.spool', { create: true })).createWritable(); }")
+        refused = hold.evaluate("async () => { try { await (await navigator.storage.getDirectory()).removeEntry('georef-map', { recursive: true }); return null; } catch (e) { return e.name; } }")
+        page.evaluate("() => document.getElementById('georef-forget').click()"); page.click('#georef-forget-go'); until(page, '() => window.__georef.phase === "empty"', 20); said = look(page)['said']; left = page.evaluate(KEPT)
+        page.reload(); until(page, '() => window.__georef?.phase === "empty"', 60); time.sleep(1); back = look(page)
+        take(page, png); points(page, four, 4); until(page, kept, 15); ok = look(page)
+        # A lock that a tab never lets go: after ten seconds the change is said not to be saved; let go, "Try again" saves it.
+        hold.evaluate("() => { navigator.locks.request('plato-tools.georef.map', () => new Promise((r) => { window.__free = r; })); }"); time.sleep(0.5)
+        page.click('#georef-points li[data-point="4"] button[data-act="remove"]'); until(page, '() => window.__georef.unkept?.why === "write"', 20); stuck = look(page)
+        hold.evaluate('() => window.__free()'); page.click('#georef-unkept-go'); until(page, '() => !window.__georef.unkept && window.__georef.workKept === true', 15); freed = look(page)
+        hold.close()
+        return (refused == 'NoModificationAllowedError' and 'are forgotten' in said and not ({'image', 'about.json', 'work.json'} & {k for k, v in left.items() if v}) and back['image'] is None and back['why'] is None and not ok['warned']
+                and stuck['warned'] and stuck['asks'] and not freed['warned'] and freed['points'] == 3), {'the folder': refused, 'said': said, 'left': left, 'back': back, 'ok': ok, 'stuck': stuck, 'freed': freed}
+    attempt('Georeference: "Forget this map" removes the map although a file in its folder is held open, and it does not come back; a lock another tab never lets go is given up, and the change is said not to be saved', held_open)
+
+    def tiles_stay():
+        afresh(); take(page, png); points(page, four, 4); until(page, '() => window.__georef.workKept === true && !!window.__georef.tiles.estimate', 30)
+        gshow(page, '#georef-tiles-start'); low = page.evaluate('() => String(Math.min(...window.__georef.tiles.choice.choices))'); page.select_option('#georef-tiles-zoom', low); page.click('#georef-tiles-start')
+        until(page, '() => !document.getElementById("georef-licence-form").hidden', 20); page.click('#georef-licence-pd'); until(page, '() => window.__georef.tiles.phase === "done"', 120); gshut(page)
+        other = ctx.new_page(); other.on('dialog', lambda d: d.accept()); opened(other); other.evaluate("() => document.getElementById('georef-file').scrollIntoView()")
+        other.set_input_files('#georef-file', str(files / 'other.png')); until(other, '() => !!window.__georef.replace', 20); other.click('#georef-replace-go'); until(other, '() => window.__georef.image.name === "other.png" && window.__georef.phase === "ready"', 20)
+        until(page, '() => window.__georef.unkept?.why === "elsewhere"', 20); page.click('#georef-unkept-go'); until(page, '() => !window.__georef.unkept && window.__georef.workKept === true', 20)
+        asks = page.evaluate(LEAVE); gshow(page, '#georef-tiles-save'); data = download(page, '#georef-tiles-save').read_bytes(); gshut(page); other.close()
+        end = look(page); page.evaluate("() => document.getElementById('georef-forget').click()"); page.click('#georef-forget-go'); until(page, '() => window.__georef.phase === "empty"', 20)
+        return asks and data[:7] == b'PMTiles' and end['points'] == 4, {'asks': asks, 'bytes': len(data), 'page': end}
+    attempt('Georeference: tiles made and not yet saved are still there to save after another tab took the map\'s place and "Keep this map instead" put it back', tiles_stay)
+
+    def far_note():
+        import io as _io, struct
+        im = Image.new('RGB', (640, 320), (255, 255, 255)); im.paste((220, 0, 0), (0, 0, 160, 160)); b = _io.BytesIO(); im.save(b, 'JPEG', quality=95); j = b.getvalue()
+        note = b'Exif\0\0MM' + struct.pack('>HIHHHIHHI', 42, 8, 1, 0x112, 3, 1, 3, 0, 0)
+        (files / 'far-note.jpg').write_bytes(j[:2] + (b'\xff\xe2' + struct.pack('>H', 65002) + b'x' * 65000) * 5 + b'\xff\xe1' + struct.pack('>H', len(note) + 2) + note + j[2:])
+        take(page, files / 'far-note.jpg'); until(page, '() => document.getElementById("georef-img").naturalWidth === 640', 20)
+        got = page.evaluate('() => { const i = document.getElementById("georef-img"), c = document.createElement("canvas"); c.width = 640; c.height = 320; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return { first: [...g.getImageData(20, 20, 1, 1).data], last: [...g.getImageData(620, 300, 1, 1).data], orientation: window.__georef.image.orientation }; }')
+        return got['first'][1] < 80 and got['last'][1] > 200 and got['orientation'] == 3 and errors == [], {**got, 'errors': errors}
+    attempt('Georeference: a photograph whose note to be turned lies after 325 KB of other data is still shown as its pixels are stored', far_note)
     ctx.close()
 
 def georef_read_checks(pw, url, tmp):
@@ -17283,7 +17484,8 @@ def georef_layout_checks(pw, url, tmp):
     errors = []; dialogs = []; asked = []
     ctx.on('request', lambda r: asked.append(r.url))
     page.on('pageerror', lambda e: errors.append(str(e)[:200]))
-    page.on('dialog', lambda d: (dialogs.append(d.type), d.dismiss()))
+    # The browser's own question before leaving points or files not saved is answered yes: these pages are loaded again between cases.
+    page.on('dialog', lambda d: d.accept() if d.type == 'beforeunload' else (dialogs.append(d.type), d.dismiss()))
     gs = lambda: page.evaluate(GEOREF_STATE) or {}
     RECT = '(e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }'
     rect = lambda sel: page.eval_on_selector(sel, RECT)
@@ -17819,7 +18021,7 @@ def georef_geotiff_checks(pw, url, tmp):
         if gs().get('image'): georef_forget(page); until(page, '() => window.__georef.phase === "empty"', 20)
         page.set_input_files('#georef-file', str(file))
         until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image && window.__georef.gis && window.__georef.gis.wrap !== "checking" && window.__georef.gis.bands !== null', 60)
-        page.set_input_files('#georef-import', str(four))
+        georef_import(page, str(four))
         until(page, '() => window.__georef.points.length === 4 && !!window.__georef.result && !window.__georef.pending.pixel', 30)
     def merc(c): return [6378137.0 * math.radians(c[0]), 6378137.0 * math.log(math.tan(math.pi / 4 + math.radians(c[1]) / 2))]
     def saved(kind, name):
@@ -17981,7 +18183,7 @@ def georef_gt_checks(pw, url, tmp):
         page.set_input_files('#georef-file', str(file))
         until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image', 60)
         until(page, '() => window.__georef.mapReadyCount >= 1 && window.__georef_map.isStyleLoaded()', 60)
-        page.set_input_files('#georef-import', str(csv_file))
+        georef_import(page, str(csv_file))
         until(page, '() => window.__georef.points.length >= 3 && !!window.__georef.result && !window.__georef.pending.pixel', 30)
         if fit != 'helmert':
             page.check(f'input[name="georef-fit"][value="{fit}"]')
@@ -18189,7 +18391,7 @@ def georef_gt_checks(pw, url, tmp):
             until(fp, '() => window.__georef.phase === "ready" && !!window.__georef.image', 60)
             out = {}
             for label, csv_file, n, fit in (('flat', four, 4, 'helmert'), ('warped', bent20, 20, 'thinPlateSpline')):
-                fp.set_input_files('#georef-import', str(csv_file))
+                georef_import(fp, str(csv_file))
                 until(fp, 'n => window.__georef.points.length === n && !!window.__georef.result', 30, n)
                 fp.check(f'input[name="georef-fit"][value="{fit}"]')
                 until(fp, 'f => window.__georef.fit === f && !!window.__georef.result && !!window.__georef.geotiff && !!window.__georef.geotiff.estimate', 60, fit)
@@ -18371,7 +18573,7 @@ def georef_warp_checks(pw, url, tmp):
         until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image', 60)
         until(page, '() => window.__georef.mapReadyCount >= 1 && window.__georef_map.isStyleLoaded()', 60)
     def points(csv_file, n, fit):
-        page.set_input_files('#georef-import', str(csv_file))
+        georef_import(page, str(csv_file))
         until(page, 'n => window.__georef.points.length === n && (!!window.__georef.result || !!window.__georef.problem)', 30, n)
         page.check(f'input[name="georef-fit"][value="{fit}"]')
         until(page, 'a => { const g = window.__georef; return g.fit === a[1] && g.points.length === a[0] && !!g.result && !!g.tiles && !!g.tiles.estimate && (a[1] !== "thinPlateSpline" || (!!g.overlay && g.overlay.kind === "warped")); }', 60, [n, fit])
@@ -18546,7 +18748,7 @@ def georef_warp_checks(pw, url, tmp):
     def folded_refused():
         ok = points(bent20, 20, 'thinPlateSpline'); okp = gp()
         # Five points that fold: one is left out (there is no refusing), the tiles are offered, and a straight fit is recommended.
-        page.set_input_files('#georef-import', str(folded5))
+        georef_import(page, str(folded5))
         until(page, '() => window.__georef.points.length === 5 && !!window.__georef.result && window.__georef.fit === "thinPlateSpline" && window.__georef.omitted.length === 1', 30)
         s = gs(); p = gp()
         offered = page.locator('#georef-flags button[data-use-fit]').all_inner_texts()
@@ -18554,14 +18756,14 @@ def georef_warp_checks(pw, url, tmp):
         until(page, '() => window.__georef.fit === "polynomial" && !!window.__georef.result && window.__georef.omitted.length === 0', 30)
         a = gs(); ap = gp(); ticked = page.is_checked('input[name="georef-fit"][value="polynomial"]')
         # A fold smaller than a triangle of any fixed grid: two control points 40 pixels apart, one said to be 60 pixels off.
-        page.set_input_files('#georef-import', str(turned21))
+        georef_import(page, str(turned21))
         until(page, '() => window.__georef.points.length === 21 && !!window.__georef.result && window.__georef.fit === "polynomial"', 30)
         page.check('input[name="georef-fit"][value="thinPlateSpline"]')
         until(page, '() => window.__georef.fit === "thinPlateSpline" && !!window.__georef.result && !!window.__georef.mesh', 30)
         t = gs(); tp = gp(); tf = t['fold'] or {}
         # And the same pair 60 pixels apart with one 30 off: bent sharply, not folded. The mesh is cut finer there, and the tiles made from it
         # have every disc where its control point was said to be (the seventh disc is the one beside the bend).
-        page.set_input_files('#georef-import', str(sharp21))
+        georef_import(page, str(sharp21))
         until(page, '() => window.__georef.points.length === 21 && !!window.__georef.result && window.__georef.fit === "thinPlateSpline" && !window.__georef.fold && !!window.__georef.tiles.estimate', 30)
         sh = gs(); shp = gp()
         made, _ = make(); name, data = download(); h, tile, meta = pmtiles_archive(data); z = h['max']
@@ -18652,12 +18854,12 @@ def georef_warp_checks(pw, url, tmp):
         tif = files / ('left-out-' + dl.value.suggested_filename); dl.value.save_as(tif)
         described = str(Image.open(io.BytesIO(tif.read_bytes())).tag_v2.get(270) or '')
         # The CSV read back: the same 21 points, and the same one left out (its column is not read: it is worked out again).
-        fits0 = gs()['fits']; page.set_input_files('#georef-import', str(csv_file))
+        fits0 = gs()['fits']; georef_import(page, str(csv_file))
         until(page, 'n => window.__georef.fits > n && window.__georef.points.length === 21 && !!window.__georef.result && !!window.__georef.mesh', 30, fits0)
         again = gs()
         # The same wrong point in the MIDDLE of the list (the eleventh of 21), where a point's number among those the fit uses is not its number in the list:
         # the row, both marks, the message, the figures and the files all say 11, and the ten after it keep their own numbers.
-        fits0 = gs()['fits']; page.set_input_files('#georef-import', str(points_csv('middle.csv', rows21[:10] + [rows21[20]] + rows21[10:20])))
+        fits0 = gs()['fits']; georef_import(page, str(points_csv('middle.csv', rows21[:10] + [rows21[20]] + rows21[10:20])))
         until(page, 'n => window.__georef.fits > n && window.__georef.points.length === 21 && !!window.__georef.result && !!window.__georef.mesh', 30, fits0)
         mid_s = gs(); mv = look(); mr = mid_s['result'] or {'metres': [0] * 21, 'flags': []}
         mid_csv = save('csv').read_text().strip().split('\n'); mid_record = json.loads(save('record').read_text()); mid_vrt = save('vrt').read_text()
@@ -18673,7 +18875,7 @@ def georef_warp_checks(pw, url, tmp):
                   and [c['usedInFit'] for c in mid_record['controlPoints']] == [True] * 10 + [False] + [True] * 10 and mid_record['controlPointsLeftOut'] == [11]
                   and mid_ids == [str(i) for i in range(1, 22) if i != 11] and 'number 11 is not listed here' in mid_vrt)
         # Put right (the twenty-first point said to be where it is): it comes back by itself, and nothing says left out any more.
-        fits0 = gs()['fits']; page.set_input_files('#georef-import', str(points_csv('righted.csv', rows21[:20] + [(sx + 40, sy, *georef_bent(sx + 40, sy))])))
+        fits0 = gs()['fits']; georef_import(page, str(points_csv('righted.csv', rows21[:20] + [(sx + 40, sy, *georef_bent(sx + 40, sy))])))
         until(page, 'n => window.__georef.fits > n && window.__georef.points.length === 21 && !!window.__georef.result && !!window.__georef.mesh && window.__georef.result.metres[20] < 1', 30, fits0)
         right = gs(); rv = look()
         one = lambda marks: [m for m in marks if m['omitted']]
@@ -18874,7 +19076,7 @@ def georef_warp_checks(pw, url, tmp):
             until(fp, '() => window.__georef.phase === "ready" && !!window.__georef.image', 60)
             out = {}
             for label, csv_file, n, fit, where in (('helmert', straight4, 4, 'helmert', georef_truth), ('spline', bent20, 20, 'thinPlateSpline', georef_bent)):
-                fp.set_input_files('#georef-import', str(csv_file))
+                georef_import(fp, str(csv_file))
                 until(fp, 'n => window.__georef.points.length === n && !!window.__georef.result', 30, n)
                 fp.check(f'input[name="georef-fit"][value="{fit}"]')
                 until(fp, 'a => { const g = window.__georef; return g.fit === a[1] && g.points.length === a[0] && !!g.result && !!g.mesh && !!g.tiles && !!g.tiles.estimate; }', 60, [n, fit])

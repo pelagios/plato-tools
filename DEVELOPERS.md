@@ -3162,7 +3162,9 @@ the page loads as it starts.
   'none' })` is NOT enough: measured in Chromium 158, Firefox 159 and WebKit 27, all three still turn a JPEG
   or PNG as its EXIF note asks (a WebP's note none follows), and CSS `image-orientation: none` does not change
   `naturalWidth` or what `drawImage` draws. So `exifOrientation` reads the note itself (a JPEG's APP1, a PNG's
-  `eXIf`, a WebP's `EXIF`, wherever the block lies), `followsNote` asks the browser once per kind, with a
+  `eXIf`, a WebP's `EXIF`, wherever the block lies; only a tag that is one SHORT, as both browsers were measured to
+  follow, December 2026; a quarter turn of a JPEG is checked against its frame header, because Firefox does not follow a
+  note that comes after an XMP block), `followsNote` asks the browser once per kind, with a
   two-pixel probe picture carrying orientation 6, whether it turned the picture, and if so the picture is
   drawn back onto a canvas of the stored size with the inverse matrix (`showMatrix`, exact: no pixel changes).
   A file with a note is shown from a copy drawn from those pixels, and the page says so (`W.turned`); the
@@ -3179,6 +3181,33 @@ the page loads as it starts.
   loading it (`src/lib/georef-kept.js`, called from `src/app.js` as the kept file's `keptAtStart` is),
   unless that load is the reload for a permission (`sessionStorage` `plato-tools.georef.reloading`, set
   by the tool's `onBeforeReload`, read once by the page and passed to the tool as `reloaded`).
+- **Two tabs, one folder.** `work.json` carries `rev`, a word made afresh at every write, and each tab's
+  store remembers the image and the rev it last read or wrote. `keepWork` writes only over its own
+  (`'kept'`), else says why not: `'newer'` (the same image, written since by another tab), `'elsewhere'`
+  (another map), `'gone'`, `'failed'`. `keepImage` answers `'elsewhere'`, and touches nothing, when the
+  folder holds control points that are not this tab's, unless told `over` (the user pressed "Keep this map
+  instead"). Each step holds the Web Lock `plato-tools.georef.map`, and gives up after `LOCK_WAIT` (10 s), as
+  `'failed'`, when another tab does not let it go; a tab that changed something says so on
+  the BroadcastChannel of the same name (`CHANNEL`), and the others `check()`.
+- **Letting the map go** (`clearMap`, `src/lib/georef-kept.js`). Chromium will not remove a folder while any file
+  in it is held open (tiles being made, in any tab), and then removes nothing of it. So the map's three files are
+  removed by name, `work.json` first, and one that cannot be removed is written empty; only then is the folder
+  tried. When a file can be neither, the answer is `'failed'` and the page says that the map is still kept.
+  `keepImage` removes only those three: tiles and GeoTIFFs in the folder may not be saved to disk yet, and each tab
+  removes its own.
+- **What is not kept is said, and asked about.** `drawKept` (`src/georef/app.js`) shows
+  `#georef-kept-warning` above the panes, whatever pane is shown, whenever the map in hand is not in the
+  browser's storage as it is on the page (`W.unkept`, by why; also when "Keep my working data" is off), with
+  a button that saves the points as CSV and one that keeps the map after all. `unsaved()` is what the
+  page's `beforeunload` guard asks (`leaveLoses` in `src/app.js`): `'points'` (not kept, and not the points
+  last saved as CSV), or `'tiles'` or `'geotiff'` (being made, or made and not yet saved). A reload for a
+  permission lists the same in the panel. A kept map that cannot be opened again is not removed: its points
+  are offered as CSV (`unread`), also while another image is in hand, and it is no longer this tab's to write over
+  (`store.leave`). The same for one whose image is cut short or whose description cannot be read (`read()` gives its
+  points with `file` null). The same image chosen again (SHA-256, and size in pixels where known) takes the points
+  up (`store.resume`). "Delete these points" deletes only what this tab read (`forget(sha, { rev })`). With no points
+  in hand, or all of them in the CSV last saved, the box is quiet (`.georef-quiet`): nothing is there to be lost.
+  `window.__georef.unkept` is `{ why, lost, quiet, words }` or null.
 - **The world map** is Chora's `createMap`. For Helmert and affine the image is drawn as a MapLibre
   `image` source at the four corners `cornersOf()` gives, which is exact for them (both are affine in
   Web Mercator). For a thin plate spline it is NOT (four corners are two triangles): see "The thin plate
@@ -3732,6 +3761,13 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
   browser's storage" is said only after that check has passed. A cancel that cannot remove its files
   at once (a worker just stopped may hold them) says so, and when they go, instead of "nothing was
   kept". `take()` stops a run and lets its files go BEFORE the new image takes the folder.
+- **Past the edge of the world.** `beyondWorld(mesh)` (`warp.js`) gives the share of the image, by its own area, that
+  the fit puts past 180° or 85.05°, and on which sides (nothing when it is less than a pixel). Tiles and the
+  north-up GeoTIFF cannot hold that part (tile columns are not wrapped round 180°): it is said under the fit,
+  in both panels before a file is made, in what is said of the file made, and inside the file (the PMTiles
+  description and `georeference.notInTheTiles`; the TIFF's ImageDescription). A corner past 180° has no longitude, so
+  `cornerSnippet` refuses such a map and the record's `corners` are null; the world file, the sidecar and the
+  GeoTIFFs of the image as it is keep the whole image, placed past the edge, and the page says so.
 - **Room.** Before a run `navigator.storage.estimate()` is asked: with less left than twice the size
   guessed (the spool, then the archive) the run is not begun, and both figures are said
   (`problem.room`). A full disk met all the same is a short write, which ends the run with `no-room`.
@@ -4015,6 +4051,12 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   before the kept map is on the page is asked about too. `drawReplace`, called from `render`, writes the
   question again from the map as it is now, and with no map or no points left takes the image offered;
   `forget` ends with it, so the question does not outlive the map.
+- **A file of control points, when there are some in hand** (`importCsv`): asked first, in
+  `#georef-import-ask`, in the same way; the focus is on "Keep the points here".
+  `window.__georef.importAsk` is `{ name, points, had }` while it is open.
+- **The licence question** opens with the focus on the question itself (`#georef-licence-ask`), never on a
+  button or on a field already filled in: a licence is written inside published files, so no key pressed too
+  soon may record one.
 - **Focus is never left on `<body>`**: after "Delete" it is on the same button of the row that took the
   deleted one's place (`render` keeps the focus when it draws the table again; with no rows left, on
   `#georef-next`); after "Use the gazetteer's position", on `#georef-next`, as when a name is kept;

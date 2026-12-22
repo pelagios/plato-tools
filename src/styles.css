@@ -1311,6 +1311,11 @@ section.georef > #georef-root { flex: 1 1 auto; min-height: 0; display: flex; fl
 #georef-root > .georef-status { flex: none; margin: .1rem 0; min-height: 1.3em; font-size: .92rem; }
 #georef-root > .georef-status:empty { min-height: 0; margin: 0; }
 #georef-root > #georef-error { flex: none; margin: .2rem 0; }
+/* The map in hand is not saved in this browser: above whatever pane is shown, and kept in sight where the page scrolls (a narrow window). */
+#georef-root > .georef-unkept { flex: none; position: sticky; top: 0; z-index: 6; margin: .2rem 0; padding: .4rem .8rem; border: 1px solid var(--warn); border-left-width: 6px; border-radius: 6px; background: var(--card); font-weight: 600; }
+#georef-root > .georef-unkept.georef-quiet { position: static; border: 1px solid var(--line); font-weight: 400; }
+.georef-unkept[hidden] { display: none; }
+.georef-unkept p { margin: .25rem 0; overflow-wrap: anywhere; }
 .georef-shell { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: .75rem; }
 .georef-mainpane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .georef-panes { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }

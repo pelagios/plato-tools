@@ -22,7 +22,7 @@
 // window.__georef.tiles is the panel's state, for the browser checks; window.__georef_maxTiles, a number, LOWERS
 // the most tiles a file may have (never raises it), so that the refusal can be checked with a small image.
 import * as permissions from '../lib/permissions.js';
-import { MAX_TILES, RUN_FILE, LEGACY_FILES, runFiles, headChecksum, foldOver, zoomChoice, tilePlan, estimate, roomNeeded, boundsOf, resolutionAt } from '../engine/georef/warp.js';
+import { MAX_TILES, RUN_FILE, LEGACY_FILES, runFiles, headChecksum, foldOver, zoomChoice, tilePlan, estimate, roomNeeded, boundsOf, resolutionAt, beyondWorld } from '../engine/georef/warp.js';
 import { tilesMetadata, fitIsOf } from '../engine/georef/author.js';
 import { FOLDER } from '../lib/georef-kept.js';
 import { outputNames } from './image.js';
@@ -117,6 +117,7 @@ export function tilesPanel(c) {
       <p class="note">${c.esc(T.lede)} <span id="georef-tiles-need">${c.esc(T.needFit)}</span></p>
       <p id="georef-tiles-fold" class="warn" role="alert" hidden></p>
       <p id="georef-tiles-omitted" class="warn" hidden></p>
+      <p id="georef-tiles-beyond" class="warn" hidden></p>
       <fieldset class="georef-tiles-format"><legend>${c.esc(T.format)}</legend>
         <label><input type="radio" name="georef-tiles-format" value="png" checked> ${c.esc(T.png)}</label>
         <label><input type="radio" name="georef-tiles-format" value="webp"> ${c.esc(T.webp)}</label>
@@ -164,7 +165,7 @@ export function tilesPanel(c) {
     };
   }
   /** What is said of the file made: what it holds, and that control points were left out of the fit it was made from, when any were. */
-  const doneWords = () => `${T.done({ ...result, name: result.saveAs, seconds: result.ms / 1000 })}${result.omitted ? ` ${W.spline.omittedMade(result.omitted)}` : ''}`;
+  const doneWords = () => `${T.done({ ...result, name: result.saveAs, seconds: result.ms / 1000 })}${result.beyond ? ` ${W.beyond.made} ${result.beyond}` : ''}${result.omitted ? ` ${W.spline.omittedMade(result.omitted)}` : ''}`;
   function render() {
     if (!c.image()) { publish(); return; }
     const f = c.fitted(), fold = c.fold(), short = fold ? null : c.short(), ch = choice(), busy = !!run;
@@ -174,6 +175,9 @@ export function tilesPanel(c) {
     // Control points left out of the fit (omit.js): said before the file is made.
     const left = c.omitted(f), leftLine = $('tiles-omitted');
     leftLine.hidden = !left; leftLine.textContent = left ? W.spline.omittedFile(left) : '';
+    // Part of the image past the edge of the world: said before the file is made, and again of the file.
+    const past = ch && beyondWorld(ch.mesh), pastLine = $('tiles-beyond');
+    pastLine.hidden = !past; pastLine.textContent = past ? `${W.beyond.part(past)} ${W.beyond.cut}` : '';
     for (const r of document.getElementsByName('georef-tiles-format')) { r.checked = r.value === format; r.disabled = busy; }
     const sel = $('tiles-zoom');
     if (ch) {
@@ -260,10 +264,11 @@ export function tilesPanel(c) {
     stop(); result = null; await unview(); await clear(before);
     if (!c.image() || run) return;
     const image = c.image(), about = image.about, work = c.work(), bounds = boundsOf(mesh), names = outputNames(about.name);
+    const past = beyondWorld(mesh), beyond = past ? `${W.beyond.part(past)} ${W.beyond.missing}` : null;
     let metadata;
     try {
       metadata = tilesMetadata(work.points, fit, { image: { name: about.name, sha256: about.sha256 }, licence: work.licence.licence, attribution: work.licence.attribution ?? null, version: c.version, format, minZoom: 0, maxZoom: z,
-        mesh: mesh.n, meshTriangles: mesh.tris.length / 3, meshWithin: mesh.worst });
+        mesh: mesh.n, meshTriangles: mesh.tris.length / 3, meshWithin: mesh.worst, beyond });
     } catch (e) { refuse('fitGone', String(e?.message || e)); return; }
     const centre = [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, Math.max(0, z - Math.min(z, Math.ceil(Math.log2(Math.max(1, Math.sqrt(plan.leaves.size)))) ))];
     let worker, url;
@@ -286,7 +291,7 @@ export function tilesPanel(c) {
       }
       if (data.done) {
         stop();
-        result = { ...data.done, of: mine.of, saveAs: names.tiles, files, omitted: c.omitted(fit) };
+        result = { ...data.done, of: mine.of, saveAs: names.tiles, files, omitted: c.omitted(fit), beyond, saved: false };
         last = 'done'; said = null; problem = null; ended++;
         // A fit or points that changed while the last tiles were checked: they are not this fit's.
         const now = c.fitted();
@@ -331,8 +336,9 @@ export function tilesPanel(c) {
     if (!result) return;
     const f = await offered();
     if (!f) { await drop(T.gone); return; }
+    const mine = result;
     try {
-      if (await c.saveBlob(new File([f], result.saveAs, { type: 'application/vnd.pmtiles' }), result.saveAs)) await c.saved('tiles', result.saveAs);
+      if (await c.saveBlob(new File([f], result.saveAs, { type: 'application/vnd.pmtiles' }), result.saveAs)) { mine.saved = true; publish(); await c.saved('tiles', mine.saveAs); }
     } catch (e) {
       // "It is still here" is said only when it is.
       if (!(await offered())) { await drop(T.gone); return; }
@@ -390,5 +396,7 @@ export function tilesPanel(c) {
     /** tiles-view.js when it has been loaded (so that its layer can be taken off the map), else null. */
     viewApi: () => viewApi,
     busy: () => !!run,
+    /** What leaving the page now would lose: 'making', 'made' (a file not saved yet), or null. */
+    unsaved: () => (run ? 'making' : result && !result.saved ? 'made' : null),
   };
 }

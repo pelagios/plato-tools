@@ -11,11 +11,12 @@ import { DataError } from '../src/engine/input.js';
 import { fromMercator } from '../src/engine/georef/index.js';
 import { FIT_CHOICES, STRAIGHT, SPLINE_FEW, MAX_POINTS, isStraight, fitPoints, assess, checkPoints, leaveOneOut, readPointsCsv, pointsCsv, worldFile, cornerSnippet, georeferenceRecord, tilesMetadata, TOOL_NAME } from '../src/engine/georef/author.js';
 import {
-  TILE, MAX_TILES, ZOOM_LIMIT, BENT_MESH, MESH_DEPTH, MESH_CELLS, MESH_TOLERANCE, HEAD_SPAN, RUN_FILE, LEGACY_FILES, runFiles, headChecksum, PREVIEW_MAX, GROW, MEASURED, forwardMesh, trianglesOf, meshAt, meshSize, foldOver, footprint, boundsOf, metresPerPixel, zoomChoice,
+  TILE, MAX_TILES, ZOOM_LIMIT, BENT_MESH, MESH_DEPTH, MESH_CELLS, MESH_TOLERANCE, HEAD_SPAN, RUN_FILE, LEGACY_FILES, runFiles, headChecksum, PREVIEW_MAX, GROW, MEASURED, forwardMesh, trianglesOf, meshAt, meshSize, foldOver, footprint, boundsOf, metresPerPixel, beyondWorld, zoomChoice,
   tilePlan, keyOf, tileOf, estimate, previewPlan, resolutionAt, lonLat, drawTriangle, drawMesh,
 } from '../src/engine/georef/warp.js';
 import { layoutPMTiles, buildPMTiles, serializeDirectory, concat, TILE_TYPE } from '../src/engine/georef/pmtiles-writer.js';
 import { makeTiles, writeArchive, verifyArchive, Cancelled } from '../src/engine/georef/tiler.js';
+import { tiffDescription } from '../src/engine/georef/geotiff.js';
 import { workOf } from '../src/georef/store.js';
 import { outputNames } from '../src/georef/image.js';
 import { GEOREF_WORDS as WORDS } from '../src/engine/words.js';
@@ -585,4 +586,35 @@ test('the page: the panel says what was tested and what was not, offers PNG firs
   // No title attributes in what the panel writes (tips are data-tip here), and no GeoTIFF in this slice.
   assert.doesNotMatch(panel, /\btitle=/); assert.match(app, /data-tip=/);
   assert.doesNotMatch(panel + worker, /geotiff/i);
+});
+
+// ---- Past the edge of the world ------------------------------------------------------------------
+test('an image that reaches past 180 degrees, or past 85.05, is said to, by how much and on which side; one that does not is not', async () => {
+  const mercY = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)), latOf = (y) => ((2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180) / Math.PI;
+  const sheet = async (lon0, top, d, fit = 'helmert') => {
+    const geo = (x, y) => [lon0 + x * d, latOf(mercY(top) - (y * d * Math.PI) / 180)];
+    return assess([[200, 1800], [2600, 1900], [2500, 2700], [300, 2600], [1500, 2200]].map((pixel) => ({ pixel, geo: geo(...pixel), origin: 'clicked' })), { width: 4000, height: 3000, fit });
+  };
+  const inside = await sheet(170, -15, 0.001), over = await sheet(177, -15, 0.001), bent = await sheet(177, -15, 0.001, 'thinPlateSpline');
+  assert.equal(beyondWorld(forwardMesh(inside)), null);
+  const b = beyondWorld(forwardMesh(over));
+  assert.deepEqual(b.sides, ['east']); assert.ok(Math.abs(b.share - 0.25) < 1e-6, `177 to 181 is a quarter past 180: ${b.share}`);
+  assert.ok(Math.abs(beyondWorld(forwardMesh(bent)).share - 0.25) < 1e-3, 'and by the mesh of a fit that bends');
+  const north = beyondWorld(forwardMesh(await sheet(0, 85.33, 0.002)));
+  assert.deepEqual(north.sides, ['north']); assert.ok(north.share > 0.01 && north.share < 0.9, north.share);
+  // Four corners with no longitude for one of them are not written; nor are they in the record, which says why.
+  assert.throws(() => cornerSnippet(over), /past 180°/);
+  assert.ok(JSON.parse(cornerSnippet(inside)).coordinates.every(([lon]) => Math.abs(lon) <= 180));
+  const said = 'About 25% of the image lies past the edge.';
+  assert.match(tiffDescription('warped', { fit: over, beyond: said }), /About 25%/); assert.doesNotMatch(tiffDescription('flat', { fit: over, beyond: said }), /About 25%/);
+});
+test('the record and the tiles of a map past 180 degrees say so, with no corner past it', async () => {
+  const points = [[200, 200], [2800, 300], [2500, 2700], [300, 2600]].map((pixel) => ({ pixel, geo: [177 + pixel[0] * 0.001, -15 - pixel[1] * 0.001], origin: 'clicked' })), west = points.map((p) => ({ ...p, geo: [p.geo[0] - 10, p.geo[1]] }));
+  const f = await assess(points, { width: 4000, height: 3000 }), g = await assess(west, { width: 4000, height: 3000 });
+  const r = georeferenceRecord(points, f, {}), ok = georeferenceRecord(west, g, {});
+  assert.equal(r.corners, null); assert.match(r.conventions.corners, /null here: a corner lies past 180°/);
+  assert.equal(ok.corners.length, 4); assert.doesNotMatch(ok.conventions.corners, /null here/);
+  const m = tilesMetadata(points, f, { beyond: 'About a quarter is not here.' });
+  assert.match(m.description, /About a quarter is not here\./); assert.equal(m.georeference.notInTheTiles, 'About a quarter is not here.');
+  assert.equal('notInTheTiles' in tilesMetadata(west, g, {}).georeference, false);
 });

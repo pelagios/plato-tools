@@ -2585,9 +2585,10 @@ permissions.onBeforeReload(() => {}, { loses: () => (busy ? RELOAD_LOSES.running
 permissions.onBeforeReload(() => {}, { loses: () => (work && unsaved ? RELOAD_LOSES.review(unsaved) : null) });
 // Leaving the page, reloading it or closing the tab (robust-R-02, R-06): the browser asks first, in its own words, while
 // a review on screen holds decisions that neither a saved file nor a workflow has, and while a lookup is running, whose
-// answers so far are in this page alone. A reload for a permission has asked already, in the panel (above), and is let through.
+// answers so far are in this page alone; and while the map-image tool has control points that this browser has not kept, or a file made and not
+// yet saved (src/georef/app.js, unsaved). A reload for a permission has asked already, in the panel (above), and is let through.
 let leaveAsked = false;
-const leaveLoses = () => (looking ? 'lookup' : work && !$('review').hidden && unsaved > handedOver ? 'review' : null);
+const leaveLoses = () => (looking ? 'lookup' : work && !$('review').hidden && unsaved > handedOver ? 'review' : georef?.unsaved() ? 'georef' : null);
 permissions.onBeforeReload(() => { leaveAsked = true; });
 window.addEventListener('beforeunload', (e) => {
   if (leaveAsked || !leaveLoses()) return;

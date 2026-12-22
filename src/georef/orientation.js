@@ -8,7 +8,6 @@
 // Pure parts (the reading, the matrices) are tested in Node; decodeStored needs createImageBitmap and a canvas, in a page or a worker.
 
 const TIFF_CAP = 65536;      // the most of an EXIF block that is read
-const JPEG_HEAD = 262144;    // a JPEG's EXIF comes before its picture; this much is read to find it
 
 const ascii = (b, at, s) => b.length >= at + s.length && [...s].every((c, k) => b[at + k] === c.charCodeAt(0));
 
@@ -34,29 +33,43 @@ function tiffOrientation(b, t, end) {
   if (!Number.isFinite(n)) return null;
   for (let k = 0; k < n; k++) {
     const e = dir + 2 + 12 * k;
-    if (u16(e) === 0x0112) { const v = u16(e + 8); return v >= 1 && v <= 8 ? v : null; }
+    // One SHORT, as EXIF has it: Chromium and Firefox follow no other (measured), so one of another type turns nothing and is no note.
+    if (u16(e) === 0x0112) { const v = u16(e + 8); return u16(e + 2) === 3 && u32(e + 4) === 1 && v >= 1 && v <= 8 ? v : null; }
   }
   return null;
 }
 /** An EXIF block b (PNG's eXIf, WebP's EXIF; a leading "Exif\0\0" is allowed): its orientation or null. */
 const blockOrientation = (b) => tiffOrientation(b, ascii(b, 0, 'Exif\0\0') ? 6 : 0, b.length);
 
-/** A JPEG's: through its segments to the APP1 "Exif" one, in the first bytes. */
-function jpegOrientation(b) {
-  let i = 2;
-  while (i + 4 <= b.length) {
-    if (b[i] !== 0xff) return null;
-    const marker = b[i + 1];
+/**
+ * A JPEG's segments, walked by their lengths to the picture itself: { orientation (of the first APP1 "Exif", or null), width, height (of the
+ * frame header: the size as stored; null when there is none) }. However far in the EXIF block lies: a browser finds it after 256 KB of other
+ * segments (a long colour profile, say) as well as at the start. `get(at, n)` reads bytes.
+ */
+async function jpegHead(get) {
+  const out = { orientation: null, width: null, height: null };
+  let met = false;
+  for (let i = 2, guard = 0; guard < 1e5; guard++) {
+    const h = await get(i, 4);
+    if (h.length < 4 || h[0] !== 0xff) return out;
+    const marker = h[1];
     if (marker === 0xff) { i++; continue; }                                    // padding before a marker
-    if (marker === 0xda || marker === 0xd9) return null;                        // the picture itself begins: no EXIF came before it
+    if (marker === 0xda || marker === 0xd9) return out;                         // the picture itself begins
     if ((marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) { i += 2; continue; }
-    const len = (b[i + 2] << 8) | b[i + 3];
-    if (len < 2) return null;
-    if (marker === 0xe1 && len >= 16 && ascii(b, i + 4, 'Exif\0\0')) return tiffOrientation(b, i + 10, i + 2 + len);
+    const len = (h[2] << 8) | h[3];
+    if (len < 2) return out;
+    if (marker === 0xe1 && !met && len >= 16) {
+      const b = await get(i + 4, len - 2);
+      if (ascii(b, 0, 'Exif\0\0')) { met = true; out.orientation = tiffOrientation(b, 6, b.length); }
+    } else if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc && len >= 7) {
+      const b = await get(i + 4, 5);
+      if (b.length === 5) { out.height = (b[1] << 8) | b[2]; out.width = (b[3] << 8) | b[4]; }
+    }
     i += 2 + len;
   }
-  return null;
+  return out;
 }
+const reader = (blob) => async (at, n) => new Uint8Array(await blob.slice(at, at + n).arrayBuffer());
 
 /**
  * The orientation a file's EXIF data asks for (1 to 8; 1 is "as stored") for a JPEG, a PNG (its eXIf chunk) or a WebP (its EXIF
@@ -66,9 +79,9 @@ function jpegOrientation(b) {
 export async function exifOrientation(src) {
   try {
     const blob = src instanceof Blob ? src : new Blob([src ?? new Uint8Array(0)]);
-    const get = async (at, n) => new Uint8Array(await blob.slice(at, at + n).arrayBuffer());
+    const get = reader(blob);
     const head = await get(0, 12), kind = kindOf(head);
-    if (kind === 'jpeg') return jpegOrientation(await get(0, JPEG_HEAD));
+    if (kind === 'jpeg') return (await jpegHead(get)).orientation;
     if (kind === 'png') {
       for (let at = 8, guard = 0; at + 8 <= blob.size && guard < 1e6; guard++) {
         const h = await get(at, 8), len = h[0] * 16777216 + h[1] * 65536 + h[2] * 256 + h[3];
@@ -159,7 +172,11 @@ export async function decodeStored(blob, { tiff = null, onProgress = null } = {}
   const n = await exifOrientation(blob), orientation = n && n > 1 ? n : null;
   if (!orientation) return { bitmap, orientation: null };
   const kind = kindOf(new Uint8Array(await blob.slice(0, 12).arrayBuffer()));
-  if (kind && await followsNote(kind)) {
+  // For a quarter turn of a JPEG that is not square its own frame header says whether it was turned; else what this browser does with a probe picture
+  // (Firefox does not follow a note that comes after another APP1, an XMP block, though it follows the probe's: measured).
+  const frame = kind === 'jpeg' && orientation >= 5 ? await jpegHead(reader(blob)) : null;
+  const turned = frame?.width && frame.width !== frame.height ? bitmap.width === frame.height && bitmap.height === frame.width : !!kind && await followsNote(kind);
+  if (turned) {
     const { width, height } = storedSize(orientation, bitmap.width, bitmap.height);
     const c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(width, height) : Object.assign(document.createElement('canvas'), { width, height });
     const g = c.getContext('2d', { willReadFrequently: true });   // in ordinary memory, as the TIFF's (src/georef/tiff-bitmap.js says why)

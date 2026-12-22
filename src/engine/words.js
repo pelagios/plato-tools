@@ -2046,7 +2046,31 @@ export const GEOREF_WORDS = {
   reading: (name) => `Reading ${name}…`,
   read: (name) => `${name} is ready. Click a place on it, and then the same place on the world map.`,
   back: (name, n) => `${name} is back as you left it, with ${georefCount(n)}.`,
-  notKept: (why) => ({ short: 'This browser has not room enough to keep the image, so a reload would lose it and its points.', failed: 'This browser would not keep the image, so a reload would lose it and its points.' })[why],
+  // The map in hand is not kept in this browser as it is on the page, and why (src/georef/app.js, drawKept): said at the top of the tool, whatever pane is shown, until it is.
+  unkept: {
+    short: () => 'Not saved: this browser has no room for the image. Closing or reloading this page loses it and its control points.',
+    failed: () => 'Not saved: this browser would not store the image. Closing or reloading this page loses it and its control points.',
+    write: () => 'Your latest changes are not saved: this browser would not store them (it may be out of room). Closing or reloading this page loses them.',
+    newer: ({ name }) => `${name} was changed in another tab, so changes made here are not saved. To go on with the other tab’s points, reload this page.`,
+    elsewhere: ({ name, other }) => `${name} is not saved. This browser keeps one map at a time, and it holds ${other ? `${other.name ?? 'another map'}, with ${georefCount(other.points)}, from another tab or an earlier visit` : 'another tab’s map'}. Closing or reloading this page loses the control points here; “Keep this map instead” removes the other.`,
+    gone: ({ name }) => `${name} is no longer saved: it was removed from this browser in another tab. Closing or reloading this page loses the control points here.`,
+    lost: ({ name }) => `${name} is not saved, and its image can no longer be read here: it was removed in another tab. Save the control points, then choose the image again.`,
+    off: () => '“Keep my working data between visits” is off, so closing or reloading this page loses these control points.',
+    // With no control points to lose, or all of them in the CSV last saved.
+    quiet: ({ name, why, points, other }) => `${why === 'write' ? `The latest changes to ${name} are` : `${name} is`} not saved in this browser.${points ? ' Its control points are in the CSV file you saved.' : ''}${why === 'elsewhere' ? ` This browser keeps one map at a time, and it holds ${other ? `${other.name ?? 'another map'}, with ${georefCount(other.points)}` : 'another tab’s map'}. “Keep this map instead” removes the other.` : why === 'lost' ? ' Its image can no longer be read here: choose it again.' : ''}`,
+    unread: ({ name, points }) => `${name ?? 'A map'}, kept from your last visit, could not be opened. Its ${georefCount(points)} ${points === 1 ? 'is' : 'are'} still here: choose the same image again to go on with ${points === 1 ? 'it' : 'them'}, or save ${points === 1 ? 'it' : 'them'} as a file.`,
+    unreadNone: (name) => `${name}, kept from your last visit, could not be opened. Choose the image again.`,
+    csv: 'Save the control points (CSV)',
+    earlier: ({ name }) => `Save the control points of ${name ?? 'the earlier map'} (CSV)`,
+    deleted: 'The control points were deleted.',
+    deleteElsewhere: 'Nothing was deleted: the map kept in this browser has been changed in another tab since.',
+    notDeleted: 'The control points could not be deleted: another tab may be using them. Close the tool in other tabs and try again.',
+    notRead: 'What this browser keeps of your map could not be read: another tab may be using it. Close the tool in other tabs, then reload this page.',
+    // The button that keeps the map in hand, by why it is not; what it puts out of its place is said in the button.
+    go: { short: 'Try again', failed: 'Try again', write: 'Try again', newer: 'Keep these points instead', elsewhere: 'Keep this map instead', gone: 'Keep this map', unread: 'Delete these points' },
+    done: (name) => `${name} and its control points are saved in this browser.`,
+    loses: (n) => `The map tool’s ${georefCount(n)}, which this browser has not saved.`,
+  },
   imageLine: (a) => `${a.name}: ${a.width.toLocaleString('en-GB')} by ${a.height.toLocaleString('en-GB')} pixels${a.shown ? `, shown here at ${a.shown[0].toLocaleString('en-GB')} by ${a.shown[1].toLocaleString('en-GB')}` : ''}.`,
   // A photograph whose file says "show me turned" (EXIF orientation 2 to 8). `how` is orientationWords()'s (src/georef/image.js).
   turnedHow: { 2: 'flipped left to right', 3: 'turned upside down', 4: 'flipped top to bottom', 5: 'turned a quarter turn and flipped', 6: 'turned a quarter turn clockwise', 7: 'turned a quarter turn and flipped', 8: 'turned a quarter turn anticlockwise' },
@@ -2115,6 +2139,7 @@ export const GEOREF_WORDS = {
   backWorkflow: 'Back to your workflow',
   // In the tool's card on the page, after the tool is left with a map in hand (src/app.js, leaveGeoref).
   cardKept: (name, n) => `A map is still kept in this browser: ${name}${n ? `, with ${georefCount(n)}` : ''}. Choose this tool to go on with it.`,
+  notForgotten: 'The map could not be removed from this browser, so it is still kept: another tab may be using it. Close the tool in other tabs and try again.',
   forgotten: 'The map and its control points are forgotten: nothing of them is kept in this browser.',
   imagePane: 'The map image',
   worldPane: 'The world map',
@@ -2242,6 +2267,22 @@ export const GEOREF_WORDS = {
   importCsv: 'Read control points from a CSV file',
   imported: (n, name, had) => `Read ${georefCount(n)} from ${name}${had ? `, in place of the ${had} that ${had === 1 ? 'was' : 'were'} here` : ''}.`,
   putBack: 'Put those back',
+  // A file of points read when there are points in hand: asked first (src/georef/app.js, importCsv).
+  importAsk: {
+    ask: (name, n, had) => `Replace the ${georefCount(had)} here with the ${georefCount(n)} in ${name}?`,
+    csv: 'Save the control points (CSV)', keep: 'Keep the points here', go: 'Replace',
+    kept: 'The control points are as they were: nothing was read in.',
+  },
+  // Part of the image past the edge of the world map (src/engine/georef/warp.js, beyondWorld).
+  beyond: {
+    part: ({ share, sides }) => `${share < 0.01 ? 'Less than 1%' : `About ${Math.round(share * 100)}%`} of the image lies past the edge of the world map (${sides.map((s) => ({ west: 'west of 180°', east: 'east of 180°', south: 'south of 85.05°', north: 'north of 85.05°' })[s]).join(', ')}).`,
+    fit: 'Web map tiles and a north-up GeoTIFF cannot hold that part.',
+    cut: 'That part will not be in the file.',
+    made: 'Not the whole map:',
+    missing: 'That part is not in the file.',
+    placed: 'The files for a GIS keep the whole image, and place that part past the edge: some programs will not show it.',
+    noCorners: 'The four corners are not offered, because one lies past 180°, where there is no longitude to give.',
+  },
   licence: {
     ask: 'Before the record is written: whose is the image? This is asked once for this map, and written in the record.',
     publicDomain: 'It is in the public domain',
@@ -2256,6 +2297,8 @@ export const GEOREF_WORDS = {
     change: 'Change',
   },
   reloadLoses: 'The control point you have half placed in the map tool: you would click it again.',
+  // A file made and not yet saved to disk, or being made (tiles-panel.js and geotiff-panel.js, unsaved): `what` is 'tiles' or 'geotiff'.
+  fileLoses: (what, how) => `The ${what === 'tiles' ? 'web map tiles' : 'GeoTIFF'} ${how === 'making' ? 'being made in the map tool' : 'made in the map tool and not yet saved'}: you would make ${what === 'tiles' ? 'them' : 'it'} again.`,
   // A map named on Wikimedia Commons as the image (src/engine/georef/commons.js, src/georef/commons-ui.js): the source only.
   // Nothing is uploaded or written there. What Commons says of a file is shown as text, and is the user's to confirm.
   commons: {
@@ -2589,7 +2632,7 @@ export const GEOREF_WORDS = {
   // The web map tiles (src/georef/tiles-panel.js; the worker src/georef/tiler.worker.js; the plan's 13.3, slice 2).
   tiles: {
     heading: 'Make web map tiles',
-    lede: 'The image, drawn where the fit puts it and cut into the small square pictures (tiles) a web map is made of, in one file: a PMTiles archive, in Web Mercator, see-through outside the map. It is made in this browser, from the image as you gave it, and nothing is sent anywhere. Tested in Chromium (Chrome, Edge) and Firefox; other browsers, Safari among them, have not been tested and may be very slow, or fail.',
+    lede: 'The image, drawn where the fit puts it and cut into the small square pictures (tiles) a web map is made of, in one file: a PMTiles archive, in Web Mercator, see-through outside the map. A colour profile in the image is not carried over. It is made in this browser, from the image as you gave it, and nothing is sent anywhere. Tested in Chromium (Chrome, Edge) and Firefox; other browsers, Safari among them, have not been tested and may be very slow, or fail.',
     needFit: 'Offered once the image is fitted.',
     format: 'Kind of tile',
     png: 'PNG (exact: the safe choice)',
@@ -2650,10 +2693,10 @@ export const GEOREF_WORDS = {
     needFit: 'Offered once the image is fitted.',
     kind: 'Which GeoTIFF',
     flat: 'The image as it is, written again: its pixels not resampled, placed by the fit (turned or sheared as the fit is)',
-    flatNote: 'Helmert or Affine only. Placed by the fit’s six numbers, so a program that cannot read a turned GeoTIFF will place it wrongly. The picture is written as its file stores it: the pixels of a PNG or JPEG are kept as stored in Chromium and Firefox, but not in a browser that applies the colour profile in the file (Safari does; this tool is not tested there), and a 16-bit PNG is cut to 8 bits. A picture with see-through parts gets a see-through band too, but the colour under pixels that are nearly see-through is NOT kept, as the browser decodes them (for a pixel less than a sixteenth opaque it can be wrong in every band): where it is that, look at the original.',
+    flatNote: 'Helmert or Affine only. Placed by the fit’s six numbers, so a program that cannot read a turned GeoTIFF will place it wrongly. The picture is written as its file stores it: the pixels of a PNG or JPEG are kept as stored in Chromium and Firefox, but not in a browser that applies the colour profile in the file (Safari does; this tool is not tested there), and a 16-bit PNG is cut to 8 bits. A picture with see-through parts gets a see-through band too, but the colour under pixels that are nearly see-through is NOT kept, as the browser decodes them (for a pixel less than a sixteenth opaque it can be wrong in every band): where it is that, look at the original. A colour profile in the file is not carried over.',
     flatBent: 'The image as it is cannot be written for a thin plate spline: a spline has no single transform that a GeoTIFF could hold.',
     warped: 'North up: the image drawn where the fit puts it (Web Mercator, EPSG:3857), see-through outside the map',
-    warpedNote: 'Any fit, the thin plate spline too. Because a thin plate spline has no single transform for a GeoTIFF to hold, this is the way to take a bent map into a GIS. The image is drawn onto a north-up grid at one zoom, so it is resampled, and the file can be larger than the image.',
+    warpedNote: 'Any fit, the thin plate spline too. Because a thin plate spline has no single transform for a GeoTIFF to hold, this is the way to take a bent map into a GIS. The image is drawn onto a north-up grid at one zoom, so it is resampled, and the file can be larger than the image. A colour profile in the image is not carried over.',
     zoom: 'Zoom (the size of a pixel)',
     zoomNote: 'The zoom nearest the image’s own detail is offered first; a higher one makes a larger file and adds no detail.',
     estimate: ({ kind, width, height, bytes, seconds, tiles, exact }) => kind === 'flat'
