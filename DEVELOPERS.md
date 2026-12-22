@@ -6462,8 +6462,21 @@ A push to `main` runs the tests, builds the site and publishes it to GitHub Page
   (`clearOf`), on that side if they fit, in line with their own button.
 - **Wording** lives in `src/engine/words.js` and `src/engine/report.js`, so that the page and the
   command line say the same thing. British spelling, plain words.
-- **The PLATO guide links to this repository** in two places: the README's
-  `#from-the-command-line`, and `test/fixtures/annotations/README.md#the-mapping`. Keep those
-  headings.
-- **The guide's Hermes pages** (proposed, not yet published) add two more links:
-  `test/fixtures/tei/README.md#the-mapping` and `test/fixtures/generic/README.md#the-mapping`.
+- **The PLATO guide links to these headings and files of this repository**, and a heading renamed or a file
+  moved breaks the guide without a word. `test/guide-links.test.js` reads this list and the guide's pages in
+  `PLATO_REPO`: it fails if one of these is gone, or if the guide links to one that is not listed. A link to the
+  repository alone, to its Issues or to a workflow's file as code, needs nothing kept.
+  - `README.md#from-the-command-line`
+  - `README.md#tables-of-figures-a-census-a-return`
+  - `DEVELOPERS.md#address-rules-hermes-addresses-1-2026-10-01`
+  - `test/fixtures/annotations/README.md#the-mapping`
+  - `test/fixtures/tei/README.md#the-mapping`
+  - `test/fixtures/generic/README.md#the-mapping`
+  - `test/fixtures/tei/keys-constructed.xml`
+  - `test/fixtures/tei/isicily-ISic000934.xml`
+  - `test/fixtures/generic/gazetteer-ids.csv`
+- **The example files** offered on the page and in the README are `examples/try-files/`, zipped into
+  `public/try/` by `python3 scripts/build-try-zip.py` (the same bytes each time). `test/try-files.test.js` runs every
+  one and holds it to what its README says, fails if a file is added with nothing expected of it, if the zip is
+  not the folder as it is, or if the size given on the page or in the README is not the zip's, and checks that
+  both READMEs name every workflow. `9-workflows` says which file suits each workflow.
