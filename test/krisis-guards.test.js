@@ -182,7 +182,7 @@ test('acceptGuarded: one passing candidate each, as closeMatch by default, with 
   const r = acceptGuarded(work, { reviewer: REVIEWER, at: NOW });
   const left = { far: 1, ccodes: 1, kind: 0, total: 2, km: 50, examples: [{ id: candOf(work, 3).id, why: 'far', name: 'Barton', km: 50 }, { id: candOf(work, 4).id, why: 'ccodes', name: 'Cotton' }] };
   assert.deepEqual(before.leftOut, left, 'the plan names the distance and the places left');
-  assert.deepEqual(r, { batch: 'b1', accepted: 2, leftOut: left, several: 0, ties: 0, tied: [], flagged: 0 });
+  assert.deepEqual(r, { batch: 'b1', accepted: 2, leftOut: left, several: 0, ties: 0, tied: [], named: 0, flagged: 0 });
   assert.deepEqual(work.batches[0].leftOut, { far: 1, ccodes: 1, kind: 0, total: 2 }, 'the work file keeps the counts alone');
   assert.equal(guardWords.leftOut(r.leftOut, r.several, r.tied, r.flagged),
     "2 not accepted: for 1, the gazetteer's place is more than 50 km from where your table puts yours (Barton); for 1, the gazetteer's place is in another country than yours (Cotton). Choose 'places still to decide' above to settle them yourself.");
@@ -245,7 +245,7 @@ test('"WHG\'s guards first" orders the places with a passing candidate first; a 
   const two = await looked([place('gorton', 'Gorton', -2.2, 53.47, { attestations: [named('Gorton', 'Gortun'), at(-2.2, 53.47)] })],
     { Gorton: [cand(9, 'Gorton', { repr_point: [-2.2, 53.47] })], Gortun: [cand(10, 'Gortun', { repr_point: [-2.21, 53.47] })] }, { allNames: true });
   assert.equal(two.work.candidates.filter((c) => guardOf(c).pass).length, 2, 'control: both pass');
-  assert.deepEqual(acceptGuarded(two.work, { at: NOW }), { batch: null, accepted: 0, leftOut: { far: 0, ccodes: 0, kind: 0, total: 0, km: null, examples: [] }, several: 1, ties: 0, tied: [], flagged: 0 });
+  assert.deepEqual(acceptGuarded(two.work, { at: NOW }), { batch: null, accepted: 0, leftOut: { far: 0, ccodes: 0, kind: 0, total: 0, km: null, examples: [] }, several: 1, ties: 0, tied: [], named: 0, flagged: 0 });
 });
 
 // #31 (Stephen, 10 Oct 2026, "skip ties"): two places of one name where a place was looked for are never
@@ -257,6 +257,22 @@ const TIE_TABLE = {
   Cotton: [cand(25, 'Cotton', { repr_point: [-2.6, 53.2] }), cand(26, 'Cotton', { score: 95, match: false, repr_point: [-2.6, 54.4] })],
   Dutton: [cand(27, 'Dutton', { repr_point: [-2.6, 53.3] }), cand(28, 'Dutton', { score: 95, match: false, ccodes: ['FR'], repr_point: [-2.61, 53.3] })],
 };
+test('a place whose row gives another name is left to the reviewer when another suggestion bears it: the top answer is not a clear match against the table\'s own word', async () => {
+  const row = (id, label, other) => place(id, label, -2.2, 53, { attestations: [named(label, other), at(-2.2, 53)] });
+  const castle = (more) => cand(32, 'Newcastle-under-Lyme', { score: 94, match: false, repr_point: [-2.227, 53.011], ...more });
+  const tyne = cand(31, 'Newcastle upon Tyne', { repr_point: [-2.25, 53.1] });
+  const plan = async (label, other, table) => planGuarded((await looked([row('n', label, other)], table)).work);
+  const p = await plan('Newcastle', 'Newcastle-under-Lyme', { Newcastle: [tyne, castle()] });
+  assert.deepEqual([p.accept.length, p.named.map((x) => [x.place, x.name])], [0, [[A('n'), 'Newcastle-under-Lyme']]]);
+  const { work } = await looked([row('n', 'Newcastle', 'Newcastle-under-Lyme')], { Newcastle: [tyne, castle()] });
+  assert.deepEqual((({ accepted, named }) => [accepted, named])(acceptGuarded(work, { at: NOW })), [0, 1]);
+  assert.match(guardWords.leftOut({ total: 0 }, 0, [], 0, 1), /^1 place has another candidate bearing one of the other names your table gives, and is left to you\.$/);
+  // Not so where the other name is not the other suggestion's, where the passing one bears it itself, where the two are one place, or where the other is abroad.
+  assert.equal((await plan('Newcastle', 'Novum Castrum', { Newcastle: [tyne, castle()] })).accept.length, 1);
+  assert.equal((await plan('Barnard Castelle', 'Newcastle upon Tyne', { 'Barnard Castelle': [tyne, castle()] })).accept.length, 1);
+  assert.equal((await plan('Newcastle', 'Newcastle-under-Lyme', { Newcastle: [tyne, castle({ repr_point: [-2.251, 53.1] })] })).accept.length, 1);
+  assert.equal((await plan('Newcastle', 'Newcastle-under-Lyme', { Newcastle: [tyne, castle({ ccodes: ['FR'] })] })).accept.length, 1);
+});
 /** A work file whose places were looked up under `constraint` (as the region review stores it), with a region Bucklow. */
 function underConstraint(work, constraint) {
   work.regions = { 'k:bucklow': { label: 'Bucklow', names: ['Bucklow'], level: 1, count: 4 } };
@@ -588,7 +604,7 @@ test('old work files still read; a candidate looked up before the guard was stor
   const back = readWork(JSON.stringify(old));
   assert.equal(guardOf(candOf(back, 1)).reason, 'not-recorded');
   assert.equal(guardOf(candOf(work, 1)).pass, true, 'control: with the figures, it passes');
-  assert.deepEqual(acceptGuarded(back, { at: NOW }), { batch: null, accepted: 0, leftOut: { far: 0, ccodes: 0, kind: 0, total: 0, km: null, examples: [] }, several: 0, ties: 0, tied: [], flagged: 0 });
+  assert.deepEqual(acceptGuarded(back, { at: NOW }), { batch: null, accepted: 0, leftOut: { far: 0, ccodes: 0, kind: 0, total: 0, km: null, examples: [] }, several: 0, ties: 0, tied: [], named: 0, flagged: 0 });
   const refused = (f, re) => { const w = JSON.parse(serialiseWork(work)); f(w); assert.throws(() => readWork(JSON.stringify(w)), (e) => e.name === 'DataError' && re.test(e.message), re); };
   refused((w) => { w.places[A('alton')].rowState = 'drop'; }, /row state/);
   refused((w) => { w.candidates[0].flagged = 'yes'; }, /flag/);

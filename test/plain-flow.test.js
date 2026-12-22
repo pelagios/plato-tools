@@ -134,8 +134,8 @@ test('nothing it says is in an expert’s words', () => {
 test('places of one name with no match are told apart, by the region where that does it, else by the row', () => {
   const head = 'Place,County,matched to,match link,latitude,longitude\n';
   const text = `${head}Newton,Cheshire,,,,\nNewton,Lancashire,,,,\nEboracum,Yorkshire,,,,\nEboracum,Yorkshire,,,,\nBere,Dorset,,,,\n`;
-  assert.deepEqual(flatTally(text, 'Place', ['County']).unmatched, ['Newton (Cheshire)', 'Newton (Lancashire)', 'Eboracum (row 3)', 'Eboracum (row 4)', 'Bere']);
-  assert.deepEqual(flatTally(text, 'Place').unmatched.slice(0, 2), ['Newton (row 1)', 'Newton (row 2)']);
+  assert.deepEqual(flatTally(text, 'Place', ['County']).unmatched, ['Newton (Cheshire)', 'Newton (Lancashire)', 'Eboracum (row 4)', 'Eboracum (row 5)', 'Bere']);   // (the rows as a spreadsheet numbers them, the headings the first)
+  assert.deepEqual(flatTally(text, 'Place').unmatched.slice(0, 2), ['Newton (row 2)', 'Newton (row 3)']);
   // One matched and one not: the one left is still told from its namesake.
   assert.deepEqual(flatTally(`${head}Newton,Cheshire,Newton,https://example.org/1,,\nNewton,Lancashire,,,,\n`, 'Place', ['County']).unmatched, ['Newton (Lancashire)']);
   // From the review, by its working ids and the region its card shows.

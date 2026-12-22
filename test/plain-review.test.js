@@ -8,7 +8,8 @@ import { REVIEW_SAID, GUARD_SAID, ROW_SAID, LOOKUP_SAID, KEPT_SAID, CARD, givenL
 import { PLAIN_FINISH } from '../src/engine/plain.js';
 import { tallyOf } from '../src/engine/krisis/tally.js';
 import { decide, decisionOf, decideAgain } from '../src/engine/krisis/work.js';
-import { boxOf, fitTo, namedApart } from '../src/krisis/map-fit.js';
+import * as R from '../src/engine/plain-review.js';
+import * as FIT from '../src/krisis/map-fit.js';
 import { GIVEN_KEYS } from '../src/engine/krisis/evidence.js';
 
 const EXPERT = /attestation|candidate|reconcile|guard|\bFinish\b|dataset|identit/i;
@@ -63,12 +64,12 @@ test('the review in plain words: each fact of a row with no heading of its own h
 
 test('the review\'s map: fitted to the suggestions near the place, or near the first of them, and those far off named; with none near another, to all; the shorter way round the world', () => {
   const at = (n, x, y) => ({ n, at: [x, y] }), a = at(1, -2.45, 53.26), b = at(2, -2.63, 53.45), us = at(3, -71.2, 42.34);
-  assert.deepEqual(fitTo([a, b, us], null), { points: [a.at, b.at], far: [3] });
-  assert.deepEqual(fitTo([a, us], null), { points: [a.at, us.at], far: [] });
-  assert.deepEqual(fitTo([a, b, us], [-71, 42]), { points: [us.at, [-71, 42]], far: [1, 2] });   // near the place's own point, not the first suggestion
-  assert.deepEqual(fitTo([at(1, 179, -17), at(2, -179, -17), at(3, 0, 0)], null).far, [3]);
-  assert.deepEqual(boxOf([[179, -17], [-179, -16]]), [179, -17, -179, -16]);
-  assert.deepEqual(boxOf([[-3, 50], [2, 51]]), [-3, 50, 2, 51]);
+  assert.deepEqual(FIT.fitTo([a, b, us], null), { points: [a.at, b.at], far: [3] });
+  assert.deepEqual(FIT.fitTo([a, us], null), { points: [a.at, us.at], far: [] });
+  assert.deepEqual(FIT.fitTo([a, b, us], [-71, 42]), { points: [us.at, [-71, 42]], far: [1, 2] });   // near the place's own point, not the first suggestion
+  assert.deepEqual(FIT.fitTo([at(1, 179, -17), at(2, -179, -17), at(3, 0, 0)], null).far, [3]);
+  assert.deepEqual(FIT.boxOf([[179, -17], [-179, -16]]), [179, -17, -179, -16]);
+  assert.deepEqual(FIT.boxOf([[-3, 50], [2, 51]]), [-3, 50, 2, 51]);
   assert.equal(CARD.map.key(true, [3]), 'Each number is a suggestion below. The dot with no number is your own place. Number 3 is far from here: zoom out to see it.');
   assert.equal(CARD.map.key(false, [1, 2, 4]), 'Each number is a suggestion below. Numbers 1, 2 and 4 are far from here: zoom out to see them.');
 });
@@ -96,13 +97,32 @@ test('where each place stands: by its latest lookup that answered, so that a sea
 
 test('two suggestions that read the same are told apart by where they are, one from the other; what reads differently, or has no point, is left as it is', () => {
   const of = (name, ...at) => ({ name, at: at.length ? at : null });
-  const [a, b, c, d] = namedApart([of('N|GB', -2.45, 53.26), of('N|GB', -2.63, 53.45), of('N|US', -71, 42), of('N|GB')]);
+  const [a, b, c, d] = FIT.namedApart([of('N|GB', -2.45, 53.26), of('N|GB', -2.63, 53.45), of('N|US', -71, 42), of('N|GB')]);
   assert.deepEqual([a, c, d], [null, null, null]);
   assert.equal(CARD.from(b), '24 km north-west of number 1');
   assert.equal(CARD.from({ of: 1, km: 0.4, way: 'east' }), 'within 1 km of number 1');
-  assert.equal(namedApart([of('N', 179.9, 0), of('N', -179.9, 0)])[1].way, 'east');   // across the antimeridian, the short way
+  assert.equal(FIT.namedApart([of('N', 179.9, 0), of('N', -179.9, 0)])[1].way, 'east');   // across the antimeridian, the short way
 });
 
+test('a suggestion whose number lies under another on the map says so, one with no location says why it is not there, and the chosen one is told from its namesakes', () => {
+  assert.deepEqual(FIT.sameSpot([[-2.4, 52.8], [-4.833, 52.017], [-4.833, 52.017], null, [-4.8335, 52.017], [-4.9, 52.017]]), [0, 0, 2, 0, 2, 0]);
+  assert.equal(CARD.sameSpot(3), 'same spot as number 3'); assert.equal(CARD.nowhere, 'no location in WHG, so not on the map');
+  assert.equal(CARD.lastSame('Newport', 3, 'Shropshire'), 'matched to number 3, Newport (Shropshire)');
+  assert.equal(CARD.lastSame('Whitby', 0, ''), 'matched to Whitby');
+});
+test('what a bulk accept is saved as is said at its button, by the kind chosen for it; what it accepted is named', () => {
+  assert.equal(R.savedAs('closeMatch', 8), 'They are saved as “much the same place”, until you confirm them one by one with “Same place”.');
+  assert.equal(R.savedAs('closeMatch', 1), 'It is saved as “much the same place”, until you confirm it with “Same place”.');
+  assert.equal(R.savedAs('exactMatch', 2), 'They are saved as “the same place”.');
+  assert.equal(CARD.acceptedAs('Barnard Castelle', 'Barnard Castle'), 'Barnard Castelle as Barnard Castle'); assert.equal(CARD.acceptedAs('Whitby', 'Whitby'), 'Whitby');
+});
+test('a search again reports what it came to, and says what was asked and where', () => {
+  assert.equal(CARD.foundAgain(['Mulgreve'], 3), 'Found suggestions for 1 of 3: “Mulgreve”.');
+  assert.match(CARD.foundAgain([], 3), /nothing more was found\.$/);
+  assert.equal(CARD.everywhere(['Mulgreve', 'Mulgrave'], false), 'Looked up everywhere, as Mulgreve and Mulgrave.');
+  assert.equal(CARD.everywhere(['Mulgreve'], true), 'Looked up as you narrowed the search, as Mulgreve.');
+  assert.match(CARD.tryNone(3), /these 3 with other forms of the names, and the other names in your table$/);
+});
 test('undone, an answer that was changed goes back to what it was, its reason and certainty with it; one made for the first time goes back to none', () => {
   const work = { candidates: [{ id: 'a', candidate_status: 'suggested' }, { id: 'b', candidate_status: 'suggested', decision: null }] };
   decide(work, 'a', 'distinct', { basis: 'Another county', at: '2026-12-01T10:00:00.000Z' });

@@ -12,7 +12,7 @@ import { spellingsPanel } from './hermes-spellings.js';
 import { splitMatching } from './engine/hermes/cluster.js';
 import { review as OWN_REVIEW, POOL_BUSY, POOL_STUCK, PREVIEW_WORDS, CANCEL_RELEASING, CHORA_HANDOVER, NO_STORAGE, storageRefused, NOT_DOWNLOADED, downloadFailed, NO_ENGINE_STORAGE, engineStorageLacking, NO_ROOM, noRoom, GEOREF_WORDS } from './engine/words.js';
 // The review's words, the ones here and in the lookup, the guards and the rows: plain in a scholar-facing workflow, the tools' own outside one.
-import { REVIEW_SAID as W, GUARD_SAID as GW, ROW_SAID as RW, LOOKUP_SAID as LW, KEPT_SAID as REVIEW_KEPT, CARD, givenLabel } from './engine/plain-review.js';
+import { REVIEW_SAID as W, GUARD_SAID as GW, ROW_SAID as RW, LOOKUP_SAID as LW, KEPT_SAID as REVIEW_KEPT, CARD, givenLabel, savedAs } from './engine/plain-review.js';
 const REVIEW_WORDS = OWN_REVIEW;   // the review's words, where W names the words for the columns
 import { progressStore, recordOf as progressRecord, recordSlowly as progressRecordSlowly, onOpen as progressOnOpen, reviewKey, recordChars, SLOWLY_FROM } from './lib/review-progress.js';
 import { readable } from './engine/input.js';
@@ -47,7 +47,7 @@ import { REGION_SAID as RP, ONE_LEVEL, USE_BOTH, PAGE_REPORT, PLAIN_SUGGESTIONS,
 import { shows, regionOffer, lookUpRegions, regionsOpen, regionsLooked, regionsDecided, reviewTally, runsItself } from './engine/plain-flow.js';
 import { levelNames, levelLabel, navigator as levelNavigator, firstOpen, chainOf, placeChain, constraintLine, shownConstraint, notesOf, relaxOptions, costOf, levelRegions, unsettledOf, placesToLook, lockedPlaces, wouldClear, priorOf, restorePrior, nameOf, regionDomId, certaintyChoices, CERTAINTY_DEFAULT, regionMatchOptions, chooseRegion } from './krisis/region-page.js';
 import { tallyOf } from './engine/krisis/tally.js';
-import { namedApart } from './krisis/map-fit.js';
+import { namedApart, sameSpot } from './krisis/map-fit.js';
 import { mountMethodos } from './methodos/page.js';
 import { version as TOOLS_VERSION } from '../package.json';
 import { mountScope, aatLabels, BUNDLED_AAT_LABELS } from './scope-page.js';
@@ -2359,7 +2359,7 @@ function beginReview(w, name, { focus = true } = {}) {
   if (keepTimer || keepWriting) keepProgress(true);   // the review this one takes the place of, as it stood
   work = w; workName = name || workName; basisFor = null; findFor = null; allDone = false; unsaved = 0; handedOver = 0;
   exportedSet = null; earlierSets = []; candidatesStatus('');
-  lastDecision = null; browsing = null; openFolds.clear(); tallied = null;
+  lastDecision = null; browsing = null; openFolds.clear(); tallied = null; searchedAgain = null;
   wikidata.reset();   // Krisis: Wikidata items (#36): a new review, nothing of the last one's kept
   // Krisis: what a Finish does with an earlier answer in a draft, as the review last chose (withdraw.js).
   for (const r of document.querySelectorAll('input[name="draft-answers"]')) r.checked = r.value === (work.draft_answers || 'withdraw');
@@ -2380,8 +2380,9 @@ function beginReview(w, name, { focus = true } = {}) {
   goTo(cursor, focus);
 }
 function showWarning(text) { $('review-warning').textContent = text; $('review-warning').hidden = !text; }
-function askName(show, why) {
-  const f = $('review-who'); f.hidden = !show;
+let afterName = null;   // what the name was asked for, done once it is given
+function askName(show, why, then = null) {
+  const f = $('review-who'); f.hidden = !show; afterName = show ? then : null;
   if (show) { $('review-name').value = $('reviewer').value; if (why) showWarning(why); $('review-name').focus(); }
 }
 const undecided = (iri) => candidatesOf(work, iri).findIndex((c) => !c.decision);
@@ -2426,7 +2427,7 @@ function onward() {
   wentAt = performance.now();
 }
 function decideOn(id, kind, basis) {
-  if (isPlain() && !reviewer()) return askName(true, W.nameNeeded);
+  if (isPlain() && !reviewer()) return askName(true, W.nameNeeded, () => { if (candidatesOf(work, order[cursor]).some((c) => c.id === id)) decideOn(id, kind, basis); });
   const cands = candidatesOf(work, order[cursor]), was = [decisionOf(work, id)];
   decide(work, id, kind, { identityType: kind === 'distinct' ? 'exactMatch' : $('identity-type').value, basis });
   unsaved++;
@@ -2436,7 +2437,7 @@ function decideOn(id, kind, basis) {
   if (isPlain()) {
     // One suggestion accepted answers for the place: on to the next, with what was decided said there, and Undo.
     const iri = order[cursor], c = cands.find((x) => x.id === id);
-    lastDecision = kind && (kind === 'match' || u < 0) ? { iri, was, what: kind === 'match' ? CARD.lastSame(candLabel(c)) : W.decision(c.decision).replace(/^You decided: /, '') } : null;
+    lastDecision = kind && (kind === 'match' || u < 0) ? { iri, was, what: kind === 'match' ? CARD.lastSame(candLabel(c), cands.length > 1 ? cands.indexOf(c) + 1 : 0, toldBy(c, cands.length > 1)) : W.decision(c.decision).replace(/^You decided: /, '') } : null;
     if (lastDecision) return onward();
   }
   if (kind && u < 0) return move(1);   // every candidate of this place decided: on to the next
@@ -2454,10 +2455,10 @@ function placeId(iri) {
   if (!iri.startsWith(STAND_IN_BASE)) return null;
   let id = iri.slice(STAND_IN_BASE.length).replace(/^.*\//, '');
   try { id = decodeURIComponent(id); } catch { /* as it stands */ }
-  const row = /^row-(\d+)$/.exec(id);
-  return row ? CARD.row(Number(row[1])) : id ? CARD.id(id) : null;
+  const row = /^row-(\d+)$/.exec(id), at = work.places[iri]?.given?.find(([k]) => k === 'row')?.[1];
+  return row ? (at ? CARD.sheetRow(at) : CARD.row(Number(row[1]))) : id ? CARD.id(id) : null;
 }
-const givenHtml = (place) => (place.given?.length ? `<dl class="given">${place.given.map(([k, v]) => `<div><dt>${escapeHtml(givenLabel(k))}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>` : '');
+const givenHtml = (place) => (place.given?.some(([k]) => k !== 'row') ? `<dl class="given">${place.given.filter(([k]) => k !== 'row').map(([k, v]) => `<div><dt>${escapeHtml(givenLabel(k))}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>` : '');
 const foldHtml = (key, summary, body, open = false) => `<details class="review-more" data-fold="${escapeHtml(key)}"${open || openFolds.has(key) ? ' open' : ''}><summary>${escapeHtml(summary)}</summary>${body}</details>`;
 const noteForm = (c) => `<form class="note" data-id="${escapeHtml(c.id)}"><label>${escapeHtml(RW.noteLabel)} <input type="text" name="note" value="${escapeHtml(c.note || '')}" autocomplete="off"></label>`
   + `<button type="submit">${escapeHtml(RW.noteSave)}</button></form>`;
@@ -2467,19 +2468,24 @@ const basisForm = (c, d) => (basisFor === c.id ? `<form class="basis" data-id="$
   + `<button type="submit" class="primary">Record as different places</button><button type="button" data-act="cancel-basis">Cancel</button>`
   + `<p class="warn" id="basis-warn" hidden>${escapeHtml(W.basisNeeded)}</p></form>` : '');
 /** What tells a suggestion from the others: its country, its kind, what WHG says of it (but for the country again), how far it is from the place's own point. */
+/** WHG's description of a suggestion, less the country's code it begins with (the card says the country): '' where there is nothing else. */
+const describedAs = (c, most = 140) => { const said = String(c.gazetteer?.description || '').trim().replace(/^Countr(y|ies):\s*[A-Z]{2}(\s*,\s*[A-Z]{2})*\s*(;\s*|$)/, ''); return said.length > most ? `${said.slice(0, most - 1)}…` : said; };
+/** What tells a suggestion from another of its name, for the line that says it was chosen: WHG's description, or (`several` there) where it is. */
+const toldBy = (c, several) => { const p = (c.other || work.places[c.candidate_candidate])?.point; return describedAs(c, 60) || (several && Array.isArray(p) ? W.point(p) : ''); };
 function factsOf(c) {
-  const o = c.other || work.places[c.candidate_candidate] || {}, said = String(c.gazetteer?.description || '').trim();
-  return [countryNames(o.ccodes).join(', '), candidateTypes(c).map(kindName).filter(Boolean).join(', '), /^Countr(y|ies):/.test(said) ? '' : said.length > 140 ? `${said.slice(0, 139)}…` : said,
+  const o = c.other || work.places[c.candidate_candidate] || {};
+  return [countryNames(o.ccodes).join(', '), candidateTypes(c).map(kindName).filter(Boolean).join(', '), describedAs(c),
     Number.isFinite(c.distance_km) ? CARD.apart(c.distance_km) : ''].filter(Boolean).join(' · ');
 }
 function plainCandidateHtml(c, i, all) {
-  const o = c.other || work.places[c.candidate_candidate] || {}, d = c.decision, id = escapeHtml(c.id), off = reviewer() ? '' : ' disabled';
-  const btn = (act, text, more = '') => `<button type="button"${more} data-act="${act}" data-id="${id}" aria-pressed="${d?.kind === act}"${off}>${escapeHtml(text)}</button>`;
+  const o = c.other || work.places[c.candidate_candidate] || {}, d = c.decision, id = escapeHtml(c.id);
+  const btn = (act, text, more = '') => `<button type="button"${more} data-act="${act}" data-id="${id}" aria-pressed="${d?.kind === act}">${escapeHtml(text)}</button>`;
   const country = c.lookup ? countryCheck(work.places[c.candidate_source], c) : null, clear = c.lookup && guardOf(c).pass;
-  const tie = clear && guardedPlan().tied.some((t) => t.id === c.id);
+  const tie = clear && [...guardedPlan().tied, ...guardedPlan().named].some((t) => t.id === c.id);
   // Two that read the same are told apart by where they are, one from the other.
   const from = namedApart(all.map((x) => ({ name: `${candLabel(x)}|${factsOf(x)}`, at: (x.other || work.places[x.candidate_candidate])?.point })))[i];
-  const facts = [factsOf(c), from ? CARD.from(from) : ''].filter(Boolean);
+  const pointOf = (x) => (x.other || work.places[x.candidate_candidate])?.point, under = sameSpot(all.map(pointOf))[i];
+  const facts = [factsOf(c), under ? CARD.sameSpot(under) : from ? CARD.from(from) : '', c.lookup && !Array.isArray(pointOf(c)) ? CARD.nowhere : ''].filter(Boolean);
   return `<li class="candidate${i === current ? ' current' : ''}${d ? ' decided' : ''}" data-id="${id}" tabindex="-1"${i === current ? ' aria-current="true"' : ''}>`
     + `<div class="cand-row"><div class="cand-what"><h4><span class="n cand-n">${i + 1}</span>${escapeHtml(o.label || c.candidate_candidate)}</h4>`
     + (facts.length ? `<p class="facts">${escapeHtml(facts.join(' · '))}</p>` : '')
@@ -2538,19 +2544,23 @@ function searchesFor(iris) { try { const svc = lookupService(); return svc.probl
 const noneOf = () => order.filter((iri) => tally().at.get(iri) === 'none');
 function drawNone() {
   const box = $('review-none'), t = isPlain() && order.length ? tally() : null;
-  const some = t && work.lookups?.length && t.none && t.none < t.total && !looking;
+  const again = t && searchedAgain, some = t && work.lookups?.length && !looking && t.none < t.total && (t.none || again);
   box.hidden = !some;
   if (!some) { box.replaceChildren(); return; }
-  const none = noneOf(), first = none.slice(0, 6), may = mayLookUp(lookupService());
-  box.innerHTML = `${escapeHtml(CARD.someNone)} `
-    + first.map((iri) => `<button type="button" class="link" data-to="${escapeHtml(iri)}">${escapeHtml(work.places[iri].label || iri)}</button>`).join(', ')
+  const none = noneOf(), first = none.slice(0, 6), may = mayLookUp(lookupService()), untried = none.filter((iri) => !triedAgain(iri));
+  box.innerHTML = (again ? `${escapeHtml(CARD.foundAgain(again.found.map((iri) => work.places[iri]?.label || iri), again.asked))} ` : '');
+  if (none.length) box.innerHTML += `${escapeHtml(again ? CARD.stillNone : CARD.someNone)} `
+    + first.map((iri) => `<button type="button" class="link" data-to="${escapeHtml(iri)}">“${escapeHtml(work.places[iri].label || iri)}”</button>`).join(', ')
     + (none.length > first.length ? ` ${escapeHtml(CARD.andMore(none.length - first.length))}` : '') + '.'
-    + (may ? ` <button type="button" data-again="none">${escapeHtml(CARD.tryNone(none.length))}</button>` : '');
+    + (may && untried.length ? ` <button type="button" data-again="none">${escapeHtml(CARD.tryNone(untried.length))}</button>` : '');
 }
+let searchedAgain = null;   // what searching again for places with no suggestion came to: { asked, found }
+/** Whether a place has been searched for already by every form of its names. */
+const triedAgain = (iri) => (work.lookups || []).some((l) => l.parameters?.variants && l.parameters?.allNames && l.queries?.[iri]?.state === 'answered');
 function zeroHtml() {
   const n = searchesFor(order), scoped = !isEmptyScope(scopeUi?.current()), may = mayLookUp(lookupService());
-  return `<div class="review-zero"><h3 id="review-subject">${escapeHtml(CARD.zero(order.length))}</h3><p>${escapeHtml(CARD.zeroWhy(scoped))}</p><div class="review-foot">`
-    + (may && n ? `<button type="button" data-again="all">${escapeHtml(CARD.again(n))}</button>` : '')
+  return `<div class="review-zero"><h3 id="review-subject">${escapeHtml(CARD.zero(order.length))}</h3>${searchedAgain ? `<p>${escapeHtml(CARD.foundAgain([], searchedAgain.asked))}</p>` : ''}<p>${escapeHtml(CARD.zeroWhy(scoped))}</p><div class="review-foot">`
+    + (may && n && !order.every(triedAgain) ? `<button type="button" data-again="all">${escapeHtml(CARD.again(n))}</button>` : '')
     + (scoped ? `<button type="button" data-again="scope">${escapeHtml(CARD.scope)}</button>` : '')
     + `<button type="button" class="primary" data-again="without">${escapeHtml(CARD.without)}</button>`
     + `<button type="button" class="link" data-again="browse">${escapeHtml(CARD.oneByOne)}</button></div></div>`;
@@ -2560,25 +2570,26 @@ $('review').addEventListener('click', (e) => {
   if (to) { const i = order.indexOf(to.dataset.to); if (i >= 0) { allDone = false; goTo(i); } return; }
   if (!b || busy || looking) return;
   const what = b.dataset.again;
-  if (what === 'none' || what === 'all') lookUp({ only: what === 'all' ? [...order] : noneOf(), allNames: true, variants: true });
+  if (what === 'none' || what === 'all') lookUp({ only: what === 'all' ? [...order] : noneOf().filter((iri) => !triedAgain(iri)), allNames: true, variants: true });
   else if (what === 'scope') scopeUi?.open();
   else if (what === 'without') $('finish').click();
   else if (what === 'browse') { browsing = work; $('review-filter').value = 'all'; goTo(0); }
 });
 $('review-place').addEventListener('toggle', (e) => { const k = e.target.dataset?.fold; if (k) openFolds[e.target.open ? 'add' : 'delete'](k); }, true);
 function plainPlaceHtml(iri, place, cands) {
-  const id = placeId(iri), open = tally().at.get(iri) === 'open', off = reviewer() ? '' : ' disabled';
+  const id = placeId(iri), open = tally().at.get(iri) === 'open';
   const find = lookupPlaceHtml(iri, place), more = `place:${iri}`;
-  const others = tally().open > (open ? 1 : 0), tie = guardedPlan().tied.find((t) => cands.some((c) => c.id === t.id));
+  const others = tally().open > (open ? 1 : 0), tie = guardedPlan().tied.find((t) => cands.some((c) => c.id === t.id)), named = guardedPlan().named.find((t) => t.place === iri);
   return (lastDecision && work.places[lastDecision.iri] ? `<p class="review-last">${escapeHtml(CARD.last(work.places[lastDecision.iri].label || lastDecision.iri, lastDecision.what))} <button type="button" class="link" data-act="undo-last">${escapeHtml(CARD.undo)}</button></p>` : '')
     + (allDone ? `<div class="review-all-done"><p class="good">${escapeHtml(W.allDone)}</p>${workflowStep?.op === 'review' ? `<button type="button" data-again="without">${escapeHtml(goOnLabel())}</button>` : ''}</div>` : '')
     + `<div class="subject"><h3 id="review-subject">${escapeHtml(place.label || iri)}</h3>` + (id ? `<p class="row-of">${escapeHtml(id)}</p>` : '')
     + givenHtml(place) + (W.names(place.label, place.names) ? `<p>${escapeHtml(W.names(place.label, place.names))}</p>` : '')
     + placeRegionHtml(iri, place) + refCheckHtml(place) + '</div>'
-    + (cands.length ? '' : find) + (tie && open ? `<p class="namesakes">${escapeHtml(GW.namesakes(tie.count, tie.region))}</p>` : '') + mapHtml(mapOf(place, cands))
+    + (cands.length ? '' : find) + (tie && open ? `<p class="namesakes">${escapeHtml(GW.namesakes(tie.count, tie.region))}</p>` : '')
+    + (named && open ? `<p class="namesakes">${escapeHtml(CARD.otherNamed(cands.findIndex((c) => c.id === named.other) + 1, named.name))}</p>` : '') + mapHtml(mapOf(place, cands))
     + (cands.length ? `<ol class="candidates">${cands.map((c, i) => plainCandidateHtml(c, i, cands)).join('')}</ol>` : '')
-    + `<div class="review-foot">${open && cands.length > 1 ? `<button type="button" data-act="none-of"${off}>${escapeHtml(CARD.noneOf)}</button>` : ''}`
-    + (open && others ? `<button type="button" data-act="later">${escapeHtml(CARD.later)}</button>` : '') + '</div>'
+    + `<div class="review-foot">${open && cands.length > 1 ? `<button type="button" data-act="none-of">${escapeHtml(CARD.noneOf)}</button>` : ''}`
+    + (open && others ? `<button type="button" data-act="later">${escapeHtml(CARD.later)}</button>` : '') + (open && !others && tally().total > 1 ? `<p class="note last-open">${escapeHtml(CARD.lastOpen)}</p>` : '') + '</div>'
     + foldHtml(more, CARD.placeDetails, `<p>${escapeHtml(W.point(place.point))}</p><p class="iri">${escapeHtml(iri)}</p>` + rowStateHtml(place) + (cands.length ? find : ''), findFor === iri);
 }
 /** The one button at the review's end: at the review step it saves and goes on, and says how many; at the step that saves, it is that step's. */
@@ -2751,8 +2762,9 @@ $('review-place').addEventListener('click', (e) => {
   else if (act === 'map') { mapWanted = !mapShown(); render(false); $('review-place').querySelector('button[data-act="map"]')?.focus(); }
   else if (act === 'later') { lastDecision = null; onward(); }
   else if (act === 'none-of') {
-    if (!reviewer()) return askName(true, W.nameNeeded);
-    const iri = order[cursor], ids = candidatesOf(work, iri).filter((c) => !c.decision).map((c) => c.id);
+    const iri = order[cursor];
+    if (!reviewer()) return askName(true, W.nameNeeded, () => { if (order[cursor] === iri) $('review-place').querySelector('button[data-act="none-of"]')?.click(); });
+    const ids = candidatesOf(work, iri).filter((c) => !c.decision).map((c) => c.id);
     const was = ids.map((x) => decisionOf(work, x));
     for (const x of ids) decide(work, x, 'not-this', {});
     unsaved++; basisFor = null; lastDecision = { iri, was, what: CARD.lastNone };
@@ -2804,7 +2816,8 @@ $('review-filter').onchange = () => {
 $('review-who').onsubmit = (e) => {
   e.preventDefault();
   const name = $('review-name').value.trim(); if (!name) return;
-  $('reviewer').value = name; remember(); askName(false); showWarning(''); render(true);
+  $('reviewer').value = name; remember(); const then = afterName; askName(false); showWarning(''); render(true);
+  then?.();   // the answer pressed before the name was given
   if (isPlain() && workflowStep?.op === 'apply') finishReview();   // asked for by the saving, which goes on with it
 };
 for (const id of ['reviewer', 'orcid']) $(id).addEventListener('change', () => { remember(); if (isPlain() && work && !$('review').hidden) { if (reviewer()) askName(false); render(false); } });
@@ -2904,10 +2917,11 @@ function drawBulk() {
       + '<span class="field"><button id="bulk-accept" type="button"></button>'
       + `<span class="bulk-as field"><label for="bulk-type">${escapeHtml(GW.typeLabel)}</label><select id="bulk-type">`
       + ['closeMatch', 'exactMatch', 'related'].map((t) => `<option value="${t}"${t === 'closeMatch' ? ' selected' : ''}>${escapeHtml($('identity-type').querySelector(`option[value="${t}"]`)?.textContent || t)}</option>`).join('') + '</select></span></span>'
-      + '<p id="bulk-clear" class="note" hidden></p><p id="bulk-result" aria-live="polite"></p>';
+      + '<p id="bulk-clear" class="note" hidden></p><p id="bulk-result" aria-live="polite"></p><div id="bulk-list" class="bulk-list" hidden></div>';
+    $('bulk-type').addEventListener('change', () => { if (isPlain()) drawBulk(); });
     $('review-order').onchange = () => { reorder(); render(false); };
     $('bulk-accept').onclick = bulkAccept;
-    $('review-bulk').addEventListener('click', (e) => { if (e.target.id === 'bulk-undo') bulkUndo(); });
+    $('review-bulk').addEventListener('click', (e) => { if (e.target.id === 'bulk-undo') bulkUndo(); else if (e.target.dataset.undoOne) undoOne(e.target.dataset.undoOne); });
   }
   const plan = guardedPlan(), n = plan.accept.length;
   const plain = isPlain();
@@ -2916,19 +2930,37 @@ function drawBulk() {
   for (const o of $('review-order').options) o.textContent = GW.orders[o.value];
   if (plain) foldHow();
   $('bulk-accept').textContent = GW.accept(n);
-  $('bulk-accept').disabled = !n || busy || !!looking || (plain && !reviewer());
+  $('bulk-accept').disabled = !n || busy || !!looking;
   $('bulk-accept').hidden = plain && !n;
-  $('bulk-clear').hidden = !plain || !n; $('bulk-clear').textContent = plain && n ? GW.clear : '';
-  const res = $('bulk-result');
+  $('bulk-clear').hidden = !plain || !n; $('bulk-clear').textContent = plain && n ? `${savedAs($('bulk-type').value, n)} ${GW.clear}` : '';
+  const res = $('bulk-result'), mine = plain && lastBulk?.batch ? work.candidates.filter((c) => c.decision?.batch === lastBulk.batch) : [];
+  if (plain && lastBulk?.batch && !mine.length && lastBulk.undone === undefined) lastBulk = { ...lastBulk, undone: lastBulk.accepted };   // each taken back by itself
+  drawAccepted(mine);
   if (lastBulk?.undone !== undefined) res.textContent = GW.undone(lastBulk.undone);
   else if (lastBulk) {
-    res.innerHTML = (lastBulk.batch ? `${escapeHtml(GW.accepted(lastBulk.accepted))} <button type="button" id="bulk-undo" class="link">${escapeHtml(GW.undo)}</button> ` : `${escapeHtml(GW.none)} `)
-      + escapeHtml(GW.leftOut(lastBulk.leftOut, lastBulk.several, lastBulk.tied, lastBulk.flagged));
-  } else res.textContent = plain ? '' : GW.leftOut(plan.leftOut, plan.several, plan.tied.map((t) => t.count), plan.flagged.length);
+    res.innerHTML = (lastBulk.batch ? `${escapeHtml(GW.accepted(plain ? mine.length : lastBulk.accepted))} <button type="button" id="bulk-undo" class="link">${escapeHtml(GW.undo)}</button> ` : `${escapeHtml(GW.none)} `)
+      + escapeHtml(GW.leftOut(lastBulk.leftOut, lastBulk.several, lastBulk.tied, lastBulk.flagged, lastBulk.named));
+  } else res.textContent = plain ? '' : GW.leftOut(plan.leftOut, plan.several, plan.tied.map((t) => t.count), plan.flagged.length, plan.named.length);
+}
+/** In a scholar-facing workflow, what the one press accepted: each place, the record it was matched to, and an Undo of its own; the first six in sight. */
+function drawAccepted(mine) {
+  const box = $('bulk-list'), was = box.contains(document.activeElement);
+  box.hidden = !mine.length; if (!mine.length) { box.replaceChildren(); return; }
+  const open = box.querySelector('details')?.open ? ' open' : '';
+  const row = (c) => { const place = work.places[c.candidate_source]?.label || c.candidate_source, told = toldBy(c, false);
+    return `<li>${escapeHtml(CARD.acceptedAs(place, candLabel(c)))}${told ? ` <span class="note">(${escapeHtml(told)})</span>` : ''} <button type="button" class="link" data-undo-one="${escapeHtml(c.id)}" aria-label="${escapeHtml(CARD.undoOne(place))}">${escapeHtml(CARD.undo)}</button></li>`; };
+  box.innerHTML = `<ul>${mine.slice(0, 6).map(row).join('')}</ul>` + (mine.length > 6 ? `<details${open}><summary>${escapeHtml(CARD.moreAccepted(mine.length - 6))}</summary><ul>${mine.slice(6).map(row).join('')}</ul></details>` : '');
+  if (was) (box.querySelector('button') || $('bulk-undo'))?.focus({ preventScroll: true });
+}
+/** One of them taken back, by itself: its place is to decide again, and is shown. */
+function undoOne(id) {
+  const c = work?.candidates.find((x) => x.id === id); if (!c || busy || looking) return;
+  decide(work, id, null); unsaved++; allDone = false; tallied = null;
+  reorder(); const i = order.indexOf(c.candidate_source); if (i >= 0) goTo(i, false); else render(false);
 }
 function bulkAccept() {
   if (!work || busy || looking) return;
-  if (!reviewer()) return askName(true, W.nameNeeded);
+  if (!reviewer()) return askName(true, W.nameNeeded, isPlain() ? bulkAccept : null);
   const problem = reviewerProblem(); if (problem) return showWarning(problem);
   lastBulk = acceptGuarded(work, { reviewer: reviewer(), identityType: $('bulk-type').value });
   unsaved += lastBulk.accepted;
@@ -2951,9 +2983,12 @@ function guardHtml(c, { tie: said = true } = {}) {
   const v = guardOf(c);
   const how = c.gazetteer?.how ? `<p class="gazetteer">${escapeHtml(VW.foundBy(c.gazetteer.query, c.gazetteer.how))}</p>` : '';
   // #31: a passing candidate with namesakes where its place was looked for is left to the reviewer, and says so.
-  const tie = said && v.pass ? guardedPlan().tied.find((t) => t.id === c.id) : null;
+  const tie = v.pass ? guardedPlan().tied.find((t) => t.id === c.id) : null;
+  const other = v.pass ? guardedPlan().named.find((t) => t.id === c.id) : null;
+  if (!said && (tie || other)) return how + `<p class="badge">${escapeHtml(GW.fails(tie ? 'namesakes' : 'other-name'))}</p>`;   // (said in full at the head of the place)
   return how + (v.pass ? `<p class="badge good">${escapeHtml(GW.passes(v))}</p>` : `<p class="badge">${escapeHtml(GW.fails(v.reason))}</p>`)
-    + (tie ? `<p class="badge namesakes">${escapeHtml(GW.namesakes(tie.count, tie.region))}</p>` : '');
+    + (tie ? `<p class="badge namesakes">${escapeHtml(GW.namesakes(tie.count, tie.region))}</p>` : '')
+    + (other && said ? `<p class="badge namesakes">${escapeHtml(GW.otherNamed(other.name))}</p>` : '');
 }
 /** The check of the place's own gazetteer address against WHG (lookup.js refCheck), if one was made: flagged when they disagree. */
 function refCheckHtml(place) {
@@ -3371,6 +3406,7 @@ async function lookUp({ only = null, query = null, allNames, variants, which, un
     $('lookup-stop').hidden = true;
     buttons(busy);
   }
+  if (isPlain() && only && variants && !query && result && !result.stopped) { const has = new Set(w.candidates.map((c) => c.candidate_source)); searchedAgain = { asked: only.length, found: only.filter((iri) => has.has(iri)) }; }
   show();
   const stopped = fault ? { kind: 'fault', message: null } : result.stopped;
   const failed = stopped && isPlain() ? LOOKUP_WORDS.failure(stopped, result?.record.counts, service) : null;
@@ -3807,8 +3843,13 @@ function placesLevelHtml(may) {
 }
 /** On the review screen of places: where the place lies, what it was looked up within, and the notes that go with it. */
 function placeRegionHtml(iri, place) {
+  if (isPlain()) {
+    // Searched for since by its names alone (one place, or those with no suggestion): the regions had no part in that, and nor has what follows of them.
+    const q = lastQuery(iri)?.q;
+    if (q?.state === 'answered' && !q.constraint && (hasRegions() || q.sent?.length > 1)) return `<p class="region-constraint">${escapeHtml(CARD.everywhere([...new Set(q.sent)], !!q.scoped?.length))}</p>`;
+  }
   if (!hasRegions() || typeof place.within !== 'string') return '';
-  return `<p class="region-where">${escapeHtml(RP.placeWithin(placeChain(work, iri)))}</p>`
+  return (isPlain() && place.given?.some(([k]) => k === 'within') ? '' : `<p class="region-where">${escapeHtml(RP.placeWithin(placeChain(work, iri)))}</p>`)   // (said already by the row's own "In")
     + (lastQueryOf(work, iri) ? `<p class="region-constraint">${escapeHtml(constraintLine(work, iri))}</p>` + notesOf(work, iri).map((x) => `<p class="region-note warn" data-note="${x.kind}">${escapeHtml(x.text)}</p>`).join('') : '');
 }
 /** A region's card brought into the list (however long it is) and into view. */

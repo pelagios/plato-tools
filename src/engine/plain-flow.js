@@ -167,8 +167,8 @@ export function anyAnswer(work) {
 function apartOf(iri, place) {
   let id = iri.replace(/^.*[/#]/, '');
   try { id = decodeURIComponent(id); } catch { /* as it stands */ }
-  const row = /^row-(\d+)$/.exec(id);
-  return { within: (place?.given || []).find(([k]) => k === 'within')?.[1] || '', row: row ? `row ${row[1]}` : id };
+  const row = /^row-(\d+)$/.exec(id), at = (place?.given || []).find(([k]) => k === 'row')?.[1];
+  return { within: (place?.given || []).find(([k]) => k === 'within')?.[1] || '', row: row ? `row ${at || row[1]}` : id };
 }
 /**
  * A review's places counted, from its work object: how many (`total`), the names of those with no suggestion (`none`),
@@ -241,7 +241,7 @@ export function flatTally(text, name = null, within = []) {
     if (r.length < 2 || (region >= 0 && /^(yes|true|1)$/i.test(r[region] || ''))) continue;
     out.total++;
     if (r[status] && r[status] !== NO_MATCH) out.matched++;
-    else left.push({ name: r[label] || r[0], within: regions.map((i) => r[i]).filter(Boolean).join(', '), row: `row ${n(out.total)}` });
+    else left.push({ name: r[label] || r[0], within: regions.map((i) => r[i]).filter(Boolean).join(', '), row: `row ${n(out.total + 1)}` });
     more(seen, r[label] || r[0]);
     if (r[lat] || r[wkt]) out.located++;
   }

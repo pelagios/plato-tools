@@ -65,6 +65,7 @@ export const PLAIN_REGION = {
     }
     return `${verb} ${parts.join(' and ')}.${widened}`;
   },
+  placeWithin: (names) => `In ${names.map((x) => (/\p{L}/u.test(x) ? x : `“${x}”`)).join(' › ')}`.replace(/([^.])$/, '$1.'),
   failedClosed: (name) => `WHG could not keep this search to ${name}, so it answered nothing. That does not mean there is no match: look it up again more widely, with a button below.`,
   approximate: (name) => `WHG kept this search to ${name} only roughly: a place just outside may be suggested, or one just inside left out.`,
   uncoded: 'This search was kept to the countries named, so a place for which WHG records no country is left out, even the right one. If it is missing, look again without the countries.',

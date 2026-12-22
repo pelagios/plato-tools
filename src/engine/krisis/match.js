@@ -194,7 +194,7 @@ function reader(side, rep, word, standIns = new Set()) {
     // What the place's own row says of it (evidence.js), for the review to show: gather() asks for it, a match of two datasets does not.
     if (side.given) {
       const had = side.given.get(iri) || [], more = givenOf(rec, { chain: side.chains.get(iri) }).filter(([k, v]) => !had.some((f) => f[0] === k && f[1] === v));
-      if (more.length) side.given.set(iri, [...had, ...more].slice(0, FACTS));
+      if (more.length) side.given.set(iri, [...had, ...more.filter(([k]) => k !== 'row' || !had.some((f) => f[0] === 'row'))].slice(0, FACTS + 1));
     }
     // The country a table's country column names for the place (hermes/columns.js, countryHint): a lookup's
     // hint (lookup.js rankGazetteer), not the place's `ccodes`. Rows of one place that name two countries give none.

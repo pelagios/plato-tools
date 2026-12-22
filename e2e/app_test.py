@@ -6764,7 +6764,7 @@ def myd_review_checks(pw, url, tmp):
         page.click('#review-none button[data-again]')
         wait_state(page, lambda s: (s.get('lookup') or {}).get('running') is False and len(asked) > n, T(30), 'searched again')
         again = asked[n:]
-        return (s['progress'] == 'Place 2 of 6. 0 decided, 4 to decide, 2 with no suggestion.' and s['none'].startswith('WHG found nothing for Trafford (lost?), Over Hulton.')
+        return (s['progress'] == 'Place 2 of 6. 0 decided, 4 to decide, 2 with no suggestion.' and s['none'].startswith('WHG found nothing for “Trafford (lost?)”, “Over Hulton”.')
                 and at['place'] == 'Trafford (lost?)' and then['place'] == 'Over Hulton' and named['place'] == 'Trafford (lost?)' and 'WHG found nothing for this place.' in named['words']
                 and 'Trafford (lost?)' in again and 'Trafford' in again and 'Newton' not in again), {'said': s['none'], 'progress': s['progress'], 'at': [at['place'], then['place'], named['place']], 'searched again for': again}
     attempt('Map your data (review): the count says how many are decided, to decide and with no suggestion; the two places WHG found nothing for are named above the review, each a press away, listed by "places with no suggestion", and searched again under other forms of their names', some_none)
@@ -6828,7 +6828,7 @@ def myd_review_checks(pw, url, tmp):
         made = page.evaluate(MYD_REVIEW_MADE); held['decided'] = True
         # What is recorded is as it was: close matches from the bulk accept, an exact match from one press (the lists' own defaults), nothing of the other suggestions.
         return (bulk['place'] == 'Newton' and bulk['row'].startswith('row 1 ') and bulk['progress'] == 'Place 1 of 6. 2 decided, 2 to decide, 2 with no suggestion.'
-                and two['place'] == 'Newton' and two['row'].startswith('row 2 ') and two['last'].startswith('Newton: the same place as Newton.') and two['progress'].startswith('Place 2 of 6. 3 decided, 1 to decide')
+                and two['place'] == 'Newton' and two['row'].startswith('row 2 ') and two['last'].startswith('Newton: matched to number 2, Newton (53.4500° N, 2.6300° W).') and two['progress'].startswith('Place 2 of 6. 3 decided, 1 to decide')
                 and back['row'].startswith('row 1 ') and len(undone) == 2
                 and made == [['place:gn:7200002', 'match', 'exactMatch'], ['place:gn:7200004', 'match', 'closeMatch'], ['place:gn:7200005', 'match', 'closeMatch']]), \
             {'after the clear matches': [bulk['row'], bulk['progress']], 'after one answer': [two['row'], two['last'], two['progress']], 'undone': [back['row'], undone], 'recorded': made}
@@ -6896,13 +6896,15 @@ def myd_review_checks(pw, url, tmp):
         ctx, page = fresh(MYD_REVIEW_ANSWERS, name=None)
         try:
             to_review(page); s = seen(page)
-            page.keyboard.press('Escape'); page.evaluate("() => document.activeElement.blur()"); page.keyboard.press('a'); keyed = page.evaluate(MYD_REVIEW_MADE)
-            page.fill('#review-name', 'Ada'); page.press('#review-name', 'Enter'); then = seen(page)
-            act(page, 'Same place'); made = page.evaluate(MYD_REVIEW_MADE)
-            return (s['name'] == 'Who is deciding? Your name is saved with each match, so others know who chose it.' and s['buttons'].count('Same place (off)') == 3 and keyed == []
-                    and then['name'] is None and then['buttons'].count('Same place') == 3 and len(made) == 1), {'asked': s['name'], 'buttons': s['buttons'], 'by the key': keyed, 'then': then['buttons'], 'made': made}
+            page.keyboard.press('Escape'); page.evaluate("() => document.activeElement.blur()"); page.keyboard.press('n'); keyed = page.evaluate(MYD_REVIEW_MADE)
+            # The buttons are live: the first press asks for the name (said, and the field in focus), and once it is given does what was pressed.
+            act(page, 'Same place', 1); asked_ = [seen(page)['warned'], page.evaluate("() => document.activeElement.id"), page.evaluate(MYD_REVIEW_MADE)]
+            page.keyboard.type('Ada'); page.keyboard.press('Enter'); then = seen(page); made = page.evaluate(MYD_REVIEW_MADE)
+            return (s['name'] == 'Who is deciding? Your name is saved with each match, so others know who chose it.' and s['buttons'].count('Same place') == 3 and not any('(off)' in b for b in s['buttons']) and keyed == []
+                    and asked_ == ['Give your name first: each decision is saved as yours.', 'review-name', []]
+                    and then['name'] is None and made == [['place:gn:7200002', 'match', 'exactMatch']]), {'asked': s['name'], 'buttons': s['buttons'], 'by the key': keyed, 'at the first press': asked_, 'then': then['buttons'], 'made': made}
         finally: ctx.close()
-    attempt('Map your data (review): the name of who decides is asked for first, the buttons and the keys waiting for it; given, they work', named_first)
+    attempt('Map your data (review): the name of who decides is asked for; the buttons are live without it, and the first press asks for it and, once it is given, does what was pressed; nothing is decided by a key or a press before', named_first)
 
     def narrow():
         ctx, page = fresh(MYD_REVIEW_ANSWERS)
@@ -6944,7 +6946,7 @@ break in here",
 4,Whitby,,Yorks,1540,,
 5,Newcastle,Newcastle-under-Lyme,Staffs,,,
 6,Barnard Castelle,Barnard Castle,?,,,
-7,Mulgreve,,Yorks,,,
+7,Mulgreve,Mulgrave,Yorks,,,
 8,Ravenser Odd,,Yorks,,,
 Total,12 places,,,,,
 '''
@@ -7023,11 +7025,16 @@ def myd_newcomer_checks(pw, url, tmp):
                 until(p, "() => !document.getElementById('regions-offer').hidden", 30); p.click('#regions-start')
                 until(p, "() => document.querySelectorAll('#regions-level .region-review').length === 5", 60); self.decide_regions()
                 p.click('#methodos-done'); self.at('lookup'); until(p, "() => !document.getElementById('regions-go').hidden", 30); p.click('#regions-go')
-            else: until(p, "() => /^Look up \\d/.test(document.getElementById('lookup-go').textContent)", 30); p.click('#lookup-go')
+            else: until(p, "() => /^Look up \\d/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 30); p.click('#lookup-send')
             self.at('review')
-        def card(self, name):
-            """The card of the place of that name (the first of them), chosen in the list of places."""
-            self.p.evaluate("(name) => { const b = [...document.querySelectorAll('#review-list button, #review-list [data-iri]')].find((x) => x.textContent.trim().startsWith(name)); if (!b) throw new Error('no such place listed: ' + name); b.click(); }", name); self.p.wait_for_timeout(300)
+        def card_at(self, name):
+            """The first place of that name on the page, gone to with the review's own buttons (its list on "all places")."""
+            p = self.p
+            while not p.is_disabled('#review-prev'): p.click('#review-prev')
+            for _ in range(20):
+                if p.inner_text('#review-subject') == name: break
+                p.click('#review-next')
+            p.wait_for_timeout(500)
         def finish(self):
             """The decisions saved, the locations taken where any are offered, and the workflow at the map."""
             p = self.p; p.click('#finish')
@@ -7105,6 +7112,35 @@ def myd_newcomer_checks(pw, url, tmp):
               and first['matched to'] == 'Newport' and first['gazetteer'] == 'World Historical Gazetteer' and first['match link'].endswith('place:gn:6100011') and first['region matched to'] == 'Shropshire' and first['region link'].endswith('place:gn:6100001')
               and rows[-1]['region matched to'] == '')
         return ok, got
+    def review_told(w):
+        p, got = w.p, {}
+        w.to_review(regions=False); made = lambda: sorted(p.evaluate("() => window.__plato.work.candidates.filter((c) => c.decision).map((c) => [window.__plato.work.places[c.candidate_source].label, c.other.label, c.decision.kind, c.decision.identityType ?? null])"))
+        cards = lambda: p.eval_on_selector_all('#review-place li.candidate', "ls => ls.map((l) => [l.querySelector('h4').textContent, l.querySelector('.facts')?.textContent || '', !!l.querySelector('.badge.good')?.checkVisibility()])")
+        got['bulk'] = [p.inner_text('#bulk-accept'), p.inner_text('#bulk-clear')]; got['row'] = p.inner_text('#review-place .row-of'); got['cards'] = cards(); w.shot('09-newport')
+        got['none'] = p.inner_text('#review-none')
+        p.select_option('#review-filter', 'all'); w.card_at('Newcastle'); got['newcastle'] = [cards(), w.said('#review-place .namesakes')]; w.shot('10-newcastle')
+        p.click('#bulk-accept'); p.wait_for_timeout(700); got['accepted'] = [p.inner_text('#bulk-result'), p.eval_on_selector_all('#bulk-list li', 'ls => ls.map((l) => l.innerText.trim())')]; got['made'] = made(); w.shot('11-accepted')
+        p.click('#bulk-list li:last-child button'); p.wait_for_timeout(300); got['one undone'] = [p.inner_text('#review-subject'), len(p.query_selector_all('#bulk-list li')), len(made())]
+        p.locator('#review-place button[data-act="match"]').first.click(); p.wait_for_timeout(900); got['confirmed'] = [x for x in made() if x[0].startswith('Barnard')]
+        w.card_at('Newport'); p.locator('#review-place button[data-act="match"]').nth(0).click(); p.wait_for_timeout(900); got['told'] = p.inner_text('#review-place .review-last')
+        n = len(w.posts); p.click('#review-none button[data-again]'); until(p, "() => window.__plato.lookup.running === false && /^Found suggestions/.test(document.getElementById('review-none').textContent)", 30)
+        got['again'] = [p.inner_text('#review-none'), p.locator('#review-none button[data-again]').count(), sorted(q['query'] for b in w.posts[n:] for q in b.values())]; w.shot('12-again')
+        w.card_at('Whitby'); got['whitby'] = dict(p.eval_on_selector_all('#review-place .given div', "ds => ds.map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent])"))
+        w.card_at('Mulgreve'); got['mulgreve'] = w.said('#review-place .subject'); got['last'] = [w.said('#review-place .review-foot'), p.locator('#review-place button[data-act="later"]').count()]
+        c = got['cards']
+        ok = (got['bulk'] == ['Accept the 3 clear matches', 'They are saved as “much the same place”, until you confirm them one by one with “Same place”. A clear match is WHG\'s top answer, with the same name or a score of 90 or more, and no second place of that name.']
+              and got['row'] == 'row 4 of the sheet' and c[0][:2] == ['1Newport', 'United Kingdom · Newport, a market town in Shropshire'] and c[2][1] == 'United Kingdom · same spot as number 2' and c[3][1] == 'United Kingdom · no location in WHG, so not on the map' and 'Country' not in str(c)
+              and got['none'].startswith('WHG found nothing for “Mulgreve”, “Ravenser Odd”, “12 places”. ') and got['none'].endswith('with other forms of the names, and the other names in your table')
+              and [x[2] for x in got['newcastle'][0]] == [False, False] and got['newcastle'][1] == 'Number 1 is called “Newcastle-under-Lyme”, one of the other names your table gives this place: which one is yours to decide.'
+              and got['accepted'][0].startswith('3 matches accepted as yours, listed below. Undo all of them') and '1 place has another suggestion bearing one of the other names your table gives, and is left to you.' in got['accepted'][0]
+              and got['accepted'][1] == ['Whitby Undo', 'Whitby Undo', 'Barnard Castelle as Barnard Castle Undo'] and got['made'] == [['Barnard Castelle', 'Barnard Castle', 'match', 'closeMatch'], ['Whitby', 'Whitby', 'match', 'closeMatch'], ['Whitby', 'Whitby', 'match', 'closeMatch']]
+              and got['one undone'] == ['Barnard Castelle', 2, 2] and got['confirmed'] == [['Barnard Castelle', 'Barnard Castle', 'match', 'exactMatch']]
+              and got['told'].startswith('Newport: matched to number 1, Newport (Newport, a market town in Shropshire).')
+              and got['again'][0] == 'Found suggestions for 1 of 3: “Mulgreve”. Still nothing for “Ravenser Odd”, “12 places”.' and got['again'][1] == 0 and 'Mulgrave' in got['again'][2]
+              and got['whitby'].get('Notes') == 'a line break in here' and not any(k.startswith(':') for k in got['whitby']) and 'Looked up everywhere, as Mulgreve and Mulgrave.' in got['mulgreve'] and 'To be looked up' not in got['mulgreve'])
+        return ok, got
+    walk('the review tells same-named suggestions apart by what WHG says of them, and by the map; a suggestion the table itself speaks against is no clear match; what one press accepted is listed, each with its Undo, and the button says how it is saved; a search again says what it found, and is not offered twice; and the row is the sheet\'s own', review_told)
+
     walk('the places counted, listed on the map and given back are the rows of the table alone: no region is among them, each row says what its region was matched to, and a match is named by its record, with the gazetteer beside it', own_counted)
 
     walk('with regions as without, "Save my match and go on" saves the decisions by the same press, with no file to save first, and the workflow is at the locations', regions_saved)
