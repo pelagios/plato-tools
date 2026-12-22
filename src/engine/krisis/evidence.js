@@ -3,8 +3,9 @@
 // gathered (match.js), so that it is there whether the dataset is the table itself or the PLATO document made from it,
 // whose notes keep each column the reader had no field for as "First mentioned: 1259" (hermes/columns.js).
 //
-// Kept in the work file (work.js, places[iri].given), for the review alone: nothing of it is sent to a gazetteer,
-// and no decision, nor anything written to a dataset, takes it.
+// Kept in the work file (work.js, places[iri].given), for the review alone: no gazetteer is sent it, and
+// no decision, nor anything written to a dataset, takes it. It is part of the review, and goes where the review goes: into
+// the file downloaded, and into any project that holds the review, one saved to WHG or shared by a link among them.
 import { chainOfNote } from '../hermes/within.js';
 
 /** How much is kept of one place: this many facts, each this long. */

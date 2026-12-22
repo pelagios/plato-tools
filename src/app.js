@@ -44,6 +44,8 @@ import { REGION_WORDS } from './engine/words.js';
 // The panels' words in a scholar-facing workflow (plain-panels.js): the tools' own outside one.
 import { REGION_SAID as RP, PAGE_REPORT, PLAIN_SUGGESTIONS, PLAIN_SUGGESTIONS_REPORT, plainExported } from './engine/plain-panels.js';
 import { levelNames, levelLabel, navigator as levelNavigator, firstOpen, chainOf, placeChain, constraintLine, notesOf, relaxOptions, costOf, levelRegions, unsettledOf, placesToLook, lockedPlaces, wouldClear, priorOf, restorePrior, nameOf, regionDomId, certaintyChoices, CERTAINTY_DEFAULT, regionMatchOptions } from './krisis/region-page.js';
+import { tallyOf } from './engine/krisis/tally.js';
+import { namedApart } from './krisis/map-fit.js';
 import { mountMethodos } from './methodos/page.js';
 import { version as TOOLS_VERSION } from '../package.json';
 import { mountScope, aatLabels, BUNDLED_AAT_LABELS } from './scope-page.js';
@@ -2094,29 +2096,11 @@ const undecided = (iri) => candidatesOf(work, iri).findIndex((c) => !c.decision)
 // A place still to decide has candidates, none of them decided; one with no candidates has nothing to decide.
 // (In a scholar-facing workflow, one still open: with some set aside and others not yet judged, it is still to decide.)
 const toDecide = (iri) => (isPlain() ? tally().at.get(iri) === 'open' : !isReviewed(work, iri) && candidatesOf(work, iri).length > 0);
-/**
- * Where each place stands, read once until the review changes: 'open' (a suggestion waits for a decision, and none is a
- * match), 'decided' (or set aside by its row state), 'none' (looked up, nothing suggested), 'already' (all that was found is
- * already its match in the data), 'unasked'; and how many of each.
- */
+/** Where each place stands (krisis/tally.js), read once until the review changes. */
 let tallied = null;
 function tally() {
   const key = progressSig();
-  if (tallied?.work === work && tallied.key === key) return tallied;
-  const has = new Map(), last = new Map(), at = new Map();
-  for (const c of work.candidates) {
-    const t = has.get(c.candidate_source) || { settled: false, waiting: false };
-    if (!c.decision) t.waiting = true; else if (c.decision.kind === 'match') t.settled = true;
-    has.set(c.candidate_source, t);
-  }
-  for (const l of work.lookups || []) for (const [iri, q] of Object.entries(l.queries)) last.set(iri, q);
-  const n = { total: 0, suggested: 0, open: 0, decided: 0, none: 0, already: 0, unasked: 0 };
-  for (const iri of Object.keys(work.places)) {
-    const t = has.get(iri), q = last.get(iri);
-    const is = work.places[iri].rowState || (t && (t.settled || !t.waiting)) ? 'decided' : t ? 'open' : q?.state !== 'answered' ? 'unasked' : q.found ? 'already' : 'none';
-    at.set(iri, is); n[is]++; n.total++; if (t) n.suggested++;
-  }
-  tallied = { work, key, at, ...n };
+  if (tallied?.work !== work || tallied.key !== key) tallied = { work, key, ...tallyOf(work) };
   return tallied;
 }
 function goTo(i, focus = true) {
@@ -2132,16 +2116,22 @@ function step(dir) {
   return null;
 }
 function move(dir) {
+  lastDecision = null;
   const i = step(dir);
   allDone = i === null && dir > 0 && $('review-filter').value === 'undecided' && !order.some(toDecide);
   if (i !== null) goTo(i); else render(true);
 }
+// When the page last went on by itself to another place: a key pressed before the reader can have seen it (typed ahead, or
+// pressed twice) was meant for the place before, and decides nothing here.
+let wentAt = -Infinity;
+const UNSEEN = 700;
 /** On to the next place still to decide, from here round to the first (a scholar-facing workflow); with none left, that is said. */
 function onward() {
   if ($('review-filter').value !== 'undecided') { const i = step(1); if (i !== null) return goTo(i); }
   const k = order.findIndex((iri, i) => i > cursor && toDecide(iri)), i = k >= 0 ? k : order.findIndex(toDecide);
   allDone = i < 0;
   if (i >= 0) goTo(i); else render(true);
+  wentAt = performance.now();
 }
 function decideOn(id, kind, basis) {
   if (isPlain() && !reviewer()) return askName(true, W.nameNeeded);
@@ -2184,19 +2174,26 @@ const basisForm = (c, d) => (basisFor === c.id ? `<form class="basis" data-id="$
   + `<input id="basis-input" type="text" value="${escapeHtml(d?.basis || '')}" autocomplete="off">`
   + `<button type="submit" class="primary">Record as different places</button><button type="button" data-act="cancel-basis">Cancel</button>`
   + `<p class="warn" id="basis-warn" hidden>${escapeHtml(W.basisNeeded)}</p></form>` : '');
-function plainCandidateHtml(c, i) {
+/** What tells a suggestion from the others: its country, its kind, what WHG says of it (but for the country again), how far it is from the place's own point. */
+function factsOf(c) {
+  const o = c.other || work.places[c.candidate_candidate] || {}, said = String(c.gazetteer?.description || '').trim();
+  return [countryNames(o.ccodes).join(', '), candidateTypes(c).map(kindName).filter(Boolean).join(', '), /^Countr(y|ies):/.test(said) ? '' : said.length > 140 ? `${said.slice(0, 139)}…` : said,
+    Number.isFinite(c.distance_km) ? CARD.apart(c.distance_km) : ''].filter(Boolean).join(' · ');
+}
+function plainCandidateHtml(c, i, all) {
   const o = c.other || work.places[c.candidate_candidate] || {}, d = c.decision, id = escapeHtml(c.id), off = reviewer() ? '' : ' disabled';
   const btn = (act, text, more = '') => `<button type="button"${more} data-act="${act}" data-id="${id}" aria-pressed="${d?.kind === act}"${off}>${escapeHtml(text)}</button>`;
   const country = c.lookup ? countryCheck(work.places[c.candidate_source], c) : null, clear = c.lookup && guardOf(c).pass;
-  const tie = clear ? guardedPlan().tied.find((t) => t.id === c.id) : null;
-  const facts = [countryNames(o.ccodes).join(', '), candidateTypes(c).map(kindName).filter(Boolean).join(', '), Number.isFinite(c.distance_km) ? CARD.apart(c.distance_km) : ''].filter(Boolean);
+  const tie = clear && guardedPlan().tied.some((t) => t.id === c.id);
+  // Two that read the same are told apart by where they are, one from the other.
+  const from = namedApart(all.map((x) => ({ name: `${candLabel(x)}|${factsOf(x)}`, at: (x.other || work.places[x.candidate_candidate])?.point })))[i];
+  const facts = [factsOf(c), from ? CARD.from(from) : ''].filter(Boolean);
   return `<li class="candidate${i === current ? ' current' : ''}${d ? ' decided' : ''}" data-id="${id}" tabindex="-1"${i === current ? ' aria-current="true"' : ''}>`
     + `<div class="cand-row"><div class="cand-what"><h4><span class="n cand-n">${i + 1}</span>${escapeHtml(o.label || c.candidate_candidate)}</h4>`
     + (facts.length ? `<p class="facts">${escapeHtml(facts.join(' · '))}</p>` : '')
     + (c.far ? `<p class="far">${escapeHtml(LW.far(lookupOf(c.lookup)?.parameters?.maxDistanceKm ?? 50))}</p>` : '')
     + (country?.agrees === false ? `<p class="far">${escapeHtml(CARD.elsewhere(country))}</p>` : '')
     + (clear && !tie && !d ? `<p class="badge good">${escapeHtml(CARD.clear)}</p>` : '')
-    + (tie ? `<p class="badge namesakes">${escapeHtml(GW.namesakes(tie.count, tie.region))}</p>` : '')
     + (d ? `<p class="decision">${escapeHtml(W.decision(d))}</p>` : '') + '</div>'
     + `<div class="acts">${btn('match', CARD.same, d ? '' : ' class="primary"')}${btn('not-this', CARD.not)}`
     + (d ? `<button type="button" data-act="undo" data-id="${id}">${escapeHtml(CARD.undo)}</button>` : '') + '</div></div>'
@@ -2236,8 +2233,10 @@ function drawMap(m) {
     mapMade = import('./krisis/review-map.js').then((x) => x.reviewMap(canvas, CARD.map.noWebgl)).then((api) => { window.__review_map = api.map; return { api }; }, (e) => ({ why: e?.message || String(e) }));
   }
   mapMade.then(({ api, why }) => {
+    canvas.hidden = !api;
     if (api) return show(api);
-    canvas.hidden = true; said.textContent = CARD.map.failed(why); state.reviewMap = { phase: 'failed', why };
+    if (why !== CARD.map.noWebgl) mapMade = null;   // not loaded (the connection, say): tried again when the review is next drawn
+    said.textContent = CARD.map.failed(why); state.reviewMap = { phase: 'failed', why };
   });
 }
 /** Whether a whole lookup has been answered and nothing was suggested for any place. */
@@ -2247,11 +2246,11 @@ function searchesFor(iris) { try { const svc = lookupService(); return svc.probl
 const noneOf = () => order.filter((iri) => tally().at.get(iri) === 'none');
 function drawNone() {
   const box = $('review-none'), t = isPlain() && order.length ? tally() : null;
-  const some = t && t.none && t.none < t.total && !looking;
+  const some = t && work.lookups?.length && t.none && t.none < t.total && !looking;
   box.hidden = !some;
   if (!some) { box.replaceChildren(); return; }
   const none = noneOf(), first = none.slice(0, 6), may = mayLookUp(lookupService());
-  box.innerHTML = `${escapeHtml(CARD.someNone(t.suggested, t.total, none.length))} `
+  box.innerHTML = `${escapeHtml(CARD.someNone)} `
     + first.map((iri) => `<button type="button" class="link" data-to="${escapeHtml(iri)}">${escapeHtml(work.places[iri].label || iri)}</button>`).join(', ')
     + (none.length > first.length ? ` ${escapeHtml(CARD.andMore(none.length - first.length))}` : '') + '.'
     + (may ? ` <button type="button" data-again="none">${escapeHtml(CARD.tryNone(none.length))}</button>` : '');
@@ -2278,14 +2277,14 @@ $('review-place').addEventListener('toggle', (e) => { const k = e.target.dataset
 function plainPlaceHtml(iri, place, cands) {
   const id = placeId(iri), open = tally().at.get(iri) === 'open', off = reviewer() ? '' : ' disabled';
   const find = lookupPlaceHtml(iri, place), more = `place:${iri}`;
-  const others = tally().open > (open ? 1 : 0);
+  const others = tally().open > (open ? 1 : 0), tie = guardedPlan().tied.find((t) => cands.some((c) => c.id === t.id));
   return (lastDecision && work.places[lastDecision.iri] ? `<p class="review-last">${escapeHtml(CARD.last(work.places[lastDecision.iri].label || lastDecision.iri, lastDecision.what))} <button type="button" class="link" data-act="undo-last">${escapeHtml(CARD.undo)}</button></p>` : '')
     + (allDone ? `<div class="review-all-done"><p class="good">${escapeHtml(W.allDone)}</p>${workflowStep?.op === 'review' ? `<button type="button" class="primary" data-again="without">${escapeHtml(goOnLabel())}</button>` : ''}</div>` : '')
     + `<div class="subject"><h3 id="review-subject">${escapeHtml(place.label || iri)}</h3>` + (id ? `<p class="row-of">${escapeHtml(id)}</p>` : '')
     + givenHtml(place) + (W.names(place.label, place.names) ? `<p>${escapeHtml(W.names(place.label, place.names))}</p>` : '')
     + placeRegionHtml(iri, place) + refCheckHtml(place) + '</div>'
-    + (cands.length ? '' : find) + mapHtml(mapOf(place, cands))
-    + (cands.length ? `<ol class="candidates">${cands.map(plainCandidateHtml).join('')}</ol>` : '')
+    + (cands.length ? '' : find) + (tie && open ? `<p class="namesakes">${escapeHtml(GW.namesakes(tie.count, tie.region))}</p>` : '') + mapHtml(mapOf(place, cands))
+    + (cands.length ? `<ol class="candidates">${cands.map((c, i) => plainCandidateHtml(c, i, cands)).join('')}</ol>` : '')
     + `<div class="review-foot">${open && cands.length > 1 ? `<button type="button" data-act="none-of"${off}>${escapeHtml(CARD.noneOf)}</button>` : ''}`
     + (open && others ? `<button type="button" data-act="later">${escapeHtml(CARD.later)}</button>` : '') + '</div>'
     + foldHtml(more, CARD.placeDetails, `<p>${escapeHtml(W.point(place.point))}</p><p class="iri">${escapeHtml(iri)}</p>` + rowStateHtml(place) + (cands.length ? find : ''), findFor === iri);
@@ -2304,15 +2303,17 @@ function finishWords(plain = isPlain()) {
   if (plain) $('finish').textContent = reviewing ? goOnLabel() : PLAIN_FINISH.button;
   // Not the thing to press first while there is everything still to decide.
   $('finish').classList.toggle('primary', !(reviewing && work && tally().open && !savesSomething()));
-  note.textContent = reviewing && work ? CARD.still(tally().open) : ''; note.hidden = !note.textContent;
+  note.textContent = reviewing && work && tally().open ? CARD.still : ''; note.hidden = !note.textContent;
+  $('review-from').hidden = !plain || !work?.lookups?.length || document.body.hasAttribute('data-review-zero'); $('review-from').textContent = CARD.whg;
 }
 // "Save my 8 matches and go on" does two steps of the workflow: the review is said done, and once the workflow has come to
 // the step that saves the decisions, that is pressed too. Armed for the review as it stood: changed since, it is not pressed.
-let saveNext = null, drawnAt = null;
+let saveNext = null, goingOn = false, drawnAt = null;
 function saveAndGoOn() {
   if (savesSomething() && !reviewer()) return askName(true, W.nameNeeded);
   const problem = reviewerProblem(); if (problem) return showWarning(problem);
   showWarning('');
+  goingOn = true;   // until the workflow has gone on (or said why not): a second press would do the next step too
   saveNext = savesSomething() ? { work, sig: progressSig() } : null;
   document.querySelector('input[name="review-output"][value="dataset"]').checked = true;   // the usual choice, which the next steps need; the other is offered at the step that saves
   $('methodos-done').click();
@@ -2322,11 +2323,12 @@ function reviewAtStep() {
   finishWords();
   if (!isPlain()) { saveNext = null; return; }
   const op = workflowStep?.op;
+  if (goingOn) setTimeout(() => { goingOn = false; }, UNSEEN);
   // What is drawn at the review step alone (nothing found for any place; the button under "You have decided…") is drawn again on coming to it, or leaving it.
   if (work && drawnAt !== op && !$('review').hidden) redrawReview();
   if (saveNext && op !== 'review') {
     const armed = saveNext; saveNext = null;
-    if (op === 'apply' && armed.work === work) setTimeout(() => { if (work === armed.work && progressSig() === armed.sig && workflowStep?.op === 'apply' && !busy && !looking) $('finish').click(); }, 0);
+    if (op === 'apply' && armed.work === work) setTimeout(() => { if (work === armed.work && progressSig() === armed.sig && workflowStep?.op === 'apply' && !busy && !looking) finishReview(); }, 0);
   }
 }
 /**
@@ -2442,6 +2444,8 @@ function candidateHtml(c, i) {
 function openBasis(id) { basisFor = id; current = Math.max(0, candidatesOf(work, order[cursor]).findIndex((c) => c.id === id)); render(); }
 $('review-place').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]'); if (!b || busy) return;
+  // The second press of a double click falls on the place gone on to, under the same pointer: it decides nothing there.
+  if (isPlain() && e.detail > 1 && e.timeStamp < wentAt + UNSEEN) return;
   const { act, id } = b.dataset;
   if (act === 'match' || act === 'not-this') decideOn(id, act);
   else if (act === 'distinct') openBasis(id);
@@ -2456,6 +2460,7 @@ $('review-place').addEventListener('click', (e) => {
     unsaved++; basisFor = null; lastDecision = { iri, ids, what: CARD.lastNone };
     onward();
   } else if (act === 'undo-last') {
+    if (!lastDecision) return;
     const { iri, ids } = lastDecision; lastDecision = null; allDone = false;
     for (const x of ids) decide(work, x, null);
     unsaved++;
@@ -2480,6 +2485,9 @@ document.addEventListener('keydown', (e) => {
   const k = e.key;
   if (k === 'j' || k === 's') move(1);
   else if (k === 'k') move(-1);
+  // A decision is one press: a key held down makes none, and in a scholar-facing workflow nor does one meant for the place
+  // before, or on a place that has its answer (its buttons change it).
+  else if (/^[and1-9]$/.test(k) && (e.repeat || (isPlain() && (e.timeStamp < wentAt + UNSEEN || tally().at.get(order[cursor]) !== 'open' || (/[1-9]/.test(k) ? cands[+k - 1] : c)?.decision)))) { /* not taken */ }
   else if (k === 'a' && c) decideOn(c.id, 'match');
   else if (/^[1-9]$/.test(k) && cands[+k - 1]) { current = +k - 1; decideOn(cands[current].id, 'match'); }
   else if (k === 'n' && c) decideOn(c.id, 'not-this');
@@ -2516,7 +2524,11 @@ $('save-review').onclick = () => {
 };
 $('finish').onclick = () => {
   if (!work) return;
+  if (isPlain() && goingOn) return;
   if (isPlain() && workflowStep?.op === 'review') return saveAndGoOn();
+  finishReview();
+};
+function finishReview() {
   if (!readable(input)) return showWarning(files.length ? W.notRecognisedAtFinish : W.noDataset);
   if (!reviewer()) return askName(true, W.nameNeeded);
   const problem = reviewerProblem(); if (problem) return showWarning(problem);
@@ -2524,7 +2536,7 @@ $('finish').onclick = () => {
   // Said, not acted on: the review's saved address is what Finish writes for.
   showWarning(baseDiffers(work, $('base').value) || '');
   start('apply', document.querySelector('input[name="review-output"]:checked').value);
-};
+}
 // Krisis: the suggestions exported as a candidate set (engine/krisis/candidates.js), made here on the
 // page from the work object, which then stores each candidate's address (saved with the review). The
 // earlier sets given are left out of it, and Finish passes both to apply.

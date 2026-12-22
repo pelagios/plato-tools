@@ -6,7 +6,8 @@ import { setPlain } from '../src/engine/plain-panels.js';
 import { review, guardWords, rowWords, lookupPage, REVIEW_KEPT } from '../src/engine/words.js';
 import { REVIEW_SAID, GUARD_SAID, ROW_SAID, LOOKUP_SAID, KEPT_SAID, CARD, PLAIN_REVIEW, PLAIN_GUARD, PLAIN_ROW, PLAIN_LOOKUP, COPY_REVIEW } from '../src/engine/plain-review.js';
 import { PLAIN_FINISH } from '../src/engine/plain.js';
-import { boxOf, fitTo } from '../src/krisis/map-fit.js';
+import { tallyOf } from '../src/engine/krisis/tally.js';
+import { boxOf, fitTo, namedApart } from '../src/krisis/map-fit.js';
 import { GIVEN_KEYS } from '../src/engine/krisis/evidence.js';
 
 const EXPERT = /attestation|candidate|reconcile|guard|\bFinish\b|dataset|identit/i;
@@ -53,10 +54,7 @@ test('the review in plain words: each fact of a row with no heading of its own h
   for (const k of GIVEN_KEYS) assert.ok(CARD.given[k], k);
   assert.equal(CARD.save(1), 'Save my match and go on');
   assert.equal(CARD.save(8), 'Save my 8 matches and go on');
-  assert.equal(CARD.zero(12), 'WHG found no match for any of your 12 places.');
-  assert.equal(CARD.someNone(9, 12, 3), '9 of your 12 places have suggestions. 3 have none:');
-  assert.equal(CARD.someNone(0, 12, 3), 'WHG found nothing for 3 of your 12 places:');   // the rest matched already in the data
-  assert.equal(CARD.still(0), '');
+  assert.equal(CARD.zero(12), 'The World Historical Gazetteer (WHG) found no match for any of your 12 places.');
   assert.equal(review.decision(null), 'Not decided yet'); assert.equal(PLAIN_REVIEW.decision(null), '');
   assert.equal(PLAIN_REVIEW.decision({ kind: 'match', identityType: 'exactMatch' }), 'You decided: the same place');
   assert.ok(lookupPage.find('WHG'));
@@ -72,4 +70,34 @@ test('the review\'s map: fitted to the suggestions near the place, or near the f
   assert.deepEqual(boxOf([[-3, 50], [2, 51]]), [-3, 50, 2, 51]);
   assert.equal(CARD.map.key(true, [3]), 'Each number is a suggestion below. The dot with no number is your own place. Number 3 is far from here: zoom out to see it.');
   assert.equal(CARD.map.key(false, [1, 2, 4]), 'Each number is a suggestion below. Numbers 1, 2 and 4 are far from here: zoom out to see them.');
+});
+
+test('the review opened again is said in plain words: how many places are decided and where it is kept, with no file spoken of', () => {
+  const said = plainly(() => KEPT_SAID.reopened({ at: Date.UTC(2026, 11, 1), reviewed: 1 }, 'browser'));
+  assert.match(said, /^Your review is open again as you left it on .*, with 1 place decided\. Your decisions are kept in this browser as you go\./);
+  assert.doesNotMatch(said, /\bfile\b|reviewed/);
+  assert.match(plainly(() => KEPT_SAID.restored({ at: 0, reviewed: 3, fileReviewed: 0 }, 'tab')), /with 3 places decided\. .*this tab only/);
+  assert.match(KEPT_SAID.reopened({ at: 0, reviewed: 1 }, 'browser'), /No file has this yet/);
+});
+
+test('where each place stands: by its latest lookup that answered, so that a search again which was not answered takes nothing from what an earlier one found', () => {
+  const place = { label: 'x', names: ['x'], point: null }, work = { places: { a: place, b: place, c: place, d: place, e: place, f: { ...place, rowState: 'filter' } }, candidates: [
+    { candidate_source: 'a' }, { candidate_source: 'a', decision: { kind: 'not-this' } }, { candidate_source: 'e', decision: { kind: 'match' } }, { candidate_source: 'e' }],
+  lookups: [{ queries: { a: { state: 'answered', found: 2 }, b: { state: 'answered', found: 0 }, c: { state: 'answered', found: 1 }, d: { state: 'unanswered' } } }, { queries: { b: { state: 'unanswered' }, c: { state: 'pending' } } }] };
+  const { at, ...n } = tallyOf(work);
+  assert.deepEqual(Object.fromEntries(at), { a: 'open', b: 'none', c: 'already', d: 'unasked', e: 'decided', f: 'decided' });
+  assert.deepEqual(n, { total: 6, suggested: 2, open: 1, decided: 2, none: 1, already: 1, unasked: 1 });
+  // Answered later, the later answer is the one; and a review with no lookup at all (two datasets matched) has its places with nothing suggested.
+  work.lookups.push({ queries: { b: { state: 'answered', found: 3 } } });
+  assert.equal(tallyOf(work).at.get('b'), 'already');
+  assert.equal(tallyOf({ ...work, lookups: [] }).at.get('b'), 'none');
+});
+
+test('two suggestions that read the same are told apart by where they are, one from the other; what reads differently, or has no point, is left as it is', () => {
+  const of = (name, ...at) => ({ name, at: at.length ? at : null });
+  const [a, b, c, d] = namedApart([of('N|GB', -2.45, 53.26), of('N|GB', -2.63, 53.45), of('N|US', -71, 42), of('N|GB')]);
+  assert.deepEqual([a, c, d], [null, null, null]);
+  assert.equal(CARD.from(b), '24 km north-west of number 1');
+  assert.equal(CARD.from({ of: 1, km: 0.4, way: 'east' }), 'within 1 km of number 1');
+  assert.equal(namedApart([of('N', 179.9, 0), of('N', -179.9, 0)])[1].way, 'east');   // across the antimeridian, the short way
 });

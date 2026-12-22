@@ -71,9 +71,12 @@ export const PLAIN_LOOKUP = {
 };
 export const LOOKUP_SAID = wordsOf(lookupPage, PLAIN_LOOKUP);
 
+const putBack = ({ at, reviewed }, where) => `Your review is open again as you left it on ${new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, with ${many(reviewed, 'place')} decided. ${PLAIN_KEPT.kept(where)}`;
 export const PLAIN_KEPT = {
   kept: (where) => (where === 'tab' ? 'Your decisions are kept for this tab only, as you go (your working data is not kept between visits). They are sent nowhere.' : 'Your decisions are kept in this browser as you go. They are sent nowhere.'),
-  ...Object.fromEntries(['restored', 'offered', 'tooBig', 'reopened'].map((k) => [k, (...a) => copied(REVIEW_KEPT[k](...a))])),
+  ...Object.fromEntries(['offered', 'tooBig'].map((k) => [k, (...a) => copied(REVIEW_KEPT[k](...a))])),
+  /** After a reload, or a visit another day: the review opened again by itself. */
+  reopened: (said, where) => putBack(said, where), restored: (said, where) => putBack(said, where),
   notKept: copied(REVIEW_KEPT.notKept),
 };
 export const KEPT_SAID = wordsOf(REVIEW_KEPT, PLAIN_KEPT);
@@ -89,16 +92,20 @@ export const CARD = {
   details: 'Details',
   placeDetails: 'More about this place',
   same: 'Same place', not: 'Not this one', distinct: 'Different places…', undo: 'Undo',
+  /** Which way, and how far, from an earlier suggestion that reads the same (krisis/map-fit.js namedApart). */
+  from: (f) => (f.km < 1 ? `within 1 km of number ${f.of}` : `${n(Math.round(f.km))} km ${f.way} of number ${f.of}`),
+  /** Under the review's heading: whose the suggestions are, the name given in full once. */
+  whg: 'The suggestions are from the World Historical Gazetteer (WHG).',
   noneOf: 'None of these', later: 'Decide later',
   clear: 'Clear match',
   /** Above the next place, once a decision has moved on: what was decided, with Undo. */
   last: (place, what) => `${place}: ${what}.`,
   lastSame: (name) => `the same place as ${name}`, lastNone: 'none of the suggestions',
   /** Places with no suggestion, above a review where others have some. */
-  someNone: (some, total, k) => (!some ? `WHG found nothing for ${n(k)} of your ${many(total, 'place')}:` : `${n(some)} of your ${many(total, 'place')} ${some === 1 ? 'has' : 'have'} suggestions. ${n(k)} ${k === 1 ? 'has' : 'have'} none:`),
+  someNone: 'WHG found nothing for',
   andMore: (k) => `and ${n(k)} more`,
   tryNone: (k) => `Search again for ${k === 1 ? 'it' : `these ${n(k)}`} with other forms of the ${k === 1 ? 'name' : 'names'}`,
-  zero: (total) => `WHG found no match for ${total === 1 ? 'your 1 place' : `any of your ${n(total)} places`}.`,
+  zero: (total) => `The World Historical Gazetteer (WHG) found no match for ${total === 1 ? 'your 1 place' : `any of your ${n(total)} places`}.`,
   zeroWhy: (scoped) => `This often means the names are historical spellings${scoped ? ', or the Scope is too narrow' : ''}. You can:`,
   again: (k) => `Search again with other forms of the names (${many(k, 'search', 'searches')})`,
   scope: 'Change the Scope',
@@ -107,7 +114,7 @@ export const CARD = {
   goOn: 'Go on',
   save: (k) => (k === 1 ? 'Save my match and go on' : `Save my ${n(k)} matches and go on`),
   saveDecisions: 'Save my decisions and go on',
-  still: (k) => (k ? `${many(k, 'place')} still ${k === 1 ? 'has' : 'have'} suggestions you have not decided on. ${k === 1 ? 'It is' : 'They are'} left without a match if you go on now.` : ''),
+  still: 'A place you have not decided on is left without a match.',
   map: { show: 'Show the suggestions on a map', hide: 'Hide the map', loading: 'Drawing the map…', yours: 'Your place',
     label: 'Map of the numbered suggestions', key: (own, far = []) => `Each number is a suggestion below.${own ? ' The dot with no number is your own place.' : ''}${far.length ? ` ${far.length === 1 ? `Number ${far[0]} is` : `Numbers ${far.slice(0, -1).join(', ')} and ${far.at(-1)} are`} far from here: zoom out to see ${far.length === 1 ? 'it' : 'them'}.` : ''}`,
     failed: (why) => `The map cannot be shown: ${why}. You can still decide from the list below.`, noWebgl: 'it needs WebGL, which this browser or window has turned off' },

@@ -1983,8 +1983,9 @@ others), and records the reviewer's judgements as PLATO attestations. `src/engin
     dates, each column kept in a note as "Heading: value", its description, free notes and source, read
     from the record as `gather()` reads it, so that it is there whether the dataset is the table or the
     PLATO document made from it. At most 8 facts of 240 characters, the source never crowded out. Kept
-    in the work file as `places[iri].given` (optional: a file without it is read as before), sent to no
-    service and written to no dataset. A place's working id is said as "row 3 of your table" or its own
+    in the work file as `places[iri].given` (optional: a file without it is read as before). No
+    gazetteer is sent it and no dataset written has it, but it travels with the review: in the file
+    downloaded, and in any project that holds the review, one saved to WHG or shared by a link included. A place's working id is said as "row 3 of your table" or its own
     id; the address, the coordinates and the row state are in the fold "More about this place".
   - **The map** (`src/krisis/review-map.js`, loaded when first shown, with `src/chora/map.js`): made
     once, its element put back into its place at each drawing of the review. Numbered markers are the
@@ -1993,15 +1994,18 @@ others), and records the reviewer's judgements as PLATO attestations. `src/engin
   - **One answer goes on.** "Same place" answers for the place and goes to the next still to decide,
     round to the first; "None of these" records `not-this` on each suggestion not yet decided, as
     pressing each would. What was decided is said above the next place, with Undo. A place is open
-    while a suggestion waits and none is a match (`tally()`, read once until the review changes), which
+    while a suggestion waits and none is a match (`krisis/tally.js`, from each
+    place's latest lookup that answered), which
     is what the count says: decided, to decide, with no suggestion.
+  - **Keys**: a held key decides nothing; nor does one pressed within 0.7 s of the page going on by itself
+    (it was meant for the place before), nor one on a place that has its answer.
   - **Nothing found**: named above the review when it is some places, and in place of the review when it
     is all, with a search again under every form of the names (`variants` and `allNames`), whose cost is
     on the button, and "Go on without matches".
   - **One button** (`saveAndGoOn`): at the review step `#finish` says the step done in the tracker and,
     once the workflow has come to the step that saves the decisions, presses that too, if there is
     anything to save and the review has not changed. Where the next step is another (the regions,
-    Wikidata), it only goes on. A review a reload put away is opened again by itself, once, through the
+    Wikidata), it only goes on. The tracker offers no "This step is done" of its own there. A review a reload put away is opened again by itself, once, through the
     tracker's own "Open the review" (`reopenReview`), as the page opens and not later: a project
     opened brings its own review.
   - Unit tests: `test/krisis-evidence.test.js`, `test/plain-review.test.js`; in the browser,

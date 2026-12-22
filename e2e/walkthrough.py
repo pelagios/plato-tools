@@ -508,14 +508,14 @@ def regions_walk(w):
         for _ in range(12):
             if 'Wood Lane' in w.page.inner_text('#review-subject'): break
             w.page.click('#review-next')
-        badge = w.page.eval_on_selector_all('#review-place .badge.namesakes', 'els => els.map((e) => e.textContent)')
+        badge = w.page.eval_on_selector_all('#review-place .namesakes', 'els => els.map((e) => e.textContent)')
         w.show('#review-place', 'start')
         return (n == 8 and '1 place has 2 suggestions of its name where it was looked for' in said and wood == [None, None]
                 and badge == ['2 places of this name in Ashby (Lancashire): which one is yours to decide.']), {'bulk': bulk, 'said': said, 'Wood Lane': wood, 'badge': badge}
     w.step('review', 'Eight are clear matches, and are accepted at once. Wood Lane has two places of its name in its parish: left for you, and the page says why.', review)
 
     def record():
-        w.click('#methodos-done'); w.step_is('review', 'done', 15)
+        w.click('#finish'); w.step_is('review', 'done', 15); w.pause(0.9); w.page.wait_for_timeout(900)   # "Go on", to the step that saves them with the regions
         w.page.check('input[name="review-output"][value="dataset"]')
         w.click('#export-candidates')
         w.until("() => !!window.__plato.candidates && !!window.__plato.candidates.setIri", 15)

@@ -1481,3 +1481,6 @@ body[data-plain][data-review-step] .finish > legend, body[data-plain][data-revie
 body[data-review-zero] .review-bar, body[data-review-zero] .review-bulk, body[data-review-zero] #review-how, body[data-review-zero] .review-nav, body[data-review-zero] .review-end { display: none; }
 .review-map .maplibregl-ctrl-attrib { font-size: 10px; line-height: 1.3; }
 .review-bulk #bulk-clear { flex-basis: 100%; margin: 0; }
+.namesakes { margin: .4rem 0 0; }
+/* The panel of Wikidata items is only for who said they would make some: elsewhere in a scholar-facing workflow it is not offered. */
+body[data-plain]:not(:has(#methodos-track li[data-step="wikidata"])) #wikidata { display: none; }

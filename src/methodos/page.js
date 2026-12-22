@@ -18,7 +18,7 @@ import { stepAt, currentInput, startFiles, keptBy, keptFor, keptWords, distinct,
 import { regionsSettled, notReviewed, relateProblem, unexported, reviewDiffers, writesItself, columnsProblem } from '../engine/methodos/containment.js';
 import { stepMark, whereWords, lower } from './layout.js';
 import { whgAsk as whgUpFront, WHG_ASK, WHG_OPS } from './whg-ask.js';
-import { lossyWords, toolTip, PLAIN_WAITS, PLAIN_MAP, PLAIN_PUBLISH, plainPart, publishNext, PRESS_SAVE, onlyDecisions } from '../engine/plain.js';
+import { lossyWords, toolTip, PLAIN_WAITS, PLAIN_REVIEW_NEXT, PLAIN_MAP, PLAIN_PUBLISH, plainPart, publishNext, PRESS_SAVE, onlyDecisions } from '../engine/plain.js';
 import { whyWords, shareLink, ENROL, WorkbenchError, WORDS, capWords } from '../engine/workbench.js';
 import { stateOf, fromSnapshot } from './whg.js';
 
@@ -1210,7 +1210,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (all.length && !sameRefs(chosenRefs, made)) page.choose(all);
     await page.openReview?.(f, all);
     const records = RECORDS.has(atStep()?.op);
-    say(`${f.name} is open again${all.length ? `, on ${names(made)}` : ''}${records ? `, with the decisions you made: press ${plainWf() ? PRESS_SAVE : 'Finish, below the review'}, to record them.` : ': decide on the candidates, and say when the step is done.'}`); render(false);
+    if (plainWf()) say(records ? 'Your review is open again, with the decisions you made.' : 'Your review is open again.');   // what to press comes after it, as the step's own words
+    else say(`${f.name} is open again${all.length ? `, on ${names(made)}` : ''}${records ? `, with the decisions you made: press Finish, below the review, to record them.` : ': decide on the candidates, and say when the step is done.'}`); render(false);
   }));
   reopenB.addEventListener('click', () => {
     const s = atStep();
@@ -1391,6 +1392,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
         : `Open the map (“${mapWords(VIEW)}”)${n ? `: ${n.toLocaleString('en-GB')} ${n === 1 ? 'location is' : 'locations are'} on record` : ''}. Say when you have looked, and the step is done. A place you put there by hand is kept by saving on the map: the workflow then carries on with the file saved.`;
     }
     // The map's step has no "This step is done": its download in Chora does it, and nothing else can.
+    else if (s && plain && s.op === 'review') next = PLAIN_REVIEW_NEXT;
     else if (s && op.kind === 'interactive') next = `This step is yours: it waits for ${(plain && PLAIN_WAITS[s.op]) || op.waitsFor}.${s.op === 'map.export' ? ' Open Chora, frame the view, and make the map there (“Make a map”).' : s.op === 'georeference.save' ? ' If you have saved them already, say that it is done.' : ' Say when it is done.'}`;
     else if (ready) next = `Ready to download: ${names(main)} is already in the format this workflow writes, so it is not converted into itself. Download it, and the step is done.`;
     else if (toCompare && sameRefs(main, chosenRefs)) next = `Press “Compare with ${names(toCompare)}”: the workflow kept that file for you, so there is none to find.`;
@@ -1409,7 +1411,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     tMsg.textContent = message; tMsg.hidden = !message; tMsg.classList.toggle('warn', !!note?.warn);
     tSaid.textContent = [where, run, message].filter(Boolean).join(' ');
     // Not for the map's step: its download in Chora does it (mapped), and nothing chosen here could.
-    doneB.hidden = !(s && op.kind === 'interactive' && s.op !== 'map.export' && !changed && wf);
+    doneB.hidden = !(s && op.kind === 'interactive' && s.op !== 'map.export' && !(plain && s.op === 'review') && !changed && wf);   // (in plain words the review has one button at its end, which does this step too: src/app.js, saveAndGoOn)
     asIsB.hidden = !(s && s.op === 'place' && asIs === s.id && wf && !changed);
     backB.disabled = !wf || changed || !wf.steps.some((x) => x.state === 'done');
     restartB.hidden = changed?.action !== 'changed';

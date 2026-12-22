@@ -133,6 +133,8 @@ export function decisionsSummary(report) {
   return { problems, counted: `${made} Your ${many(c.places, 'place', 'places')} had ${many(v.earlier, 'statement', 'statements')} about them, and now have ${n(v.later)}, with ${n(v.added)} added; ${kept}.` };
 }
 
+/** At the review: its own last button does the step (src/app.js, goOnLabel), so none is offered in the tracker. */
+export const PLAIN_REVIEW_NEXT = 'Decide on each suggestion in the review below, then press the button at its end.';
 /**
  * What a step that is the scholar's own waits for, in plain words, by its operation, where the tools' own words
  * (operations.js, waitsFor) are an expert's: completes "This step is yours: it waits for …".
