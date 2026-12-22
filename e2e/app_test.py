@@ -7,8 +7,31 @@
     --no-gl-flags   start Chora's browser without the software-GL switches, to measure whether the map
                     still draws without them (it did on this machine, Chromium 147, September 2026)
 """
-import csv, json, os, pathlib, re, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request, zipfile
+import asyncio, csv, json, os, pathlib, re, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request, zipfile
 from playwright.sync_api import sync_playwright
+
+# Playwright's synchronous API delivers events (a download, a request, a routed request) only while it is called: over a
+# plain time.sleep() a list that a listener fills cannot grow, so a wait for it was in vain and an absence read from it
+# could not fail (December 2026: "Save as a PLATO dataset", and three checks that nothing was asked for). In this file
+# time.sleep() is therefore a pause in which Playwright goes on working, once deliver_through() has been given the
+# running Playwright; before that, and in every other module, it is the plain one. delivers_events() is its control.
+PLAYING = [None]
+def pause(seconds, _sleep=time.sleep):
+    if PLAYING[0] is None: _sleep(seconds)
+    else: PLAYING[0].chromium._sync(asyncio.sleep(seconds))
+class time:                     # over the module of that name, for the two of its functions used here
+    time = staticmethod(time.time)
+    sleep = staticmethod(pause)
+def deliver_through(pw): PLAYING[0] = pw
+def delivers_events(ctx):
+    """Whether an event sent while time.sleep() waits has been heard when it returns, with no call to the page after it."""
+    page = ctx.new_page()
+    try:
+        heard = []; page.on('console', lambda m: heard.append(m.text))
+        page.evaluate("() => { setTimeout(() => console.log('heard'), 100); }")
+        at_once = list(heard); time.sleep(1.0)
+        return at_once == [] and heard == ['heard']
+    finally: page.close()
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLATO = pathlib.Path(os.environ.get('PLATO_REPO', ROOT.parent / 'place-attestation-ontology'))
@@ -1742,6 +1765,8 @@ def lookup_panel_case(page, tmp, url):
         s = wait_state(page, lambda s: s.get('phase') in ('detected', 'unrecognised'), 60, 'detection')
         if s.get('phase') != 'detected': return {'phase': s.get('phase')}
         if not page.evaluate("() => document.getElementById('lookup').open"): page.click('#lookup > summary')
+        # The panel, opened, reads the dataset's places and says so on the progress line until it has: over before what Forget says there is looked at.
+        page.wait_for_function("() => document.getElementById('lookup-preview').textContent !== '' && document.getElementById('lookup-progress').textContent === ''", timeout=T(60) * 1000)
         return {'phase': 'open'}
     # Each step below is tried whatever the setup gave, so that each check fails, or passes, on what it looks at.
     su = step(setup)
@@ -2860,6 +2885,8 @@ def main():
     try:
         with sync_playwright() as pw:
             ctx = pw.chromium.launch_persistent_context(str(tmp / 'profile'), headless=True, accept_downloads=True)
+            deliver_through(pw)
+            if not delivers_events(ctx): sys.exit('time.sleep() delivers no events here, so a check that waits for a download or a request would be blind: see pause()')
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
             main_requests = []
             ctx.on('request', lambda r: main_requests.append(r.url))
@@ -6798,17 +6825,19 @@ def project_checks(pw, url, tmp):
         p4.goto(NOTOOLS if PROVE else base)
         wait_state(p4, lambda s: s.get('phase') == 'ready', T(30), 'ready')
         p4.set_input_files('#methodos-project-file', str(saved))
-        until(p4, "() => /Opened the project/.test(document.getElementById('methodos-message').textContent)", 60)
         s = wait_state(p4, lambda s: s.get('phase') in ('detected', 'unrecognised'), T(60), 'chosen again')
+        # Read once the file has been chosen again by the page: what was said of the project is still there, with what is said of the file after it.
+        until(p4, "() => /the file this step takes/.test(document.getElementById('methodos-message').textContent)", 60)
         chosen = p4.evaluate("() => [...document.querySelectorAll('#chosen .name')].map((e) => e.textContent)")
         kept = opfs_names(p4, 'methodos-outputs')
         t = track(p4)
         shot(p4, 'workbook-opened.png')
         p4.context.close()
         return (own == raw and raw[:4] == b'PK\x03\x04' and raw.count(b'PK\x03\x04') > 1 and t['steps'].get('columns') == 'current'
-                and chosen == ['parishes.xlsx'] and s.get('phase') == 'detected' and sha in kept), \
+                and chosen == ['parishes.xlsx'] and s.get('phase') == 'detected' and sha in kept
+                and t['message'].startswith('Opened the project') and 'every part checked' in t['message'] and 'parishes.xlsx: the file this step takes.' in t['message']), \
             {'in the project whole': own == raw, 'signatures in it': raw.count(b'PK\x03\x04'), 'steps': t['steps'], 'chosen': chosen, 'phase': s.get('phase'), 'kept': sha in kept, 'message': t['message'][:200]}
-    attempt('Project file: a workflow begun with a workbook (.xlsx, itself a zip) is saved with the workbook whole in it, and opened in a fresh profile at the columns step with the workbook kept and chosen again', workbook)
+    attempt('Project file: a workflow begun with a workbook (.xlsx, itself a zip) is saved with the workbook whole in it, and opened in a fresh profile at the columns step with the workbook kept and chosen again, and the words that it opened with every part checked stay', workbook)
     try: browser.close()
     except Exception: pass
 
@@ -14559,6 +14588,13 @@ def georef_forget(page):
     """"Forget this map", and "Forget it" where the page asks first (it does when there are control points)."""
     page.click('#georef-forget')
     if page.evaluate('() => { const q = document.getElementById("georef-forget-ask"); return !!q && !q.hidden; }'): page.click('#georef-forget-go')
+def georef_take(page, file, timeout=60):
+    """Choose `file` as the map image, and wait until it is the one in hand: a map kept from before may have its very name, so that "ready, with that
+    name" is true before the file is read (a check then clicked on the old image, and its point went with it, December 2026). `chosen` is each choice's own."""
+    before = page.evaluate('() => window.__georef?.image?.chosen ?? null')
+    page.set_input_files('#georef-file', str(file))
+    until(page, 'a => window.__georef.phase === "ready" && !!window.__georef.image && window.__georef.image.name === a[0] && window.__georef.image.chosen !== a[1]', timeout, [pathlib.Path(file).name, before])
+
 def georef_image(tmp):
     """The synthetic map, a PNG: a grid every 100 pixels, its crossings numbered by column and row, a border."""
     from PIL import Image, ImageDraw
@@ -16426,8 +16462,7 @@ def georef_frame_checks(pw, url, tmp):
     def need():
         if not up[0]: start(); up[0] = True
     def loaded():
-        page.set_input_files('#georef-file', str(d / 'frame.png'))
-        until(page, '() => window.__georef.phase === "ready" && !!window.__georef.image && window.__georef.image.name === "frame.png"', 60)
+        georef_take(page, d / 'frame.png')
 
     def first_met():
         need()
@@ -16588,8 +16623,7 @@ def georef_read_checks(pw, url, tmp):
         wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
         page.click('#toolbox .tool-link[href="#georef"]')
         until(page, '() => !!window.__georef && ["empty", "ready"].includes(window.__georef.phase)', 60)
-        page.set_input_files('#georef-file', str(d / 'lettered.png'))
-        until(page, '() => window.__georef.phase === "ready" && window.__georef.image.name === "lettered.png"', 60)
+        georef_take(page, d / 'lettered.png')
     def read_at(w_):
         """The point clicked at a word, the name form open, a box drawn (the first one, put where the click was), and read."""
         open_name(*centre(w_)); page.click('#georef-read-open')
@@ -16770,6 +16804,22 @@ def georef_read_checks(pw, url, tmp):
         page.fill('#georef-name-label', 'Typed'); ok_typed = field() == 'Typed'
         return ('not in this copy of the site' in text and 'Type the name instead' in text and mode == 'drawing' and typed == '' and ok_typed), {'said': text, 'mode': mode}
     attempt('Georeference, reading a name: with no reading model in the site the box says so in plain words and the name is typed as before', no_model)
+
+    def while_reading():
+        # Another image is held at its decoding: a click on the one still shown marks no point, which would go with that image; the status says what is being read.
+        start()
+        page.evaluate('() => { const d = window.createImageBitmap; const held = new Promise((go) => { window.__go = go; }); window.createImageBitmap = async (...a) => { await held; return d(...a); }; }')
+        im.save(d / 'lettered-2.png'); page.set_input_files('#georef-file', str(d / 'lettered-2.png'))
+        until(page, '() => window.__georef.phase === "reading"', 20)
+        spot = page.evaluate('() => { const r = document.getElementById("georef-img").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 3]; }')
+        page.mouse.click(*spot); time.sleep(0.3)
+        during = gs(); words_then = page.inner_text('#georef-status')
+        page.evaluate('() => window.__go()')
+        until(page, '() => window.__georef.phase === "ready" && window.__georef.image.name === "lettered-2.png"', 60)
+        page.mouse.click(*spot); until(page, '() => !!window.__georef.pending.pixel', 10)       # the control: the same click, once it is ready, marks one
+        return (during['phase'] == 'reading' and during['image']['name'] == 'lettered.png' and during['pending']['pixel'] is None and 'lettered-2.png' in words_then), \
+            {'during': [during['phase'], during['image']['name'], during['pending']], 'status': words_then}
+    attempt('Georeference: a click on the map image while another is being read marks no point (it would go with the image), and the status says what is being read; the same click marks one once the new image is ready', while_reading)
     ctx.close()
 
 # ---- The linked box and the reader as one flow (December 2026): the box stays, a kept name stays, one search after the reading, reading by itself, what a record gives ----
@@ -16837,8 +16887,7 @@ def georef_flow_checks(pw, url, tmp):
         wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
         page.click('#toolbox .tool-link[href="#georef"]')
         until(page, '() => !!window.__georef && ["empty", "ready"].includes(window.__georef.phase)', 60)
-        page.set_input_files('#georef-file', str(d / 'flow.png'))
-        until(page, '() => window.__georef.phase === "ready" && window.__georef.image.name === "flow.png"', 60)
+        georef_take(page, d / 'flow.png')
         # Three control points (so that the places near a click would be asked for in Point mode), put in by their numbers.
         for (x, y) in ((100, 100), (1900, 200), (1800, 1400)):
             n = len(gs().get('points', []))
@@ -17078,8 +17127,7 @@ def georef_layout_checks(pw, url, tmp):
         page.click('#toolbox .tool-link[href="#georef"]')
         until(page, '() => !!window.__georef && ["empty", "ready"].includes(window.__georef.phase)', 60)
     def load(name='grid.png'):
-        page.set_input_files('#georef-file', str(files / name))
-        until(page, 'n => window.__georef.phase === "ready" && window.__georef.image.name === n', 60, name)
+        georef_take(page, files / name)
 
     # The stand-in gazetteer: for an empty name within a disc, the places it "holds" round the disc's centre (settlements of GeoNames,
     # records of historical gazetteers, and, with no filter, a church from Wikidata); `near['cap']` makes a list as long as the limit.
@@ -18146,7 +18194,12 @@ def georef_warp_checks(pw, url, tmp):
         until(page, 'n => !document.getElementById("georef-licence-form").hidden || window.__georef.tiles.phase === "running" || window.__georef.tiles.ended > n', 20, n)
         asked_licence = page.evaluate('() => !document.getElementById("georef-licence-form").hidden')
         if asked_licence: page.click('#georef-licence-pd')
-        until(page, 'n => window.__georef.tiles.ended > n && window.__georef.tiles.phase !== "running"', timeout, n)
+        try: until(page, 'n => window.__georef.tiles.ended > n && window.__georef.tiles.phase !== "running"', timeout, n)
+        except Exception:
+            # A run that is late is stopped, so that nothing of it is left at work for the next check.
+            page.evaluate('() => { const b = document.getElementById("georef-tiles-cancel"); if (b && !b.closest("[hidden]")) b.click(); }')
+            soon(page, '() => window.__georef.tiles.phase !== "running"', 20)
+            raise
         return gs(), asked_licence
     def download():
         with page.expect_download(timeout=T(60) * 1000) as dl: gclick(page, '#georef-tiles-save')
@@ -18255,12 +18308,14 @@ def georef_warp_checks(pw, url, tmp):
         missing = sum(1 for d, far in zip(at_straight, apart) if far > 14 and d is None)
         st['spline_tiles'] = r
         return ('have changed since those tiles were made' in (stale['said'] or '') and stale['done'] is None and not stale['save']
+                # The TIFF of the check before is still in hand: a bent fit is drawn from it as from a PNG, where each triangle once read the whole picture back.
+                and s['image']['type'] == 'image/tiff' and s['tiles']['slow'] is False
                 and not asked_licence and s['tiles']['phase'] == 'done' and r['tiles'] == s0['tiles']['estimate']['tiles'] == r['checked'] == h['addressed'] and h['type'] == 2
                 and g['transformation'] == 'thinPlateSpline' and g['controlPoints'] == 20 and g['rmsMetres'] == 0 and g['looRmsMetres'] > 1 and g['mesh'] == 32 and g['meshTriangles'] == 8192 and 0 < g['meshWithinPixels'] < 0.5
                 and len(found) == 20 and all(d is not None and d < 1.0 for d in found)
                 and sum(1 for far in apart if far > 14) >= 8 and missing == sum(1 for far in apart if far > 14)
                 and 'Thin plate spline' in meta['description'] and p['error'] is None and not errors), {
-            'stale': stale.get('said'), 'result': r, 'georeference': g, 'discs out by (px)': found, 'bent from straight by (px)': [round(a, 1) for a in apart], 'found at the straight places': at_straight, 'errors': errors[:3]}
+            'image': s.get('image', {}).get('type'), 'slow': s['tiles'].get('slow'), 'stale': stale.get('said'), 'result': r, 'georeference': g, 'discs out by (px)': found, 'bent from straight by (px)': [round(a, 1) for a in apart], 'found at the straight places': at_straight, 'errors': errors[:3]}
     attempt('Georeference, web map tiles (thin plate spline, a bent map): a change of fit withdraws the tiles made before, and says so; the new file\'s every tile is read back; each of the twenty discs is in its tiles within a pixel of where its control point was said to be, and those bent more than fourteen pixels are not where a straight map would have them; its metadata names the spline, the triangles it was drawn in and how near the fit they were found to be, and a miss of nothing with the leave-one-out figure beside it', spline_tiles)
 
     def sees_tiles():
@@ -18518,8 +18573,9 @@ def georef_warp_checks(pw, url, tmp):
         gshow(page, '#georef-tiles-zoom'); page.select_option('#georef-tiles-zoom', str(ch['max'])); gshow(page, 'input[name="georef-tiles-format"][value="webp"]'); page.check('input[name="georef-tiles-format"][value="webp"]')
         until(page, 'z => window.__georef.tiles.zoom === z && window.__georef.tiles.format === "webp"', 10, ch['max'])
         planned = gs()['tiles']['estimate']['tiles']
-        # The page's own beat while the worker works: the longest gap between two frames, and a count of them.
-        page.evaluate('() => { const g = (window.__beat = { max: 0, n: 0, last: performance.now(), on: true }); const tick = (t) => { if (!g.on) return; g.max = Math.max(g.max, t - g.last); g.last = t; g.n++; requestAnimationFrame(tick); }; requestAnimationFrame(tick); }')
+        # The page's own beat while the worker works: the gaps between its frames. One gap alone is as much the machine's doing as the page's (a runner
+        # that draws maps in software gave 1,017 ms once, in 52 frames), so the page is held to nearly all of them, one a second long let pass, none three.
+        page.evaluate('() => { const g = (window.__beat = { gaps: [], last: performance.now(), on: true }); const tick = (t) => { if (!g.on) return; g.gaps.push(t - g.last); g.last = t; requestAnimationFrame(tick); }; requestAnimationFrame(tick); }')
         gclick(page, '#georef-tiles-start')
         until(page, '() => !document.getElementById("georef-licence-form").hidden || window.__georef.tiles.phase === "running"', 20)
         if page.evaluate('() => !document.getElementById("georef-licence-form").hidden'): page.click('#georef-licence-pd')
@@ -18529,7 +18585,8 @@ def georef_warp_checks(pw, url, tmp):
         gclick(page, '#georef-tiles-cancel')
         until(page, '() => window.__georef.tiles.phase === "cancelled"', 20)
         until(page, OPFS.replace('return out;', 'return !Object.keys(out).some((n) => /^tiles[-.]/.test(n));').replace('return null;', 'return false;'), 20)
-        beat = page.evaluate('() => { const g = window.__beat; g.on = false; return { max: g.max, n: g.n }; }')
+        beat = page.evaluate('() => { const g = window.__beat; g.on = false; const a = g.gaps.sort((x, y) => x - y).map(Math.round), at = (q) => a[Math.min(a.length - 1, Math.floor(q * a.length))] ?? null; return { n: a.length, median: at(0.5), p95: at(0.95), late: a.filter((x) => x >= 1000).length, max: a.at(-1) ?? null }; }')
+        print('  georef tiles, the page\'s frames while the worker works (ms):', beat, flush=True)      # said when it passes too, so that the limits can be set from figures
         s = gs(); p = gp(); kept = page.evaluate(OPFS)
         time.sleep(1.0); later = gs()                                                                 # nothing goes on after it
         # And it can be made after a cancel: at the image's own zoom, as WebP, to the end.
@@ -18553,7 +18610,7 @@ def georef_warp_checks(pw, url, tmp):
                 and running_files and swapped['image']['name'] == 'grid.png' and swapped['points'] == [] and swapped['tiles']['phase'] == 'idle' and swapped['tiles']['result'] is None and swapped['tiles']['files'] is None
                 and swapped_kept is not None and 'image' in swapped_kept and tile_files(swapped_kept) == [] and swapped_panel['error'] is None and not swapped_panel['cancel'] and mid_run['tiles']['phase'] == 'running' and 20 <= mid_run['tiles']['progress']['done'] < planned and mid_run['tiles']['progress']['total'] == planned
                 and re.match(r'^Drawing and writing the tiles: [\d,]+ of [\d,]+\.$', mp['said'] or '') and mp['cancel'] and not mp['start'] and tile_files(kept_mid) == [mid_run['tiles']['files']['spool']] and re.fullmatch(r'tiles-[0-9a-f]{16}\.spool', mid_run['tiles']['files']['spool'])
-                and view1 > view0 and beat['n'] > 5 and beat['max'] < 1000
+                and view1 > view0 and beat['n'] > 5 and beat['p95'] < 500 and beat['late'] <= 1 and beat['max'] < 3000
                 and s['tiles']['phase'] == 'cancelled' and s['tiles']['result'] is None and s['tiles']['progress'] is None and 'Cancelled: nothing of the tiles was kept.' == p['said'] and not p['cancel'] and p['start'] and p['done'] is None and not p['save']
                 and kept is not None and 'image' in kept and tile_files(kept) == [] and not s['tiles']['left'] and later['tiles']['phase'] == 'cancelled'
                 and e['tiles']['phase'] == 'done' and r['format'] == 'webp' and r['tiles'] == r['checked'] == h['addressed'] and h['type'] == 4 and [h['min'], h['max']] == [0, ch['nearest']] and meta['format'] == 'webp'
@@ -18562,7 +18619,7 @@ def georef_warp_checks(pw, url, tmp):
             'beat': beat, 'view': [view0, view1], 'said': mp.get('said'), 'after': [s.get('tiles', {}).get('phase'), p.get('said'), p.get('cancel'), p.get('start'), later.get('tiles', {}).get('phase')],
             'errors': errors[:3], 'then made': [e.get('tiles', {}).get('phase'), r.get('format'), r.get('tiles'), r.get('checked'), name],
             'choice': ch, 'planned': planned, 'mid run': mid_run.get('tiles', {}).get('progress'), 'kept mid run': kept_mid, 'kept after': kept, 'header': h, 'another image mid-run': [running_files, swapped.get('tiles', {}).get('phase'), swapped_kept]}
-    attempt('Georeference, web map tiles: a run in hand says how far it has got, in words, and can be cancelled; the page goes on answering while the worker works (a button pressed mid-run acts at once, and no frame is a second late); cancelled, nothing of the tiles is kept in the browser\'s storage and nothing is offered; the tiles can then be made to the end, as WebP, and the file says its tiles are WebP and they are; another image chosen while a run is in hand stops the run and lets its files go, with no error', cancelled)
+    attempt('Georeference, web map tiles: a run in hand says how far it has got, in words, and can be cancelled; the page goes on answering while the worker works (a button pressed mid-run acts at once, and at most one frame is a second late); cancelled, nothing of the tiles is kept in the browser\'s storage and nothing is offered; the tiles can then be made to the end, as WebP, and the file says its tiles are WebP and they are; another image chosen while a run is in hand stops the run and lets its files go, with no error', cancelled)
 
     def guarded():
         opened()

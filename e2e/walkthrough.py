@@ -585,6 +585,7 @@ def main():
     results, written = [], []
     try:
         with sync_playwright() as pw:
+            A.deliver_through(pw)   # so that a wait of app_test's own hears what the page does meanwhile
             for name in WALKS:
                 print(f'{name}:', flush=True)
                 w = Walk(pw, name, url)

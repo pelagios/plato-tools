@@ -5828,6 +5828,7 @@ another site, and `src/lib/permissions-panel.js` the panel; its words are in
 
 ```bash
 npm test                                  # the engine and the command line, in Node
+pip install -r e2e/requirements.txt       # once, in a .venv: Playwright and what the browser checks read pictures with
 python3 e2e/app_test.py                   # the page itself, in Playwright's bundled Chromium
 python3 e2e/app_test.py --url=https://plato.pelagios.org/tools/   # the deployed page
 python3 e2e/app_test.py --prove-it-fails  # every check pointed at a page with no tools: all must fail
@@ -5877,6 +5878,11 @@ every night on `main` (03:17 UTC), and by hand with `gh workflow run Gates --ref
   about thirteen; it is given 20. Most of what is left is the pages whose init scripts define an
   async function (the stand-ins for `navigator.storage`, which Chora's context has), waited on in
   full by the rule above.
+- **A pause in the browser checks** is `time.sleep()`, which in `e2e/app_test.py` is not the module's: Playwright's
+  synchronous API delivers events (a download, a request, a routed request) only while it is called, so over a plain
+  sleep a list a listener fills cannot grow, a wait for it is in vain and an absence read from it cannot fail. The
+  file's own (`pause()`) lets Playwright go on working, and every run first checks that it does
+  (`delivers_events()`), or stops. In another script, give it the Playwright (`A.deliver_through(pw)`).
 - **same-checks**: the names of the checks run in **e2e** and in **prove-it-fails**, sorted (a check
   run twice counts twice), must be the same list. prove-it-fails says only that every check that ran
   failed; a check it never reached (a section stopped early) would otherwise go unnoticed. A
