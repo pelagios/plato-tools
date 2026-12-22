@@ -17,7 +17,9 @@ export async function tiffToBitmap(blob, { onProgress, signal, maxPixels } = {})
   const info = await readTiffInfo(blob, { maxPixels });
   const { width, height } = info;
   let canvas, g = null;
-  try { canvas = new OffscreenCanvas(width, height); g = canvas.getContext('2d'); } catch { g = null; }
+  // willReadFrequently: the canvas, and so the bitmap handed over, in ordinary memory, where the tile makers' own canvases are. Kept on the graphics
+  // side (Chromium's default), the whole picture was read back for every triangle of a bent fit: some 13 ms each, where it is 0.012 ms (21 December 2026).
+  try { canvas = new OffscreenCanvas(width, height); g = canvas.getContext('2d', { willReadFrequently: true }); } catch { g = null; }
   if (!g) throw new TiffRefusal('memory', { width, height });
   await readTiffRows(blob, info, (y, n, rgba) => { g.putImageData(new ImageData(rgba, width, n), 0, y); }, { signal, onProgress });
   const bitmap = canvas.transferToImageBitmap();
