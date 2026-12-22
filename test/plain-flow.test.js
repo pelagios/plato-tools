@@ -106,7 +106,7 @@ test('the spreadsheet is counted from its own text, quoted cells, regions and al
   t.record({ value: { '@id': 'https://example.org/1', entityIdentifier: '1', label: 'Newton', attestations: attestation({ name: 'Newton', with: {} }) } });
   t.record({ value: { '@id': 'https://example.org/2', entityIdentifier: '2', label: 'Bere', attestations: attestation({ name: 'Bere', with: { identities: [{ identityType: 'exactMatch', object: 'https://whgazetteer.org/places/2' }], geometries: [{ geojson: { type: 'Point', coordinates: [-2, 50] } }] } }) } });
   const made = t.csv().text;
-  assert.match(made, /^\ufeffid,Dorf,latitude,matched to,match link,latitude \(from PLATO tools\)/);
+  assert.match(made, /^\ufeffid,Dorf,latitude,matched to,match link,gazetteer,latitude \(from PLATO tools\)/);
   assert.deepEqual(flatTally(made, 'Dorf'), { total: 2, matched: 1, located: 1, unmatched: ['Newton'] });
 });
 

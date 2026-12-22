@@ -78,6 +78,8 @@ export function containerKey(level, value, parentValues = []) {
   return JSON.stringify([level, ...parentValues, value]);
 }
 
+/** Whether a place of a dataset is a region made of a table's columns (generic.js, regionId): its key is a container's, and its address names it so. */
+export const isMadeRegion = (rec) => typeof rec?.entityIdentifier === 'string' && rec.entityIdentifier.startsWith('[') && /[/#]region-[0-9a-f]{16}$/.test(rec['@id'] || '');
 /** The name a record or attestation event gives its place: a record's label, else its first name. */
 function nameOf(event) {
   const v = event?.value;

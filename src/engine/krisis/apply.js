@@ -155,11 +155,13 @@ async function applying({ subjects, work, options }, env) {
   // What the version check must find withdrawn, and taken out (by its own digests of what each says).
   const removing = [...settled.remove].flatMap(([place, list]) => list.map((x) => attestationDigest(env.resources.context, place, x.attestation, earlier?.header ?? {})));
   const withdrawing = { retracted: sc.retracted, superseded: 0, replaced: removing };
+  const ofRegions = made.reduce((n, m) => n + (Object.hasOwn(work.regions || {}, m.subject) ? (m.attestation.identities || []).length : 0), 0);
   rep.counts = {
     attestations: made.length,
     matchAttestations: made.filter((m) => !m.attestation.negated && m.attestation.identities).length,
     distinctAttestations: made.filter((m) => m.attestation.negated).length,
     relations: made.reduce((n, m) => n + (m.attestation.identities || []).length, 0),
+    ...(ofRegions ? { regionRelations: ofRegions } : {}),   // (those of the relations that are a region's, not a place's)
     ...(sc.unchanged ? { unchanged: sc.unchanged } : {}),
     ...(sc.retracted ? { retracted: sc.retracted } : {}),
     ...(sc.replaced ? { replaced: sc.replaced } : {}),
@@ -392,6 +394,7 @@ async function writeDataset({ subjects, made, work, options, sets = [], give = n
   for (const [subject, list] of bySubject) if (!met.has(subject)) rep.add('error', 'not-in-dataset', K.notInDataset, subject, list.length);
   for (const [subject, list] of [...give, ...remove]) if (list.some((x) => !x.done)) rep.add('error', 'not-append-only', K.notAppendOnly, subject);
   rep.counts.places = r.report.counts.places || 0;
+  if (r.report.counts.regions) rep.counts.regions = r.report.counts.regions;
   const parts = kept.get(name);
   if (r.incomplete || !parts || rep.toJSON().errors) return fail();
 

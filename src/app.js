@@ -57,7 +57,7 @@ import { workflowStore } from './methodos/store.js';
 import { whgProjects } from './methodos/whg.js';
 import { workbench, sharedToken, isId } from './engine/workbench.js';
 import { chosenWords, wentOn, resultLabel } from './methodos/layout.js';
-import { outcome, targetList, PLAIN_TOOLS, PLAIN_REPORT, decisionsSummary, DECISION_HINT, COUNTRY_HINT, TYPE_CODE, EXPERT_SUMMARY, EXPERT_NOTE,
+import { outcome, targetList, PLAIN_TOOLS, PLAIN_REPORT, decisionsSummary, ownPlaces, DECISION_HINT, COUNTRY_HINT, TYPE_CODE, EXPERT_SUMMARY, EXPERT_NOTE,
   PLAIN_FINISH, PLAIN_PARTS, FINISH_EXPERT_SUMMARY, FINISH_EXPERT_NOTE, LOOKUP_EXPERT_SUMMARY, LOOKUP_EXPERT_NOTE, LOOKUP_SENT, ALLOW_WHG, plainCites, PLAIN_RECORDED } from './engine/plain.js';
 import { lookupSends, lookUpButton, doneWords, PLAIN_WHICH, PLAIN_PANEL, tokenKept } from './engine/plain-steps.js';
 import { isCountryHeading } from './engine/hermes/columns.js';
@@ -302,14 +302,15 @@ function start(action, earlier) {
     ...(isTable(input) && columns && reviewMapping !== undefined && mappingText(columnOptions()) !== reviewMapping ? { columns: columnOptions() } : {}) } });
   // Elenchos: a check given candidate sets (`earlier`), one file for each, to check the files chosen with.
   // The spreadsheet a workflow ends in gives the user's own columns first, so it is sent the table they came from.
-  else if (target === 'table-flat' && isPlain()) methodos.ownTable().then((t) => { const m = t && splitMatching(t.kept); runNow(m ? { files: t.files, columns: m.columns, ...m.reading } : undefined); });
+  else if (target === 'table-flat' && isPlain()) methodos.ownTable().then((t) => { const m = t && splitMatching(t.kept); runNow(m ? { files: t.files, columns: m.columns, names: t.names, ...m.reading } : undefined); });
   else runNow();
   function runNow(ownTable) { worker.postMessage({ cmd: 'run', files, action, target, candidates: action === 'check' && earlier?.length ? earlier : undefined, options: { base, ...(ownTable ? { ownTable } : {}), typing: $('typing').checked, cube: target === 'ntriples' && $('cube').checked, gzip: action === 'convert' && $('gzip').checked, authorityLinks: action === 'convert' && /^lpf/.test(target) && $('authority-links').checked,
     // Hermes: the matching of columns shown, as chosen (the same JSON as the command line's --columns,
     // a pattern column in its object form), and the reading options chosen.
     ...(isTable(input) && columns ? { columns: columnOptions() } : {}), ...sheetOption(), ...readingOptions(), ...(isTable(input) ? spellings.options() : {}),
     // Map your data, the table said to give regions: with no base address they are minted under the temporary stand-in, as the places are (generic.js).
-    ...(action === 'convert' && methodos.step()?.answers?.['has-regions'] === true ? { standInRegions: true } : {}) } }); }
+    // (the check too, which would say otherwise that they are not used).
+    ...((action === 'convert' || action === 'check') && methodos.step()?.answers?.['has-regions'] === true ? { standInRegions: true } : {}) } }); }
 }
 // Agora's options, from the Options panel: only those given are sent.
 function publishOptions() {
@@ -357,7 +358,7 @@ function onDone({ report, outputs, work: found, incomplete }) {
   if (runOp) { methodos.ended({ op: runOp, report, target: state.target, outputs: outputs || [], incomplete: !!incomplete }); runOp = null; }
   buttons(false);
   $('progress').hidden = true; $('result').hidden = false;
-  const { problems, counted, warn } = (isPlain() && state.action === 'apply' && decisionsSummary(report)) || summary(report, state.action);
+  const { problems, counted, warn } = (isPlain() && state.action === 'apply' && decisionsSummary(report)) || summary(isPlain() ? ownPlaces(report) : report, state.action);
   $('summary').innerHTML = `<span class="${report.errors || warn ? 'warn' : 'good'}">${escapeHtml(problems)}</span> ` + escapeHtml(counted);
   const saves = $('saves'); saves.innerHTML = '';
   for (const o of outputs || []) {

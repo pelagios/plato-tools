@@ -19,7 +19,7 @@ import { stepAt, currentInput, startFiles, keptBy, keptFor, keptWords, distinct,
 import { regionsSettled, notReviewed, relateProblem, unexported, reviewDiffers, writesItself, columnsProblem } from '../engine/methodos/containment.js';
 import { stepMark, whereWords, lower } from './layout.js';
 import { whgAsk as whgUpFront, WHG_ASK, WHG_OPS } from './whg-ask.js';
-import { lossyWords, toolTip, PLAIN_WAITS, PLAIN_REVIEW_NEXT, PLAIN_REVIEW_FIRST, PLAIN_MAP, PLAIN_PUBLISH, plainPart, publishNext, PRESS_SAVE, onlyDecisions, decisionsSummary, outcome } from '../engine/plain.js';
+import { lossyWords, toolTip, PLAIN_WAITS, PLAIN_REVIEW_NEXT, PLAIN_REVIEW_FIRST, PLAIN_MAP, PLAIN_PUBLISH, plainPart, publishNext, PRESS_SAVE, onlyDecisions, decisionsSummary, ownPlaces, outcome } from '../engine/plain.js';
 import { FLOW, STAGES, stagesOf, runsItself, backTo as lastOwn, reviewTally, downloadName, flatTally, brief, endCard, anyAnswer, faultyRows } from '../engine/plain-flow.js';
 import { MODEL, mapOffer, chooseTable, PLAIN_ASKS, PLAIN_BASE, notIncluded, doneWords, locatePlain, LOCATE_PLAIN, lookAtMap } from '../engine/plain-steps.js';
 import { whyWords, shareLink, ENROL, WorkbenchError, WORDS, capWords } from '../engine/workbench.js';
@@ -719,7 +719,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     const look = (report?.items || []).filter((i) => ['warning', 'loss'].includes(i.severity)).length, more = look ? FLOW.toLookAt(look) : '';
     if (RECORDS.has(op)) return [decisionsSummary(report)?.counted.split(/(?<=\.) /)[0], more].filter(Boolean).join(' ');
     if (op !== 'check') return '';   // (what a conversion or a comparison has to say is in its result, behind its button)
-    return look ? `${FLOW.checked(report.counts?.places || 0).replace(/, nothing lost|: nothing lost/, '')} ${more}` : FLOW.checked(report?.counts?.places || 0);
+    const own = ownPlaces(report)?.counts?.places || 0;
+    return look ? `${FLOW.checked(own).replace(/, nothing lost|: nothing lost/, '')} ${more}` : FLOW.checked(own);
   }
 
   // ---- A workflow in plain words carries on by itself (src/engine/plain-flow.js) ----------------------------
@@ -2733,14 +2734,24 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       say(null); await keep(); render(false);
     });
   }
-  /** The table the workflow began with and the columns as they were matched, for its result to give back (hermes/generic.js, ownTable); null when they are not held. */
+  /**
+   * The table the workflow began with and the columns as they were matched, for its result to give back (hermes/generic.js,
+   * ownTable), and the names its matches have in the gazetteer, from the reviews made ({ address: name }: a match recorded
+   * has no place for one); null when they are not held.
+   */
   async function ownTable() {
     const made = wf && !changed && !viewing ? wf.steps.find((x) => x.op === 'read.columns' && x.state === 'done') : null, ref = made?.outputs?.mapping?.[0];
     if (!ref) return null;
     const held = async (r) => heldFor(r) || await outs.get(r);
     try {
       const files = await Promise.all(runner.inputsOf(wf, made.id).files.map(held)), kept = await held(ref);
-      return kept && files.every(Boolean) ? { files, kept: JSON.parse(await kept.text()) } : null;
+      if (!kept || !files.every(Boolean)) return null;
+      const names = {};
+      for (const x of wf.steps) for (const r of (x.state === 'done' && x.outputs?.work) || []) {
+        const f = await held(r);
+        for (const c of (f && JSON.parse(await f.text()).candidates) || []) if (c.decision?.kind === 'match' && c.other?.label) names[c.candidate_candidate] = c.other.label;
+      }
+      return { files, kept: JSON.parse(await kept.text()), names };
     } catch { return null; }
   }
   const stepNow = () => { const s = wf && !changed && !viewing ? atStep() : null; return s ? { id: s.id, op: s.op, next: followed(wf)[followed(wf).indexOf(s) + 1]?.op ?? null, answers: { ...wf.answers } } : null; };

@@ -254,11 +254,14 @@ function lookOnly() {
   more.hidden = !on; more.querySelector('summary').textContent = MAP_MORE;
   mapApi.setNames(on && !!dataset && dataset.places <= NAMES_FOR);
   sayPlaces(); showSaving();
+  if (dataset?.own && listedOwn !== null && listedOwn !== on) search('first');   // the list too leaves the regions out at that step, and only there
 }
+/** The dataset's places as its maker counts them: the rows of their table, without the regions made of its columns. */
+const mine = () => dataset.own || dataset;
 /** How many places there are, and how many are on the map; at that step, which are not. */
 function sayPlaces() {
   const p = $('dataset').querySelector('.dataset-count');
-  if (p && dataset) p.textContent = looking() ? onTheMap({ total: dataset.places, located: dataset.withGeometry, names: dataset.unlocated || [] })
+  if (p && dataset) p.textContent = looking() ? onTheMap({ total: mine().places, located: mine().withGeometry, names: mine().unlocated || [] })
     : `${n(dataset.places)} place${dataset.places === 1 ? '' : 's'}, ${n(dataset.withGeometry)} with a location on record.`;
 }
 
@@ -270,12 +273,14 @@ function sayPlaces() {
 // before it could be; Next and Previous are each sent, for the query there when they were clicked,
 // unless the box holds another by then. A reply is shown only if it is for the query its request was
 // made for, and that is the query in the box (folded, as the search compares).
+let listedOwn = null;   // whether the list shown is of the user's own places alone
 async function search(to = 'first') {
   const asked = query;
   let req = null;
   const r = await request(() => {
     req = pageRequest(to, { asked, box: $('q').value, starts, nextAfter });
-    return req && { cmd: 'chora-search', q: req.q, after: req.pages[req.pages.length - 1], limit: PAGE };
+    if (req) listedOwn = looking();
+    return req && { cmd: 'chora-search', q: req.q, after: req.pages[req.pages.length - 1], limit: PAGE, own: looking() };
   }, 'chora-results', to === 'first' ? { latestOf: 'search' } : undefined);
   if (!r) return;   // a later search was asked for before this one was sent, or the box changed first
   if (!answers(r, req.q, $('q').value)) return;   // not for this request, or the box holds another query now

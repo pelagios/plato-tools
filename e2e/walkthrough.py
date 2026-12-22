@@ -528,7 +528,7 @@ def regions_walk(w):
                 and e['geometries from the stub'] == ['1', '2', '3', '5', '6', '7', '8', '9'] and e['contained'] == 10), {'before': b['message'], 'after': s['message'], 'ends': e}
     w.step('locate', 'The eight matched places take the locations of their gazetteer records: every source here states its licence, so nothing is left out.', locate)
 
-    write_out(w, lambda: 8, 16)
+    write_out(w, lambda: 8, 10)
 
 # ---- The run -----------------------------------------------------------------------------------------------------------
 def serve():

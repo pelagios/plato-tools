@@ -398,22 +398,23 @@ export async function tableCounts(input) {
 }
 /**
  * The user's own table, for the flat table to give back as they know it (formats/flat.js): { headings, name,
- * mapping, rows }, `headings` its columns in its order under their own headings, `name` the one read as the
- * name, `mapping` what each is read as, `rows` each place's cells by its id (a Map; the rows of one id
+ * mapping, levels, names, rows }, `headings` its columns in its order under their own headings, `name` the one read as the
+ * name, `mapping` what each is read as, `levels` the level of each read as a region, `names` those given for the records
+ * its places were matched to ({ address: name }, or none), `rows` each place's cells by its id (a Map; the rows of one id
  * joined, each different value once), and `loose` the cells of each row with no id, [{ name, cells, after }]
  * (`after` the rows before it). `given` is { files, columns, sheet?, headingRow?, firstRowIsPlace? }.
  * Null for a table with no column of ids and none numbered, or none of names; and for one whose columns are
  * not the very ones matched (a table read otherwise since, a matching of another): nothing then says surely
  * which row became which place, and a place must never be given another's cells.
  */
-export async function ownTable({ files, columns, sheet, ...reading }) {
+export async function ownTable({ files, columns, sheet, names, ...reading }) {
   const input = withReading(withSheet(await detect(files), sheet), reading);
   if (input.format !== 'csv' && input.format !== 'geojson') return null;
   const t = numbered(await open(input), columns);
   if (t.empty) return null;
   const real = t.headers.filter((h) => h !== ROW_NUMBER || !t.numbered);
   if (!columns || typeof columns !== 'object' || !real.every((h) => Object.hasOwn(columns, h)) || Object.keys(columns).some((h) => h !== ROW_NUMBER && !real.includes(h))) return null;
-  const { mapping } = resolveColumns(t.headers, t.sample, columns, t.headerText, { ownGeometry: t.ownGeometry });
+  const { mapping, levels } = resolveColumns(t.headers, t.sample, columns, t.headerText, { ownGeometry: t.ownGeometry });
   const id = t.headers.find((h) => mapping[h] === 'id');
   const headings = real, name = headings.find((h) => mapping[h] === 'name'), rows = new Map(), loose = [];
   if (id === undefined || name === undefined) return null;
@@ -426,7 +427,7 @@ export async function ownTable({ files, columns, sheet, ...reading }) {
     else rows.set(key, cells.map((c) => (c ? [c] : [])));
   }
   for (const [k, cells] of rows) rows.set(k, cells.map((c) => c.join('; ')));
-  return { headings, name, mapping, rows, loose };
+  return { headings, name, mapping, levels: { ...levels }, names: names || {}, rows, loose };
 }
 /** The columns of a CSV or plain GeoJSON input, and its first rows: { headers, sample }, for the page's table of columns. */
 export async function columnsOf(input) {

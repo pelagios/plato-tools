@@ -114,6 +114,11 @@ export const PLAIN_REPORT = {
   'whg-temporary-ids': 'Your places have working ids for now. WHG would keep those ids as they are: before you send this file to WHG, give the web address your places will live under, or publish first.',
 };
 
+/** A report of the scholar's own table with the regions its places lie in left out of its count of places: they are not rows of it. */
+export function ownPlaces(report) {
+  const { regions, ...counts } = report?.counts || {};
+  return regions ? { ...report, counts: { ...counts, places: (counts.places || 0) - regions } } : report;
+}
 /**
  * What recording a review's decisions came to, in plain words (the page's summary of Finish in a scholar-facing
  * workflow), from the run's counts: "Saved 7 decisions: 8 matches accepted."
@@ -123,8 +128,8 @@ export function decisionsSummary(report) {
   const c = report?.counts || {}, nErr = report?.errors || 0, v = c.versionCheck;
   if (c.attestations === undefined) return null;
   const many = (k, one, more) => `${n(k || 0)} ${k === 1 ? one : more}`;
-  const matched = (c.relations || 0) - (c.distinctAttestations || 0);
-  const kinds = [matched || !c.distinctAttestations ? `${many(matched, 'match', 'matches')} accepted` : '', c.distinctAttestations ? `${many(c.distinctAttestations, 'place', 'places')} said to be different` : ''].filter(Boolean);
+  const regional = c.regionRelations || 0, matched = (c.relations || 0) - (c.distinctAttestations || 0) - regional;
+  const kinds = [matched || !(c.distinctAttestations || regional) ? `${many(matched, 'match', 'matches')} accepted` : '', regional ? `${many(regional, 'region', 'regions')} matched` : '', c.distinctAttestations ? `${many(c.distinctAttestations, 'place', 'places')} said to be different` : ''].filter(Boolean);
   const made = `Saved ${many(c.attestations, 'decision', 'decisions')}: ${kinds.join(', ')}`
     + `${c.retracted ? `, ${many(c.retracted, 'earlier answer', 'earlier answers')} withdrawn` : ''}.`
     + (c.replaced ? ` ${many(c.replaced, 'earlier answer was', 'earlier answers were')} taken out and replaced.` : '')
@@ -133,7 +138,7 @@ export function decisionsSummary(report) {
   if (!v) return { problems, counted: made };
   const kept = v.changed || v.lost ? `the check of what was there before found ${[v.changed ? `${many(v.changed, 'statement', 'statements')} changed` : '', v.lost ? `${many(v.lost, 'statement', 'statements')} no longer there` : ''].filter(Boolean).join(' and ')}`
     : 'nothing that was there before was deleted or changed';
-  return { problems, counted: `${made} Your ${many(c.places, 'place', 'places')} had ${many(v.earlier, 'statement', 'statements')} about them, and now have ${n(v.later)}, with ${n(v.added)} added; ${kept}.` };
+  return { problems, counted: `${made} Your ${many((c.places || 0) - (c.regions || 0), 'place', 'places')}${c.regions ? `, and the ${c.regions === 1 ? 'region' : `${n(c.regions)} regions`} they are in,` : ''} had ${many(v.earlier, 'statement', 'statements')} about them, and now have ${n(v.later)}, with ${n(v.added)} added; ${kept}.` };
 }
 
 /** A lookup whose gazetteer is not allowed yet: the step's one button, by what stands in the way, and what pressing it does (src/app.js, allowShown). */

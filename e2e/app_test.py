@@ -7015,6 +7015,28 @@ def myd_newcomer_checks(pw, url, tmp):
         def decide_regions(self):
             for r in ('Salop', 'Pembs', 'Yorks', 'Staffs'): self.region(r)
             self.region('?', 'none')
+        def to_review(self, regions=True):
+            """On to the review: the regions looked up and decided, or none, and the places looked up."""
+            p = self.p
+            self.begin(); self.columns(regions); self.token()
+            if regions:
+                until(p, "() => !document.getElementById('regions-offer').hidden", 30); p.click('#regions-start')
+                until(p, "() => document.querySelectorAll('#regions-level .region-review').length === 5", 60); self.decide_regions()
+                p.click('#methodos-done'); self.at('lookup'); until(p, "() => !document.getElementById('regions-go').hidden", 30); p.click('#regions-go')
+            else: until(p, "() => /^Look up \\d/.test(document.getElementById('lookup-go').textContent)", 30); p.click('#lookup-go')
+            self.at('review')
+        def card(self, name):
+            """The card of the place of that name (the first of them), chosen in the list of places."""
+            self.p.evaluate("(name) => { const b = [...document.querySelectorAll('#review-list button, #review-list [data-iri]')].find((x) => x.textContent.trim().startsWith(name)); if (!b) throw new Error('no such place listed: ' + name); b.click(); }", name); self.p.wait_for_timeout(300)
+        def finish(self):
+            """The decisions saved, the locations taken where any are offered, and the workflow at the map."""
+            p = self.p; p.click('#finish')
+            if p.locator('#methodos-asked [data-act="yes"]').count(): p.click('#methodos-asked [data-act="yes"]')
+            until(p, "() => ['locate', 'see'].some((s) => document.querySelector(`#methodos-track li[data-step=\"${s}\"]`)?.dataset.state === 'current')", 120); p.wait_for_timeout(500)
+            if self.step('see') != 'current':
+                until(p, "() => ['methodos-locate-go', 'methodos-locate-skip'].some((id) => { const b = document.getElementById(id); return b.checkVisibility() && !b.disabled; })", 30)
+                p.evaluate("() => { const go = document.getElementById('methodos-locate-go'); (go.checkVisibility() && !go.disabled ? go : document.getElementById('methodos-locate-skip')).click(); }")
+            self.at('see', 120)
     def walk(name, fn, **kw):
         def go():
             w = Walk(**kw)
@@ -7059,6 +7081,32 @@ def myd_newcomer_checks(pw, url, tmp):
         got['relate'] = w.step('relate'); got['said'] = w.said(); got['downloads'] = [d.suggested_filename for d in w.downloads]
         got['named'] = p.evaluate("() => window.__plato.work.candidates.filter((c) => c.decision?.kind === 'match').every((c) => /#c-/.test(c.iri || ''))"); w.shot('06-after-saving')
         return got['button'] == 'Save my match and go on' and got['relate'] == 'done' and got['downloads'] == [] and got['named'] and 'list of suggestions' not in got['said'], got
+    def own_places(w):
+        p, got = w.p, {}
+        # What the check said, as each run ends: the regions are taken, so it is not said that they are not used.
+        p.evaluate("() => { window.__checked = []; let now = window.__plato.report; Object.defineProperty(window.__plato, 'report', { configurable: true, enumerable: true, get: () => now, set: (r) => { now = r; if (r) window.__checked.push(...r.items.map((i) => i.kind)); } }); }")
+        w.to_review(); got['checked'] = p.evaluate('() => window.__checked')
+        p.locator('#review-place button[data-act="match"]').first.click(); p.wait_for_timeout(900); w.finish()
+        done = {s: w.p.evaluate("(s) => document.querySelector(`#methodos-track li[data-step=\"${s}\"]`)?.innerText.replace(/\\s+/g, ' ') || ''", s) for s in ('check', 'relate', 'again')}; got['done'] = done
+        p.click('#methodos-chora'); until(p, "() => !!document.querySelector('#chora-dataset .dataset-count')?.textContent && document.querySelectorAll('#chora-list button').length > 0", 90)
+        got['map'] = p.inner_text('#chora-dataset .dataset-count'); got['list'] = [x.split('\n')[0].replace(' no location', '') for x in p.eval_on_selector_all('#chora-list button', 'es => es.map((e) => e.innerText)')]; w.shot('07-map')
+        p.click('#chora-leave'); p.wait_for_timeout(400); p.click('#methodos-done'); w.at('out')
+        with p.expect_download(timeout=T(60) * 1000) as d: p.click('#convert')
+        f = out / d.value.suggested_filename; d.value.save_as(f); rows = list(csv.DictReader(f.open(encoding='utf-8-sig'))); got['name'] = f.name
+        until(p, "() => !document.getElementById('methodos-end').hidden", 15); got['end'] = w.said('#methodos-end'); w.shot('08-end')
+        got['heads'] = list(rows[0]); got['rows'] = [r['Place'] for r in rows]; got['first'] = {k: v for k, v in rows[0].items() if k not in ('source', 'notes')}
+        got['report'] = p.evaluate("() => (window.__plato.report?.items || []).map((i) => i.kind)")
+        return got, rows
+    def own_counted(w):
+        got, rows = own_places(w); first = got['first']
+        ok = (got['rows'][:2] == ['Newport', 'Newport'] and not set(got['rows']) & {'Salop', 'Yorks', 'Staffs', 'Pembs', '?'} and len(rows) == 9 and '9 places: ' in got['end']
+              and all('9 places' in got['done'][s] for s in ('check', 'again')) and '1 match accepted, 4 regions matched' in got['done']['relate'] and 'generic-stand-in-base' in got['checked'] and 'generic-within-no-base' not in got['checked'] and got['map'].startswith('1 on the map. ') and '8 without a location: ' in got['map'] and not re.search('Salop|Yorks|Staffs', got['map'])
+              and got['list'][:2] == ['Newport', 'Newport'] and len(got['list']) == len(rows)
+              and first['matched to'] == 'Newport' and first['gazetteer'] == 'World Historical Gazetteer' and first['match link'].endswith('place:gn:6100011') and first['region matched to'] == 'Shropshire' and first['region link'].endswith('place:gn:6100001')
+              and rows[-1]['region matched to'] == '')
+        return ok, got
+    walk('the places counted, listed on the map and given back are the rows of the table alone: no region is among them, each row says what its region was matched to, and a match is named by its record, with the gazetteer beside it', own_counted)
+
     walk('with regions as without, "Save my match and go on" saves the decisions by the same press, with no file to save first, and the workflow is at the locations', regions_saved)
     browser.close()
 

@@ -3,6 +3,7 @@
 // (src/engine/worker.js in the browser, test/pipeline.test.js in Node), so the same code runs in
 // both. Inputs that must be gathered before they can be written (RDF, attestation-centric JSON)
 // go through the on-disk triple store; everything else streams straight through.
+import { isMadeRegion } from './hermes/within.js';
 import { Parser } from 'n3';
 import Papa from 'papaparse';
 import Ajv2020 from 'ajv/dist/2020.js';
@@ -866,7 +867,7 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
       }
       if (cands && ev.value) cands.record(ev.value);
       if (input.format.startsWith('plato') || input.format === 'lpf' || input.format === 'lpf-seq' || input.format === 'tables' || generic) checkRecord(ev);
-      if (ev.type === 'record') { rep.count('places'); rep.count('attestations', list(ev.value?.attestations).length); dry.record(ev.newEntity ? 'newSpatialEntities' : 'spatialEntities', ev.value); }
+      if (ev.type === 'record') { rep.count('places'); if (!ev.region && isMadeRegion(ev.value)) rep.count('regions'); rep.count('attestations', list(ev.value?.attestations).length); dry.record(ev.newEntity ? 'newSpatialEntities' : 'spatialEntities', ev.value); }
       // Only attestation-centric input is read through the store and regrouped by place; here the
       // header said place-centric, which has no attestation on its own, and no schema to check one by.
       else if (ev.type === 'attestation') { rep.count('attestations'); rep.error('schema', 'An attestation is given on its own (it says what it is about), but the document is place-centric, where every attestation goes under its place. Put it under its place, or give the document the attestation-centric profile.', `${input.format === 'plato-jsonl' ? 'line' : 'attestation'} ${ev.n}${ev.value?.['@id'] ? `: ${ev.value['@id']}` : ''}`); }
