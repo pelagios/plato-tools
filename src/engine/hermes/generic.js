@@ -24,7 +24,7 @@
 import { jsonDocument, DataError, jsonFaultWords, workbookSheets, xlsxLib, detect } from '../input.js';
 import { csvRecords, textChunks, isBlank } from '../../formats/csv.js';
 import { LOSS_TEXT } from '../report.js';
-import { tableIds } from '../../formats/tables.js';
+import { tableIds, runsAsFormula } from '../../formats/tables.js';
 // The tables reader's own forms for a workbook's numbers and dates, so that a sheet reads alike either way.
 import { numberText, dateText } from '../pipeline.js';
 import { resolveColumns, guessedAddress, applyColumns, expandSplits, splitRow, matchBasis, GENERIC_KINDS, FEATURE_ID, FIELDS, OTHER, FIGURE_FIELDS, datedColumns, keptCoordinates, commaOf } from './columns.js';
@@ -282,9 +282,11 @@ function rowOfCells(headers, cells) {
   headers.forEach((k, j) => { if (j < cells.length) row[k] = cells[j]; });
   return row;
 }
+// The apostrophe the flat table puts before a cell a spreadsheet would run as a formula (formats/flat.js, csv), taken off again; any other is the cell's own.
+const unguarded = (c) => (c[0] === "'" && runsAsFormula(c.slice(1)) ? c.slice(1) : c);
 async function openCsv(file, input) {
   // Blank rows are kept here, so that each row has the number a spreadsheet gives it, and passed over below.
-  const records = () => csvRecords(textChunks(file), { delimiter: input.delimiter, keepBlank: true });
+  const records = async function* () { for await (const cells of csvRecords(textChunks(file), { delimiter: input.delimiter, keepBlank: true })) yield cells.map(unguarded); };
   // The header and the first rows, for the guess: the rest of the file is not read here.
   // With no heading row (withFirstRow), the columns are named here and the first row is a row like the rest.
   const noHeading = input.firstRowIsPlace === true;

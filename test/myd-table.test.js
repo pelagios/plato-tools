@@ -310,3 +310,14 @@ test('L5: a matching saved with its sheet and heading row is read with both by t
     assert.match(cli({ sheet: 'B' }, 'mine.csv').stdout, /first 1 of 1 record;/, 'a sheet says nothing of a CSV');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+test('a cell the flat table guards against being run as a formula is read back as it was, in a heading and a row, and no other apostrophe is touched', async () => {
+  const columns = { ref: 'id', name: 'name', seen: 'date', '=sum': 'note' };
+  const f = csv(['ref,name,seen,=sum', "a,'s-Hertogenbosch,-0044-03-15,-2+3", "b,Bath,1200,'tis"]);
+  const written = outText(await go([await datasetOf(f, { columns })], 'convert', 'table-flat', { ownTable: { files: [f], columns } }));
+  assert.match(written, /'-0044-03-15/); assert.match(written, /'-2\+3/); assert.match(written, /'=sum/);
+  const again = await G.columnsOf(await detect([textFile(written, 'again.csv')]));
+  assert.deepEqual(again.headers.slice(0, 4), ['ref', 'name', 'seen', '=sum']);
+  assert.deepEqual(again.sample.map((r) => [r.name, r.seen, r['=sum']]), [["'s-Hertogenbosch", '-0044-03-15', '-2+3'], ['Bath', '1200', "'tis"]]);
+  const r = await read(textFile(written, 'again.csv'), { columns: { ...Object.fromEntries(again.headers.map((h) => [h, 'skip'])), ...columns } });
+  assert.deepEqual(r.places[0].attestations[0].timespans, (await read(f, { columns })).places[0].attestations[0].timespans);
+});

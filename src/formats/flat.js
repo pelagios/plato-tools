@@ -41,8 +41,6 @@ const FILL = { alternativeNames: 'alternative_names', type: 'kind', latitude: 'l
 // What a column of the user's own already says, by what it was read as: not said again after it.
 const SAID = { alternativeNames: ['alternative_names'], type: ['kind'], featureClass: ['kind'], aatType: ['kind'], start: ['start', 'end'], end: ['start', 'end'], date: ['start', 'end'], source: ['source'], id: ['place_id'] };
 
-// A number with its sign, and nothing after it: any other cell that begins with a sign (-2+3) is worked out by a spreadsheet.
-const SIGNED = /^[+-]\s*(\d+([.,]\d+)*|\.\d+)(e[+-]?\d+)?$/i;
 const CITES_AS_EVIDENCE = 'http://purl.org/spar/cito/citesAsEvidence';
 const CITES_FOR_INFORMATION = 'http://purl.org/spar/cito/citesForInformation';
 const SPDX = 'https://spdx.org/licenses/';
@@ -348,7 +346,7 @@ export class FlatTable {
   csv() {
     const { header, rows } = this.table();
     let guarded = 0, example;
-    const safe = (c) => { if (!runsAsFormula(c) && !(/^[+-]/.test(c) && !SIGNED.test(c))) return c; guarded++; example ??= c.slice(0, 60); return "'" + c; };
+    const safe = (c) => { if (!runsAsFormula(c)) return c; guarded++; example ??= c.slice(0, 60); return "'" + c; };
     const heads = header.map(safe), data = rows.map((r) => r.map(safe));
     if (guarded) this.note('flat-formula-guard', example, guarded);
     return { text: BOM + Papa.unparse({ fields: heads, data }, { newline: '\r\n' }) + '\r\n', rows: rows.length, columns: header.length };
