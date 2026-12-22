@@ -228,6 +228,19 @@ Object.assign(LOSS_TEXT, {
   'flat-denied': 'A statement the source denies (that a place did not have a name, a location or a type) has no column here, so it is left out: written here, it would say the opposite. The example names it.',
   'flat-match-without-place': 'An identity match whose place is not in the file has no row to go on in the flat table, so it is left out. The example gives the place and the record.',
 });
+// Dates and other things that reading or writing Linked Places Format, the flat table and the ten
+// spreadsheet tables used to change or leave out without saying so (src/formats/lpf.js, flat.js, tables.js).
+Object.assign(LOSS_TEXT, {
+  'lpf-date-open': "A date that says only that something began no later than a year, or ended no earlier than one, cannot be written in Linked Places Format, which needs a start and reads a missing end as the start's own date: it would say more than the data does, so it is left out. The example gives the date. Give the start's earliest date, or the end's latest, to keep it.",
+  'lpf-when-certainty': "A date in Linked Places Format has one certainty for all the years in it. These dates of one place differ in how certain they are (or some do not say), so they are written with none. The example gives the dates in the source's words, where it has them.",
+  'lpf-part-date': "Linked Places Format has no date on a place's descriptions, depictions, links or feature classes (fclasses), so the date given for one is left out where nothing else from the same statement carries it; the thing itself is kept. The example names the place and which.",
+  'lpf-part-source': "Linked Places Format has no citations on a place's own dates (when), depictions, links or feature classes (fclasses), and on a description only the address of one source; so the rest of what the data says of the sources of these (their titles and dates, where in them, and any further source) is left out. The example names the place and which.",
+  'lpf-member': "The Linked Places Format file holds something these tools have no place for (a property of your own, such as a population; a member the format does not define; or a date on a whole collection of geometries), so it is not read. The example names the feature and what was left out. To keep a column of your own, convert the table it came from.",
+  'lpf-prefix-unknown': "An identifier is written with a prefix that Linked Places Format does not define, so the web address it stands for is not known: it is kept as it is written, and leads nowhere. Write the full web address in the file to mend it. The example gives the identifier.",
+  'flat-date-open': "A date that says only that something began no later than a year, or ended no earlier than one, has no place in the flat table, where start is the earliest start and end the latest end: the cell is left empty. The example names the place and the date.",
+  'tables-date-exact': "A start or an end that is known exactly keeps its date in the from or to column, but not that it is exact: from is the earliest the start can be, and to the latest the end can be. Read back, it is no longer exact. The example names the place.",
+  'tables-formula': "A cell that begins with =, @, or + or - before anything but a number is run as a formula by a spreadsheet. Nothing is lost: it is written as it stands, since the tables are read back as the dataset. But open the file by importing it, with its columns as text, and do not open one you do not trust. The example names the sheet, the column and the cell.",
+});
 // A table of places, CSV or plain GeoJSON (src/engine/hermes/columns.js, generic.js): what a row holds
 // that is not carried, and what is carried but worth a look. The severity of each is GENERIC_KINDS's.
 Object.assign(LOSS_TEXT, {
@@ -300,6 +313,14 @@ Object.assign(LOSS_TEXT, {
   'text-mention-repeated': "A name in the reply is a second answer for an occurrence already given, so it is not suggested twice. The example gives the name.",
   'text-too-many': 'The reply lists more than 2,000 names for one part of the text, more than it could hold; those after the first 2,000 are not suggested.',
   'text-kind-unknown': "A name's kind of place in the reply is not one of those asked for, so it is suggested as \"other\". The kind is only the model's guess in any case, until the reviewer confirms one. The example gives the kind.",
+});
+// A table of places: rows made one place, dates the wrong way round, and ids shown otherwise than stored
+// (src/engine/hermes/columns.js, generic.js). The severity of each is GENERIC_KINDS's.
+Object.assign(LOSS_TEXT, {
+  'generic-address-merges-names': "Rows with different names give the same web address, so they are read as ONE place, and the column was only guessed to hold the places' own addresses. If they are one place under several names, nothing is wrong. If they are different places, the column does not hold each place's own web address (it may say where the information came from): choose \"Source\" or \"Keep as a note\" for that column, and each row stays a place of its own. The example gives two of the rows, their names and the address.",
+  'generic-address-shared': 'Several rows give the same web address, so they are read as one place, each row adding what it says about it. If they are different places, the column does not hold each place\'s own web address: choose "Source" or "Keep as a note" for it. The example gives two of the rows (and their names, where they differ) and the address.',
+  'generic-dates-reversed': 'A row starts later than it ends (from 1300 to 1200, say). Both dates are kept as the table gives them. Check them: they may be the wrong way round, or one may be mistyped, or years BC may need a minus sign (-0300 for 300 BC). The example gives the row and its dates.',
+  'generic-id-shown-otherwise': "An id looks different in the spreadsheet from what is stored in the cell: it is shown as 007, say, but the cell holds the number 7. The place's id, and the web address made from it, use what is stored (7). To use the id as you see it, format the column as text in your spreadsheet, type the ids again as they should be, and save. If you have already published these places, keep the ids as they are, so that their addresses do not change. The example gives the cell, what it shows, and the id used.",
 });
 
 // ---- a key a format has no place for, in words ------------------------------------------------------

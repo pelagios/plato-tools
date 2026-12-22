@@ -27,7 +27,7 @@ import { LOSS_TEXT } from '../report.js';
 import { tableIds } from '../../formats/tables.js';
 // The tables reader's own forms for a workbook's numbers and dates, so that a sheet reads alike either way.
 import { numberText, dateText } from '../pipeline.js';
-import { resolveColumns, applyColumns, expandSplits, splitRow, matchBasis, GENERIC_KINDS, FEATURE_ID, FIELDS, OTHER, FIGURE_FIELDS } from './columns.js';
+import { resolveColumns, guessedAddress, applyColumns, expandSplits, splitRow, matchBasis, GENERIC_KINDS, FEATURE_ID, FIELDS, OTHER, FIGURE_FIELDS } from './columns.js';
 import { containerKey, CONTAINED_IN } from './within.js';
 import { sha256 } from '../../lib/sha256.js';
 /** The id a region is minted with, under the base address: "region-" and 16 hex digits of the SHA-256 of its containerKey. */
@@ -166,7 +166,7 @@ async function openSheet(file, name) {
     let ws;
     try { ws = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array', cellDates: true, cellNF: true, UTC: true, sheets: [name], dense: true, sheetStubs: stubs }).Sheets[name]; }
     catch (e) { throw damaged(e); }
-    if (!ws || !ws['!ref']) return { rows: [], top: 0, left: 0, formulas: [], errors: new Map() };
+    if (!ws || !ws['!ref']) return { rows: [], top: 0, left: 0, formulas: [], errors: new Map(), shown: new Map() };
     const { s } = XLSX.utils.decode_range(ws['!ref']);
     // Formulas with no value, and cells holding an error (which SheetJS gives as empty), by the index
     // of their row among the rows read: { j (the column among those read), ref, text }.
@@ -181,13 +181,22 @@ async function openSheet(file, name) {
       errors.get(i).push({ j: c - s.c, ref: XLSX.utils.encode_cell({ r, c }), text: typeof cell.w === 'string' && cell.w ? cell.w : ERROR_TEXT[cell.v] || `error ${cell.v}` });
     }));
     // Each number and date as its text, with the cell's number format (a time of day shows no day nor year).
-    for (const cells of ws['!data'] || []) for (const cell of cells || []) {
-      if (cell && (cell.t === 'n' || cell.t === 'd') && (typeof cell.v === 'number' || cell.v instanceof Date)) cell.v = sheetCellText(cell.v, cell.z);
-    }
+    // A whole number the workbook shows otherwise (7 as 007) is remembered, by its row, for a column of
+    // ids; thousands separators, a decimal part of noughts and an exponent are no difference of id.
+    const shown = new Map();
+    (ws['!data'] || []).forEach((cells, r) => (cells || []).forEach((cell, c) => {
+      if (!cell || (cell.t !== 'n' && cell.t !== 'd') || !(typeof cell.v === 'number' || cell.v instanceof Date)) return;
+      const whole = Number.isInteger(cell.v), w = typeof cell.w === 'string' ? cell.w.trim() : '';
+      cell.v = sheetCellText(cell.v, cell.z);
+      if (!whole || !w || /\dE[+-]?\d/i.test(w) || w.replace(/(?<=\d)[,\s](?=\d{3})/g, '').replace(/\.0+$/, '') === cell.v) return;
+      const i = r - s.r;
+      if (!shown.has(i)) shown.set(i, []);
+      shown.get(i).push({ j: c - s.c, ref: XLSX.utils.encode_cell({ r, c }), shown: w });
+    }));
     const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, UTC: true, defval: '', blankrows: true }).map((cells) => cells.map((v) => sheetCellText(v)));
-    return { rows, top: s.r, left: s.c, formulas, errors };
+    return { rows, top: s.r, left: s.c, formulas, errors, shown };
   };
-  const { rows, top, left, formulas, errors } = await read();
+  const { rows, top, left, formulas, errors, shown } = await read();
   const blank = (cells) => cells.every((c) => c.trim() === '');
   const h = rows.findIndex((cells) => !blank(cells));
   const headProblems = [];
@@ -219,19 +228,21 @@ async function openSheet(file, name) {
   }
   // Each row, with the error cells in it (a row whose only value is an error is still a row: never
   // passed over as blank, so that its loss is reported).
-  const body = function* (all, errs) {
+  // With it, the cells shown otherwise than they are stored (cellShown).
+  const body = function* (all, errs, shownIn) {
     for (let i = h + 1; i < all.length; i++) {
       const cellErrors = (errs.get(i) || []).filter((e) => e.j < width).map((e) => ({ column: headers[e.j], ref: e.ref, text: e.text }));
       if (blank(all[i]) && !cellErrors.length) continue;
-      yield { row: rowOfCells(headers, all[i].slice(0, width)), where: `row ${top + i + 1}`, ...(cellErrors.length ? { cellErrors } : {}) };
+      const cellShown = (shownIn.get(i) || []).map((c) => ({ column: headers[c.j], ref: c.ref, shown: c.shown }));
+      yield { row: rowOfCells(headers, all[i].slice(0, width)), where: `row ${top + i + 1}`, ...(cellErrors.length ? { cellErrors } : {}), ...(cellShown.length ? { cellShown } : {}) };
     }
   };
   const sample = [];
-  for (const { row } of body(rows, errors)) { sample.push(row); if (sample.length >= SAMPLE) break; }
+  for (const { row } of body(rows, errors, shown)) { sample.push(row); if (sample.length >= SAMPLE) break; }
   return {
     sheet: name, headers, headerText, headProblems, sample, head: {},
     // The rows are read again, the workbook being read whole, rather than kept between readings.
-    async *rows() { const again = await read(); yield* body(again.rows, again.errors); },
+    async *rows() { const again = await read(); yield* body(again.rows, again.errors, again.shown); },
   };
 }
 
@@ -419,6 +430,7 @@ export async function* genericSource(given, rep, options = {}, defaultBase = 'ht
   // Spellings grouped for lookup (options.clusters, the groups the user ticked): each grouped row's
   // event carries its lookup spelling (lookupName, lookupValues) and its attestation a note; the name stays the source's.
   const spell = options.clusters ? lookupSpellings(options.clusters) : null;
+  const idColumn = Object.keys(mapping).find((h) => mapping[h] === 'id');
   const nameColumn = Object.keys(mapping).find((h) => mapping[h] === 'name');
   for (const c of spell?.columns || []) if (!t.headers.includes(c)) rep.add('warning', 'generic-clusters-unknown-column', CLUSTER_WORDS.noColumnKind, c);
   // A column split into levels is a column of its own for each part (columns.js, expandSplits).
@@ -505,7 +517,22 @@ export async function* genericSource(given, rep, options = {}, defaultBase = 'ht
     return [{ identities: given.map((m) => ({ subject, object: m.iri, identityType: 'closeMatch', basis: matchBasis(file.name, m.column) })), sources: [source], citations: [{ source, locator: where }] }];
   };
   let standIn = false;
-  const idAt = new Map();   // an address -> the id and row that first gave it, to say when ids are merged
+  // An address -> the first row that gave it, the first of its rows with an id and the first with a name,
+  // so that rows made one place are always said to be: a warning where their ids differ, or where their
+  // names do and the column is only guessed to be the address (guessedAddress); else a note, as rows about
+  // one place under several names are what a column of addresses is for. Only that is held, never a row.
+  const guessed = guessedAddress(t.headers, t.sample, t.headerText, mapping, patterns, { ownGeometry: t.ownGeometry }) !== undefined;
+  const addressAt = new Map();
+  const nameKey = (s) => s.normalize('NFC').toLowerCase();
+  const sayMerged = (a, where) => {
+    const first = addressAt.get(a.address), id = a.id === undefined ? undefined : { id: a.id, where }, name = a.label ? { label: a.label, where } : undefined;
+    if (first === undefined) { addressAt.set(a.address, { where, id, name }); return; }
+    if (id && first.id && id.id !== first.id.id) report('generic-address-merges-ids', `${where} (id ${id.id}) and ${first.id.where} (id ${first.id.id}) both give ${a.address}`);
+    else if (name && first.name && nameKey(name.label) !== nameKey(first.name.label)) report(guessed ? 'generic-address-merges-names' : 'generic-address-shared', `${where} ("${name.label}") and ${first.name.where} ("${first.name.label}") both give ${a.address}`);
+    // Two rows with one id and one name are the user's own word that they are one place.
+    else if (!id || !first.id) report('generic-address-shared', `${where} and ${first.where} both give ${a.address}`);
+    first.id ??= id; first.name ??= name;
+  };
   const mint = (id) => { if (!options.base && !standIn) { standIn = true; report('generic-stand-in-base', base); } return minted.place(id); };
   // Each id met, with the number of its row (a number, not the row, so that a large file's ids are
   // all that is kept).
@@ -532,12 +559,8 @@ export async function* genericSource(given, rep, options = {}, defaultBase = 'ht
     // The groups are keyed on the source's own headings, so they read the row as given.
     const looked = spell?.apply(r.row, a.attestation, nameColumn);
     if (byAddress && a.address) {
-      // Rows with different ids that share an address are read as one place: said, with the example.
-      if (a.id !== undefined) {
-        const first = idAt.get(a.address);
-        if (first === undefined) idAt.set(a.address, { id: a.id, where: r.where });
-        else if (first.id !== a.id) report('generic-address-merges-ids', `${r.where} (id ${a.id}) and ${first.where} (id ${first.id}) both give ${a.address}`);
-      }
+      // Rows that share an address are read as one place: said, with the example.
+      sayMerged(a, r.where);
       out++;
       const { events, contained } = regionsOf(a);
       yield* events;
@@ -555,6 +578,8 @@ export async function* genericSource(given, rep, options = {}, defaultBase = 'ht
       continue;
     }
     if (!a.label) { report('generic-row-no-name', r.where); continue; }
+    // An id the workbook shows otherwise than it is stored (007, stored as 7): the address is made from what is stored.
+    for (const c of r.cellShown || []) if (c.column === idColumn) report('generic-id-shown-otherwise', `${r.where}, cell ${c.ref}: shown as ${c.shown}, read as ${a.id}`);
     if (sameId) {
       // Evidence about the place its id names: an attestation needs that address, so a row with no id is lost.
       if (a.id === undefined) { report('generic-same-id-empty', r.where); continue; }

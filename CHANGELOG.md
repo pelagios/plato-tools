@@ -16,6 +16,11 @@ the commit of PLATO the tools are checked against is pinned in `package.json`.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Linked Places Format no longer states a date more exactly than the source did.** An open-ended date ("ends 1200") had gone to WHG as a start of 1200; a range from 1200 to 1300 is now written as earliest 1200, latest 1300, not as an exact start and end. What the format cannot say, and what it used to drop silently (dates and sources of descriptions, links and pictures; further labels; unread properties), is reported. `wd:` and `gn:` addresses are expanded as the other readers give them. The flat table no longer shows "by 1250" as a start.
+- **Rows of a table are no longer merged without your being told** (plato-tools#42). A `source_url`, `reference_url` or similar column is no longer taken for each place's address, and rows that share an address are reported. A start after its end is warned of, `1300.0` is read as 1300, and a TEI file whose own entities would swell without limit is refused.
+
 ### Changed
 
 - **Point mode looks up the places near a click again, and draws no box** (plato-tools#44). With “Read a linked box as soon as it is drawn” on, a click in Point mode had opened a box and looked nothing up; now a click makes only the point, and the places near it are asked for as before. Reading by itself applies to Linked box mode only, and its checkbox is shown only there. “Show places near here” brings its list into sight in the column, and says why when it cannot ask; it is not offered in Linked box mode, where the one search follows the box. The control points are cards (number as on the map, name, positions, how each was found, buttons), not a table that overflowed the column. Point | Linked box is one joined switch. How the image is fitted and how solid it is drawn moved to the World map tab, whose three panes now start level. “Cancel this point” is a button. Long explanations (places near each click, the Scope, the requests count, the warning over a list) are a short line with a “?” or a folded “What this sends”.

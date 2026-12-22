@@ -36,9 +36,9 @@ test('the guess says why title_uri is a note, and a heading named uri is still t
   assert.equal(c.mapping.uri, 'address', 'control: a heading exactly uri is read as the address');
 });
 
-test('title_uri with NO id column is still the address (control: the rule needs an id column)', async () => {
-  const g = guessColumns(['title', 'title_uri'], [{ title: 'Emesa', title_uri: 'https://example.org/p/1' }]);
-  assert.equal(g.mapping.title_uri, 'address');
+test('a heading that only ends in uri, with NO id column, is still the address (control: this rule needs an id column; title_uri has its own, hermes-shared-addresses.test.js)', async () => {
+  const g = guessColumns(['title', 'my_uri'], [{ title: 'Emesa', my_uri: 'https://example.org/p/1' }]);
+  assert.equal(g.mapping.my_uri, 'address');
 });
 
 test('a real address column that merges rows with different ids says so, naming both rows', async () => {

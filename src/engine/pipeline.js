@@ -16,7 +16,7 @@ import { featureToRecord, recordToFeature, collectionHead, collectionToGazetteer
 import { whgChecker, whgExample } from '../formats/whg-lpf-check.js';
 import { list, collectWithdrawn, resolveWithdrawn, addWithdrawal, versionLosses, tableLosses, relationTypeLosses, collectMembership, membershipCycles } from '../formats/shared.js';
 import { CubeExport, CUBE_TEXT } from '../formats/cube.js';
-import { validateTables, checkTableRules, checkAboutRules, aboutToGazetteer, gazetteerToAbout, rowToAttestation, tableIds, recordToRows, settleRelatedPlaces, identityRow, ATTESTATION_SHEETS, tableSchemas, cellChecker, sourceLosses } from '../formats/tables.js';
+import { validateTables, checkTableRules, checkAboutRules, aboutToGazetteer, gazetteerToAbout, rowToAttestation, tableIds, recordToRows, dateWords, runsAsFormula, settleRelatedPlaces, identityRow, ATTESTATION_SHEETS, tableSchemas, cellChecker, sourceLosses } from '../formats/tables.js';
 import { AnnotationReader, ANNOTATION_KINDS } from '../formats/annotations.js';
 import { FlatTable } from '../formats/flat.js';
 import { teiSource } from './hermes/tei.js';
@@ -188,7 +188,8 @@ async function* lpfSource(file, seq, rep) {
     // A GeoJSON sequence may open with the collection's own line, as these tools write it.
     for await (const { line } of lines(file)) { try { const v = JSON.parse(line); if (v && v.type === 'FeatureCollection') head = v; } catch { /* reported below */ } break; }
   } else for await (const { path, value } of jsonDocument(file, { arrays: ['features'], keys: LPF_HEAD, onlyKeys: true })) head[path] = value;
-  const loss = (l) => rep.loss(l.kind, LOSS_TEXT[l.kind] || l.kind, l.value);
+  // An identifier with an unknown prefix is kept as written: a warning, not a loss.
+  const loss = (l) => rep.add(l.kind === 'lpf-prefix-unknown' ? 'warning' : 'loss', l.kind, LOSS_TEXT[l.kind] || l.kind, l.value);
   yield { type: 'header', value: { profile: 'place-centric', gazetteer: collectionToGazetteer(head, file.name, loss) } };
   for await (const { v, n } of lpfFeatures(file, seq, rep)) {
     if (!v['@id']) rep.warning('lpf-no-id', 'An LPF feature has no @id', `feature ${n}`);
@@ -1572,7 +1573,7 @@ function tablesWriter(env, rep, options, outputs, stem, loss) {
       let r = sources.get(key);
       if (!r) {
         const ts = s.timespan || {};
-        r = { source_id: shortId(s['@id'], 'source'), title: s.title || s['@id'], citation: s.citation || '', uri: s.uri || '', date: ts.sourceLabel || ts.label || (ts.startEarliest ? [ts.startEarliest, ts.endLatest].filter(Boolean).join('-') : 'undated'),
+        r = { source_id: shortId(s['@id'], 'source'), title: s.title || s['@id'], citation: s.citation || '', uri: s.uri || '', date: ts.sourceLabel || ts.label || dateWords(ts),
           from: ts.startEarliest || '', to: ts.endLatest || '', derived_from: '', licence: typeof s.licence === 'string' ? s.licence : '' };
         sources.set(key, r);
         sourceLosses(s, loss);
@@ -1599,6 +1600,9 @@ function tablesWriter(env, rep, options, outputs, stem, loss) {
       buffers.places = [...places.values()].map(({ own, ...r }) => r);
       buffers.sources = [...sources.values()];
       buffers.about = [about || gazetteerToAbout({}, loss, accepts)];
+      // A cell a spreadsheet would run as a formula is written as it stands, since the tables are read back as
+      // the dataset and an apostrophe before it would be read as part of the value: a warning, for each cell.
+      for (const t of schemas) for (const r of buffers[t.name]) for (const h of header[t.name]) if (runsAsFormula(r[h])) rep.warning('tables-formula', LOSS_TEXT['tables-formula'], `${t.url}, ${h}: ${r[h].slice(0, 60)}`);
       const files = {};
       for (const t of schemas) files[t.url] = Papa.unparse({ fields: header[t.name], data: buffers[t.name].map((r) => header[t.name].map((h) => (r[h] === undefined || r[h] === null ? '' : String(r[h])))) }, { newline: '\n' }) + '\n';
       const { zipSync, strToU8 } = await import('fflate');

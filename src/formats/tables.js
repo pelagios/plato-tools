@@ -108,6 +108,20 @@ const num = (v) => (v === '' || v === undefined ? undefined : Number(v));
 // turn what a source denies into an assertion.
 const denied = (v) => (v === undefined || v === '' ? undefined : !['no', 'false', '0'].includes(String(v).trim().toLowerCase()));
 
+/** True of a cell a spreadsheet runs as a formula: one that begins = or @ (or a tab or return), or + or - before anything but a number. */
+export const runsAsFormula = (c) => typeof c === 'string' && /^[=@\t\r]|^[+-](?![\d.])/.test(c);
+
+// The date column is required, so where a source gives no date the tables' own word stands in it
+// ("Write 'undated' if the source gives no date"). Alone, it is not the source's words and dates
+// nothing: read, it is no date. Beside a from or a to it is kept, since it says whose dates they are.
+export const UNDATED = 'undated';
+/** The date, from and to columns (and a relation's duration) -> a PLATO timespan, or undefined for none. */
+function rowTimespan(r) {
+  const stands = typeof r.date === 'string' && r.date.trim().toLowerCase() === UNDATED && !r.from && !r.to;
+  const t = clean({ sourceLabel: stands ? undefined : r.date, startEarliest: r.from, endLatest: r.to, duration: r.duration });
+  return Object.keys(t).length ? t : undefined;
+}
+
 /** One row of an attestation sheet -> one PLATO attestation object. */
 export function rowToAttestation(sheet, row, ids) {
   const src = ids.source(row.source_id);
@@ -115,7 +129,7 @@ export function rowToAttestation(sheet, row, ids) {
     citationFunction: row.citation_function ? CITO + row.citation_function : undefined });
   const a = clean({
     // The date column is the date as the source writes it: plato:source_label since PLATO 9d2c36e.
-    timespans: [clean({ sourceLabel: row.date, startEarliest: row.from, endLatest: row.to, duration: row.duration })],   // duration: relations only
+    timespans: [rowTimespan(row)].filter(Boolean),   // duration: relations only
     sources: [src],
     citations: [citation],
     certainty: num(row.certainty),
@@ -328,7 +342,7 @@ export function tableIds(base, sourcesById) {
         ? b + 'source/' + encodeId(r.derived_from) : this.source(r.derived_from, seen);
       return clean({
         '@id': b + 'source/' + encodeId(id), title: r.title, citation: r.citation, uri: r.uri, authorityType: 'source',
-        timespan: r.date || r.from || r.to ? clean({ sourceLabel: r.date, startEarliest: r.from, endLatest: r.to }) : undefined,
+        timespan: rowTimespan({ date: r.date, from: r.from, to: r.to }),
         derivedFrom: from,
         licence: r.licence,
       });
@@ -421,6 +435,14 @@ export function settleRelatedPlaces(relations, placeIdOf) {
   }
 }
 
+/** The date column where the source's words for the date are not recorded: the dates in words, open where they are open. */
+export function dateWords(t) {
+  const { startEarliest: se, startLatest: sl, endEarliest: ee, endLatest: el } = t;
+  if (se && el) return `${se}-${el}`;
+  if (se) return se === sl ? `from ${se}` : `${se} or later`;
+  if (el) return el === ee ? `until ${el}` : `${el} or earlier`;
+  return [sl && `start no later than ${sl}`, ee && `end no earlier than ${ee}`].filter(Boolean).join(', ') || UNDATED;
+}
 /**
  * One PLATO record -> rows for each sheet. `ids.place(iri, label)` and `ids.source(obj)` return
  * short table ids (registering rows for places and sources as needed); `loss(l)` receives what
@@ -483,6 +505,9 @@ export function recordToRows(rec, ids, loss = () => {}, accepts = () => true, wi
     qualificationLosses(t.qualification, [], loss);
     dropKeys(t, 'timespan', TABLE_KEEPS.timespan, loss);
     if ((t.startLatest && t.startLatest !== t.startEarliest) || (t.endEarliest && t.endEarliest !== t.endLatest)) loss({ kind: 'four-date-bounds' });
+    // from is the start's earliest date and to the end's latest, so a start or an end known exactly keeps its
+    // date but not that it is exact, unless the other column bounds it to the same date (1086 in both).
+    else if ((t.startLatest && t.startLatest !== t.endLatest) || (t.endEarliest && t.endEarliest !== t.startEarliest)) loss({ kind: 'tables-date-exact', value: rec['@id'] });
     // Only the relations sheet has a duration column: a stay at a stop on a journey.
     if (t.duration && (!a.relations?.length || connection)) dropKey('timespan', 'duration', loss);
     const srcs = [...list(a.sources), ...list(a.citations).map((c) => c.source)].filter(Boolean);
@@ -494,7 +519,7 @@ export function recordToRows(rec, ids, loss = () => {}, accepts = () => true, wi
     const cit = list(a.citations).find((c) => !src || c.source === src || (c.source?.['@id'] && c.source['@id'] === (src['@id'] || src))) || {};
     for (const c of list(a.citations)) dropKeys(c, 'citation', TABLE_KEEPS.citation, loss);
     if (t.sourceLabel && t.label && t.sourceLabel !== t.label) loss({ kind: 'period-label', value: t.label });
-    const date = t.sourceLabel || t.label || (t.startEarliest || t.endLatest ? [t.startEarliest, t.endLatest].filter(Boolean).join('-') : 'undated');
+    const date = t.sourceLabel || t.label || dateWords(t);
     const notes = [a.notes, a.certaintyNote && `Certainty: ${a.certaintyNote}`].filter(Boolean).join(' ') || '';
     // Why the source is cited: a CiTO property, written by its local name (citesAsEvidence).
     let citationFunction = local(cit.citationFunction, CITO) || '';

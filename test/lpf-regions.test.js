@@ -119,7 +119,7 @@ test('a region assigned by hand: ContainedIn straight at the gazetteer, with its
   const { r, byId } = await lpf(d, await sets(candidateSet()));
   const [rel] = containedIn(byId, ROTHERHITHE);
   assert.deepEqual([rel.relationTo, rel.certainty, rel.label, 'whg_match_score' in rel], [WHG_SURREY, 'less-certain', 'Surrey', false]);
-  assert.deepEqual(rel.when?.timespans?.map((t) => [t.start?.in, t.end?.in]), [['1801', '1900']], 'the containment keeps its when');
+  assert.deepEqual(rel.when?.timespans?.map((t) => [t.start?.earliest, t.end?.latest]), [['1801', '1900']], 'the containment keeps its when');
   assert.equal(containedIn(byId, SURREY)[0].whg_match_score, 98, 'a control: the matched region still has its score');
   assert.equal(loss(r, 'region-match-no-score'), undefined);
 });
