@@ -11139,6 +11139,8 @@ def chora_draw_checks(pw, url, tmp):
         first = downloaded()
         page.click('#chora-save-result button[data-clear]')
         until(page, '() => window.__chora.rebased === "odd-twice.chora.json" && window.__chora.pendingCount === 0', 60)
+        # The page says so last, once the place is shown again: waited for, as the state above is set before it.
+        soon(page, '() => /is open here now/.test(document.getElementById("chora-save-result").textContent)', 30)
         said = page.inner_text('#chora-save-result')
         ls = save_again('trapdoor')
         if not ls.get('passed'): return False, {'second save': ls}
