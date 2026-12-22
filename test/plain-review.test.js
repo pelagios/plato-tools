@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setPlain } from '../src/engine/plain-panels.js';
 import { review, guardWords, rowWords, lookupPage, REVIEW_KEPT } from '../src/engine/words.js';
-import { REVIEW_SAID, GUARD_SAID, ROW_SAID, LOOKUP_SAID, KEPT_SAID, CARD, PLAIN_REVIEW, PLAIN_GUARD, PLAIN_ROW, PLAIN_LOOKUP, COPY_REVIEW } from '../src/engine/plain-review.js';
+import { REVIEW_SAID, GUARD_SAID, ROW_SAID, LOOKUP_SAID, KEPT_SAID, CARD, givenLabel, PLAIN_REVIEW, PLAIN_GUARD, PLAIN_ROW, PLAIN_LOOKUP, COPY_REVIEW } from '../src/engine/plain-review.js';
 import { PLAIN_FINISH } from '../src/engine/plain.js';
 import { tallyOf } from '../src/engine/krisis/tally.js';
+import { decide, decisionOf, decideAgain } from '../src/engine/krisis/work.js';
 import { boxOf, fitTo, namedApart } from '../src/krisis/map-fit.js';
 import { GIVEN_KEYS } from '../src/engine/krisis/evidence.js';
 
@@ -100,4 +101,22 @@ test('two suggestions that read the same are told apart by where they are, one f
   assert.equal(CARD.from(b), '24 km north-west of number 1');
   assert.equal(CARD.from({ of: 1, km: 0.4, way: 'east' }), 'within 1 km of number 1');
   assert.equal(namedApart([of('N', 179.9, 0), of('N', -179.9, 0)])[1].way, 'east');   // across the antimeridian, the short way
+});
+
+test('undone, an answer that was changed goes back to what it was, its reason and certainty with it; one made for the first time goes back to none', () => {
+  const work = { candidates: [{ id: 'a', candidate_status: 'suggested' }, { id: 'b', candidate_status: 'suggested', decision: null }] };
+  decide(work, 'a', 'distinct', { basis: 'Another county', at: '2026-12-01T10:00:00.000Z' });
+  const before = structuredClone(work.candidates[0]), was = decisionOf(work, 'a'), none = decisionOf(work, 'b');
+  decide(work, 'a', 'match'); decide(work, 'b', 'not-this');
+  assert.equal(work.candidates[0].decision.kind, 'match');
+  decideAgain(work, was); decideAgain(work, none);
+  assert.deepEqual(work.candidates[0], before);
+  assert.equal(work.candidates[0].decision.basis, 'Another county');
+  assert.deepEqual(work.candidates[1], { id: 'b', candidate_status: 'suggested', decision: null });
+  assert.throws(() => decideAgain(work, { id: 'z' }), /No candidate z/);
+});
+
+test('a column of the table is shown under its own heading, one named like a part of every object too; a field the tools know has its plain name', () => {
+  for (const k of ['constructor', 'toString', '__proto__', 'Hundred']) assert.equal(givenLabel(k), k);
+  assert.equal(givenLabel('within'), 'In');
 });

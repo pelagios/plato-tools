@@ -11,11 +11,11 @@ import { spellingsPanel } from './hermes-spellings.js';
 import { splitMatching } from './engine/hermes/cluster.js';
 import { review as OWN_REVIEW, POOL_BUSY, POOL_STUCK, PREVIEW_WORDS, CANCEL_RELEASING, CHORA_HANDOVER, NO_STORAGE, storageRefused, NOT_DOWNLOADED, downloadFailed, NO_ENGINE_STORAGE, engineStorageLacking, NO_ROOM, noRoom, GEOREF_WORDS } from './engine/words.js';
 // The review's words, the ones here and in the lookup, the guards and the rows: plain in a scholar-facing workflow, the tools' own outside one.
-import { REVIEW_SAID as W, GUARD_SAID as GW, ROW_SAID as RW, LOOKUP_SAID as LW, KEPT_SAID as REVIEW_KEPT, CARD } from './engine/plain-review.js';
+import { REVIEW_SAID as W, GUARD_SAID as GW, ROW_SAID as RW, LOOKUP_SAID as LW, KEPT_SAID as REVIEW_KEPT, CARD, givenLabel } from './engine/plain-review.js';
 const REVIEW_WORDS = OWN_REVIEW;   // the review's words, where W names the words for the columns
 import { progressStore, recordOf as progressRecord, recordSlowly as progressRecordSlowly, onOpen as progressOnOpen, reviewKey, recordChars, SLOWLY_FROM } from './lib/review-progress.js';
 import { readable } from './engine/input.js';
-import { readWork, serialiseWork, decide, reviewPlaces, candidatesOf, isReviewed, reviewProgress, filesDiffer, checkReviewer, checkMatchOptions, flag, noteOn, setRowState, kindOfCandidate, acceptedFor } from './engine/krisis/work.js';
+import { readWork, serialiseWork, decide, decisionOf, decideAgain, reviewPlaces, candidatesOf, isReviewed, reviewProgress, filesDiffer, checkReviewer, checkMatchOptions, flag, noteOn, setRowState, kindOfCandidate, acceptedFor } from './engine/krisis/work.js';
 import { QUALIFIER_LISTS } from './engine/krisis/qualifiers.js';
 import { exportCandidates, readCandidateSet, serialiseCandidateSet } from './engine/krisis/candidates.js';
 import { datasetAddress, baseDiffers } from './engine/methodos/containment.js';
@@ -1614,7 +1614,7 @@ methodos = mountMethodos({
     const was = workflowStep;
     // The step's operation, from Methodos (step(): of a workflow followed; a plan not yet begun has none).
     const at = step ? methodos?.step() : null;
-    workflowStep = step && { ...step, op: at?.id === step.id ? at.op : null };
+    workflowStep = step && { ...step, op: at?.id === step.id ? at.op : null, next: at?.id === step.id ? at.next : null };
     // Said done, from inside the map ("See your places on a map": This step is done), and gone on to a step of one of the page's
     // own tools (Convert, in the last step of Map your data): the map is left, or the step's own button (Press Convert below)
     // stays hidden behind it. Only when said: a save in Chora also does a step, and its result (the file to download, what the
@@ -2135,7 +2135,7 @@ function onward() {
 }
 function decideOn(id, kind, basis) {
   if (isPlain() && !reviewer()) return askName(true, W.nameNeeded);
-  const cands = candidatesOf(work, order[cursor]);
+  const cands = candidatesOf(work, order[cursor]), was = [decisionOf(work, id)];
   decide(work, id, kind, { identityType: kind === 'distinct' ? 'exactMatch' : $('identity-type').value, basis });
   unsaved++;
   basisFor = null;
@@ -2144,7 +2144,7 @@ function decideOn(id, kind, basis) {
   if (isPlain()) {
     // One suggestion accepted answers for the place: on to the next, with what was decided said there, and Undo.
     const iri = order[cursor], c = cands.find((x) => x.id === id);
-    lastDecision = kind && (kind === 'match' || u < 0) ? { iri, ids: [id], what: kind === 'match' ? CARD.lastSame(candLabel(c)) : W.decision(c.decision).replace(/^You decided: /, '') } : null;
+    lastDecision = kind && (kind === 'match' || u < 0) ? { iri, was, what: kind === 'match' ? CARD.lastSame(candLabel(c)) : W.decision(c.decision).replace(/^You decided: /, '') } : null;
     if (lastDecision) return onward();
   }
   if (kind && u < 0) return move(1);   // every candidate of this place decided: on to the next
@@ -2153,7 +2153,7 @@ function decideOn(id, kind, basis) {
 }
 // ---- The review in a scholar-facing workflow (Map your data): each place headed by what its own row says, its suggestions
 // numbered on a small map, two answers for each, and the rest of what is known under Details ------------------------
-let lastDecision = null, browsing = null;   // the decision just moved on from ({ iri, ids, what }); the review looked at place by place although nothing was found
+let lastDecision = null, browsing = null;   // the decision just moved on from ({ iri, was, what }: was, the decisions as they stood before it); the review looked at place by place although nothing was found
 const openFolds = new Set();                // the Details open, by suggestion ('place:…' for a place's own), kept open when the review is drawn again
 const candLabel = (c) => c?.other?.label || work.places[c?.candidate_candidate]?.label || c?.candidate_candidate || '';
 const countryNames = (() => { let d = null; try { d = new Intl.DisplayNames(['en-GB'], { type: 'region' }); } catch { /* the codes alone */ } return (codes) => (codes || []).map((c) => { try { return d?.of(c) || c; } catch { return c; } }); })();
@@ -2165,7 +2165,7 @@ function placeId(iri) {
   const row = /^row-(\d+)$/.exec(id);
   return row ? CARD.row(Number(row[1])) : id ? CARD.id(id) : null;
 }
-const givenHtml = (place) => (place.given?.length ? `<dl class="given">${place.given.map(([k, v]) => `<div><dt>${escapeHtml(CARD.given[k] || k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>` : '');
+const givenHtml = (place) => (place.given?.length ? `<dl class="given">${place.given.map(([k, v]) => `<div><dt>${escapeHtml(givenLabel(k))}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>` : '');
 const foldHtml = (key, summary, body, open = false) => `<details class="review-more" data-fold="${escapeHtml(key)}"${open || openFolds.has(key) ? ' open' : ''}><summary>${escapeHtml(summary)}</summary>${body}</details>`;
 const noteForm = (c) => `<form class="note" data-id="${escapeHtml(c.id)}"><label>${escapeHtml(RW.noteLabel)} <input type="text" name="note" value="${escapeHtml(c.note || '')}" autocomplete="off"></label>`
   + `<button type="submit">${escapeHtml(RW.noteSave)}</button></form>`;
@@ -2293,7 +2293,7 @@ function plainPlaceHtml(iri, place, cands) {
 function goOnLabel() {
   const n = work ? work.candidates.filter((c) => c.decision?.kind === 'match' && Object.hasOwn(work.places, c.candidate_source)).length : 0;
   // Where another step of the reader's own comes before the decisions are saved (Wikidata, the regions), the button only goes on to it.
-  if (document.querySelector('#methodos-track li[data-step="review"] + li')?.dataset.step !== 'apply') return CARD.goOn;
+  if (workflowStep?.next !== 'apply') return CARD.goOn;
   return n ? CARD.save(n) : work && savesSomething() ? CARD.saveDecisions : CARD.without;
 }
 /** Whether there is anything for "Save your decisions" to write: a match, a difference recorded, a place left out, or an earlier save to change. */
@@ -2456,13 +2456,14 @@ $('review-place').addEventListener('click', (e) => {
   else if (act === 'none-of') {
     if (!reviewer()) return askName(true, W.nameNeeded);
     const iri = order[cursor], ids = candidatesOf(work, iri).filter((c) => !c.decision).map((c) => c.id);
+    const was = ids.map((x) => decisionOf(work, x));
     for (const x of ids) decide(work, x, 'not-this', {});
-    unsaved++; basisFor = null; lastDecision = { iri, ids, what: CARD.lastNone };
+    unsaved++; basisFor = null; lastDecision = { iri, was, what: CARD.lastNone };
     onward();
   } else if (act === 'undo-last') {
     if (!lastDecision) return;
-    const { iri, ids } = lastDecision; lastDecision = null; allDone = false;
-    for (const x of ids) decide(work, x, null);
+    const { iri, was } = lastDecision; lastDecision = null; allDone = false;
+    for (const x of was) decideAgain(work, x);   // the answer there before, if there was one
     unsaved++;
     goTo(Math.max(0, order.indexOf(iri)));
   } else if (act === 'flag') { const c = work.candidates.find((x) => x.id === id); flag(work, id, !c?.flagged); unsaved++; render(false); }

@@ -1997,6 +1997,8 @@ others), and records the reviewer's judgements as PLATO attestations. `src/engin
     while a suggestion waits and none is a match (`krisis/tally.js`, from each
     place's latest lookup that answered), which
     is what the count says: decided, to decide, with no suggestion.
+  - **Undo** puts back the decision there before (`decisionOf`, `decideAgain`), its reason with it. What the last
+    button says and does goes by the next step's operation, as Methodos gives it (`step().next`).
   - **Keys**: a held key decides nothing; nor does one pressed within 0.7 s of the page going on by itself
     (it was meant for the place before), nor one on a place that has its answer.
   - **Nothing found**: named above the review when it is some places, and in place of the review when it

@@ -6320,6 +6320,27 @@ def myd_review_checks(pw, url, tmp):
                 and 'Trafford (lost?)' in again and 'Trafford' in again and 'Newton' not in again), {'said': s['none'], 'progress': s['progress'], 'at': [at['place'], then['place'], named['place']], 'searched again for': again}
     attempt('Map your data (review): the count says how many are decided, to decide and with no suggestion; the two places WHG found nothing for are named above the review, each a press away, listed by "places with no suggestion", and searched again under other forms of their names', some_none)
 
+    def changed_back():
+        if not held.get('begun'): raise RuntimeError('the review was not begun')
+        page.select_option('#review-filter', 'all')
+        for _ in range(6):
+            if page.is_disabled('#review-prev'): break
+            page.click('#review-prev')
+        page.wait_for_timeout(900); at = seen(page)['row']
+        act(page, 'Not this one'); first = page.evaluate(MYD_REVIEW_MADE)
+        # What the button at the end does is asked of the workflow, not read off its list of steps, where a heading may stand between two.
+        page.evaluate("() => document.querySelector('#methodos-track li[data-step=\"review\"]').insertAdjacentHTML('afterend', '<li class=\"a-heading\">Your results</li>')")
+        act(page, 'Same place'); changed = page.evaluate(MYD_REVIEW_MADE)
+        button, heading = page.inner_text('#finish'), page.locator('#methodos-track .a-heading').count()
+        page.click('#review-place button[data-act="undo-last"]'); undone = page.evaluate(MYD_REVIEW_MADE); back = seen(page)['row']
+        page.evaluate("() => document.querySelector('#methodos-track .a-heading')?.remove()")
+        if not any(x[1] == 'not-this' for x in undone): return False, {'changed': changed, 'undone': undone, 'button, with a heading in the steps': [button, heading]}
+        act(page, 'Undo'); page.select_option('#review-filter', 'undecided'); cleared = page.evaluate(MYD_REVIEW_MADE)
+        no = [['place:gn:7200001', 'not-this', None]]
+        return first == no and changed == [['place:gn:7200001', 'match', 'exactMatch']] and heading == 1 and button == 'Save my match and go on' and undone == no and back == at and cleared == [], \
+            {'first': first, 'changed': changed, 'button, with a heading in the steps': [button, heading], 'undone': undone, 'at': [at, back], 'cleared': cleared}
+    attempt('Map your data (review): an answer changed and then undone goes back to the answer before it, not to none; and the button at the end says it saves though a heading stands between the review and the next step in the list', changed_back)
+
     def pressed():
         if not held.get('begun'): raise RuntimeError('the review was not begun')
         made = lambda: page.evaluate(MYD_REVIEW_MADE)

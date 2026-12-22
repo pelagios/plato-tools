@@ -441,6 +441,16 @@ export function decide(work, candidateId, kind, { identityType = 'exactMatch', b
   return c;
 }
 
+/** A candidate's decision as it stands, to be put back by decideAgain: what Undo needs, so that an answer changed is not an answer lost. */
+export const decisionOf = (work, id) => { const c = work.candidates.find((x) => x.id === id); return { id, decision: c?.decision ? structuredClone(c.decision) : null, status: c?.candidate_status }; };
+/** The candidate's decision as decisionOf gave it, whole (its reason, its certainty and its time too), or none where there was none. */
+export function decideAgain(work, { id, decision, status }) {
+  const c = work.candidates.find((x) => x.id === id);
+  if (!c) throw new Error(`No candidate ${id}`);
+  c.decision = decision; c.candidate_status = status;
+  return c;
+}
+
 /** The subject places under review, in order (the cursor counts along this list). */
 export const reviewPlaces = (work) => Object.keys(work.places);
 /**

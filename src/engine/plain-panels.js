@@ -133,6 +133,9 @@ export const CARD_SAID = {
 export const PLAIN_SUGGESTIONS = {
   export: 'Save the list of suggestions',
   earlier: 'Lists saved before…',
+  // One of them, in the keys' line, and the places without any, in the "Show" list.
+  one: 'suggestion',
+  none: 'places with no suggestion',
   'export-note': 'The list records what was suggested for each of your places, so that each decision can say which suggestion it answers. If you published such lists before, give them first: what is already in them is left out.',
 };
 /** What saving the list came to (words.js candidatesSummary says the same in the tools' own), from its report's counts. */

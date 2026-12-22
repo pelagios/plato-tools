@@ -2150,7 +2150,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (s.op !== 'convert') return null;
     return { step: s.id, value: typeof s.options?.target === 'string' ? s.options.target : null, choices: asks(s) ? recipeOf(wf).asks?.target?.choices || [] : [] };
   };
-  const stepNow = () => { const s = wf && !changed && !viewing ? atStep() : null; return s ? { id: s.id, op: s.op, answers: { ...wf.answers } } : null; };
+  const stepNow = () => { const s = wf && !changed && !viewing ? atStep() : null; return s ? { id: s.id, op: s.op, next: followed(wf)[followed(wf).indexOf(s) + 1]?.op ?? null, answers: { ...wf.answers } } : null; };
   return { open, chosen, placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
     scope: scopeNow, setScope, scoped: () => !!(wf || pending || changed), viewShared, openFromWhg, shareTokens: () => [...shareTokens], tokenGiven };
 }

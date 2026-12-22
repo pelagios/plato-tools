@@ -438,7 +438,7 @@
       <select id="review-filter">
         <option value="undecided">places still to decide</option>
         <option value="all">all places</option>
-        <option value="none">places with no suggestion</option>
+        <option value="none" data-plain-words="none">places with no candidate</option>
       </select></span>
       <span class="field"><label for="identity-type">Record “Same place” as</label>
       <select id="identity-type">
@@ -459,7 +459,7 @@
       <button id="review-skip" type="button">Skip <kbd>s</kbd></button>
       <button id="review-next" type="button">Next <kbd>j</kbd></button>
     </div>
-    <p class="note review-keys">Keys: <kbd>a</kbd> same place (or <kbd>1</kbd>–<kbd>9</kbd> for that suggestion), <kbd>n</kbd> not this one, <kbd>d</kbd> different places, <kbd>s</kbd> skip, <kbd>j</kbd> next, <kbd>k</kbd> previous. They act on the highlighted suggestion, and do nothing while you are typing.</p>
+    <p class="note review-keys">Keys: <kbd>a</kbd> same place (or <kbd>1</kbd>–<kbd>9</kbd> for that <span data-plain-words="one">candidate</span>), <kbd>n</kbd> not this one, <kbd>d</kbd> different places, <kbd>s</kbd> skip, <kbd>j</kbd> next, <kbd>k</kbd> previous. They act on the highlighted <span data-plain-words="one">candidate</span>, and do nothing while you are typing.</p>
     <!-- Krisis: Wikidata items for the places no gazetteer knows (Issue #36; src/krisis/wikidata-panel.js; the words are words.js WIKIDATA_WORDS). -->
     <details id="wikidata" class="lookup wikidata" data-tools="match" hidden>
       <summary>Wikidata items for the places no gazetteer knows</summary>

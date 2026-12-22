@@ -120,3 +120,6 @@ export const CARD = {
     failed: (why) => `The map cannot be shown: ${why}. You can still decide from the list below.`, noWebgl: 'it needs WebGL, which this browser or window has turned off' },
   how: 'How matches are recorded, the order of the places, and the keys',
 };
+
+/** The name of a fact of the place's own row: the field's, or the reader's own heading, whatever it is ("constructor" too). */
+export const givenLabel = (k) => (Object.hasOwn(CARD.given, k) ? CARD.given[k] : k);
