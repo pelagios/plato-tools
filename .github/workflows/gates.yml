@@ -32,7 +32,7 @@ jobs:
     outputs:
       jobs: ${{ steps.jobs.outputs.jobs }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: jobs
         shell: bash
         run: |
@@ -46,15 +46,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       - name: Pinned PLATO commit
         id: plato
         run: echo "commit=$(node -p "require('./package.json').plato.commit")" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: pelagios/place-attestation-ontology
           ref: ${{ steps.plato.outputs.commit }}
@@ -91,7 +91,7 @@ jobs:
             echo '```'
             if grep -q '^✖ failing tests:' unit.log 2>/dev/null; then echo "Failed:"; echo '```'; sed -n '/^✖ failing tests:/,$p' unit.log | head -60; echo '```'; fi
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: unit-logs
@@ -110,18 +110,18 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.jobs) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Pinned PLATO commit
         id: plato
         run: echo "commit=$(node -p "require('./package.json').plato.commit")" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: pelagios/place-attestation-ontology
           ref: ${{ steps.plato.outputs.commit }}
@@ -157,7 +157,7 @@ jobs:
         env:
           PYTHONUNBUFFERED: '1'
       # What was run (the sections, the names of the checks, their lines in the source), for same-checks below; and each failure in full.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ran-${{ matrix.mode }}-${{ matrix.leg }}
@@ -182,7 +182,7 @@ jobs:
             if [ "${{ matrix.mode }}" = e2e ] && grep -q '^  FAIL ' e2e.log; then echo "Failed:"; echo '```'; grep '^  FAIL ' e2e.log | head -40; echo '```'; fi
             if [ "${{ matrix.mode }}" = prove-it-fails ] && grep -q '^  PASS ' e2e.log; then echo "Passed against a page with no tools:"; echo '```'; grep '^  PASS ' e2e.log | head -40; echo '```'; fi
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: ${{ matrix.mode }}-${{ matrix.leg }}-log
@@ -204,8 +204,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: ran-*
           path: ran

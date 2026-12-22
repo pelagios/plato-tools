@@ -76,14 +76,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # PLATO's published site, at the commit the plan read: what the root of the site is.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: pelagios/place-attestation-ontology
           ref: ${{ needs.plan.outputs.site }}
           path: plato-site
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -91,7 +91,7 @@ jobs:
         id: plato
         run: echo "commit=$(node -p "require('./package.json').plato.commit")" >> "$GITHUB_OUTPUT"
       # The tests use PLATO's examples at the same commit the tools check against.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: pelagios/place-attestation-ontology
           ref: ${{ steps.plato.outputs.commit }}
