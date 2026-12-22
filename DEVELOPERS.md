@@ -525,7 +525,9 @@ readers link to those headings, so keep them.
   (`fromKey`, through `addressFromPattern` in `addresses.js`); keys with no pattern are counted by
   prefix and reported at `close()`. `teiKeyPrefixes(input)` streams the file through a `TeiReader`
   with an `onKey` hook, for the page's prefill. Entities declared with their text in the file's own DOCTYPE are given to
-  saxes' `ENTITIES`; an external entity is never read. The file is parsed as a stream with saxes, with
+  saxes' `ENTITIES`; an external entity is never read. They may add at most `ENTITY_TEXT_MAX` characters
+  to the file (counted as entities are written out within entities in `doctype()`, and again at each use,
+  beyond the length of the reference), past which the file is refused. The file is parsed as a stream with saxes, with
   no DOM (a Web Worker has none); the only thing held to the end is a place name waiting for a
   `<place>` later in the file, indexed by the id it waits for. The edition, from its `teiHeader`, is the source; a place name's
   `xml:id` is never the attestation's `@id`. A file that declares an encoding other than UTF-8 is
