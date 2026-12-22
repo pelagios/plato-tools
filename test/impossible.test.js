@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { go, textFile, env } from './engine.js';
 import { RecordCheck, readBound } from '../src/engine/impossible.js';
+import { publish } from '../src/engine/agora/index.js';
 import { compare } from '../src/engine/compare.js';
 import { detect } from '../src/engine/input.js';
 import { Report } from '../src/engine/report.js';
@@ -55,6 +56,14 @@ test('the version check says that a version with a repeated address has problems
   };
   assert.equal(await problems(1), 2);   // one in each version
   assert.equal(await problems(2), 0);
+});
+test('a repeated address stops publishing a draft whose attestations share it, and never a published dataset, whose addresses are frozen', async () => {
+  const twice = (status) => detect([json([place(1, [att(1), att(1, { names: [{ toponym: 'Other' }] })]), place(2), place(2, [att(3)])], { gazetteer: { ...HEAD.gazetteer, status, licence: 'https://creativecommons.org/licenses/by/4.0/', uriSpace: 'https://ex.org/' } })]);
+  const mint = async (status) => publish({ part: 'mint', input: await twice(status), options: {} }, env());
+  const draft = await mint('draft'), published = await mint('published');
+  assert.equal(items(draft, 'dataset-has-problems')[0]?.count, 1, JSON.stringify(draft.report.items));
+  assert.deepEqual(items(published, 'dataset-has-problems'), []);
+  for (const k of ['duplicate-attestation-id', 'duplicate-place-id']) assert.deepEqual(items(published, k).map((i) => [i.severity, i.count]), [['warning', 1]], k);
 });
 test('past its limit the check of repeated addresses says so, and accuses nothing wrongly', () => {
   const rep = new Report(), c = new RecordCheck(rep);
