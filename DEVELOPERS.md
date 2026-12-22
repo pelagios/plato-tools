@@ -1146,6 +1146,24 @@ the page uses them yet (no page, no CLI, `text.find` and `text.review` still dec
 - Tests: `test/hermes-text-normalise.test.js`, `-tokens`, `-work`, `-dataset`, `-project`
   (`test/hermes-text-helpers.js` is their scripted provider).
 
+## Addresses given twice, and values that cannot be true
+
+`RecordCheck` (`src/engine/impossible.js`) looks at each record as it is read, in every check and
+conversion, for what the JSON Schema cannot say. Its words are in `CHECK_TEXT` (`report.js`).
+
+- **An address given to two things is an error**: two places, or two attestations, with one `@id`
+  (`duplicate-place-id`, `duplicate-attestation-id`). RDF makes one node of them, so it is looked for
+  while the records are apart; in RDF input they are merged already, and nothing can be said. One
+  address for a place and an attestation is not judged. The spreadsheet tables' own check says of a
+  repeated `place_id`.
+- **The rest are warnings**: a date no calendar has (29 February is allowed in a Julian leap year up
+  to 1923, and in any year before the common era), a start after its end (1300 is not after
+  1300-05-01), a position off the earth, one that would be on it the other way round, a `reprPoint`
+  far from its shape that would be in it the other way round, a ring not closed, a place matched with
+  itself or `ContainedIn` itself, and one source's address with two titles. Two numbers swapped that
+  are both still on the earth, with no shape to compare, cannot be told. WKT is judged only where it is in
+  longitude and latitude. `test/impossible.test.js` has each beside what must pass in silence.
+
 ## The version check
 
 What it reports, and why, is in the guide:
@@ -1165,6 +1183,9 @@ What it reports, and why, is in the guide:
   processes, 12 October 2026). It takes only a string, and says so: the browser's encoder would make
   a string of anything else. `test/sha256.test.js` holds it to Node's digests at every block boundary,
   beyond ASCII, and after a longer text, whose bytes a padding not zeroed would keep.
+- **A licence changed** between the two versions, given or taken away, is a warning
+  (`licence-changed`): the one change to a dataset's description of itself that changes what a reader
+  may do with it.
 - **Facets by address.** A named node that an earlier attestation points to by `attests_*` (other
   than `attests_about`) or `has_citation` is part of what it says (PLATO's `plato:Gazetteer`), so a
   lost statement about it is a breach, and an added one a warning. A facet no longer described that
@@ -5813,6 +5834,10 @@ another site, and `src/lib/permissions-panel.js` the panel; its words are in
 - **A long SQLite step cannot be interrupted** from the command line: Ctrl-C takes effect when it
   ends. Nor by a stop between records (`options.signal`), which comes when it ends; the page's Cancel,
   which ends the worker, stops at once.
+- **Memory that grows with the addresses checked.** `RecordCheck` (`src/engine/impossible.js`)
+  remembers the address of every place and attestation, to find one given to two things, as a 96-bit
+  hash in a typed array (`src/lib/seen.js`): 24 to 48 bytes each, 403 MB at its limit of 16.7 million,
+  past which the report says that the rest were not checked for repeats. SCALE_E1
 - **Memory that grows with the named things written.** Streaming keeps memory flat in the number
   of records, except for two sets that grow, linearly, with the distinct addresses written: with
   typing (the default for N-Triples; `--no-typing` leaves it out), `Json2Rdf` keeps each named node

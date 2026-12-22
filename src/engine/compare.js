@@ -97,6 +97,7 @@ const TEXT = {
   'later-not-published': 'The earlier version is published, but the later one does not say that it is (status). Published is published: a later version is published too.',
   'previous-version-differs': "The later version names another version as the one before it (previousVersion), not the earlier file's. If versions came between them, this comparison still holds: the rule runs through them all.",
   'different-gazetteer': 'The two files say they are versions of different gazetteers (isVersionOf).',
+  'licence-changed': "The two versions give different licences. This is allowed, but everyone who uses the dataset must hear of it: what was published under the earlier licence stays under it, and the later version is under the new one. If the change was not meant, put the licence back; if it was, say so where the version is announced.",
   'same-version': 'Both files give the same version. A changed dataset needs a new one, or a citation of the version no longer says which state was meant.',
   'nothing-to-compare': 'The earlier version holds no attestations, so there was nothing for the later one to have kept, and nothing was tested.',
   'expected-removed-published': 'Attestations were to be taken out of a published version, which is never done: a published attestation is withdrawn, not removed. This is a fault in the tools; please report it.',
@@ -514,6 +515,12 @@ async function comparing({ earlier, later, options }, env) {
     }
     if (typeof neu.previousVersion === 'string' && typeof old['@id'] === 'string' && neu.previousVersion !== old['@id']) rep.warning('previous-version-differs', TEXT['previous-version-differs'], `${neu.previousVersion}, not ${old['@id']}`);
     if (typeof old.isVersionOf === 'string' && typeof neu.isVersionOf === 'string' && old.isVersionOf !== neu.isVersionOf) rep.warning('different-gazetteer', TEXT['different-gazetteer'], `${old.isVersionOf} and ${neu.isVersionOf}`);
+    // The one change to the dataset's description of itself that changes what a reader may do with it.
+    // (A candidate set's is in candidate-set-described-changed.)
+    if (!isSet && jcs(old.licence ?? null) !== jcs(neu.licence ?? null)) {
+      const said = (g) => (g.licence === undefined || g.licence === null ? 'none' : typeof g.licence === 'string' ? g.licence : jcs(g.licence));
+      rep.warning('licence-changed', TEXT['licence-changed'], `${said(old)}, then ${said(neu)}`);
+    }
     if (old.version !== undefined && old.version !== null && old.version === neu.version) rep.warning('same-version', TEXT['same-version'], String(old.version));
 
     const count = (v, k = OF) => ledger.one('SELECT COUNT(*) FROM a WHERE v=? AND k=?', [v, k]);

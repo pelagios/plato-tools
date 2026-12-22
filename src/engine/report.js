@@ -487,4 +487,18 @@ export const CHECK_TEXT = {
   'number-rounded': 'A whole number is larger than JSON software can hold exactly (past 9,007,199,254,740,991), so reading it may have changed its last digits: the example is the number as it was read. If each digit matters (an identifier, say), give it in quotation marks, as text.',
   'no-label-rdf': 'A place has no label; the RDF gives it none.',
   'label-is-address': "A place's label is only its own web address, standing in for a label it has not got, so it is not written as a label in RDF.",
+  // One address given to two things (src/engine/impossible.js).
+  'duplicate-place-id': 'Two places have the same web address (@id). An address names one thing, so in RDF, and wherever the dataset is published, they become one place with the labels and the evidence of both. Give each its own address; or, if they are one place, make them one record.',
+  'duplicate-attestation-id': 'Two attestations have the same web address (@id). An address names one thing, so in RDF they become one attestation that says what both say, and neither can be cited, replaced or withdrawn alone. Give each its own address; or, if one is a copy of the other, take it out.',
+  'repeats-not-all': (n) => `The dataset has more than ${n.toLocaleString('en-GB')} addresses, so whether any is given to two things was checked for those only.`,
+  // Values that cannot be true (src/engine/impossible.js).
+  'date-impossible': 'A date is one no calendar has (a thirteenth month, a thirty-first of April). The example gives it.',
+  'date-order': 'A date ends before it starts, or its earliest bound is later than its latest: the two may be the wrong way round. The example gives them.',
+  'position-off-earth': 'A position is not on the earth: a longitude is from -180 to 180 and a latitude from -90 to 90 (a shape that crosses the 180th meridian is cut there). The coordinates may not be in degrees. The example gives it, longitude first.',
+  'position-turned': 'A position is not on the earth as it stands (longitude first, then latitude), but would be the other way round: the two are probably swapped. The example gives it as it is.',
+  'point-turned': "A location's representative point (reprPoint) is far from its shape, and would be in it with its two numbers the other way round: they are probably swapped. It is longitude first, then latitude.",
+  'polygon-not-closed': 'A polygon is not closed: each of its rings must have at least four positions and end where it begins. Some software will draw it wrongly or refuse it.',
+  'identity-with-itself': 'An identity match says that a place is the same as itself, or close to itself. The address of the other place was probably meant.',
+  'contained-in-itself': 'A place is said to be inside itself (ContainedIn, with its own address). The address of the place it is in was probably meant.',
+  'source-titles-differ': "One source's web address (@id) is given with two titles. In RDF it is one source with both. If they are two sources, give each its own address; if one, give it one title. The example gives the later of the two.",
 };

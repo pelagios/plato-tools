@@ -28,6 +28,7 @@ import { Report, LOSS_TEXT, CHECK_TEXT, droppedText, FORMAT_WORDS, WORKBOOK_TEXT
 import { RUN_TEXT } from './words.js';
 import { standInIn, isStandIn } from './agora/address.js';
 import { FigureCheck } from './figurecheck.js';
+import { RecordCheck } from './impossible.js';
 import { checkCube } from './cubecheck.js';
 import { gzipped } from '../lib/gzip.js';
 import { slimSet, checkSet, checkAcross, checkEnds, candidateIndex, answers, checkAnswer } from './candidates.js';
@@ -790,7 +791,12 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
   // A table's figures (src/engine/figurecheck.js): given the header's tables, then each record's attestations, and
   // reporting at the end. What goes through the store is given when it is read back, once, not as it is read.
   const figures = new FigureCheck(rep, res.context);
+  // One address given to two things, and values that cannot be true (src/engine/impossible.js): each record as
+  // it is read, before a graph can merge those that share an address. A graph's own records are given when they are
+  // read back. The spreadsheet tables' own check says of a place_id given twice, and of a latitude or longitude out of range.
+  const recordCheck = new RecordCheck(rep, { repeats: !isRdf && input.format !== 'tables', points: input.format !== 'tables' });
   const checkRecord = (ev) => {
+    recordCheck.event(ev);
     if (ev.type === 'record' && ev.value) collectMembership(ev.value.attestations, ev.value['@id'], membership);
     else if (ev.type === 'attestation' && ev.value) collectMembership([ev.value], null, membership);
     if (!needsStore && ev.value) figures.attestations(ev.type === 'record' ? ev.value.attestations : ev.type === 'attestation' ? [ev.value] : []);
@@ -1019,6 +1025,7 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
         if (isRdf && !V.entity(rec)) rep.error('schema', explainSchema(V.entity.errors, false), `${e}: ${ajvMessage(V.entity.errors)}`);
         collectMembership(rec.attestations, rec['@id'], membership);
         figures.attestations(rec.attestations);
+        if (isRdf) recordCheck.record(rec);
         if (fromGraph) cands.record(rec);
         if (writer) await write({ type: 'record', value: rec, n, ...withinByPlace.get(e), ...(hintByPlace.get(e) ? { countryHint: hintByPlace.get(e) } : {}) });
         beat('writing', { places: n });
@@ -1026,7 +1033,8 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
       for (const i of idrIds) {
         stop();
         rep.count('identity relations');
-        const value = writer || fromGraph ? r2j.identityRelation(i) : null;
+        const value = writer || isRdf ? r2j.identityRelation(i) : null;
+        if (isRdf) recordCheck.event({ type: 'idr', value });
         if (fromGraph) cands.record(value);
         if (writer) await writer.event({ type: 'idr', value });
       }
@@ -1044,6 +1052,7 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
   }
   cands?.finish();
   figures.finish();
+  recordCheck.finish();
   for (const c of membershipCycles(membership)) rep.error('membership-cycle', 'A route, itinerary or network is, through its members, a member of itself (MemberOf, followed round, comes back to where it started)', c);
   if (writer) await writer.close();
   // (Said already: by a table's reader, generic-stand-in-base, or of spreadsheet tables with no base_uri, in the tables' own words.)
