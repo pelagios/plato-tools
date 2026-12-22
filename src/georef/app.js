@@ -53,7 +53,7 @@ import { createMap } from '../chora/map.js';
 import * as basemaps from '../chora/basemaps.js';
 import { GEOREF_WORDS as W, SCOPE_WORDS as SW } from '../engine/words.js';
 import { auxXml, vrtWithGcps, inspectJpeg, bandsOf, geotiffParts } from '../engine/georef/geotiff.js';
-import { TOOL_NAME, FIT_CHOICES, isStraight, controlPoint, checkPoints, assess, fitIsOf, fmtMetres, cornersOf, scaleWarning, worldFile, projectionFile, cornerSnippet, pointsCsv, readPointsCsv, georeferenceRecord } from '../engine/georef/author.js';
+import { TOOL_NAME, FIT_CHOICES, isStraight, controlPoint, checkPoints, assess, fitIsOf, fmtMetres, cornersOf, pastTheDateLine, scaleWarning, worldFile, projectionFile, cornerSnippet, pointsCsv, readPointsCsv, georeferenceRecord } from '../engine/georef/author.js';
 import { NAME_LIMIT, SHOWN_AT_ONCE, PAUSE_MS, hasWhere, enoughTyped, nameQueries, answerOf, namedPoint, problemKind, widenOf, widenNote, discRadiusKm, nearQueries, nearRadiusKm, NEAR_AUTO_POINTS, NEAR_MIN_POINTS, NEAR_PAUSE_MS, sourceName } from '../engine/georef/name-route.js';
 import { NEAR_SHOWN, nearAnswer, inScope, groupNear, nearMarginKm, filterNear, nearNote, createNearCache } from '../engine/georef/nearby.js';
 import { seedFor, createProposalCache, nameScores, cacheParts, proposeOrder, shownOf, originOf, seedSummary } from '../engine/georef/propose.js';
@@ -69,14 +69,14 @@ import { decodeStored, kindOf } from './orientation.js';
 import { tiffInWorker, cancelTiff } from './tiff-page.js';
 import { georefStore, georefPrefs, georefUi, uiOf, DRAW_MODES, PREFS } from './store.js';
 import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js';   // an image from Wikimedia Commons: what it gave, to confirm (the form is ./commons-ui.js, loaded at mount)
-import { forwardMesh, previewPlan, drawMesh } from '../engine/georef/warp.js';
+import { forwardMesh, previewPlan, drawMesh, beyondWorld } from '../engine/georef/warp.js';
 import { soundFit } from '../engine/georef/omit.js';
 import { readPanel } from './read-ui.js';
 import { clickAction, readsByItself, searchesAtClick, opensAtClick, nearRefusal, afterFirstRead } from '../engine/georef/read-flow.js';
 import { tilesPanel } from './tiles-panel.js';
 import { geotiffPanel } from './geotiff-panel.js';
 import { fallbackOf, detailZoom, showZoom, creditOf, aboveBasemap, VILLAGE_ZOOM } from './basemap-choice.js';
-import { RELOADING, takeReloadFlag } from '../lib/georef-kept.js';   // sessionStorage: this load follows a reload for a permission (read by the page as it starts, or here)
+import { RELOADING, CHANNEL, takeReloadFlag } from '../lib/georef-kept.js';   // sessionStorage: this load follows a reload for a permission (read by the page as it starts, or here)
 
 const REQUESTS = 'plato-tools.georef.requests';
 const SHOW_TABS = ['image', 'world', 'both'];   // the tabs, in their order (store.js keeps the one chosen as `show`)
@@ -153,6 +153,8 @@ const html = () => `
   </nav>
   <p id="georef-status" class="georef-status" role="status" aria-live="polite"></p>
   <p id="georef-error" class="warn" role="alert" hidden></p>
+  <div id="georef-kept-warning" class="warn georef-unkept" hidden><p id="georef-unkept-words" role="alert"></p>
+    <p class="georef-replace-acts"><button type="button" id="georef-unkept-csv" class="primary">${esc(W.unkept.csv)}</button> <button type="button" id="georef-unkept-go"></button></p></div>
   <div id="georef-shell" class="georef-shell">
   <div class="georef-mainpane">
     <div id="georef-tabs" class="georef-tabs" role="tablist" aria-label="${esc(F.tabs.label)}">
@@ -186,7 +188,6 @@ const html = () => `
             <p id="georef-forget-said" class="note" role="status" aria-live="polite"></p>
           </div>
           <p id="georef-turned" class="note" hidden></p>
-          <p id="georef-kept-warning" class="warn" hidden></p>
         </div>
         <div class="georef-viewwrap" id="georef-image-wrap" hidden>
           <div id="georef-image-view" class="georef-view" tabindex="0" role="group" aria-labelledby="georef-image-h" aria-describedby="georef-image-help">
@@ -333,6 +334,11 @@ const html = () => `
       </details>
       <p class="georef-import"><label class="file-link">${esc(W.importCsv)} <input type="file" id="georef-import" accept=".csv,text/csv,text/plain"></label> <button type="button" id="georef-put-back" class="link" hidden>${esc(W.putBack)}</button></p>
       <p id="georef-import-error" class="warn" role="alert" hidden></p>
+      <div id="georef-import-ask" class="georef-replace" role="group" aria-labelledby="georef-import-words" hidden>
+        <p id="georef-import-words" class="georef-replace-ask"></p>
+        <p class="georef-replace-acts"><button type="button" id="georef-import-csv">${esc(W.importAsk.csv)}</button> <button type="button" id="georef-import-keep" class="primary">${esc(W.importAsk.keep)}</button> <button type="button" id="georef-import-go">${esc(W.importAsk.go)}</button></p>
+        <p id="georef-import-said" class="note" role="status" aria-live="polite"></p>
+      </div>
     </details>
     <p class="georef-out-open" id="georef-out-open">
       <button type="button" id="georef-open-out" data-dialog="georef-out-dialog" aria-haspopup="dialog">${esc(F.outputs.save)}</button>
@@ -378,9 +384,9 @@ const html = () => `
   </dialog>
   <dialog id="georef-licence-dialog" class="georef-modal georef-modal-small" aria-labelledby="georef-licence-ask" aria-modal="true">
     <form id="georef-licence-form" class="georef-licence" hidden>
-      <p id="georef-licence-ask">${esc(W.licence.ask)}</p>
+      <p id="georef-licence-ask" tabindex="-1">${esc(W.licence.ask)}</p>
       <p id="georef-licence-from" class="note" hidden></p>
-      <p><button type="button" id="georef-licence-pd" class="primary">${esc(W.licence.publicDomain)}</button></p>
+      <p><button type="button" id="georef-licence-pd">${esc(W.licence.publicDomain)}</button></p>
       <p>${esc(W.licence.or)}</p>
       <p class="georef-fields">
         <label>${esc(W.licence.licence)} <input id="georef-licence-text" maxlength="300" size="28" autocomplete="off"></label>
@@ -424,11 +430,70 @@ function publish() {
 // `state.workKept` says that what the page holds NOW is written: false from the moment a write is asked for until the last one asked has
 // ended (an earlier write ending first does not say so; it left a check reloading on 7 points of 8, plato-tools#41).
 let keeping = 0;
-const keep = () => {
+const keep = ({ over = false } = {}) => {
   if (!image) return;
-  const mine = ++keeping; state.workKept = false;
-  store.keepWork(image.about.sha256, work).then((ok) => { if (mine === keeping) state.workKept = ok; });
+  const mine = ++keeping, img = image; state.workKept = false; writing = true;
+  return store.keepWork(image.about.sha256, work, { over }).catch(() => 'failed').then((how) => {
+    if (mine !== keeping) return;
+    writing = false;
+    if (image === img) { state.workKept = how === 'kept'; return keptAs(how, true); }
+  });
 };
+// ---- What is not kept -------------------------------------------------------------------------------
+// Whenever the map in hand is not in this browser's storage as it is on the page, that is said at the top of the tool, whatever pane is shown,
+// with a button that saves the control points to disk and one that keeps the map after all (drawKept); and the page asks before it is left
+// (unsaved(), which src/app.js asks). `unkept`: { why (a key of W.unkept), lost: whether something of this page's is nowhere else, other: the map
+// that has this one's place }, or null. `unread`: a map kept that could not be opened, its points still there: { name, points }.
+let unkept = null, unread = null, writing = false, channel = null;
+let csvOf = null;   // the control points as last saved to disk: while they are these, leaving the page loses none
+const pointsNow = () => JSON.stringify(work.points);
+/** What the store said of the map in hand, taken up: `how` is keepWork's or check's answer; `own`: a write of this page's was refused (else another tab changed something). */
+async function keptAs(how, own) {
+  const img = image;
+  if (!img) return;
+  if (how === 'kept') { if (own) { unkept = null; drawKept(); } return; }
+  // The image itself was never kept, and that is said already.
+  if (how === 'gone' && ['short', 'failed', 'lost'].includes(unkept?.why)) return;
+  const other = how === 'elsewhere' ? await store.other().catch(() => null) : null;
+  if (image !== img) return;
+  if (how === 'gone' || how === 'elsewhere') state.kept = how;
+  unkept = { why: how === 'failed' ? 'write' : how, lost: own || how !== 'newer' || !!unkept?.lost, other };
+  drawKept();
+}
+/** The warning as it stands now (the points may change, and working data be switched off, while the tool is open). */
+function drawKept() {
+  const off = !unkept && !!image && work.points.length > 0 && !permissions.keepWorkingData();
+  const why = image ? unkept?.why ?? (off ? 'off' : null) : unread ? 'unread' : null, box = $('kept-warning'), line = $('unkept-words');
+  const words = !why ? '' : why === 'unread' ? W.unkept.unread({ name: unread.name, points: unread.points.length }) : W.unkept[why]({ name: image.about.name, other: unkept?.other ?? null });
+  box.hidden = !why;
+  if (line.textContent !== words) line.textContent = words;   // (an alert is read out each time it is written)
+  $('unkept-csv').hidden = why !== 'unread' && !work.points.length;
+  $('unkept-go').hidden = !W.unkept.go[why]; $('unkept-go').textContent = W.unkept.go[why] ?? '';
+  state.unkept = why ? { why, lost: why === 'off' || !!unkept?.lost, words } : null;
+}
+/** Keep the map in hand after all, as the button says: over another tab's when that is what has its place. */
+async function keepHere() {
+  if (!image) { if (unread) { unread = null; drawKept(); await store.forget(); $('file').focus({ preventScroll: true }); } return; }
+  const img = image, why = unkept?.why;
+  if (why !== 'write' && why !== 'newer') {
+    const how = await store.keepImage(img.file, img.about, { now: new Date(img.about.chosen), over: true }).catch(() => 'failed');
+    if (image !== img) return;
+    state.kept = how;
+    if (how !== 'kept') { unkept = { why: how, lost: true, other: null }; drawKept(); return; }
+  }
+  await keep({ over: true });
+  if (image === img && !unkept) { say(W.unkept.done(img.about.name)); $('next').focus({ preventScroll: true }); }
+}
+async function saveUnkept() {
+  if (image) { await output('csv'); return; }
+  const name = unread && outputNames(unread.name).csv;
+  if (name && await saveText(pointsCsv(unread.points), name, 'text/csv')) say(W.saved(name));
+}
+/** What leaving the page now would lose: 'points', 'tiles', 'geotiff', or null. */
+function unsaved() {
+  if (image && work.points.length && (unkept?.lost || writing || !permissions.keepWorkingData()) && csvOf !== pointsNow()) return 'points';
+  return tiles.unsaved() ? 'tiles' : gtiff.unsaved() ? 'geotiff' : null;
+}
 
 // ---- The image -------------------------------------------------------------------------------------
 /**
@@ -484,9 +549,10 @@ async function take(file, restored = null, source = null) {
   await tiles.reset(); await gtiff.reset();
   if (seq !== taking) return;
   // What the store gave back is the image it described, or it is not used.
-  if (restored && (restored.about.sha256 !== sha256 || restored.about.width !== width || restored.about.height !== height)) { await store.forget(); phase = 'empty'; say(''); publish(); return; }
+  if (restored && (restored.about.sha256 !== sha256 || restored.about.width !== width || restored.about.height !== height)) { phase = 'empty'; say(''); publish(); return false; }   // (what is kept stays, and mountGeoref says so)
   let kept = 'kept';
   if (!restored) kept = await store.keepImage(file, { type, sha256, width, height, source });
+  const other = kept === 'elsewhere' ? await store.other().catch(() => null) : null;
   if (seq !== taking) return;
   if (image) URL.revokeObjectURL(image.url);
   const about = restored ? restored.about : { name: file.name, size: file.size, type, sha256, width, height, chosen: new Date().toISOString(), ...(source ? { source } : {}) };
@@ -495,10 +561,9 @@ async function take(file, restored = null, source = null) {
   work = restored ? restored.work : { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
   pending = { pixel: null, geo: null }; redo = null; putBack = null; fitted = null; problem = null; viewFitted = false; overlayUrl = null; mesh = null; fold = null; gaveUp = null; warped = null; warpSeq++; warping = null;
   clearNear(); showing.visit = null; wholeWaits = false; answerForget(false, { quiet: true });
-  state.kept = kept; state.workKept = null;
+  state.kept = kept; state.workKept = null; answerImport(false, { quiet: true });
+  unread = null; csvOf = null; unkept = kept === 'kept' ? null : { why: kept, lost: true, other };
   reader?.reset();
-  const warn = $('kept-warning');
-  warn.hidden = kept === 'kept'; warn.textContent = kept === 'kept' ? '' : W.notKept(kept);
   phase = 'ready';
   showWork();
   say(restored ? W.back(about.name, work.points.length) : W.read(about.name));
@@ -1640,6 +1705,7 @@ function renderEmpty() {
   $('points').replaceChildren();
   $('fit-line').textContent = ''; $('flags').replaceChildren();
   $('name-body').hidden = true; nameEmpty();
+  drawKept();
   renderFrame();
 }
 /**
@@ -1823,7 +1889,7 @@ function render() {
   const gave = (fold || short) && gaveUp ? [[W.spline.gaveUp[gaveUp], 'warn georef-gave-up']] : [];
   // With points left out: how the straight fits, which use every point, compare, with a button to take one.
   const straight = left && fitted.compare ? [[W.spline.straight({ compare: fitted.compare, n, used: left.used }), 'georef-straight', ['polynomial', 'helmert']]] : [];
-  $('flags').replaceChildren(...[...(fold ? [[W.spline.fold(fold), 'warn georef-fold']] : short ? [[W.spline.short(short), 'warn georef-fold']] : []), ...gave, ...(left ? [[W.spline.omitted(left), 'warn georef-omitted']] : []), ...straight, ...(fitted ? fitted.flags : []).map((t) => [t, ''])].map(([t, cls, fits]) => {
+  $('flags').replaceChildren(...[...(fold ? [[W.spline.fold(fold), 'warn georef-fold']] : short ? [[W.spline.short(short), 'warn georef-fold']] : []), ...gave, ...(beyondNow() ? [[`${W.beyond.part(beyondNow())} ${W.beyond.fit}`, 'warn georef-beyond']] : []), ...(left ? [[W.spline.omitted(left), 'warn georef-omitted']] : []), ...straight, ...(fitted ? fitted.flags : []).map((t) => [t, ''])].map(([t, cls, fits]) => {
     const li = document.createElement('li'); li.textContent = t; if (cls) li.className = cls;
     for (const fit of fits ?? []) { const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.dataset.useFit = fit; b.textContent = W.spline.useFit(fitName(fit)); li.append(' ', b); }
     return li;
@@ -1889,7 +1955,8 @@ function render() {
   $('undo').hidden = !putBack?.deleted;
   $('undo-words').textContent = putBack?.deleted ? W.deleted(putBack.deleted) : '';
   if (replacing?.done) drawReplace();
-  drawForget();   // the question about another image says the points as they are now
+  drawForget(); drawImport();   // the questions say the points as they are now
+  drawKept();
   const l = work.licence;
   $('licence-line').hidden = !l || !$('licence-form').hidden;
   $('licence-words').textContent = l ? W.licence.line(l) : '';
@@ -1948,7 +2015,9 @@ async function output(kind) {
       attribution: work.licence.attribution ?? null, version: toolsVersion }), null, 2) + '\n';
     type = 'application/json';
   } else return;
+  const points = pointsNow();
   if (await saveText(text, names[kind], type)) {
+    if (kind === 'csv') csvOf = points;
     say(W.saved(names[kind])); sayBy('out-said', W.saved(names[kind])); state.lastOutput = { kind, name: names[kind] }; outputsSaved.add(kind);
     // In a workflow at its step for these files, the save does the step (src/methodos/page.js, georefSaved): what it says is said here too.
     const told = await Promise.resolve(host.saved?.(kind, names[kind])).catch(() => null);
@@ -1957,6 +2026,8 @@ async function output(kind) {
 }
 /** The outputs that say a straight fit only: a bent one has none of them. (The .vrt and the control points say any fit.) */
 const STRAIGHT_ONLY = ['world', 'prj', 'corners', 'aux', 'geotiff'];
+/** How much of the image lies past the edge of the world map, for the fit as it is (warp.js, beyondWorld), or null. */
+const beyondNow = () => (fitted && mesh ? beyondWorld(mesh) : null);
 /**
  * What of the files for a GIS is not offered, and why, in words: { off: { vrt?, geotiff? } (the reason), notes: [text] }.
  * The kind of file and its bands are found when the image is taken (probeFile); until then the GeoTIFF waits.
@@ -1972,6 +2043,8 @@ function gisState(n, hasFit, bent) {
   else if (image.bands === null) { off.vrt = true; notes.push(W.gis.vrtNoBands); }
   else if (hasFit && n < 3) { off.vrt = true; notes.push(W.gis.vrtFew); }
   if (hasFit && bent && !off.vrt) notes.push(W.gis.vrtNote);
+  if (hasFit && fitted && !bent && pastTheDateLine(cornersOf(fitted))) { off.corners = true; notes.push(W.beyond.noCorners); }
+  if (hasFit && !bent && beyondNow()) notes.push(`${W.beyond.part(beyondNow())} ${W.beyond.placed}`);
   return { off, notes };
 }
 /** What the image's file is, for the GeoTIFF and the .vrt: whether a JPEG's bytes can be wrapped, and its colour bands. Done once, when it is taken. */
@@ -2050,7 +2123,7 @@ function askLicence() {
   $('licence-error').hidden = true;
   $('licence-form').hidden = false; $('licence-line').hidden = true;
   openModal($('licence-dialog'));
-  $(s ? 'licence-text' : 'licence-pd').focus();   // what Commons gave is in the fields: the one-click "public domain" is not put under the Enter key
+  $('licence-ask').focus();   // the question itself, not a button or a field already filled in: no licence is recorded by a key pressed too soon
 }
 function licenceGiven(l) {
   if (l.error) { const e = $('licence-error'); e.textContent = l.error; e.hidden = false; return; }
@@ -2067,10 +2140,34 @@ async function importCsv(file) {
   said.hidden = true;
   let points;
   try { points = readPointsCsv(await file.text(), image.about); } catch (e) { said.textContent = String(e?.message || e); said.hidden = false; return; }
+  if (!work.points.length) { await takePoints(points, file.name); return; }
+  importing = { points, name: file.name };
+  $('import-said').textContent = ''; $('import-ask').hidden = false;
+  drawImport();
+  $('import-ask').scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  $('import-keep').focus({ preventScroll: true });   // Enter keeps the points
+}
+let importing = null;   // the points read from a file, while it is asked whether they are to replace those in hand: { points, name }
+/** The question as it stands now; with no points left there is nothing to ask, and the file's are taken. */
+function drawImport() {
+  if (!importing) return;
+  if (!work.points.length) { answerImport(true); return; }
+  $('import-words').textContent = W.importAsk.ask(importing.name, importing.points.length, work.points.length);
+  state.importAsk = { name: importing.name, points: importing.points.length, had: work.points.length };
+}
+function answerImport(go, { quiet = false } = {}) {
+  const r = importing;
+  if (!r) return;
+  importing = null; state.importAsk = null;
+  if (!quiet) $('import').focus({ preventScroll: true });
+  $('import-ask').hidden = true;
+  if (go) takePoints(r.points, r.name); else if (!quiet) say(W.importAsk.kept);
+}
+async function takePoints(points, name) {
   const had = work.points;
   work.points = points; pending = { pixel: null, geo: null }; redo = null;
   putBack = had.length ? { points: had } : null; clearNear(); endVisit();
-  say(W.imported(points.length, file.name, had.length));
+  say(W.imported(points.length, name, had.length));
   keep();
   await refit({ show: true });
 }
@@ -2110,7 +2207,8 @@ async function forget() {
   answerForget(false, { quiet: true });
   answerReplace(false, { quiet: true });   // a question still open about another image goes with the map
   await tiles.reset(); await gtiff.reset();   // a run in hand is stopped first: its files are in the folder about to be removed
-  await store.forget();
+  await store.forget(image?.about.sha256 ?? null);
+  unkept = null; csvOf = null; answerImport(false, { quiet: true });
   if (image) URL.revokeObjectURL(image.url);
   image = null; fitted = null; problem = null; pending = { pixel: null, geo: null }; redo = null; putBack = null; mesh = null; fold = null; gaveUp = null; warped = null; warpSeq++; warping = null;
   work = { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
@@ -2203,6 +2301,10 @@ function listen() {
   $('forget-keep').onclick = () => answerForget(false);
   $('forget-go').onclick = () => answerForget(true);
   $('cancel').onclick = cancelPending;
+  $('unkept-csv').onclick = saveUnkept; $('unkept-go').onclick = keepHere;
+  $('import-csv').onclick = async () => { const before = state.lastOutput; await output('csv'); if (importing && state.lastOutput && state.lastOutput !== before) $('import-said').textContent = W.saved(state.lastOutput.name); };
+  $('import-keep').onclick = () => answerImport(false);
+  $('import-go').onclick = () => answerImport(true);
   // Which pane is shown: the tabs (WAI-ARIA tabs: the arrow keys, Home and End move between them, and choose), remembered in this browser.
   $('tabs').addEventListener('click', (e) => { const t = e.target.closest('[role="tab"]'); if (t) chooseView(t.dataset.view); });
   $('tabs').addEventListener('keydown', (e) => {
@@ -2250,6 +2352,7 @@ function listen() {
     if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !image) return;
     if (reader?.active()) reader.cancel();
     else if (forgetAsked) answerForget(false);
+    else if (importing) answerImport(false);
     // A question open about another image, or the licence form: Escape answers that (the map is kept; the form closes), and nothing else.
     else if (replacing?.done) answerReplace(false);
     else if (!$('licence-form').hidden) $('licence-cancel').click();
@@ -2373,7 +2476,10 @@ export function mountGeoref(rootEl, given = {}) {
   root = rootEl; host = given || {};
   try { requests = Math.max(0, Math.floor(Number(sessionStorage.getItem(REQUESTS)) || 0)); } catch { requests = 0; }
   state = (window.__georef = { phase: 'loading', tool: TOOL_NAME, image: null, points: [], result: null, mapReadyCount: 0, overlay: null });
-  store = georefStore();
+  // The other tabs of this browser share the one folder: each is told when it is changed, and looks whether its map is still there.
+  try { channel = new BroadcastChannel(CHANNEL); } catch { channel = null; }
+  store = georefStore({ told: () => channel?.postMessage('changed') });
+  if (channel) channel.onmessage = async () => { const img = image; if (!img) return; const how = await store.check(img.about.sha256).catch(() => null); if (how && image === img && !writing) keptAs(how, false); };
   prefs = georefPrefs();
   showing.choice = prefs.read().show;
   readUi();
@@ -2429,7 +2535,10 @@ export function mountGeoref(rootEl, given = {}) {
     await store.settled();
     try { sessionStorage.setItem(RELOADING, '1'); } catch { /* storage refused: kept only if working data is */ }
   }, { loses: () => (shown && naming.open && naming.answer?.kind === 'found' ? W.name.reloadLoses : shown && (pending.pixel || pending.geo) ? W.reloadLoses : null) });
-  permissions.onChange?.(() => { if (!permissions.keepWorkingData() && !image) store.forget(); nearNowReady(); basemapPermissionChanged(); });
+  permissions.onBeforeReload(() => {}, { loses: () => (image && work.points.length && unkept?.lost && csvOf !== pointsNow() ? W.unkept.loses(work.points.length) : null) });
+  permissions.onBeforeReload(() => {}, { loses: () => (tiles.unsaved() ? W.fileLoses('tiles', tiles.unsaved()) : null) });
+  permissions.onBeforeReload(() => {}, { loses: () => (gtiff.unsaved() ? W.fileLoses('geotiff', gtiff.unsaved()) : null) });
+  permissions.onChange?.(() => { if (!permissions.keepWorkingData() && !image) { unread = null; store.forget(); } drawKept(); nearNowReady(); basemapPermissionChanged(); });
   // Whether this load follows a reload for a permission: the page read the flag as it started (src/lib/georef-kept.js), and says; with no page, it is read here.
   const reloaded = typeof host.reloaded === 'boolean' ? host.reloaded : takeReloadFlag();
   const started = restoring = (async () => {
@@ -2438,12 +2547,20 @@ export function mountGeoref(rootEl, given = {}) {
     // The user keeps no working data between visits: what was kept goes, unless this load is the reload a permission asked for.
     if (!permissions.keepWorkingData() && !reloaded) { await store.forget(); return; }
     const kept = await store.read().catch(() => null);
-    if (kept && !image && phase !== 'reading') await take(kept.file, kept);
+    if (!kept || image || phase === 'reading' || await take(kept.file, kept) === true || image) return;
+    // What was kept could not be taken up again (its image is not read now, or at another size): its control points are not thrown away for that. They
+    // stay where they are, and are offered to be saved; an image chosen now does not take their place unasked (store.js, keepImage).
+    store.leave(); refuse('');
+    if (kept.work.points.length) unread = { name: kept.about.name, points: kept.work.points };
+    else { await store.forget(); say(W.unkept.unreadNone(kept.about.name)); }
+    drawKept();
   })().catch(() => {}).then(() => { loaded = true; publish(); });
   return {
     show() { shown = true; started.then(() => { if (shown) sizeChanged(); }); sizeChanged(); publish(); },
     hide() { shown = false; for (const d of root.querySelectorAll('dialog.georef-modal')) closeModal(d, false); publish(); },
     started,
+    /** What leaving the page now would lose (src/app.js asks before it is left), or null. */
+    unsaved,
     /** The Scope in force changed (src/scope-page.js told the page): the name route says the new one. */
     scopeChanged() {
       renderFrame();

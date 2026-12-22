@@ -12,6 +12,11 @@
 // new one is (controlPoint), the fit as one offered, the licence as the form checks it. Every write and
 // removal goes through one queue (after src/lib/kept-file.js), so that "Forget this map" is never
 // overtaken by a write still in flight.
+//
+// The folder is one for every tab. So 'work.json' also carries `rev`, a word made afresh at every write, and each
+// store remembers the image and the rev it last read or wrote: what it finds there now is its own only when both are
+// the same. A write over anything else is refused and says why ('newer', 'elsewhere', 'gone'), so that no tab ever
+// writes over, or removes, control points placed in another. Each step holds a Web Lock while it looks and writes.
 import { controlPoint, FIT_CHOICES } from '../engine/georef/author.js';
 import { sourceOf } from '../engine/georef/commons.js';
 import { MAX_PIXELS, TYPES, licenceOf } from './image.js';
@@ -20,6 +25,8 @@ import { FOLDER } from '../lib/georef-kept.js';
 // The folder's name is the page's to know too (src/lib/georef-kept.js: it lets the folder go as it starts, when working data is not kept).
 export { FOLDER };
 export const IMAGE = 'image', ABOUT = 'about.json', WORK = 'work.json';
+// The most control points read back: more than a fit takes (author.js, MAX_POINTS), on purpose. Points over that are said to be too many, and
+// can be deleted or saved; read back only up to it, the rest would be lost by a reload without a word.
 export const MAX_POINTS = 2000;
 // A name the page can show as it is: no path, no control or invisible characters, at most 255.
 const NAME = /^[^/\\\u0000-\u001f\u007f​-‏‪-‮⁦-⁩﻿]{1,255}$/;
@@ -52,50 +59,87 @@ export function workOf(v, about) {
   };
 }
 
-/** The store. `root()` (OPFS's root directory) and `estimate()` can be replaced, for the tests. */
-export function georefStore({ root = () => navigator.storage.getDirectory(), estimate = () => navigator.storage.estimate() } = {}) {
+const LOCK = 'plato-tools.georef.map';
+const newRev = () => [...crypto.getRandomValues(new Uint8Array(8))].map((v) => v.toString(16).padStart(2, '0')).join('');
+const revOf = (v) => (typeof v?.rev === 'string' ? v.rev : null);
+/**
+ * The store. `root()` (OPFS's root directory), `estimate()` and `locks` can be replaced, for the tests. `told()` is called after every
+ * change made here, for the page to tell the other tabs.
+ */
+export function georefStore({ root = () => navigator.storage.getDirectory(), estimate = () => navigator.storage.estimate(), locks = globalThis.navigator?.locks, told = () => {} } = {}) {
   let queue = Promise.resolve();
-  const serial = (fn) => { const run = queue.then(fn); queue = run.catch(() => {}); return run; };
+  const serial = (fn) => { const run = queue.then(() => (locks?.request ? locks.request(LOCK, fn) : fn())); queue = run.catch(() => {}); return run; };
   const folder = async (create) => (await root()).getDirectoryHandle(FOLDER, { create });
   const remove = async () => { try { await (await root()).removeEntry(FOLDER, { recursive: true }); } catch { /* none there */ } };
   const write = async (dir, name, blob) => { await blob.stream().pipeTo(await (await dir.getFileHandle(name, { create: true })).createWritable()); };
   const readJson = async (dir, name) => { try { return JSON.parse(await (await (await dir.getFileHandle(name)).getFile()).text()); } catch { return null; } };
-  let sha = null;   // the image kept now: work for any other is not written
+  let mine = null;   // { sha, rev }: the image kept and the work on it, as this store last read or wrote them; null: nothing there is this store's
+  /** What the folder holds now: { about, work (as read), points (how many), own }, or null when it holds no map. */
+  const there = async () => {
+    let dir;
+    try { dir = await folder(false); } catch { return null; }
+    const about = aboutOf(await readJson(dir, ABOUT));
+    if (!about) return null;
+    const work = await readJson(dir, WORK);
+    return { about, points: workOf(work, about).points.length, own: !!mine && mine.sha === about.sha256 && mine.rev === revOf(work) };
+  };
+  /** Whether this store's map is what the folder holds: 'kept', or why not: 'newer' (the same image, its work written since by another tab), 'elsewhere' (another map), 'gone'. */
+  const standing = (now, sha256) => (!now ? 'gone' : now.own && mine.sha === sha256 ? 'kept' : now.about.sha256 === sha256 ? 'newer' : 'elsewhere');
   return {
     /**
      * Keep `file` (the image chosen) in place of what was kept, described by `about` ({ type, sha256, width,
-     * height, source? }): 'kept', 'short' (the browser says it has not the room) or 'failed'. Only 'kept' leaves
-     * anything; the image kept before is let go either way (it is not the one being worked on).
+     * height, source? }): 'kept', 'short' (the browser says it has not the room), 'failed', 'elsewhere', or 'lost'
+     * (its bytes can no longer be read). Only 'kept' leaves anything of it. This store's own map kept before is let go either way (it is not the one being worked on); a map with
+     * control points that is NOT this store's (another tab's, or one that could not be opened) is left as it is, and the answer
+     * is 'elsewhere', unless `over`: the user said that it is to be replaced.
      */
-    keepImage(file, about, now = new Date()) {
+    keepImage(file, about, { now = new Date(), over = false } = {}) {
       return serial(async () => {
-        sha = null;
-        await remove();
+        const was = await there();
+        if (was && !was.own && was.points && !over) { mine = null; return 'elsewhere'; }
+        // A file read back from the folder is gone with it: with no bytes to keep, what is there now is not removed for it.
+        if (over) { try { await file.slice(-1).arrayBuffer(); } catch { return 'lost'; } }
         const a = aboutOf({ kept: 1, name: file.name, size: file.size, type: about.type, sha256: about.sha256, width: about.width, height: about.height, chosen: now.toISOString(), source: about.source });
-        if (!a) return 'failed';
         let e = null;
         try { e = await estimate(); } catch { /* not said: tried */ }
-        if (e && typeof e.quota === 'number' && e.quota - (e.usage || 0) < file.size * 1.1 + 1e6) return 'short';
+        // The room the map there now takes is counted as free: it goes. Not another tab's while this one cannot be put in its place.
+        const no = !a ? 'failed' : e && typeof e.quota === 'number' && e.quota - (e.usage || 0) + (was?.about.size ?? 0) < file.size * 1.1 + 1e6 ? 'short' : null;
+        if (no && was && !was.own && was.points) { mine = null; return no; }
+        mine = null;
+        if (was || !over) await remove();   // (this map kept again where none is: what the tool made of it there stays)
+        if (no) { told(); return no; }
+        let how = 'kept';
         try {
           const dir = await folder(true);
           await write(dir, IMAGE, file);
           if ((await (await dir.getFileHandle(IMAGE)).getFile()).size !== file.size) throw new Error('not kept whole');
           await write(dir, ABOUT, new Blob([JSON.stringify({ kept: 1, ...a })]));
-          sha = a.sha256;
-          return 'kept';
-        } catch { await remove(); return 'failed'; }
+          mine = { sha: a.sha256, rev: null };
+        } catch { await remove(); how = 'failed'; }
+        told();
+        return how;
       });
     },
-    /** Keep the work on the image kept (its `sha256`): true once written, false when that image is not the one kept. */
-    keepWork(sha256, work) {
+    /** Keep the work on the image kept (its `sha256`): 'kept' once written; else nothing is, and why (standing(), above; or 'failed': the browser would not write it). `over`: the user said that these points are to replace another tab's of the same image. */
+    keepWork(sha256, work, { over = false } = {}) {
       return serial(async () => {
-        if (!sha || sha !== sha256) return false;
+        const how = standing(await there(), sha256);
+        if (how !== 'kept' && !(over && how === 'newer')) return how;
+        const rev = newRev();
         try {
-          await write(await folder(false), WORK, new Blob([JSON.stringify({ kept: 1, sha256, fit: work.fit, points: work.points, licence: work.licence ?? null, opacity: work.opacity })]));
-          return true;
-        } catch { return false; }
+          await write(await folder(false), WORK, new Blob([JSON.stringify({ kept: 1, sha256, rev, fit: work.fit, points: work.points, licence: work.licence ?? null, opacity: work.opacity })]));
+        } catch { return 'failed'; }
+        mine = { sha: sha256, rev };
+        told();
+        return 'kept';
       });
     },
+    /** Whether the map of `sha256` is still this store's, and still kept (standing(), above): asked when another tab says that it changed something. */
+    check: (sha256) => serial(async () => standing(await there(), sha256)),
+    /** The map in the folder that is not this store's, to say what it is: { name, points }, or null. */
+    other: () => serial(async () => { const now = await there(); return now && !now.own ? { name: now.about.name, points: now.points } : null; }),
+    /** What was read cannot be used: it is left where it is, and is no longer this store's to write over. */
+    leave() { mine = null; },
     /** What is kept, checked: { file, about, work }, the file under its own name, or null. A copy that is not whole is let go. */
     read() {
       return serial(async () => {
@@ -104,13 +148,23 @@ export function georefStore({ root = () => navigator.storage.getDirectory(), est
         const about = aboutOf(await readJson(dir, ABOUT));
         let blob = null;
         try { blob = await (await dir.getFileHandle(IMAGE)).getFile(); } catch { blob = null; }
-        if (!about || !blob || blob.size !== about.size) { sha = null; await remove(); return null; }
-        sha = about.sha256;
-        return { file: new File([blob], about.name, { type: about.type }), about, work: workOf(await readJson(dir, WORK), about) };
+        if (!about || !blob || blob.size !== about.size) { mine = null; await remove(); return null; }
+        const work = await readJson(dir, WORK);
+        mine = { sha: about.sha256, rev: revOf(work) };
+        return { file: new File([blob], about.name, { type: about.type }), about, work: workOf(work, about) };
       });
     },
-    /** Let it all go (the user's "Forget this map", or working data not kept), after any write in flight. */
-    forget() { return serial(async () => { sha = null; await remove(); }); },
+    /**
+     * Let it all go, after any write in flight: working data is not kept; or, with the `sha256` of the map in hand, the user's "Forget this map",
+     * which does not take another map, with control points, that another tab has put there since.
+     */
+    forget(sha256 = null) {
+      return serial(async () => {
+        const now = sha256 ? await there() : null, other = !!now && !now.own && now.about.sha256 !== sha256 && now.points > 0;
+        mine = null;
+        if (!other) { await remove(); told(); }
+      });
+    },
     /** Every write asked so far is done. */
     settled: () => queue,
   };

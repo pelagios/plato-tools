@@ -13,7 +13,7 @@
 // window.__georef.geotiff is the panel's state, for the browser checks; window.__georef_maxTiles LOWERS the most tiles (as for the
 // web map tiles), so that the refusals can be checked with a small image.
 import * as permissions from '../lib/permissions.js';
-import { MAX_TILES, MEASURED_TIFF, foldOver, zoomChoice, tilePlan, boundsOf, resolutionAt, geotiffFile } from '../engine/georef/warp.js';
+import { MAX_TILES, MEASURED_TIFF, foldOver, zoomChoice, tilePlan, boundsOf, resolutionAt, geotiffFile, beyondWorld } from '../engine/georef/warp.js';
 import { MAX_TIFF_BYTES, tiffBudget, warpedBudget, largestFittingZoom } from '../engine/georef/tiff-tiles.js';
 import { tiffDescription } from '../engine/georef/geotiff.js';
 import { fitIsOf } from '../engine/georef/author.js';
@@ -26,7 +26,7 @@ const newId = () => { const b = crypto.getRandomValues(new Uint8Array(8)); let s
 const sha256 = async (bytes) => { let s = ''; for (const b of new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))) s += b.toString(16).padStart(2, '0'); return s; };
 const gib = (n) => (n / 2 ** 30).toFixed(2);
 /** What the budget allows the description of the file: a licence and a credit of 300 characters each, at up to three bytes a character, and the prose round them. */
-const TEXT_BYTES = 2600;
+const TEXT_BYTES = 2900;
 
 /**
  * `c` is what the tool gives it, as for the tiles panel: $, W, esc, image(), work(), fitted(), mesh(), fold(), short(), foldWith,
@@ -69,6 +69,7 @@ export function geotiffPanel(c) {
       <p class="note">${c.esc(G.lede)} <span id="georef-gt-need">${c.esc(G.needFit)}</span></p>
       <p id="georef-gt-fold" class="warn" role="alert" hidden></p>
       <p id="georef-gt-omitted" class="warn" hidden></p>
+      <p id="georef-gt-beyond" class="warn" hidden></p>
       <fieldset class="georef-tiles-format"><legend>${c.esc(G.kind)}</legend>
         <label><input type="radio" name="georef-gt-kind" value="flat" checked> ${c.esc(G.flat)}</label>
         <label><input type="radio" name="georef-gt-kind" value="warped"> ${c.esc(G.warped)}</label>
@@ -145,7 +146,7 @@ export function geotiffPanel(c) {
     };
   }
   /** What is said of the file made: what it holds, and that control points were left out of the fit it was made from, when any were. */
-  const doneWords = () => `${G.done({ ...result, name: result.saveAs, seconds: result.ms / 1000 })}${result.omitted ? ` ${W.spline.omittedMade(result.omitted)}` : ''}`;
+  const doneWords = () => `${G.done({ ...result, name: result.saveAs, seconds: result.ms / 1000 })}${result.beyond ? ` ${W.beyond.made} ${result.beyond}` : ''}${result.omitted ? ` ${W.spline.omittedMade(result.omitted)}` : ''}`;
   function render() {
     if (!c.image()) { publish(); return; }
     const f = c.fitted(), fold = c.fold(), short = fold ? null : c.short(), busy = !!run, ch = choice(), k = ch?.kind ?? effective();
@@ -155,6 +156,9 @@ export function geotiffPanel(c) {
     // Control points left out of the fit (omit.js): said before the file is made.
     const left = c.omitted(f), leftLine = $('gt-omitted');
     leftLine.hidden = !left; leftLine.textContent = left ? W.spline.omittedFile(left) : '';
+    // Part of the image past the edge of the world: a north-up raster cannot hold it; the image as it is keeps it, placed past the edge.
+    const past = f && c.mesh() ? beyondWorld(c.mesh()) : null, pastLine = $('gt-beyond');
+    pastLine.hidden = !past; pastLine.textContent = past ? `${W.beyond.part(past)} ${k === 'warped' ? W.beyond.cut : W.beyond.placed}` : '';
     for (const r of document.getElementsByName('georef-gt-kind')) { r.checked = r.value === k; r.disabled = busy || (r.value === 'flat' && !!f && !straight()); }
     $('gt-kind-note').textContent = k === 'flat' ? G.flatNote : f && !straight() ? `${G.flatBent} ${G.warpedNote}` : G.warpedNote;
     $('gt-zoombox').hidden = k !== 'warped';
@@ -236,7 +240,8 @@ export function geotiffPanel(c) {
     const image = c.image(), about = image.about, work = c.work(), names = outputNames(about.name);
     // Not the wrapped JPEG's name (-georeferenced.tif): a different file, and the page tells the two apart.
     const saveAs = names.geotiff.replace(/-georeferenced\.tif$/, k === 'flat' ? '-rewritten.tif' : '-north-up.tif');
-    const description = tiffDescription(k, { fit, licence: work.licence.licence, attribution: work.licence.attribution ?? null, version: c.version, z });
+    const past = mesh ? beyondWorld(mesh) : null, beyond = past ? `${W.beyond.part(past)} ${W.beyond.missing}` : null;
+    const description = tiffDescription(k, { fit, licence: work.licence.licence, attribution: work.licence.attribution ?? null, version: c.version, z, beyond });
     let worker, url;
     try { url = permissions.blobWorkerUrl(workerUrl); worker = new Worker(url, { type: 'module' }); } catch (e) { refuse('failed', G.problem.failed(String(e?.message || e))); return; }
     const files = ownFiles();
@@ -257,7 +262,7 @@ export function geotiffPanel(c) {
       }
       if (data.done) {
         stop();
-        result = { ...data.done, of: mine.of, z, saveAs, files, slow: mine.slow, omitted: c.omitted(fit) };
+        result = { ...data.done, of: mine.of, z, saveAs, files, slow: mine.slow, omitted: c.omitted(fit), beyond, saved: false };
         last = 'done'; said = null; problem = null; ended++;
         // A fit or points that changed while the file was checked: it is not this fit's.
         const now = c.fitted();
@@ -299,8 +304,9 @@ export function geotiffPanel(c) {
     if (!result) return;
     const f = await offered();
     if (!f) { await drop(G.gone); return; }
+    const mine = result;
     try {
-      if (await c.saveBlob(new File([f], result.saveAs, { type: 'image/tiff' }), result.saveAs)) await c.saved(result.kind === 'flat' ? 'geotiff-rewritten' : 'geotiff-northup', result.saveAs);
+      if (await c.saveBlob(new File([f], result.saveAs, { type: 'image/tiff' }), result.saveAs)) { mine.saved = true; publish(); await c.saved(mine.kind === 'flat' ? 'geotiff-rewritten' : 'geotiff-northup', mine.saveAs); }
     } catch (e) {
       if (!(await offered())) { await drop(G.gone); return; }
       problem = { kind: 'save', text: G.problem.save(String(e?.message || e)) }; render();
@@ -329,5 +335,7 @@ export function geotiffPanel(c) {
       await clear(files);
     },
     busy: () => !!run,
+    /** What leaving the page now would lose: 'making', 'made' (a file not saved yet), or null. */
+    unsaved: () => (run ? 'making' : result && !result.saved ? 'made' : null),
   };
 }

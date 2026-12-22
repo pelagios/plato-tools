@@ -11,6 +11,8 @@
 
 /** The folder in OPFS that holds the tool's one map, and the flag that says "this load follows a reload for a permission". */
 export const FOLDER = 'georef-map', RELOADING = 'plato-tools.georef.reloading';
+/** The BroadcastChannel on which a tab says that it changed what the folder holds: the others look again (src/georef/app.js). */
+export const CHANNEL = 'plato-tools.georef.map';
 
 /** Whether this load is that reload: read once, and the flag taken away, so that the next load is an ordinary one. */
 export function takeReloadFlag(session = globalThis.sessionStorage) {
@@ -25,5 +27,6 @@ export function takeReloadFlag(session = globalThis.sessionStorage) {
 export async function forgetUnlessKept({ keeping, reloaded = false, root = () => navigator.storage.getDirectory() } = {}) {
   if (keeping !== false || reloaded) return false;
   try { await (await root()).removeEntry(FOLDER, { recursive: true }); } catch { /* none there, or no private storage */ }
+  try { const c = new BroadcastChannel(CHANNEL); c.postMessage('changed'); c.close(); } catch { /* no other tab is told */ }
   return true;
 }
