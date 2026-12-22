@@ -130,7 +130,7 @@ test('the optional steps wait in plain words: the regions, the Wikidata items an
   }
   // The tools' own words for the step on the map do name it (what the plain ones stand in for).
   assert.match(OPERATIONS.place.waitsFor, /in Chora/);
-  assert.match(PLAIN_WAITS['lookup.levels'], /press “Review the regions level by level” below/);
+  assert.match(PLAIN_WAITS['lookup.levels'], /press “Find the regions”/);
   assert.match(PLAIN_WAITS['wikidata.items'], /in the panel “Wikidata items” below the review/);
 });
 

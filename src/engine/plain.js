@@ -140,7 +140,7 @@ export function decisionsSummary(report) {
 export const PLAIN_WAITS = {
   review: 'you to decide on each suggested match, in the review below',
   // The optional steps: the regions (asked for with "the table says which region each place is in"), the Wikidata items, and the places put on the map by hand.
-  'lookup.levels': 'you to settle the regions your places are in, the widest first: press “Review the regions level by level” below, and decide on each region',
+  'lookup.levels': 'you to settle the regions your places are in, the widest first: press “Find the regions”, and decide on each region',
   'wikidata.items': 'you to create the Wikidata items, in the panel “Wikidata items” below the review: search Wikidata for the places with no match, run the batch yourself in QuickStatements, then check and record the new items there',
   place: 'you to put the places still without a location on the map, by drawing or tracing them, and to save there (saving on the map does this step)',
 };

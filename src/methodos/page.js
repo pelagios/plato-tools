@@ -682,7 +682,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   function saidOf(op, report) {
     const look = (report?.items || []).filter((i) => ['warning', 'loss'].includes(i.severity)).length, more = look ? FLOW.toLookAt(look) : '';
     if (op === 'apply') return [decisionsSummary(report)?.counted.split(/(?<=\.) /)[0], more].filter(Boolean).join(' ');
-    if (op !== 'check') return more;
+    if (op !== 'check') return '';   // (what a conversion or a comparison has to say is in its result, behind its button)
     return look ? `${FLOW.checked(report.counts?.places || 0).replace(/, nothing lost|: nothing lost/, '')} ${more}` : FLOW.checked(report?.counts?.places || 0);
   }
 
@@ -691,7 +691,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   // this browser holds it, and a step that asks nothing of anybody is run. A step gone back to, taken up after a reload,
   // or stopped, is not `going`: its button waits to be pressed, so that nothing runs over and over.
   let going = null, bringing = null, waitingTo = null;
-  const arrive = () => { going = plainWf() ? atStep()?.id ?? null : null; };
+  let cameTo = null;   // the step come to by going on (not back, nor after a reload), for the locations' step, which counts before it knows whether it asks anything
+  const arrive = () => { going = cameTo = plainWf() ? atStep()?.id ?? null : null; };
   /** The file(s) step `s` works on chosen in step 1, where they are held and another is chosen: true once they are on their way (detected() then carries on). */
   function bring(s) {
     const main = currentInput(wf, s);
@@ -751,9 +752,13 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       return f ? brief(reviewTally(JSON.parse(await f.text()))) : null;
     } catch { return null; }
   }
+  /** What a file made leaves out, or what WHG would say of it (outcome, plain.js), in sentences. */
+  const leavesOut = (target, report) => {
+    const o = report && outcome(report);
+    return o ? [...(o.kind === 'whg' ? [o.head, ...o.reasons.map((r) => `${r.words}${r.remedy ? ` ${r.remedy}` : ''}`)] : []), ...o.notes, o.scope].filter(Boolean) : [lossyWords(target, 1)].filter(Boolean);
+  };
   async function madeFile(id, outputs, target, report = null) {
-    const ref = Object.values(outputs).flat()[0], file = heldFor(ref), o = report && outcome(report);
-    const leaves = o ? [...(o.kind === 'whg' ? [o.head, ...o.reasons.map((r) => `${r.words}${r.remedy ? ` ${r.remedy}` : ''}`)] : []), ...o.notes, o.scope].filter(Boolean) : [lossyWords(target, 1)].filter(Boolean);
+    const ref = Object.values(outputs).flat()[0], file = heldFor(ref), leaves = leavesOut(target, report);
     return { id, outputs, file, target, leaves, name: downloadName(tableName(), ref.name, target), counts: await countsOf(file, target) };
   }
   async function deliver() {
@@ -767,7 +772,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   }
   async function deliverMore(run) {
     const f = await page.output(run.outputs[0].name), name = downloadName(tableName(), f.name, run.target);
-    if (await page.saveFile(f, name)) extra = { name, target: run.target };
+    if (await page.saveFile(f, name)) extra = { name, target: run.target, leaves: leavesOut(run.target, run.report) };
     render(false);
   }
 
@@ -794,10 +799,10 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     endEl.replaceChildren(el('h2', { id: 'methodos-end-h', tabIndex: -1, textContent: c.head }),
       el('p', { className: 'end-main methodos-buttons' }, b('again', c.again, 'primary')),
       ...(c.counted ? [el('p', { className: 'end-counted', textContent: c.counted })] : []), ...(c.missed ? [el('p', { className: 'end-missed', textContent: c.missed })] : []),
-      ...(extra ? [el('p', { className: 'end-extra good', role: 'status', textContent: `Downloaded too: ${extra.name}.` })] : []),
+      ...(extra ? [el('p', { className: 'end-extra good', role: 'status', textContent: `Downloaded too: ${extra.name}.` }), ...(extra.leaves?.length ? [el('ul', { className: 'end-extra-leaves' }, ...extra.leaves.map((w) => el('li', { textContent: w })))] : [])] : []),
       el('h3', { textContent: 'Also' }), el('p', { className: 'end-also methodos-buttons' }, ...also.flatMap((x) => [x, ' '])), ...(isFull ? [] : [el('p', { className: 'track-note', textContent: c.also.fullNote })]),
       el('h3', { textContent: 'Next' }), el('p', { className: 'end-next methodos-buttons' }, ...(c.back ? [b('back', c.back), ' '] : []), b('save', c.save), ' ', b('another', c.another)), el('p', { className: 'track-note', textContent: `${c.save}: ${lower(c.saveNote)}` }),
-      ...(r.leaves?.length ? [el('details', { className: 'end-leaves' }, el('summary', { textContent: c.leaves }), el('ul', {}, ...r.leaves.map((w) => el('li', { textContent: w }))))] : []));
+      ...(r.leaves?.length ? [el('details', { className: 'end-leaves', open: /^lpf2/.test(r.target || '') }, el('summary', { textContent: c.leaves }), el('ul', {}, ...r.leaves.map((w) => el('li', { textContent: w }))))] : []));
   }
   endEl.addEventListener('click', (e) => {
     const act = e.target.closest('button[data-act]')?.dataset.act;
@@ -858,7 +863,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     wf = { ...runner.start(recipe, pending.answers, { [fileKey(recipe)]: chosenRefs }), id: pending.id };
     wfScope = pending.scope ?? null;
     pending = null;
-    say(`Begun with ${names(chosenRefs)}.`);
+    say(plainWf() ? null : `Begun with ${names(chosenRefs)}.`);
     await keep(); await store.dropPending(wf.id); await keepOwn(files);
   }
   /** The workflow begun again with the table chosen now, in place of the one it had; `columns`: the choices made for the first are kept where the headings are the same. */
@@ -1048,7 +1053,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (s.op === 'lookup.levels') {
       // The region review open on the page, of the dataset this step takes, with every region settled.
       const r = page.review();
-      if (!r) throw new Error('There is no review open: begin the region review (press "Review the regions level by level", below) on the dataset, and settle every region first.');
+      if (!r) throw new Error(`There is no review open: begin the region review (press "${plainWf() ? 'Find the regions' : 'Review the regions level by level'}", below) on the dataset, and settle every region first.`);
       const work = JSON.parse(r.text);
       const other = notReviewed(work, runner.inputsOf(wf, s.id).subjects || []);
       if (other.length) throw new Error(`The review open was not made of ${other.join(', ')}, the dataset this step takes: choose it in step 1, and begin the region review on it.`);
@@ -1272,6 +1277,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       if (problem || !r.plan) Object.assign(mine, { state: 'failed', words: `The locations could not be counted: ${problem?.words || 'the engine gave no answer.'}` });
       else Object.assign(mine, { state: 'ready', plan: r.plan, withUnknown: r.withUnknown, withUnknownPlan: r.withUnknownPlan || { leftWhy: {}, unknownUsed: 0 }, reviewer: r.reviewer || null });
       render(false);
+      // No location to take, and none that a tick would add: there is nothing to ask, and a workflow in plain words goes on.
+      if (plainWf() && cameTo === s.id && mine.state === 'ready' && !mine.plan.counts.use && !(mine.withUnknownPlan.unknownUsed > 0)) locSkip();
     }, (e) => {
       if (loc !== mine) return;
       Object.assign(mine, { state: 'failed', words: e?.kind === 'busy' ? 'Another run is under way, so the locations are not counted yet: press “Count again” when it has ended.' : `The locations could not be counted: ${e?.message || e}` });
@@ -1292,16 +1299,17 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   locUnknown.addEventListener('change', () => render(false));
   locAgainB.addEventListener('click', () => { loc = null; render(false); });
   // Declined, or nothing to use: the dataset is handed on as it was.
-  locSkipB.addEventListener('click', () => chain(async () => {
+  const locSkip = () => chain(async () => {
     const s = atLocate();
     if (!s || active) return;
     const went = loc?.refs || locateInputs(s)?.refs;
     if (!went) return;
-    wf = runner.complete(locateTake(s), s.id, { dataset: went }, { result: { locate: { taken: 0, why: 'declined' } } });
+    wf = runner.complete(locateTake(s), s.id, { dataset: went }, { result: { locate: { taken: 0, why: 'declined' }, ...(plainWf() ? { said: FLOW.located(0) } : {}) } });
     loc = null;
-    say(plainWf() ? 'No location was taken from the matches.' : `No location was taken from the matches: the workflow goes on with ${names(went)}, as it was.`);
+    say(plainWf() ? null : `No location was taken from the matches: the workflow goes on with ${names(went)}, as it was.`);
     arrive(); await keep(); render(false); await carryOn();
-  }));
+  });
+  locSkipB.addEventListener('click', locSkip);
   // The one press: the locations counted are taken, in the name the page holds for the reviewer (asked once, for the review:
   // not asked again here); with none held, the engine takes the review's own reviewer, and with neither stops, saying so.
   // Not so with the box ticked: using a source with no licence stated is recorded in the name held on this page at this
@@ -1328,14 +1336,14 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       // What was chosen is kept with the step, in the workflow's record (and so in a project file): whether a source with no
       // licence stated was used, how many, and in whose name; beside the note on each such location in the dataset itself.
       const b = r.batch;
-      wf = runner.complete(wf, s.id, { dataset: made }, { result: { locate: b ? { taken: b.used.length, batch: b.id, by: b.contributor.name, allowUnknown: b.allowUnknown, unknown: b.unknown } : { taken: 0, why: 'nothing-usable' } } });
+      wf = runner.complete(wf, s.id, { dataset: made }, { result: { locate: b ? { taken: b.used.length, batch: b.id, by: b.contributor.name, allowUnknown: b.allowUnknown, unknown: b.unknown } : { taken: 0, why: 'nothing-usable' }, ...(plainWf() ? { said: FLOW.located(b?.used.length || 0) } : {}) } });
       const done = files.length ? LOCATE_TEXT.done(r.batch?.used?.length ?? counts.use, names(files), r.batch?.unknown || 0) : LOCATE_TEXT.nothing;
-      say(done);
+      say(plainWf() ? null : done);
       // Chosen in step 1, so that the next step takes it and the map, opened, shows it; what the tracker says of the file
       // chosen (chosen(), next in the queue) is said after what was done here, not in place of it. The copy kept for the
       // workflow is the one chosen, not the run's own file, which the next run (Check) removes before it reads it (keptFor).
       arrive(); bringing = going;   // (the file is chosen here; what comes next carries on once it is recognised)
-      if (files.length) { page.choose(keptFor(made, files, heldFor)); chain(async () => { if (!wf) return; say(`${done}${note?.words && note.words !== done ? ` ${note.words}` : ''}`, !!note?.warn); render(false); }); }
+      if (files.length) { page.choose(keptFor(made, files, heldFor)); chain(async () => { if (!wf || plainWf()) return; say(`${done}${note?.words && note.words !== done ? ` ${note.words}` : ''}`, !!note?.warn); render(false); }); }
       else chain(carryOn);
     }), (e) => end(async () => { wf = runner.fail(wf, s.id, e); }));
   }));
@@ -1400,7 +1408,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
    */
   function onePrimary() {
     if (!centred) return;
-    const lead = [questEl.querySelector('button.primary'), pickB, useB, compareB, runB, reviewB, downloadB, locGoB, ...['regions-start', 'lookup-resume', 'lookup-send', 'convert', 'publish'].map((id) => document.getElementById(id)).filter((b) => own?.contains(b)), choraB, doneB, reopenB, restartB].filter(Boolean);
+    const lead = [questEl.querySelector('button.primary'), pickB, useB, compareB, runB, reviewB, downloadB, locGoB, locSkipB, ...['regions-start', 'lookup-resume', 'lookup-send', 'convert', 'publish'].map((id) => document.getElementById(id)).filter((b) => own?.contains(b)), choraB, doneB, reopenB, restartB].filter(Boolean);
     const shown = (b) => !b.hidden && !b.closest('[hidden]');
     // Where the step's own button is in a panel below the title (the regions being settled), none of these is marked.
     const first = page.panelLeads?.() ? null : lead.find(shown);
@@ -1476,7 +1484,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     const [ref] = to.op === 'read.columns' ? to.outputs?.mapping || [] : to.op === 'review' ? to.outputs?.work || [] : [], f = ref && (heldFor(ref) || await outs.get(ref));
     if (wf.status === 'waiting') wf = runner.cancel(wf, wf.current);
     wf = runner.invalidate(wf, id);
-    going = null; bringing = null; asIs = null; loc = null; made = null; extra = null; quest = null;
+    going = null; cameTo = null; bringing = null; asIs = null; loc = null; made = null; extra = null; quest = null;
     say(null); await keep(); render(false);
     if (to.op === 'read.columns') {
       if (f && !sameRefs(currentInput(wf, to), chosenRefs)) { try { putBack = { mapping: JSON.parse(await f.text()), name: ref.name }; } catch { putBack = null; } }
@@ -1492,7 +1500,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   function askDiscard(then = null) {
     const steps = wf ? wf.steps.filter((x) => x.state === 'done').length : 0, decided = decisionsMade();
     if (!plainWf() || (!steps && !decided)) return false;
-    const mine = new Set(startFiles(wf).map((r) => r.sha256)), w = FLOW.discard({ decided, made: distinct(madeBy(wf)).filter((r) => !mine.has(r.sha256)).length });
+    const mine = new Set(startFiles(wf).map((r) => r.sha256)), w = FLOW.discard({ decided, made: distinct(keptBy(wf)).filter((r) => !mine.has(r.sha256)).length });
     afterDiscard = then;
     const button = (act, words) => { const b = el('button', { type: 'button', textContent: words }); b.dataset.act = act; return b; };
     discardEl.replaceChildren(el('h3', { id: 'methodos-discard-h', textContent: w.head }), el('p', { textContent: w.text }), el('p', { className: 'methodos-buttons' }, button('save', w.save), ' ', button('yes', w.yes), ' ', button('no', w.no)));
@@ -1891,7 +1899,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
    * stopped says why, unless the page has said so itself where the lookup is (page.lookupSaid).
    */
   function plainNext({ s, op, run, next, shown }) {
-    if (!shown) return 'Choose your table to begin (or paste a list of names).';
+    if (!shown) return note?.warn ? '' : 'Choose your table to begin (or paste a list of names).';
     if (!s) return '';
     if (made?.id === s.id || quest || noneFound()) return '';
     if (run && s.state !== 'waiting') return s.state === 'running' || (WHG_STEPS.has(s.op) && page.lookupSaid?.()) ? '' : run;
@@ -1904,7 +1912,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     }
     if (s.op === 'lookup') return page.regionsBegun?.() ? 'Look your places up inside the regions you settled, below.' : 'WHG is sent the names of your places, and nothing else of your table unless you say so below.';
     if (s.op === VIEW) { const went = currentInput(wf, s), n = went ? locationsOf(went) : null;
-      return n === 0 ? 'None of your places has a location yet, so there is nothing to see: say this step is done, or put them on the map by hand and save there.' : 'Look at your places on the map. You can put more there by hand: save on the map to keep them. Then say this step is done.'; }
+      return n === 0 ? 'None of your places has a location yet, so there is nothing to see: say this step is done, or put them on the map by hand and save there.' 
+        : `${n ? `${n.toLocaleString('en-GB')} ${n === 1 ? 'location is' : 'locations are'} on record. ` : ''}Look at your places on the map. You can put more there by hand: save on the map to keep them. Then say this step is done.`; }
     if (runsItself(wf.recipe.key, s.id) || (s.op === 'convert' && writesResult(s))) return '';
     return next;
   }

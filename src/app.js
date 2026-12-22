@@ -1245,12 +1245,14 @@ function expertFold() {
   // Nothing of the box is the step's own: what is left of it is the fold.
   $('action').classList.toggle('only-more', plain && !mine.length);
   under.hidden = !under.children.length;
+  // Everything put in the fold is there to be used, whatever tool the step has (chooseTool shows the parts of one tool alone).
+  if (plain) for (const n of [...body.children, ...body.querySelectorAll('[data-tools]')]) n.hidden = false;
   box.hidden = !plain || !body.children.length;
   if (!plain) box.open = false;
   box.querySelector('summary').textContent = EXPERT_SUMMARY; box.querySelector('.expert-note').textContent = EXPERT_NOTE;
   plainWords(plain);
   // The step is said in the centre's title: step 2's own heading ("Check it, convert it, …") is for the tools used on their own.
-  $('action-h').hidden = plain && !tool;
+  $('action-h').hidden = plain;
   methodos?.onePrimary?.();
 }
 function chooseTool(key) {
@@ -1730,7 +1732,8 @@ methodos = mountMethodos({
       $('lookup').open = false;
       if (!$('review').hidden && !$('review').getClientRects().length) return;   // what is said of it is shown in its place (no suggestion at all)
       if (!$('review').hidden) {
-        $('review').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+        // (In a scholar-facing workflow from the step's title, whose button says the review is done.)
+        ((isPlain() && stepHead()) || $('review')).scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
         ($('review-who').hidden ? $('review-place') : $('review-name')).focus({ preventScroll: true });
       }
     }

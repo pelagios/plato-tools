@@ -5956,13 +5956,43 @@ CORS or refusing the pixels (403).
 A check that finds nothing is worth something only if it could have found something: each test of
 an absence has a presence beside it, or a control that finds the same thing when it is there.
 
+### Map your data: how it flows
+
+A recipe marked `plain` ("Map your data" alone) is followed as one thing to do at a time. What is
+decided and said is in `src/engine/plain-flow.js`, pure and tested by `test/plain-flow.test.js`; what is
+done with it is in `src/methodos/page.js` and `src/app.js`, each place asking `plainWf()` or `isPlain()`.
+The recipe's steps, ids and version are as they were, so a workflow begun before is taken up as it is,
+and every other workflow and tool behaves as before.
+
+- **It begins with a table.** The page says when a file's columns are read (`methodos.tableRead()`); a
+  file that is no table is refused, and nothing begun. At the columns another table takes the place of
+  the first; later it is asked, once, whether to start again with it.
+- **What needs nobody runs by itself** (`runsItself`: check, dataset, apply, again, compare), once the
+  step before has ended cleanly and the workflow has come to the step by going on: not after a reload,
+  nor after "Back a step", which goes to the last step with a decision (`backTo`). A problem stops it,
+  with the step's own button. The file a step takes is chosen for it (`bring()`). The locations' step
+  goes on by itself only where there is nothing to take, and no licence to ask about.
+- **Nothing is lost without asking.** Places still open when the review is said done, a lookup that found
+  nothing, another table and "Stop and discard…" each ask (`#methodos-asked`, `#methodos-discard`).
+- **A lookup that failed** says why by its cause (`LOOKUP_WORDS.failure`: the token, the limit, the
+  service, the connection), with the raw reason under "Details"; "no matches" is said only of places the
+  gazetteer answered for, and the review opens once one was.
+- **What is on the screen** is a list of what each operation shows (`SHOWS`): anything not in it is in the
+  one fold "More options (for experts)". Exactly one button is marked as the one to press, directly under
+  the title (`onePrimary()`). A finished step's result is in its row in the rail.
+- **The end** is the download: one press makes the file and downloads it under a name of the user's
+  (`downloadName`), and only then is the step done; the card after it counts what is in the file.
+
+`myd_flow_checks` in `e2e/app_test.py` walks all of it; `FLOW_SHOTS=<dir>` saves each step at 1440 and
+390 pixels wide.
+
 ### The walkthrough: Map your data, shown and recorded
 
 `e2e/walkthrough.py` follows "Map your data" on the real page as a visitor does, from the interview to
 the file downloaded, twice: **places** (WHG's own twelve-place sample, `test/fixtures/generic/whg-lp7-12.tsv`:
-its columns read by their LP-TSV roles, checked, converted, looked up, reviewed with one decision by
-hand, three accepted in bulk and one tie left to the reviewer, the decisions recorded, the matched
-places' locations taken through the licence gate, the map, the spreadsheet) and **regions** (ten farms
+its columns read by their LP-TSV roles, looked up, reviewed with one decision by hand, three accepted
+in bulk and one tie left to the reviewer, the matched places' locations taken through the licence gate,
+the map, the spreadsheet; the checks, the conversion and the saving run by themselves) and **regions** (ten farms
 with a parish and a county, `test/fixtures/methodos/parishes.csv`: counties, then parishes within
 them, then the places within their parishes, reviewed, recorded, located, the map, the spreadsheet).
 Fourteen steps each. WHG is never called: every request to it is answered by the script, so a walk is
