@@ -11,7 +11,7 @@ import { Json2Rdf } from '../formats/json2rdf.js';
 import { Rdf2Json } from '../formats/rdf2json.js';
 import { tripleNT } from '../lib/ntriples.js';
 import { TripleStore, TableStore } from '../lib/store.js';
-import { PLATO, RDF } from '../lib/context.js';
+import { PLATO, RDF, looksLikeAddress } from '../lib/context.js';
 import { featureToRecord, recordToFeature, collectionHead, collectionToGazetteer, RegionIndex, regionLabel, featureToV2, LPF2_CONTEXT } from '../formats/lpf.js';
 import { whgChecker, whgExample } from '../formats/whg-lpf-check.js';
 import { list, collectWithdrawn, resolveWithdrawn, addWithdrawal, versionLosses, tableLosses, relationTypeLosses, collectMembership, membershipCycles } from '../formats/shared.js';
@@ -24,7 +24,7 @@ import { genericSource, genericProfile } from './hermes/generic.js';
 import { figuresSource, readsFigures, codesToNTriples } from './hermes/figures.js';
 import { lineChunks, lines, jsonDocument, annotationItems, TABLE_SHEETS, DataError, sheetOf, zipEntries, zipEntryText } from './input.js';
 import { csvRecords, textChunks, papaRecords, papaRow } from '../formats/csv.js';
-import { Report, LOSS_TEXT, droppedText, FORMAT_WORDS, WORKBOOK_TEXT, dateTimeWords, CANDIDATE_CHECK_TEXT, candidatesNotGivenText, whgVerdictText } from './report.js';
+import { Report, LOSS_TEXT, CHECK_TEXT, droppedText, FORMAT_WORDS, WORKBOOK_TEXT, dateTimeWords, CANDIDATE_CHECK_TEXT, candidatesNotGivenText, whgVerdictText } from './report.js';
 import { RUN_TEXT } from './words.js';
 import { standInIn, isStandIn } from './agora/address.js';
 import { FigureCheck } from './figurecheck.js';
@@ -47,6 +47,7 @@ export const TARGETS = {
 // Gazetteer's schema asks written its way (featureToV2), and that schema's verdict on every place in the report.
 const LPF_TARGETS = new Set(['lpf', 'lpf-seq', 'lpf2', 'lpf2-seq']);
 export const isLpfTarget = (target) => LPF_TARGETS.has(target);
+const isRdfFormat = (format) => ['ntriples', 'nquads', 'turtle'].includes(format);
 const isLpf2Target = (target) => target === 'lpf2' || target === 'lpf2-seq';
 const TYPE = RDF + 'type';
 // The base address for the places and sources of spreadsheet tables when neither the conversion
@@ -630,7 +631,7 @@ export function sourceFor(input, env, rep, options = {}, action = 'check', hooks
     : input.format === 'tei' ? teiSource(input, rep, options, hooks)
     : (input.format === 'csv' || input.format === 'geojson') && readsFigures(options.columns) ? figuresSource(input, rep, options, DEFAULT_TABLE_BASE)
     : input.format === 'csv' || input.format === 'geojson' ? genericSource(input, rep, options, DEFAULT_TABLE_BASE)
-    : ['ntriples', 'nquads', 'turtle'].includes(input.format) ? rdfSource(input.files[0], input.format, rep) : null;
+    : isRdfFormat(input.format) ? rdfSource(input.files[0], input.format, rep) : null;
 }
 /**
  * What the World Historical Gazetteer's schema would say of each Linked Places Format v2 feature given
@@ -730,7 +731,7 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
     rep.error('lpf-v2', LOSS_TEXT['lpf-v2']);
     return { report: rep.toJSON(), outputs: [] };
   }
-  const isRdf = ['ntriples', 'nquads', 'turtle'].includes(input.format);
+  const isRdf = isRdfFormat(input.format);
   // Annotations and TEI become attestation-centric attestations, which are gathered by place like
   // any others. A CSV or GeoJSON is either, by its column matching: the file is read (and kept) first.
   const generic = input.format === 'csv' || input.format === 'geojson' ? await genericProfile(input, options) : null;
@@ -817,6 +818,9 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
     if (i.kind === 'unconvertible') return rep.warning('unconvertible', `A value of the wrong kind cannot be turned into RDF and is left out (${i.where})`, i.value);
     // A value the context reads as an address that is not one (a contributor given by name, which the
     // schema allows) is lost wherever the output is RDF or is made through it: a loss, not a warning.
+    // One that is an address but for a character none may have takes the same path, in words of its own.
+    if (i.kind === 'relative-iri' && looksLikeAddress(i.value)) return (rdfBound ? rep.loss : rep.warning).call(rep, i.kind, CHECK_TEXT.badCharacter(i.where), i.value);
+    if (i.kind === 'number-rounded') return rep.warning(i.kind, CHECK_TEXT['number-rounded'], `${i.value} (${i.where})`);
     if (i.kind === 'relative-iri') return (rdfBound ? rep.loss : rep.warning).call(rep, i.kind, `A value that must be a full web address in RDF is not one, so it is dropped in RDF (${i.where}): PLATO's context reads it as an address. Give a web address, not a name.`, i.value);
     if (i.kind === 'not-in-rdf') return rep.warning(i.kind, `${LOSS_TEXT['not-in-rdf']} (${i.key})`, i.key);
     return rep.warning(i.kind, `A key PLATO does not define is dropped: ${i.value}`, i.value);
@@ -1010,7 +1014,7 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
         // attestation-centric profile has none), but its name column names each place, as a row's name
         // is a place-centric row's label: where its rows agree on the name, that is the label.
         if (!rec.label && generic) { const names = new Set(list(rec.attestations).map((a) => a?.names?.[0]?.toponym).filter(Boolean)); if (names.size === 1) rec.label = [...names][0]; }
-        if (!rec.label) { rec.label = e; rep.warning('no-label', 'A place has no label; its identifier is used as its label', e); }
+        if (!rec.label) { rec.label = e; rep.warning('no-label', target === 'ntriples' ? CHECK_TEXT['no-label-rdf'] : 'A place has no label; its identifier is used as its label', e); }
         n++; rep.count('places'); rep.count('attestations', rec.attestations?.length || 0);
         if (isRdf && !V.entity(rec)) rep.error('schema', explainSchema(V.entity.errors, false), `${e}: ${ajvMessage(V.entity.errors)}`);
         collectMembership(rec.attestations, rec['@id'], membership);
@@ -1437,7 +1441,16 @@ async function makeWriter(target, env, rep, options, typing, outputs, input) {
       header(h) { buf = cube && []; const doc = wrapped.header(h); if (cube) cube.header(buf, doc); buf = null; },
       event(ev) {
         buf = cube && [];
-        wrapped.record(ev.type === 'idr' ? 'identityRelations' : ev.type === 'attestation' ? 'attestations' : ev.newEntity ? 'newSpatialEntities' : 'spatialEntities', ev.value);
+        // A place's own address as its label is the stand-in for one it has not got (PLATO JSON requires
+        // a label), and no statement of the data's: the version check does not compare it either. A place
+        // read from a graph has been said to have no label already (no-label).
+        let value = ev.value;
+        if (ev.type === 'record' && typeof value?.label === 'string' && value.label === value['@id']) {
+          const { label, ...rest } = value;
+          value = rest;
+          if (!isRdfFormat(input.format)) rep.add('note', 'label-is-address', CHECK_TEXT['label-is-address'], label, 1);
+        }
+        wrapped.record(ev.type === 'idr' ? 'identityRelations' : ev.type === 'attestation' ? 'attestations' : ev.newEntity ? 'newSpatialEntities' : 'spatialEntities', value);
         if (cube) cube.record(buf);
         buf = null;
       },

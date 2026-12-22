@@ -6,6 +6,7 @@ import { readFileSync, readdirSync, existsSync, createReadStream } from 'node:fs
 import { createGunzip } from 'node:zlib';
 import { createInterface } from 'node:readline';
 import jsonld from 'jsonld';
+import { oneEach } from './one-each.js';
 import { Json2Rdf } from '../src/formats/json2rdf.js';
 import { tripleNT } from '../src/lib/ntriples.js';
 
@@ -78,13 +79,18 @@ test('control: a changed value makes the graphs differ', async () => {
   assert.notEqual(a, b);
 });
 
-test('a shared source is described once across records, and the graph is unchanged', async () => {
+test('a shared source is described once across records, its date with it, and the graph says the same', async () => {
   const src = { '@id': 'https://example.org/source/db', title: 'DB', citation: 'Domesday Book', authorityType: 'source', timespan: { label: '1086' } };
   const doc = { profile: 'place-centric', gazetteer: { '@id': 'https://example.org/g', title: 't' }, spatialEntities: [1, 2, 3].map((i) => ({
     '@id': `https://example.org/p${i}`, label: `P${i}`, attestations: [{ names: [{ toponym: `N${i}` }], sources: [src] }] })) };
   const nt = compiled(doc);
   assert.equal((nt.match(/authority_title/g) || []).length, 1, 'the source title should be written once');
-  assert.equal(await canon(nt), await canon(await reference(doc)));
+  assert.equal((nt.match(/source_timespan/g) || []).length, 1, 'and its date, which has no address, once too');
+  const ref = await reference(doc);
+  assert.equal((ref.match(/source_timespan/g) || []).length, 3, 'why oneEach: jsonld.js writes a date for each citation');
+  assert.equal(await canon(nt), await canon(oneEach(ref)));
+  // The control: oneEach does not make a date that differs the same.
+  assert.notEqual(await canon(nt.replace('"1086"', '"1087"')), await canon(oneEach(ref)));
 });
 
 test('with typing, a node shared by records is typed once for the file, and the graph is unchanged', async () => {

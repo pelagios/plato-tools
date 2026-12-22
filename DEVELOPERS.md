@@ -244,7 +244,10 @@ are held to.
   survives only if reading the tables back would mint the same one.
 - **Names where RDF needs addresses.** PLATO's context reads a gazetteer's `contributor` or an
   identity match's `assertedBy` as an IRI, and the schema allows a name. A name there cannot be
-  written in RDF, and is reported as lost whenever the output is RDF or is made through it.
+  written in RDF, and is reported as lost whenever the output is RDF or is made through it. An address
+  with a character RDF's grammar keeps out of one (a space, `<>"{}|^` and the backslash and backtick:
+  `isAbsoluteIri` in `src/lib/context.js`) goes the same way, in words of its own (`relative-iri`);
+  `jsonld.js` writes such an address, and no reader, ours included, takes the file.
 - **Numbers.** JSON-LD writes a number with a fractional part as a canonical `xsd:double` of 16
   significant digits, and the tools write exactly what `jsonld.js` writes. A JavaScript number can
   need 17 digits to be told from its neighbour, and such a number comes back from RDF one unit in
@@ -255,7 +258,20 @@ are held to.
   number below 10⁻⁶ with one significant digit) as `"0"^^xsd:integer`, and the value is lost. Here
   a whole number below 10²¹ is an `xsd:integer` and any other number an `xsd:double`, so `1e-7` is
   `"1.0E-7"^^xsd:double` and comes back exactly. The tests of equivalence with `jsonld.js` check
-  that their data holds no such number, and `test/json2rdf.test.js` shows the difference.
+  that their data holds no such number, and `test/json2rdf.test.js` shows the difference. A whole
+  number past 2⁵³ cannot be held exactly. Read from RDF, one that JSON would write as another number
+  is kept as its text, and the datatype reported lost (`literal-datatype`); read from JSON it has been
+  rounded before the tools see it, so it is warned of (`number-rounded`). `test/rdf-exactness.test.js`.
+- **A source is described once.** JSON gives a source in full at every citation. Written to RDF, a
+  source with an address is described once in the file (`_describe` in `json2rdf.js`), and a second
+  time only where a citation describes it otherwise. `jsonld.js` writes each description, which for
+  everything with no address in it (the source's timespan) is a new blank node: the same information
+  many times over, and more after each round trip. So where a source with a date is cited twice the
+  two graphs are equal only once such copies are counted as one (`test/one-each.js`).
+- **A place with no label.** PLATO JSON requires one, so a place read from a graph without one is
+  given its address (`no-label`). That is a stand-in, not a statement: RDF is given no label for a
+  place whose label is its own address (`label-is-address`, a note, when it came from JSON), and the
+  version check does not compare it.
 - **A workbook's cells** (.xlsx and .ods, both read by SheetJS) are read as stored, not as their
   number formats show them (`workbookSheetCsv` in `pipeline.js`), and each sheet is then read as
   CSV text, as a CSV file is. A number is written in JavaScript's shortest round-trip form

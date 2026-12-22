@@ -480,3 +480,11 @@ export const CUBE_CHECK_TEXT = {
   notTested: (ic, what) => `${ic} was not tested: there was nothing to evaluate for "${what}", so it is not reported as passed.`,
   checked: (ic, what, status, evaluated, skipped) => `${ic} (${what}) ${status === 'pass' ? 'passes' : status === 'fail' ? 'fails' : 'was not tested'}, ${evaluated.toLocaleString('en-GB')} evaluated${skipped ? `; ${skipped.toLocaleString('en-GB')} not summed (a lone part, a part with no number, or parts that differ in more than one coordinate)` : ''}.`,
 };
+
+// ---- what a check says of values and addresses, and of what RDF can hold (December 2026) -------------
+export const CHECK_TEXT = {
+  badCharacter: (where) => `A web address has a character no address may have (a space, or one of < > " { } | \\ ^ \`), so RDF cannot hold it${where === '@id' ? ', nor what is said of the thing it names: that is left out' : ' and it is dropped'} (${where}). Correct the address; where the character belongs in it, write it percent-encoded, as its own site does (a space is %20, | is %7C).`,
+  'number-rounded': 'A whole number is larger than JSON software can hold exactly (past 9,007,199,254,740,991), so reading it may have changed its last digits: the example is the number as it was read. If each digit matters (an identifier, say), give it in quotation marks, as text.',
+  'no-label-rdf': 'A place has no label; the RDF gives it none.',
+  'label-is-address': "A place's label is only its own web address, standing in for a label it has not got, so it is not written as a label in RDF.",
+};
