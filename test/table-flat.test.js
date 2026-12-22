@@ -15,6 +15,7 @@ import { LOSS_TEXT } from '../src/engine/report.js';
 import { matchBasis } from '../src/engine/hermes/columns.js';
 import { guardWords, choraDrawingNote } from '../src/engine/words.js';
 import { FLAT_BEFORE, FLAT_AFTER, MATCH_STATUS, MATCH_UNSPECIFIED, NO_MATCH, BOM, NOTE_COLUMNS, splitNotes, FlatTable } from '../src/formats/flat.js';
+import { runsAsFormula } from '../src/formats/tables.js';
 
 const B = 'https://example.org/places/';
 const WHG = { title: 'World Historical Gazetteer', authorityType: 'dataset' };
@@ -207,6 +208,16 @@ test('a cell a spreadsheet would run as a formula is guarded, and a negative num
   assert.deepEqual([x.lat, x.lon, x.start], ['-51.5', '-1.25', '-0500'], 'numbers below zero are not touched');
   assert.equal(item('flat-formula-guard').count, 2);
   assert.equal(by.x.place_id, 'x');
+});
+
+test('a formula that begins with a number is guarded too: only a cell that is a plain number, whole, is let be', async () => {
+  const runs = ['-1+cmd|\' /C calc\'!A0', '+1+1', '-1-2', '+44 20 7946 0000', '-0044-03-15', '-.5*A1', '-1e5e', '--1', '+', '-1\n', '=1', '@x', '\t=1'];
+  const numbers = ['-1', '+1', '-1.25', '-1.', '-.5', '+0044', '-1.5e-7', '1+1', 'a-1', '', '\u2212' + '1'];
+  assert.deepEqual(runs.filter((c) => !runsAsFormula(c)), []);
+  assert.deepEqual(numbers.filter(runsAsFormula), []);
+  const { records, item } = await flat(dataset([place('x', '-1+cmd', [own('-1+cmd', { notes: 'remark: +1+1\nheight: -12.5' })])]));
+  assert.deepEqual([records[0].label, records[0].remark, records[0].height], ["'-1+cmd", "'+1+1", '-12.5']);
+  assert.deepEqual(item('flat-formula-guard').examples, ['-1+cmd']);
 });
 
 test("the notes: only the table's own \"heading: value\" lines become columns, and no more than the limit", () => {

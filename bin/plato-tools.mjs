@@ -24,8 +24,8 @@ const { checkReviewer, isColumns } = await import('../src/engine/krisis/work.js'
 const { exportCandidates, serialiseCandidateSet } = await import('../src/engine/krisis/candidates.js');
 const { QUALIFIER_LISTS, qualifierIds } = await import('../src/engine/krisis/qualifiers.js');
 const { detect, readable, DataError } = await import('../src/engine/input.js');
-const { nodeResources, gatherInputs, openFiles, isSystemError, NodeHost } = await import('../src/node/host.js');
-const { toolsCommit } = await import('../src/node/build-info.js');
+const { nodeResources, gatherInputs, openFiles, isSystemError, writeWhole, NodeHost } = await import('../src/node/host.js');
+const { toolsCommit, atRelease } = await import('../src/node/build-info.js');
 const { fmtBytes, fmtTime, formatName, progressText, summary, groups, draftNote, explainedLines, gazetteerWarnings, LOOKUP_WORDS } = await import('../src/engine/words.js');
 const { mappingOf, withSheet, withReading } = await import('../src/engine/hermes/generic.js');
 const { FIELDS, FIGURE_FIELDS, mappingToSave } = await import('../src/engine/hermes/columns.js');
@@ -370,7 +370,8 @@ ${QUALIFIER_LISTS.map((l) => `                    ${l.id}: ${l.label}${l.status 
   --token-env NAME  lookup, another service: the environment variable that holds its token.
                     A token is never sent over http://, nor WHG's to another service.
   --gazetteer-iri T lookup, another service: how to make a candidate's address from its id,
-                    such as https://www.wikidata.org/entity/{{id}}; without it, the service's
+                    such as http://www.wikidata.org/entity/{{id}} (Wikidata's
+                    own form of an item's address); without it, the service's
                     own (its manifest's view.url), and without either, a candidate whose id
                     is not an address is not suggested.
   --places WHICH    lookup: unmatched (the default: places without candidates from the other
@@ -438,7 +439,8 @@ ${QUALIFIER_LISTS.map((l) => `                    ${l.id}: ${l.label}${l.status 
                     holds the --key-pattern patterns, {prefix: pattern}.
   --brief           print one line per input and the total, without the details.
   -h, --help        show this help.
-  -V, --version     show the version, and the PLATO commit the checks follow.
+  -V, --version     show the version, its commit where it is not that
+                    version's release, and the PLATO commit the checks follow.
 
 Exit status: 0 if no input has problems, 1 if any has, 2 if the command is wrong or an input
 cannot be read or written. Warnings, and what a conversion cannot carry over, do not count
@@ -548,7 +550,11 @@ async function main(argv) {
   const resources = await nodeResources();
   if (o.version) {
     const v = resources.version;
-    process.stdout.write(`plato-tools ${PKG.version}, checking against PLATO ${v.versionInfo} at ${v.commit}${v.draft ? ` (${draftNote(v)})` : ''}\n`);
+    // The tools' own commit, unless this is the release its number names, which the number says already.
+    const own = atRelease(PKG.version) ? null : toolsCommit()?.commit;
+    // Whether PLATO's commit is a tagged release of it (vendor-plato.mjs records that; an older pin does not say).
+    const tagged = v.draft ? ` (${draftNote(v)})` : v.tag ? ` (release ${v.tag})` : v.tag === null ? ' (not a tagged release)' : '';
+    process.stdout.write(`plato-tools ${PKG.version}${own ? ` at ${own}` : ''}, checking against PLATO ${v.versionInfo} at ${v.commit}${tagged}\n`);
     return 0;
   }
   const [action, ...args] = positionals;
@@ -1610,7 +1616,7 @@ async function wikidataCommand(args, o, resources) {
   const { run } = await import('../src/engine/pipeline.js');
   const { gazetteerPermission } = await import('../src/engine/krisis/lookup.js');
   const core = await import('../src/lib/permissions-core.js');
-  const { writeFileSync, renameSync, mkdirSync, existsSync } = await import('node:fs');
+  const { writeFileSync, renameSync, existsSync } = await import('node:fs');
   const { join } = await import('node:path');
   const { createHash } = await import('node:crypto');
   const t0 = Date.now();
@@ -1760,7 +1766,7 @@ async function wikidataCommand(args, o, resources) {
     const text = W.quickStatementsV1(plan.items, { date, title: records.gazetteer?.title ?? null, statements: m.options.statements });
     const stem = (input.files[0]?.name || 'review').replace(/\.(gz)$/i, '').replace(/\.[^.]+$/, '');
     const name = W.batchName(stem), out = join(o.out, name);
-    try { mkdirSync(o.out, { recursive: true }); writeFileSync(out, text, { flag: o.overwrite ? 'w' : 'wx' }); }
+    try { writeWhole(out, text, { overwrite: o.overwrite }); }
     catch (e) { host.cleanup(); r.message = e.code === 'EEXIST' ? `${out} already exists; give --overwrite to replace it, or --out for somewhere else.` : e.message; return finishUp(); }
     r.outputs.push({ path: out, size: Buffer.byteLength(text) });
     const b = W.recordBatch(work, { items: plan.items, name, sha256: createHash('sha256').update(text).digest('hex'), statements: m.options.statements });
@@ -1830,7 +1836,7 @@ async function candidatesCommand(args, o, resources) {
   if (o.to || o.with || o.review || o.output || o.candidates || o.threshold || o['max-distance'] || o.top || o.reviewer || o.orcid || o.columns)
     return usage('candidates takes a work file, and --base, --set-iri, --previous-candidates, --out, --overwrite, --json or --brief.');
   if (args.length !== 1) return usage(`candidates takes one work file (made by match, and saved by the page); ${args.length} ${args.length === 1 ? 'was' : 'were'} given.`);
-  const { writeFileSync, renameSync, mkdirSync } = await import('node:fs');
+  const { writeFileSync, renameSync } = await import('node:fs');
   const { join, basename } = await import('node:path');
   const { readWork, serialiseWork } = await import('../src/engine/krisis/work.js');
   const t0 = Date.now();
@@ -1872,7 +1878,7 @@ async function candidatesCommand(args, o, resources) {
     const stem = (work.subjects.files[0]?.name || basename(path).replace(/\.krisis\.json$/i, '')).replace(/\.(gz)$/i, '').replace(/\.[^.]+$/, '');
     const out = join(o.out, stem + '.candidates.json');
     const text = serialiseCandidateSet(x.set);
-    try { mkdirSync(o.out, { recursive: true }); writeFileSync(out, text, { flag: o.overwrite ? 'w' : 'wx' }); }
+    try { writeWhole(out, text, { overwrite: o.overwrite }); }
     catch (e) { r.message = e.code === 'EEXIST' ? `${out} already exists; give --overwrite to replace it, or --out for somewhere else.` : e.message; return done(); }
     r.outputs.push({ path: out, size: Buffer.byteLength(text) });
   }

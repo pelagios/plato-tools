@@ -1,5 +1,6 @@
 {
   "repository": "https://github.com/pelagios/place-attestation-ontology",
   "commit": "4b1dffdff9948a4d747690590df9ae2183939cbd",
-  "versionInfo": "0.9.0-alpha.3"
+  "versionInfo": "0.9.0-alpha.3",
+  "tag": "v0.9.0-alpha.3"
 }

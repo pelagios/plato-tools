@@ -220,12 +220,12 @@ test('--overwrite replaces a tree whole, so no file of the last one stays behind
     finish(false);
     assert.equal(readFileSync(join(dir, 'site/place/new/index.html'), 'utf8'), 'new');
     assert.equal(existsSync(join(dir, 'site/place/old')), false);
-    // A replaced tree that then fails is emptied, not removed: it was there before the run.
+    // A tree that was to replace it and fails leaves the one that was there, whole.
     const failing = again.env(res);
     await put(await openTree(failing.env, 'site'), 'place/x/index.html', 'x');
     failing.finish(true);
-    assert.ok(existsSync(join(dir, 'site')));
-    assert.equal(existsSync(join(dir, 'site/place')), false);
+    assert.equal(readFileSync(join(dir, 'site/place/new/index.html'), 'utf8'), 'new');
+    assert.equal(existsSync(join(dir, 'site/place/x')), false);
     for (const bad of ['../site', 'a/b', '..', '']) await assert.rejects(() => again.env(res).env.folder(bad), /not a name for a folder/, bad);
     assert.ok(existsSync(join(dir, 'site')));
   } finally { rmSync(dir, { recursive: true, force: true }); }

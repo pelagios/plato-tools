@@ -220,7 +220,7 @@ Object.assign(LOSS_TEXT, {
   'flat-no-match-recorded': 'These places have "no match recorded" in match_status. That is all the dataset says of them: it records the matches made, and nothing of how a place came to have none. So these include places never looked up, places a reviewer skipped or left for later, and places looked up for which no candidate was found or none was accepted. Which is which is in the review\'s work file, not in the dataset.',
   'flat-own-columns': 'Your own columns come first, under your headings, in your order and with your cells as they were (the example names them). What the dataset adds comes after them: what each place was matched to, its location, and then anything else it says.',
   'flat-notes-columns': "The columns of your table that were kept in the notes (as \"column: value\") are columns again, under their own headings, and so is a place's description, under \"description\" (the example names them). A heading that is also one of the flat table's own is followed by \"(note)\". A note that is not in that form is in the notes column, whole.",
-  'flat-formula-guard': 'A cell that begins with =, @, or + or - before anything but a number would be run as a formula by a spreadsheet, so it is written with an apostrophe before it. The example gives the first such cell.',
+  'flat-formula-guard': 'A cell that begins with = or @, or with + or - and is not simply a number, would be run as a formula by a spreadsheet, so it is written with an apostrophe before it. The example gives the first such cell.',
   'flat-gazetteer': "The dataset's own description (its title, licence, authors and version) has no place in the flat table, which holds the places alone.",
   'flat-facet-not-carried': "A place's relations to other places (the region it lies in, a route it is on) and its property values (all but a description, which has a column) have no columns in the flat table and are left out. The example names the place and which.",
   'flat-more-locations': 'A place has more than one location in the dataset; the flat table has one row for each place, so it shows the first, and geometry_note says how many more there are. The example names the place.',
@@ -240,7 +240,7 @@ Object.assign(LOSS_TEXT, {
   'lpf-prefix-unknown': "An identifier is written with a prefix that Linked Places Format does not define, so the web address it stands for is not known: it is kept as it is written, and leads nowhere. Write the full web address in the file to mend it. The example gives the identifier.",
   'flat-date-open': "A date that says only that something began no later than a year, or ended no earlier than one, has no place in the flat table, where start is the earliest start and end the latest end: the cell is left empty. The example names the place and the date.",
   'tables-date-exact': "A start or an end that is known exactly keeps its date in the from or to column, but not that it is exact: from is the earliest the start can be, and to the latest the end can be. Read back, it is no longer exact. The example names the place.",
-  'tables-formula': "A cell that begins with =, @, or + or - before anything but a number is run as a formula by a spreadsheet. Nothing is lost: it is written as it stands, since the tables are read back as the dataset. But open the file by importing it, with its columns as text, and do not open one you do not trust. The example names the sheet, the column and the cell.",
+  'tables-formula': "A cell that begins with = or @, or with + or - and is not simply a number, is run as a formula by a spreadsheet. Nothing is lost: it is written as it stands, since the tables are read back as the dataset. But open the file by importing it, with its columns as text, and do not open one you do not trust. The example names the sheet, the column and the cell.",
 });
 // A table of places, CSV or plain GeoJSON (src/engine/hermes/columns.js, generic.js): what a row holds
 // that is not carried, and what is carried but worth a look. The severity of each is GENERIC_KINDS's.
@@ -507,4 +507,26 @@ export const CUBE_CHECK_TEXT = {
   warn: (ic, what, n) => `${ic} does not hold: ${what} (${n.toLocaleString('en-GB')} ${n === 1 ? 'family does not' : 'families do not'}). This is a warning, not a failure: a sum that fails is sometimes the source's own arithmetic, so you decide.`,
   notTested: (ic, what) => `${ic} was not tested: there was nothing to evaluate for "${what}", so it is not reported as passed.`,
   checked: (ic, what, status, evaluated, skipped) => `${ic} (${what}) ${status === 'pass' ? 'passes' : status === 'fail' ? 'fails' : 'was not tested'}, ${evaluated.toLocaleString('en-GB')} evaluated${skipped ? `; ${skipped.toLocaleString('en-GB')} not summed (a lone part, a part with no number, or parts that differ in more than one coordinate)` : ''}.`,
+};
+
+// ---- what a check says of values and addresses, and of what RDF can hold (December 2026) -------------
+export const CHECK_TEXT = {
+  badCharacter: (where) => `A web address has a character no address may have (a space, or one of < > " { } | \\ ^ \`), so RDF cannot hold it${where === '@id' ? ', nor what is said of the thing it names: that is left out' : ' and it is dropped'} (${where}). Correct the address; where the character belongs in it, write it percent-encoded, as its own site does (a space is %20, | is %7C).`,
+  'number-rounded': 'A whole number is larger than JSON software can hold exactly (past 9,007,199,254,740,991), so reading it may have changed its last digits: the example is the number as it was read. If each digit matters (an identifier, say), give it in quotation marks, as text.',
+  'no-label-rdf': 'A place has no label; the RDF gives it none.',
+  'label-is-address': "A place's label is only its own web address, standing in for a label it has not got, so it is not written as a label in RDF.",
+  // One address given to two things (src/engine/impossible.js).
+  'duplicate-place-id': 'Two places have the same web address (@id). An address names one thing, so in RDF, and wherever the dataset is published, they become one place with the labels and the evidence of both. Give each its own address; or, if they are one place, make them one record.',
+  'duplicate-attestation-id': 'Two attestations have the same web address (@id). An address names one thing, so in RDF they become one attestation that says what both say, and neither can be cited, replaced or withdrawn alone. Give each its own address; or, if one is a copy of the other, take it out.',
+  'repeats-not-all': (n) => `The dataset has more than ${n.toLocaleString('en-GB')} addresses, so whether any is given to two things was checked for those only.`,
+  // Values that cannot be true (src/engine/impossible.js).
+  'date-impossible': 'A date is one no calendar has (a thirteenth month, a thirty-first of April). The example gives it.',
+  'date-order': 'A date ends before it starts, its start may be later than its end may, or an earliest bound is later than its latest: the two may be the wrong way round. The example gives them.',
+  'position-off-earth': 'A position is not on the earth: a longitude is from -180 to 180 and a latitude from -90 to 90 (a shape that crosses the 180th meridian is cut there). The coordinates may not be in degrees. The example gives it, longitude first.',
+  'position-turned': 'A position is not on the earth as it stands (longitude first, then latitude), but would be the other way round: the two are probably swapped. The example gives it as it is.',
+  'point-turned': "A location's representative point (reprPoint) is far from its shape, and would be in it with its two numbers the other way round: they are probably swapped. It is longitude first, then latitude.",
+  'polygon-not-closed': 'A polygon is not closed: each of its rings must have at least four positions and end where it begins. Some software will draw it wrongly or refuse it.',
+  'identity-with-itself': 'An identity match says that a place is the same as itself, or close to itself. The address of the other place was probably meant.',
+  'contained-in-itself': 'A place is said to be inside itself (ContainedIn, with its own address). The address of the place it is in was probably meant.',
+  'source-titles-differ': "One source's web address (@id) is given with two titles. In RDF it is one source with both. If they are two sources, give each its own address; if one, give it one title. The example gives the later of the two.",
 };

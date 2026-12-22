@@ -240,6 +240,11 @@ recorded in `package.json` and `public/plato/VERSION.json`, shown at the foot of
 - `node scripts/vendor-plato.mjs --ref NAME` pins to a PLATO branch or commit, for testing a design
   before it reaches main. Such a pin is a draft, and `VERSION.json`, the page footer and
   `--version` all say so, so that it cannot pass for a release.
+- Whether the pinned commit is a tagged release of PLATO is kept with the pin (`tag` in both files, null
+  for none) and said by `--version`. It is asked of GitHub when the pin is made; where the tag comes
+  after the pin, `node scripts/vendor-plato.mjs --tag` asks again. The build never asks.
+- `--version` also gives the tools' own commit (`src/node/build-info.js`), unless it is run from a clone
+  at the tag of its version.
 
 The JSON Schemas give PLATO's identifiers the format `iri`, so that an address with a non-ASCII
 letter is valid as written. The JSON Schema library's formats package does not define `iri`, and
@@ -261,9 +266,22 @@ are held to.
   `https://temporary.invalid/my-dataset/` (`DEFAULT_TABLE_BASE` in `pipeline.js`). A base given that
   differs from `base_uri` is used, with a warning. Writing tables, a place's or source's address
   survives only if reading the tables back would mint the same one.
+- **`--overwrite` replaces with something whole** (`takePlace` in `src/node/host.js`). What replaces a
+  file or a tree is written beside it, as `.<name>.plato-tools-partial` (a name nobody else would give
+  anything: `<name>.old` may be someone's backup), and renamed into its place when the run has
+  succeeded, so a run that fails, is stopped or is killed leaves the last good output. It needs room for
+  both. A tree cannot be renamed over another, so the old one is first renamed to
+  `.<name>.plato-tools-old`: a
+  computer that stops between those two renames leaves both, and no tree under the name. Where
+  no file can be made beside it (a file that may be written to in a folder that may not), a file is written
+  in place and stderr says so; a tree is refused, untouched. An output
+  that replaces nothing is written under its own name, and removed if the run fails.
 - **Names where RDF needs addresses.** PLATO's context reads a gazetteer's `contributor` or an
   identity match's `assertedBy` as an IRI, and the schema allows a name. A name there cannot be
-  written in RDF, and is reported as lost whenever the output is RDF or is made through it.
+  written in RDF, and is reported as lost whenever the output is RDF or is made through it. An address
+  with a character RDF's grammar keeps out of one (a space, `<>"{}|^` and the backslash and backtick:
+  `isAbsoluteIri` in `src/lib/context.js`) goes the same way, in words of its own (`relative-iri`);
+  `jsonld.js` writes such an address, and no reader, ours included, takes the file.
 - **Numbers.** JSON-LD writes a number with a fractional part as a canonical `xsd:double` of 16
   significant digits, and the tools write exactly what `jsonld.js` writes. A JavaScript number can
   need 17 digits to be told from its neighbour, and such a number comes back from RDF one unit in
@@ -274,7 +292,20 @@ are held to.
   number below 10⁻⁶ with one significant digit) as `"0"^^xsd:integer`, and the value is lost. Here
   a whole number below 10²¹ is an `xsd:integer` and any other number an `xsd:double`, so `1e-7` is
   `"1.0E-7"^^xsd:double` and comes back exactly. The tests of equivalence with `jsonld.js` check
-  that their data holds no such number, and `test/json2rdf.test.js` shows the difference.
+  that their data holds no such number, and `test/json2rdf.test.js` shows the difference. A whole
+  number past 2⁵³ cannot be held exactly. Read from RDF, one that JSON would write as another number
+  is kept as its text, and the datatype reported lost (`literal-datatype`); read from JSON it has been
+  rounded before the tools see it, so it is warned of (`number-rounded`). `test/rdf-exactness.test.js`.
+- **A source is described once.** JSON gives a source in full at every citation. Written to RDF, a
+  source with an address is described once in the file (`_describe` in `json2rdf.js`), and a second
+  time only where a citation describes it otherwise. `jsonld.js` writes each description, which for
+  everything with no address in it (the source's timespan) is a new blank node: the same information
+  many times over, and more after each round trip. So where a source with a date is cited twice the
+  two graphs are equal only once such copies are counted as one (`test/one-each.js`).
+- **A place with no label.** PLATO JSON requires one, so a place read from a graph without one is
+  given its address (`no-label`). That is a stand-in, not a statement: RDF is given no label for a
+  place whose label is its own address (`label-is-address`, a note, when it came from JSON), and the
+  version check does not compare it.
 - **A workbook's cells** (.xlsx and .ods, both read by SheetJS) are read as stored, not as their
   number formats show them (`workbookSheetCsv` in `pipeline.js`), and each sheet is then read as
   CSV text, as a CSV file is. A number is written in JavaScript's shortest round-trip form
@@ -1191,6 +1222,28 @@ the page uses them yet (no page, no CLI, `text.find` and `text.review` still dec
 - Tests: `test/hermes-text-normalise.test.js`, `-tokens`, `-work`, `-dataset`, `-project`
   (`test/hermes-text-helpers.js` is their scripted provider).
 
+## Addresses given twice, and values that cannot be true
+
+`RecordCheck` (`src/engine/impossible.js`) looks at each record as it is read, in every check and
+conversion, for what the JSON Schema cannot say. Its words are in `CHECK_TEXT` (`report.js`).
+
+- **An address given to two things**: two attestations with one `@id` are an error
+  (`duplicate-attestation-id`), two places a warning (`duplicate-place-id`), since the tools work with a
+  place given twice (Chora draws on the first) and what both say stays true of it. RDF makes one node of them, so it is looked for
+  while the records are apart; in RDF input they are merged already, and nothing can be said. One
+  address for a place and an attestation is not judged. The spreadsheet tables' own check says of a
+  repeated `place_id`. Publishing (`src/engine/agora/index.js`) is stopped by two attestations with one
+  address only in a draft: a published dataset's addresses cannot change, so there it is a warning. A place
+  given twice the site says in its own words (`duplicate-place`).
+- **The rest are warnings**: a date no calendar has (29 February is allowed in a Julian leap year up
+  to 1923, and in any year before the common era), a start after its end (1300 is not after
+  1300-05-01) or bounds out of order (only a start's latest and an end's earliest may cross), a position off the earth, one that would be on it the other way round, a `reprPoint`
+  far from its shape that would be in it the other way round, a ring not closed, a place matched with
+  itself or `ContainedIn` itself, and one source's address with two titles (not in LPF, whose
+  citation labels name the page too). Two numbers swapped that
+  are both still on the earth, with no shape to compare, cannot be told. WKT is judged only where it is in
+  longitude and latitude: not under a `sourceCrs` other than CRS84, EPSG:4326 being written both ways round. `test/impossible.test.js` has each beside what must pass in silence.
+
 ## The version check
 
 What it reports, and why, is in the guide:
@@ -1210,6 +1263,10 @@ What it reports, and why, is in the guide:
   processes, 12 October 2026). It takes only a string, and says so: the browser's encoder would make
   a string of anything else. `test/sha256.test.js` holds it to Node's digests at every block boundary,
   beyond ASCII, and after a longer text, whose bytes a padding not zeroed would keep.
+- **A licence changed** between the two versions, given or taken away, is a warning
+  (`licence-changed`), where the earlier is published, and not for another spelling of the same address
+  (http, a last slash): the one change to a dataset's description of itself that changes what a reader
+  may do with it.
 - **Facets by address.** A named node that an earlier attestation points to by `attests_*` (other
   than `attests_about`) or `has_citation` is part of what it says (PLATO's `plato:Gazetteer`), so a
   lost statement about it is a breach, and an added one a warning. A facet no longer described that
@@ -5900,6 +5957,13 @@ another site, and `src/lib/permissions-panel.js` the panel; its words are in
 - **A long SQLite step cannot be interrupted** from the command line: Ctrl-C takes effect when it
   ends. Nor by a stop between records (`options.signal`), which comes when it ends; the page's Cancel,
   which ends the worker, stops at once.
+- **Memory that grows with the addresses checked.** `RecordCheck` (`src/engine/impossible.js`)
+  remembers the address of every place and attestation, to find one given to two things, as a 96-bit
+  hash in a typed array (`src/lib/seen.js`): 24 to 48 bytes each, 403 MB at its limit of 16.7 million,
+  past which the report says that the rest were not checked for repeats. `plato-tools
+  check` of DEEP (539,372 places, 1,414,328 attestations) takes 46 s and 331 MB at its peak, against
+  43 s and 266 MB without these checks (one run each, December 2026). `e2e/check_scale.mjs EXPORT
+  --work-dir DIR` measures it again, and plants repeats to see that exactly those are found.
 - **Memory that grows with the named things written.** Streaming keeps memory flat in the number
   of records, except for two sets that grow, linearly, with the distinct addresses written: with
   typing (the default for N-Triples; `--no-typing` leaves it out), `Json2Rdf` keeps each named node

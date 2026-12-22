@@ -133,7 +133,13 @@ async function publishing({ part, input, previous, options }, env) {
     rep.error('dataset-not-read', TEXT['dataset-not-read'], r.report.items.find((i) => i.kind === 'unreadable')?.examples[0]);
     return { report: rep.toJSON(), outputs, incomplete: true };
   }
-  ctx.checkErrors = r.report.errors;
+  // An address given twice does not stop publishing where that would stop it for good: a published
+  // dataset's addresses cannot change (Round 4, B1). Two attestations with one address stop a draft. A place
+  // given twice is a warning of the check's, and the site's own to say (duplicate-place).
+  const published = ctx.gazetteer.status === 'published';
+  const allowed = r.report.items.filter((i) => published && i.kind === 'duplicate-attestation-id');
+  for (const i of allowed) i.examples.forEach((x, n) => rep.add('warning', i.kind, i.message, x, n ? 0 : i.count));
+  ctx.checkErrors = r.report.errors - allowed.reduce((n, i) => n + i.count, 0);
   ctx.checked = r.report;
   if (temporary.found) {
     ctx.standIn = true;

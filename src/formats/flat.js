@@ -343,7 +343,7 @@ export class FlatTable {
   /**
    * The table as CSV text for a spreadsheet: UTF-8 with a byte-order mark, so that Excel reads the
    * accents; CRLF between rows (RFC 4180); and a cell a spreadsheet would run as a formula (one that
-   * begins = or @, or + or - before anything but a number) given a leading apostrophe, and counted.
+   * begins = or @, or + or - where the whole cell is not a number) given a leading apostrophe, and counted.
    */
   csv() {
     const { header, rows } = this.table();

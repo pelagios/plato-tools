@@ -7,8 +7,12 @@ export const RDFS = 'http://www.w3.org/2000/01/rdf-schema#';
 export const XSD = 'http://www.w3.org/2001/XMLSchema#';
 export const PLATO = 'https://w3id.org/plato#';
 
-// The rule jsonld.js applies before emitting an IRI: a scheme, and no whitespace anywhere.
-const ABSOLUTE = /^[A-Za-z][A-Za-z0-9+.-]*:[^\s]*$/;
+// A scheme, and no whitespace anywhere, which is the rule jsonld.js applies before emitting an IRI; nor
+// any other character RDF's grammar keeps out of one (N-Triples' IRIREF: controls, <>"{}|^`\), which
+// jsonld.js lets through: written, even escaped, it is a file no reader takes, ours included.
+const ABSOLUTE = /^[A-Za-z][A-Za-z0-9+.-]*:[^\s\u0000-\u0020<>"{}|^`\\]*$/;
+/** True of a text with a scheme and `//`, which is meant as a web address whatever is wrong with it. */
+export const looksLikeAddress = (s) => typeof s === 'string' && /^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(s);
 export const isAbsoluteIri = (s) => ABSOLUTE.test(s);
 
 export function expandIri(v, prefixes) {
