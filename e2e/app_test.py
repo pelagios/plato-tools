@@ -13700,7 +13700,12 @@ def ink_checks(page, base, tmp, h):
         if place and cstate(page)['phase'] != 'place': chora_pick(page, 'cambridge')
         return only_map(a['id'])
     def click_image(id_, px, modifiers=None):
+        # The whole map in the window first: a mouse click, unlike page.click(), scrolls to nothing. Pressing a tool can scroll the
+        # page so that the map's foot is below the window, where a click reached no map (one run in ten or so, December 2026).
+        page.evaluate("() => window.__chora_map.getCanvas().scrollIntoView({ block: 'center', behavior: 'instant' })")
         [[x, y]] = page.evaluate(INK_TO_SCREEN, [id_, [list(px)]])
+        if not page.evaluate('([x, y]) => window.__chora_map.getCanvasContainer().contains(document.elementFromPoint(x, y))', [x, y]):
+            raise RuntimeError(f'the point to click ({round(x)}, {round(y)}) is not on the map as the window shows it')
         page.mouse.move(x - 2, y - 2); page.mouse.move(x, y)
         if modifiers: page.keyboard.down(modifiers)
         page.mouse.down(); page.mouse.up()
