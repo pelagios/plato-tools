@@ -14,7 +14,7 @@ const and = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')
 
 // ---- The opening, and the plan -----------------------------------------------------------------------------
 /** What the workflow does with a table, in a few words: above the plan (the opening's card, index.html, says the same). */
-export const MODEL = 'Each name is looked up in the World Historical Gazetteer (WHG), a free index of historical places. You choose which suggestion, if any, is your place, and you get your table back with a link and a map location for each match. Your file stays on your computer: the names are sent to WHG only when you say so.';
+export const MODEL = 'Each name is looked up in the World Historical Gazetteer (WHG), a free index of historical places. You choose which suggestion, if any, is your place, and you get your table back with a link for each match, and a map location where WHG has one. Your file stays on your computer: the names are sent to WHG only when you say so.';
 /** A table chosen outside a workflow: what it can be used for, before every tool's own actions. `count`, its places, or null where they are not counted. */
 export const mapOffer = (count) => ({ head: `This looks like a list of ${count ? places(count) : 'places'}.`, text: 'Look each one up in a gazetteer, choose the right match, and download your table with links and map locations.', button: count === 1 ? 'Find it and put it on a map' : 'Find them and put them on a map' });
 /** The centre's title before a table is chosen. */
