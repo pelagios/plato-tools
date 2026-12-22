@@ -5618,8 +5618,8 @@ def tracker_review_checks(pw, url, tmp):
             map_your_data(page)
             guessed = page.evaluate(MAPPING)
             # Two of the guesses changed: the kind of place not carried over, the description read as another name.
-            for column, label in (('type', "Don't carry over"), ('description', 'Alternative names')):
-                page.locator('#columns tbody tr:has(th code:text-is("%s")) select[data-column]' % column).select_option(label=label)
+            for column, field in (('type', 'skip'), ('description', 'alternativeNames')):   # by its value: the words are the step's (src/engine/plain-columns.js)
+                page.locator('#columns tbody tr:has(th code:text-is("%s")) select[data-column]' % column).select_option(value=field)
             mine = page.evaluate(MAPPING)
             page.click('#methodos-done'); step_is(page, 'columns', 'done', 15)
             page.reload()
@@ -5795,6 +5795,7 @@ def myd_columns_checks(pw, url, tmp):
     COUNTY = made('county.csv', 'Folio,Place,County,first seen\n12r,Whalley,Lancashire,1086\n14v,Clitheroe,Lancashire,1102\n15r,Newton,Cheshire,1290\n')
     LOST = made('lost.csv', 'id,name,lat,lon\na,Bath,north,west\nb,Wells,north,west\n')
     DOUBT = made('doubt.csv', 'Survey of 1850,\nDorf,Blatt\nWhalley,1\nClitheroe,2\n')
+    METRES = made('metres.csv', 'id,name,latitude,longitude\na,Bath,164500,375000\nb,Wells,145000,354000\n')
     def start(width=1440):
         ctx = browser.new_context(accept_downloads=True, viewport={'width': width, 'height': 900}, reduced_motion='reduce')
         ctx.add_init_script('window.__plato_forceDownload = true;')
@@ -5860,12 +5861,12 @@ def myd_columns_checks(pw, url, tmp):
         number = text(page, '#columns-number')
         page.click('#columns-regions [data-regions="yes"]')
         until(page, "() => /inside their regions/.test(document.getElementById('columns-regions').textContent)", 15)
-        after, kept = steps(page), mapping(page)
+        after, kept, yes = steps(page), mapping(page), text(page, '#columns-number')
         page.click('#columns-regions [data-regions="no"]')
         until(page, "() => /looked for everywhere/.test(document.getElementById('columns-regions').textContent) && !!document.querySelector('#columns-regions [data-regions=\"yes\"]')", 15)
         again = steps(page)
-        ok = ('“County”' in offer and 'regions' not in before and len(after) > len(before) and again == before and kept.get('County') == 'within' and number == 'Number the rows')
-        return ok, {'offer': offer, 'before': before, 'after yes': after, 'after no': again, 'numbering while the question is open': number}
+        ok = ('“County”' in offer and 'regions' not in before and len(after) > len(before) and again == before and kept.get('County') == 'within' and number == 'Number the rows' and yes == 'Number the rows and continue')
+        return ok, {'offer': offer, 'before': before, 'after yes': after, 'after no': again, 'numbering while the question is open': number, 'numbering after yes': yes}
     case('a county is offered as a way to tell places apart: Yes adds the step that settles the regions, No takes it out again, and the columns stay as they were', regions)
 
     def dates(page):
@@ -5875,6 +5876,29 @@ def myd_columns_checks(pw, url, tmp):
         m, then = mapping(page), text(page, '#columns-whg')
         return ('look like dates' in hint and 'a date and a kind of place' in whg and m.get('first seen') == 'date' and 'a kind of place' in then and 'a date' not in then), {'hint': hint, 'WHG': whg, 'read as': m, 'WHG then': then}
     case('years under a heading nobody guessed are suggested as the date, one press reads them so, and the note of what WHG would need follows', dates)
+
+    def heading_field(page):
+        begin(page, DOUBT)
+        page.click('#columns-expert > summary')
+        page.fill('#columns-heading-row', '90'); page.click('#columns-heading-read')
+        until(page, "() => /does not reach it/.test(document.querySelector('.columns-heading [role=status]')?.textContent || '')", 15)
+        kept = page.evaluate('() => window.__plato.columns.headers')
+        page.fill('#columns-heading-row', '2'); page.press('#columns-heading-row', 'Enter')
+        until(page, "() => window.__plato?.columns?.headers?.includes('Dorf')", 15)
+        shown = page.input_value('#columns-heading-row')
+        return kept[0] == 'Survey of 1850' and shown == '2', {'after a row not there': kept, 'the row shown': shown}
+    case('the row of the headings can be given by its number: one the table does not reach is refused in words and the table kept, another is read from', heading_field)
+
+    def metres(page):
+        begin(page, METRES)
+        said = text(page, '#columns-warnings')
+        page.click('#methodos-done')
+        until(page, "() => document.querySelector('#methodos-track li[data-step=\"columns\"]')?.dataset.state === 'done'", 15)
+        if page.evaluate("() => { const b = document.getElementById('check'); return !!b.getClientRects().length && !b.disabled; }"): page.click('#check')
+        until(page, "() => /look like coordinates/.test(document.getElementById('summary').textContent)", 60)
+        after = page.evaluate("() => document.getElementById('summary').textContent")
+        return 'metres on a map grid' in said and 'No place has a location from it' in said and 'No problems found' not in after, {'at the columns': said, 'after the check': after}
+    case('a latitude and longitude that are metres are kept, and said to be, at the columns and in what the check says', metres)
 
     def plain_words(page):
         begin(page, COUNTY)

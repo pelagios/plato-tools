@@ -27,7 +27,7 @@ import { LOSS_TEXT } from '../report.js';
 import { tableIds } from '../../formats/tables.js';
 // The tables reader's own forms for a workbook's numbers and dates, so that a sheet reads alike either way.
 import { numberText, dateText } from '../pipeline.js';
-import { resolveColumns, guessedAddress, applyColumns, expandSplits, splitRow, matchBasis, GENERIC_KINDS, FEATURE_ID, FIELDS, OTHER, FIGURE_FIELDS, datedColumns } from './columns.js';
+import { resolveColumns, guessedAddress, applyColumns, expandSplits, splitRow, matchBasis, GENERIC_KINDS, FEATURE_ID, FIELDS, OTHER, FIGURE_FIELDS, datedColumns, keptCoordinates, commaOf } from './columns.js';
 import { containerKey, CONTAINED_IN } from './within.js';
 import { sha256 } from '../../lib/sha256.js';
 /** The id a region is minted with, under the base address: "region-" and 16 hex digits of the SHA-256 of its containerKey. */
@@ -397,28 +397,34 @@ export async function tableCounts(input) {
 /**
  * The user's own table, for the flat table to give back as they know it (formats/flat.js): { headings, name,
  * mapping, rows }, `headings` its columns in its order under their own headings, `name` the one read as the
- * name, `mapping` what each is read as, and `rows` each place's cells by its id (a Map; the rows of one id
- * joined, each different value once). `given` is { files, columns, sheet?, headingRow?, firstRowIsPlace? }.
- * Null for a table with no column of ids and none numbered: nothing then says which row became which place.
+ * name, `mapping` what each is read as, `rows` each place's cells by its id (a Map; the rows of one id
+ * joined, each different value once), and `loose` the cells of each row with no id, [{ name, cells, after }]
+ * (`after` the rows before it). `given` is { files, columns, sheet?, headingRow?, firstRowIsPlace? }.
+ * Null for a table with no column of ids and none numbered, or none of names; and for one whose columns are
+ * not the very ones matched (a table read otherwise since, a matching of another): nothing then says surely
+ * which row became which place, and a place must never be given another's cells.
  */
 export async function ownTable({ files, columns, sheet, ...reading }) {
   const input = withReading(withSheet(await detect(files), sheet), reading);
   if (input.format !== 'csv' && input.format !== 'geojson') return null;
   const t = numbered(await open(input), columns);
   if (t.empty) return null;
+  const real = t.headers.filter((h) => h !== ROW_NUMBER || !t.numbered);
+  if (!columns || typeof columns !== 'object' || !real.every((h) => Object.hasOwn(columns, h)) || Object.keys(columns).some((h) => h !== ROW_NUMBER && !real.includes(h))) return null;
   const { mapping } = resolveColumns(t.headers, t.sample, columns, t.headerText, { ownGeometry: t.ownGeometry });
   const id = t.headers.find((h) => mapping[h] === 'id');
-  if (id === undefined) return null;
-  const headings = t.headers.filter((h) => h !== ROW_NUMBER || !t.numbered), rows = new Map();
+  const headings = real, name = headings.find((h) => mapping[h] === 'name'), rows = new Map(), loose = [];
+  if (id === undefined || name === undefined) return null;
   for await (const r of t.rows()) {
-    const key = r.row ? cellText(r.row[id]) : '';
-    if (!key) continue;
+    if (!r.row) continue;
+    const key = cellText(r.row[id]);
+    if (!key) { loose.push({ name: cellText(r.row[name]), cells: headings.map((h) => cellText(r.row[h])), after: rows.size }); continue; }
     const cells = headings.map((h) => cellText(r.row[h])), had = rows.get(key);
     if (had) cells.forEach((c, j) => { if (c && !had[j].includes(c)) had[j].push(c); });
     else rows.set(key, cells.map((c) => (c ? [c] : [])));
   }
   for (const [k, cells] of rows) rows.set(k, cells.map((c) => c.join('; ')));
-  return { headings, name: headings.find((h) => mapping[h] === 'name'), mapping, rows };
+  return { headings, name, mapping, rows, loose };
 }
 /** The columns of a CSV or plain GeoJSON input, and its first rows: { headers, sample }, for the page's table of columns. */
 export async function columnsOf(input) {
@@ -445,7 +451,7 @@ export async function* columnValues(input, column, sheet) {
 export async function mappingOf(input, saved, sheet) {
   const { headers, sample, headerText, ownGeometry } = numbered(await open(input, sheet ?? input.sheet), saved);
   const found = resolveColumns(headers, sample, saved, headerText, { ownGeometry });
-  return { ...found, headers, dated: datedColumns(found.mapping, sample, headerText) };
+  return { ...found, headers, dated: datedColumns(found.mapping, sample, headerText), demoted: keptCoordinates(headers, sample, headerText, found.mapping, { ownGeometry }) };
 }
 /**
  * The saved mapping in what genericProfile was given: the run's options (their `columns`), or, as
@@ -499,6 +505,9 @@ export async function* genericSource(given, rep, options = {}, defaultBase = 'ht
   if (t.noHeading) rep.add('warning', 'generic-first-row-is-place', READING_WORDS.firstRowReport, `${file.name}: ${t.headers.length === 1 ? 'the column is called "name"' : `the columns are called ${t.headers.map((h) => `"${h}"`).join(', ')}`}`);
   // One column under a first row that is no heading these tools know, and nobody has said which it is: read as a heading, and said.
   else if (given.headingDoubt === true && options.firstRowIsPlace === undefined && t.headers.length === 1) rep.add('warning', 'generic-heading-doubt', READING_WORDS.headingDoubt, `${file.name}: "${t.headers[0]}"`);
+  // Coordinates the table seems to have and no place gets: said, whether the columns were guessed or the page gave them back.
+  for (const h of Object.keys(keptCoordinates(t.headers, t.sample, t.headerText, mapping, { ownGeometry: t.ownGeometry }))) report('generic-coordinates-kept', `${h}: ${t.sample.map((r) => cellText(r[h])).find(Boolean)}`);
+  const comma = commaOf(mapping, t.sample);
   // Ids made from the rows' numbers, at the user's asking: said once, as made up.
   if (t.numbered && mapping[ROW_NUMBER] === 'id') rep.add('warning', 'generic-row-number-ids', COLUMN_WORDS.rowNumberIds, file.name);
   // Spellings grouped for lookup (options.clusters, the groups the user ticked): each grouped row's
@@ -627,7 +636,7 @@ export async function* genericSource(given, rep, options = {}, defaultBase = 'ht
     // A cell holding an error carries nothing (it is read as empty), and is lost aloud.
     for (const e of r.cellErrors || []) report('generic-sheet-error-cell', `${r.where}, ${e.column.trim() ? `column "${e.column}"` : `column ${e.ref.replace(/\d+$/, '')} (no heading)`}, cell ${e.ref}: ${e.text}`);
     const row = splitRow(r.row, splits, { report, where: r.where });
-    const a = applyColumns(row, expanded.mapping, { where: r.where, report, fileName: file.name, geometry: r.geometry, idAsNote: byAddress, patterns, levels: expanded.levels, from: expanded.from, withinNote: !containment });
+    const a = applyColumns(row, expanded.mapping, { where: r.where, report, fileName: file.name, geometry: r.geometry, idAsNote: byAddress, patterns, levels: expanded.levels, from: expanded.from, withinNote: !containment, comma });
     for (const c of a.skipped) skipped.add(c);
     if (a.placeGiven !== undefined && a.label) { offered++; if (a.attestation.geometries) got++; else lostPlace ??= a.placeGiven; }
     // The regions the row's place lies in, widest first, on the event and never in its value (within.js).

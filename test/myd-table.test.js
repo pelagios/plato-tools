@@ -206,3 +206,107 @@ test('M23: rows numbered by the tools are joined by their numbers, and no made-u
   assert.deepEqual(own.headings, ['Site name']); assert.deepEqual([...own.rows], [['row-1', ['Wells']], ['row-2', ['Bath']]]);
   assert.equal(await G.ownTable({ files: [f], columns: g.mapping }), null, 'no ids: nothing joins them');
 });
+
+// ---- After review (22 December 2026) ---------------------------------------------------------------
+test('H1: a row of data under a lone first cell is never taken for the headings, whatever words it has', async () => {
+  // A list of names, then rows with a kind: "town" is a heading elsewhere, and here a value.
+  for (const rows of [['My places,', 'Whalley,town', 'Clitheroe,town', 'Bath,city'], ['Orte,', 'Whalley,Stadt', 'Bath,Dorf'], ['Survey,,', 'Alpha,x,to', 'Beta,q,from']]) {
+    const r = headingRow(rows.map((x) => x.split(',')));
+    assert.equal(r.at, 0, rows[1]);
+    assert.deepEqual(r.above, []);
+  }
+  const lost = await read(csv(['My places,', 'Whalley,town', 'Clitheroe,village', 'Bath,city']));
+  assert.ok(labels(lost).includes('Whalley'), 'the first place is kept');
+  // Two known words with rows of the same kind under them are asked about; an unmistakable heading is taken.
+  assert.deepEqual(headingRow([['Survey', ''], ['Place', 'County'], ['Bath', 'Somerset']]), { at: 0, seems: 1, above: [] });
+  assert.equal(headingRow([['Survey', ''], ['Place name', 'County'], ['Bath', 'Somerset']]).at, 1);
+  assert.equal(headingRow([['Survey', '', ''], ['Place', 'County', 'Folio'], ['Bath', 'Somerset', '3']]).at, 1);
+  // A word that comes again under itself is a value.
+  assert.deepEqual(headingRow([['Survey', ''], ['Bath', 'town'], ['Wells', 'town']]), { at: 0, seems: undefined, above: [] });
+});
+const flatOf = async (doc, ownTable) => table(outText(await go([doc], 'convert', 'table-flat', { ownTable })));
+const datasetOf = async (f, options) => textFile(outText(await go([f], 'convert', 'plato-json', { base: 'https://example.org/p/', ...options })), 'places.json');
+test('H2: a table read otherwise than the dataset was never gives a place another row\'s cells', async () => {
+  const f = csv(['name,folio', 'Bath,1', 'Wells,2']), columns = { name: 'name', folio: 'note', '(row number)': 'id' };
+  const doc = await datasetOf(f, { columns });
+  assert.equal((await flatOf(doc, { files: [f], columns }))[0][0], 'name', 'the control: the same reading joins');
+  // The rows in another order (or a heading row found that was not before): row-1 is another place.
+  const moved = csv(['name,folio', 'Wells,2', 'Bath,1']);
+  assert.equal((await flatOf(doc, { files: [moved], columns }))[0][0], 'place_id');
+  // A matching that does not name the table's columns, or names one it has not, joins nothing.
+  assert.equal(await G.ownTable({ files: [f], columns: { name: 'name', '(row number)': 'id' } }), null);
+  assert.equal(await G.ownTable({ files: [f], columns: { ...columns, Title: 'note' } }), null);
+  assert.equal(await G.ownTable({ files: [f], columns: undefined }), null);
+  // A sheet that starts at another row, as a project from before this version has it: the title was the heading.
+  const titled = csv(['My survey,', 'name,folio', 'Bath,1', 'Wells,2']);
+  assert.equal(await G.ownTable({ files: [titled], columns: { 'My survey': 'name', 'column 2': 'note', '(row number)': 'id' } }), null);
+});
+test('H3: a place whose row has no id keeps its own cells', async () => {
+  const f = csv(['ref,name,folio,kind,lat,lon', 'a,Bath,1,city,51.3,-2.3', ',Wells,2,see,51.2,-2.6']);
+  const columns = { ref: 'id', name: 'name', folio: 'note', kind: 'type', lat: 'latitude', lon: 'longitude' };
+  const [head, ...rows] = await flatOf(await datasetOf(f, { columns }), { files: [f], columns });
+  assert.deepEqual(head.slice(0, 6), ['ref', 'name', 'folio', 'kind', 'lat', 'lon']);
+  assert.deepEqual(rows.map((r) => r.slice(0, 6)), [['a', 'Bath', '1', 'city', '51.3', '-2.3'], ['', 'Wells', '2', 'see', '51.2', '-2.6']]);
+});
+test('M1: three digits after a comma may be thousands: metres never become degrees, and x and y are never guessed with a comma', async () => {
+  const metres = await guess(csv(['name;latitude;longitude', 'Bath;147,300;375,000', 'Wells;1,500;2,400']));
+  assert.equal(metres.mapping.latitude, 'note'); assert.equal(metres.mapping.longitude, 'note');
+  assert.match(metres.reasons.latitude, /thousands/);
+  // Another value shows what the comma is: then those of three digits are read with it.
+  const r = await read(csv(['name;latitude;longitude', 'Bath;51,381;-2,359', 'Wells;51,2;-2,64']));
+  assert.deepEqual(r.places.map(point), [[-2.359, 51.381], [-2.64, 51.2]]);
+  assert.deepEqual({ ...(await guess(csv(['name;x;y', 'Bath;-2,3590;51,3811']))).mapping }, { name: 'name', x: 'note', y: 'note' });
+  // Among numbers with a point, 1,500 is a thousand and a half, never 1.5.
+  const mixed = await read(csv(['name;lat;lon', 'Bath;51.3;-2.3', 'Wells;1,500;-2.6']));
+  assert.equal(point(mixed.places[1]), undefined); assert.ok(mixed.of('generic-coordinate-not-number'));
+  // The user's own word for the column is taken, and warned of.
+  const said = await read(csv(['name;a;b', 'Bath;51,381;-2,359']), { columns: { name: 'name', a: 'latitude', b: 'longitude' } });
+  assert.deepEqual(point(said.places[0]), [-2.359, 51.381]); assert.equal(said.of('generic-comma-three-digits').severity, 'warning');
+});
+test('M2: a latitude and longitude kept as notes are warned of, by name, and the summary does not say "No problems found"', async () => {
+  const f = csv(['name,latitude,longitude', 'Bath,164500,375000', 'Wells,145000,354000']), r = await read(f);
+  assert.equal(r.of('generic-coordinates-kept').severity, 'warning');
+  assert.match(r.of('generic-coordinates-kept').examples.join(), /latitude.*164500/);
+  const s = summary(r.report, 'check');
+  assert.equal(s.warn, true); assert.doesNotMatch(s.problems, /No problems found/);
+  assert.deepEqual(Object.keys((await guess(f)).demoted), ['latitude', 'longitude']);
+  const dir = mkdtempSync(join(tmpdir(), 'plato-tools-kept-'));
+  try {
+    writeFileSync(join(dir, 'm.csv'), 'name,latitude,longitude\nBath,164500,375000\n');
+    const out = spawnSync(process.execPath, ['bin/plato-tools.mjs', 'check', join(dir, 'm.csv')], { encoding: 'utf8' }).stdout;
+    assert.match(out, /look like coordinates/); assert.doesNotMatch(out, /No problems found/, 'the command line says it too');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  // The page gives every mapping back: the same is said.
+  assert.ok((await read(f, { columns: { name: 'name', latitude: 'note', longitude: 'note' } })).of('generic-coordinates-kept'));
+  // Not where they were read, nor of a width.
+  assert.equal((await read(csv(['name,latitude,longitude', 'Bath,51.3,-2.3']))).of('generic-coordinates-kept'), undefined);
+  assert.equal((await read(csv(['Ort;Breite', 'Bath;12']))).of('generic-coordinates-kept'), undefined);
+});
+test('L2: a heading, and a cell that begins with a sign and is no number, are not run as formulas', async () => {
+  const f = csv(['ref,name,=cmd()', 'a,Bath,-2+3', 'b,Wells,-2.5']), columns = { ref: 'id', name: 'name', '=cmd()': 'note' };
+  const [head, ...rows] = await flatOf(await datasetOf(f, { columns }), { files: [f], columns });
+  assert.equal(head[2], "'=cmd()"); assert.deepEqual(rows.map((r) => r[2]), ["'-2+3", '-2.5']);
+});
+test('L1: numbers that run on by one, or under "No", are not offered as dates', async () => {
+  const g = await guess(csv(['name,lot,No,seen', 'a,1500,1604,1212', 'b,1501,1610,1259', 'c,1502,1622,1301']));
+  assert.deepEqual(Object.keys(g.dated), ['seen']);
+});
+test('L3: a column whose heading cannot be read back from the notes is written once', async () => {
+  const f = csv(['ref,name,"=HYPERLINK(""x"")"', 'a,Bath,see it', 'b,Wells,and this']), columns = { ref: 'id', name: 'name', '=HYPERLINK("x")': 'note' };
+  const [head, ...rows] = await flatOf(await datasetOf(f, { columns }), { files: [f], columns });
+  assert.equal(rows[0].filter((c) => c.includes('see it')).length, 1); assert.equal(rows[0][2], 'see it');
+  assert.ok(!head.includes('notes'), 'nothing else is in the notes');
+});
+test('L5: a matching saved with its sheet and heading row is read with both by the command line, and with neither where it is for another kind of file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'plato-tools-reading-'));
+  try {
+    const wb = XLSX.utils.book_new();
+    for (const [n, rows] of [['A', [['Place', 'County'], ['Bath', 'Somerset']]], ['B', [['Survey', ''], ['Dorf', 'Blatt'], ['Whalley', '1'], ['Mitton', '2']]]]) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), n);
+    writeFileSync(join(dir, 'mine.xlsx'), XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+    writeFileSync(join(dir, 'mine.csv'), 'Dorf,Blatt\nWhalley,1\n');
+    const cli = (reading, f) => { writeFileSync(join(dir, 'c.json'), JSON.stringify({ columns: { Dorf: 'name', Blatt: 'note' }, reading })); return spawnSync(process.execPath, ['bin/plato-tools.mjs', 'preview', '--json', '--columns', join(dir, 'c.json'), join(dir, f)], { encoding: 'utf8' }); };
+    const both = cli({ sheet: 'B', headingRow: 2 }, 'mine.xlsx');
+    assert.match(both.stdout, /first 2 of 2 records;/, both.stderr); assert.match(both.stdout, /Whalley/); assert.doesNotMatch(both.stdout, /generic-mapping-missing-column/);
+    assert.match(cli({ sheet: 'B' }, 'mine.csv').stdout, /first 1 of 1 record;/, 'a sheet says nothing of a CSV');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

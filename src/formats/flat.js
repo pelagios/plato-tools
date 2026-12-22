@@ -36,9 +36,13 @@ export const BOM = '﻿';
 export const OWN_RESULT = [['matched to', 'match_source'], ['match link', 'match_id'], ['latitude', 'lat'], ['longitude', 'lon'], ['matched by', 'match_given_by']];
 export const OWN_REST = [['kind of match', 'match_status'], ['number of matches', 'matches_count'], ['where the location came from', 'geometry_note'], ['shape (WKT)', 'geometry_wkt'],
   ['other names', 'alternative_names'], ['kind of place', 'kind'], ['start', 'start'], ['end', 'end'], ['source', 'source'], ['notes', 'notes'], ['is a region', 'is_region'], ['id', 'place_id']];
+// What the dataset says of a place under a column of the user's own, by what the column was read as.
+const FILL = { alternativeNames: 'alternative_names', type: 'kind', latitude: 'lat', longitude: 'lon', start: 'start', end: 'end', date: 'start', source: 'source' };
 // What a column of the user's own already says, by what it was read as: not said again after it.
 const SAID = { alternativeNames: ['alternative_names'], type: ['kind'], featureClass: ['kind'], aatType: ['kind'], start: ['start', 'end'], end: ['start', 'end'], date: ['start', 'end'], source: ['source'], id: ['place_id'] };
 
+// A number with its sign, and nothing after it: any other cell that begins with a sign (-2+3) is worked out by a spreadsheet.
+const SIGNED = /^[+-]\s*(\d+([.,]\d+)*|\.\d+)(e[+-]?\d+)?$/i;
 const CITES_AS_EVIDENCE = 'http://purl.org/spar/cito/citesAsEvidence';
 const CITES_FOR_INFORMATION = 'http://purl.org/spar/cito/citesForInformation';
 const SPDX = 'https://spdx.org/licenses/';
@@ -262,7 +266,8 @@ export class FlatTable {
     const header = [...FLAT_BEFORE, ...named, ...FLAT_AFTER];
     let unmatched = 0;
     // The user's own columns, where the places are the rows of their table (a dataset of other places keeps the columns above).
-    const mine = !!this.own && this.rows.some((r) => this.own.rows.has(r.key));
+    // Each row joined by its id must be of the place's name: where one is not, the table was read otherwise when the dataset was made of it.
+    const joined = this.own ? this.rows.filter((r) => this.own.rows.has(r.key)) : [], mine = joined.length > 0 && joined.every((r) => this.sameName(r));
     for (const [subject, ms] of this.matches) if (!this.byId.has(subject)) for (const m of ms) loss({ kind: 'flat-match-without-place', value: `${subject} ${m.ir.object}` });
     const rows = this.rows.map((row) => {
       // The matches of one place, each record once (its strongest match), the strongest first.
@@ -300,26 +305,36 @@ export class FlatTable {
    * theirs (a region, a place drawn) comes after them, under its name. A heading of theirs that is one of
    * these keeps its name, and the column added is told apart.
    */
+  sameName(row) {
+    const fold = (x) => x.normalize('NFC').trim().toLowerCase(), cell = fold(this.own.rows.get(row.key)[this.own.headings.indexOf(this.own.name)]);
+    return [row.label, ...(row.alternative_names || '').split('; ')].map(fold).some((n) => n && (cell === n || cell.startsWith(`${n}@`) || cell.split('; ').includes(n)));
+  }
   ownLayout(all) {
     const { own } = this, read = Object.values(own.mapping || {});
     const said = new Set(read.flatMap((f) => SAID[f] || []));
     const order = new Map([...own.rows.keys()].map((k, i) => [k, i]));
-    const at = ({ row }) => order.get(row.key) ?? Infinity;
+    // A row with no id is its place's where that name is one row's and one place's; its place else has what the dataset keeps of it.
+    const only = (list, of) => { const m = new Map(); for (const x of list) m.set(of(x), m.has(of(x)) ? null : x); return m; };
+    const loose = only(own.loose || [], (x) => x.name), alone = only(all.filter(({ row }) => !row.key && !row.region), ({ row }) => row.label);
+    const looseOf = ({ row }) => (!row.key && !row.region && alone.get(row.label) ? loose.get(row.label) : null);
+    const at = (x) => order.get(x.row.key) ?? (looseOf(x) ? looseOf(x).after - 0.5 : Infinity);
     const sorted = all.map((x, i) => ({ ...x, i })).sort((a, b) => (at(a) === at(b) ? a.i - b.i : at(a) - at(b)));
     // The headings the notes keep of the table's own columns are the columns themselves; the others are kept.
     const within = 'Within (as the source gives it)';
     const more = this.headings.filter((h) => !own.headings.includes(h) && h !== within && h !== 'description');
     const text = (v) => (v === undefined || v === null ? '' : String(v));
-    const extra = [...OWN_REST.filter(([, k]) => !said.has(k)).map(([h, k]) => [h, ({ cells }) => text(cells[k])]), ...more.map((h) => [h, ({ row }) => text(row.columns.get(h))])]
+    const theirsOf = (x) => own.rows.get(x.row.key) || looseOf(x)?.cells
+      || own.headings.map((h) => (h === own.name ? x.row.label : text(FILL[own.mapping[h]] ? x.cells[FILL[own.mapping[h]]] : x.row.columns.get(h))));
+    // A column of theirs whose heading the notes could not be read back under ("=SUM(A1)") is written once, as the column it is.
+    const once = (x) => { const theirs = theirsOf(x); return own.headings.reduce((v, h, j) => (theirs[j] ? `\n${v}\n`.replace(`\n${h}: ${theirs[j]}\n`, () => '\n').trim() : v), text(x.cells.notes)); };
+    const extra = [...OWN_REST.filter(([, k]) => !said.has(k)).map(([h, k]) => [h, k === 'notes' ? once : ({ cells }) => text(cells[k])]), ...more.map((h) => [h, ({ row }) => text(row.columns.get(h))])]
       .filter(([h, of]) => sorted.some((x) => of(x) !== '' && !(h === 'number of matches' && Number(of(x)) < 2)));
-    if (!own.headings.includes(own.name)) extra.unshift(['name', ({ row }) => row.label]);   // no column of theirs is the name (only other names)
     const taken = new Set(own.headings.map((h) => h.trim().toLowerCase()));
     const apart = (h) => { let n = h; if (taken.has(n.toLowerCase())) n = `${h} (from PLATO tools)`; while (taken.has(n.toLowerCase())) n += ' 2'; taken.add(n.toLowerCase()); return n; };
     const added = [...OWN_RESULT.map(([h, k]) => [h, ({ cells }) => text(cells[k])]), ...extra];
     const header = [...own.headings, ...added.map(([h]) => apart(h))];
-    const name = own.headings.indexOf(own.name);
     const rows = sorted.map((x) => {
-      const theirs = own.rows.get(x.row.key) || own.headings.map((_, j) => (j === name ? x.row.label : ''));
+      const theirs = theirsOf(x);
       return [...theirs, ...added.map(([, of]) => of(x))];
     });
     this.note('flat-own-columns', own.headings.join(', '));
@@ -333,9 +348,9 @@ export class FlatTable {
   csv() {
     const { header, rows } = this.table();
     let guarded = 0, example;
-    const safe = (c) => { if (!runsAsFormula(c)) return c; guarded++; example ??= c.slice(0, 60); return "'" + c; };
-    const data = rows.map((r) => r.map(safe));
+    const safe = (c) => { if (!runsAsFormula(c) && !(/^[+-]/.test(c) && !SIGNED.test(c))) return c; guarded++; example ??= c.slice(0, 60); return "'" + c; };
+    const heads = header.map(safe), data = rows.map((r) => r.map(safe));
     if (guarded) this.note('flat-formula-guard', example, guarded);
-    return { text: BOM + Papa.unparse({ fields: header, data }, { newline: '\r\n' }) + '\r\n', rows: rows.length, columns: header.length };
+    return { text: BOM + Papa.unparse({ fields: heads, data }, { newline: '\r\n' }) + '\r\n', rows: rows.length, columns: header.length };
   }
 }

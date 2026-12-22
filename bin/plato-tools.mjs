@@ -635,7 +635,9 @@ async function main(argv) {
     const { columns, clusters, reading } = splitMatching(o.savedColumns);
     o.savedColumns = columns;
     // One saved with how its table is read (Map your data) gives the row of the headings, unless the command does.
-    if (reads && Number.isInteger(reading?.headingRow)) o.headingRow ??= reading.headingRow;
+    // And its sheet, of a workbook. Neither says anything of an input it is not for, so neither is then a mistake.
+    if (reads && Number.isInteger(reading?.headingRow) && o.headingRow === undefined) { o.headingRow = reading.headingRow; o.rowSaved = true; }
+    if (reads && typeof reading?.sheet === 'string' && o.sheet === undefined) { o.sheet = reading.sheet; o.sheetSaved = true; }
     if (clusters && o.clusters === undefined) process.stderr.write(`plato-tools: ${o.columns} also holds groups of spellings; they are used only when the file is given with --clusters too.\n`);
   }
   if (o.clusters !== undefined) {
@@ -689,7 +691,8 @@ async function main(argv) {
   if (o.sheet !== undefined) {
     for (const item of items) if (!seen.has(item)) seen.set(item, await readInput(item));
     const books = [...seen].filter(([, x]) => x.input?.format === 'csv' && x.input.container === 'workbook');
-    if (!books.length) return usage('--sheet is for a workbook (.xlsx or .ods) read as a table of places, and no input is one.');
+    if (!books.length && o.sheetSaved) delete o.sheet;
+    else if (!books.length) return usage('--sheet is for a workbook (.xlsx or .ods) read as a table of places, and no input is one.');
     for (const [item, { input }] of books) {
       try { withSheet(input, o.sheet); } catch (e) { if (e?.name !== 'DataError') throw e; return usage(`${item.label}: ${e.message}`); }
     }
@@ -698,7 +701,7 @@ async function main(argv) {
   if (o.headingRow !== undefined) {
     for (const item of items) if (!seen.has(item)) seen.set(item, await readInput(item));
     const tables = [...seen.values()].filter((x) => x.input?.format === 'csv');
-    if (!tables.length) return usage('--heading-row is for a table of places (CSV, or a sheet of a workbook), and no input is one.');
+    if (!tables.length && !o.rowSaved) return usage('--heading-row is for a table of places (CSV, or a sheet of a workbook), and no input is one.');
     for (const x of tables) x.input = withReading(x.input, { headingRow: o.headingRow });
   }
   // --split: for a table of places with that column; the mapping each such input is then read by.
@@ -1122,7 +1125,7 @@ async function runOne(item, action, o, resources, host, live, seen) {
 function describe(r, action, brief) {
   const head = `${r.input}${r.format ? `: ${formatName(r)}` : ''}${r.status !== 'failed' ? ` (${fmtTime(r.elapsedMs)})` : ''}\n`;
   if (r.status === 'failed') return `${head}  Could not be ${action === 'check' ? 'checked' : 'converted'}: ${r.message}\n${brief ? '' : '\n'}`;
-  const { problems, counted } = summary({ errors: r.errors, counts: r.counts });
+  const { problems, counted } = summary({ errors: r.errors, counts: r.counts, items: r.items });
   const lines = [head + `  ${problems}${counted ? ' ' + counted : ''}`];
   if (!brief && r.columns) lines.push(...columnLines(r));
   if (!brief && r.keyPatterns) lines.push('  Keys made into web addresses with the patterns given:', ...Object.entries(r.keyPatterns).map(([prefix, pattern]) => `    ${prefix ? `"${prefix}"` : '(no prefix)'}  ${pattern}`));

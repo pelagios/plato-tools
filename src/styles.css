@@ -356,6 +356,7 @@ kbd { font: .8em var(--font-mono); border: 1px solid var(--line); border-bottom-
 #columns[hidden] ~ #columns-expert, #columns.off-step ~ #columns-expert { display: none; }
 .as-cards .examples { overflow-wrap: break-word; }
 .as-cards td:nth-child(2) { min-width: 8.5rem; }
+.columns-heading input { width: 5rem; }
 #columns-no-ids button { margin-top: .4rem; }
 /* In a scholar-facing workflow, on a narrow screen, each column of the table is a card: its name and what it is read as, then its examples. */
 @media (max-width: 40rem) {

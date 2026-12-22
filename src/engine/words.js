@@ -72,17 +72,19 @@ export function summary(report, action) {
   // Locations the table gives and none, or not all, of which could be read (hermes/generic.js): never under "No problems found."
   const lost = c['locations lost'], gave = c['locations given'];
   const lostWords = !lost ? null : lost < gave ? `${lost.toLocaleString('en-GB')} of the ${gave.toLocaleString('en-GB')} locations your table gives could not be read.`
-    : `Your ${count(gave, 'places')} ${gave === 1 ? 'was' : 'were'} read, but ${gave === 1 ? 'its coordinates' : 'none of their coordinates'} could${gave === 1 ? ' not' : ''} be: ${report.items.find((i) => i.kind === 'generic-no-location-read')?.examples[0] ?? 'they are'} ${lostWhy(report)}.`;
+    : `Your ${count(gave, 'places')} ${gave === 1 ? 'was' : 'were'} read, but ${gave === 1 ? 'its coordinates' : 'none of their coordinates'} could${gave === 1 ? ' not' : ''} be: ${(report.items || []).find((i) => i.kind === 'generic-no-location-read')?.examples[0] ?? 'they are'} ${lostWhy(report)}.`;
+  const kept = !lost && (report.items || []).find((i) => i.kind === 'generic-coordinates-kept');
+  const keptWords = kept ? `Your places have no location: ${kept.examples.map((x) => `“${x.slice(0, x.lastIndexOf(': '))}”`).join(' and ')} ${kept.examples.length > 1 ? 'look' : 'looks'} like coordinates, but could not be read as degrees.` : null;
   return {
-    problems: nErr ? `${nErr.toLocaleString('en-GB')} problem${nErr === 1 ? '' : 's'} found.` : lostWords || 'No problems found.',
-    counted: [nErr ? lostWords : null, counted ? `Read ${counted}.` : '', cells].filter(Boolean).join(' '),
-    ...(lostWords ? { warn: true } : {}),
+    problems: nErr ? `${nErr.toLocaleString('en-GB')} problem${nErr === 1 ? '' : 's'} found.` : lostWords || keptWords || 'No problems found.',
+    counted: [nErr ? lostWords || keptWords : null, counted ? `Read ${counted}.` : '', cells].filter(Boolean).join(' '),
+    ...(lostWords || keptWords ? { warn: true } : {}),
   };
 }
 
 /** Why the locations of a table were lost, in a few words after the first of them, from the losses reported. */
 function lostWhy(report) {
-  const has = (k) => report.items.some((i) => i.kind === k);
+  const has = (k) => (report.items || []).some((i) => i.kind === k);
   if (has('generic-coordinate-not-number')) return 'is not a number of degrees this tool can read';
   if (has('generic-coordinate-range')) return 'is not a latitude and longitude on the earth';
   if (has('generic-coordinate-missing')) return 'is only half of a latitude and longitude';
@@ -226,6 +228,9 @@ export const COLUMN_WORDS = {
   headingsFrom: (row) => `The headings are read from row ${row}.${row > 1 ? ' What stands above it is left out.' : ''}`,
   headingsSeem: (row) => `The headings seem to be in row ${row}, not row 1.`,
   headingsUse: (row) => `Use row ${row} as the headings`,
+  headingsField: 'The headings are in row', headingsRead: 'Read them from this row',
+  /** A column headed as a coordinate and kept as a note (columns.js, keptCoordinates), with why. */
+  coordinatesKept: (why) => `${why.charAt(0).toUpperCase()}${why.slice(1)}. No place has a location from it.`,
   headingsKeep: (row) => `No, row ${row} is right`,
   /** How many places the table has, said as soon as it is read (tableCounts). */
   counted: ({ places, rows, columns, empty, unnamed }) => {

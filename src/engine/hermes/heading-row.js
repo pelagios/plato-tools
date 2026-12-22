@@ -2,7 +2,7 @@
 // often has a title above its headings ("Places in the Whalley Coucher Book"), and a workbook a sheet of
 // notes before its table: read as they stand, the title is the heading of the first column, the headings
 // become a place, and the notes are taken for the table. Pure: rows are lists of cells, as text.
-import { knownHeading, namesPlace } from './columns.js';
+import { knownHeading, plainHeading, namesPlace } from './columns.js';
 
 /** The rows looked at, from the top, for the headings. */
 export const HEAD_ROWS = 20;
@@ -14,8 +14,11 @@ const isText = (c) => /\p{L}/u.test(c) && c.length <= 60 && !/^https?:/i.test(c)
  * { at, seems, above }: `at` the index of the row to read as the headings (-1 when every row is blank),
  * `seems` the index of another row that may be them, for the user to say, or undefined, and `above` what
  * stands above `at`. They are the first row that is not blank, except where that row and each one after
- * it fill one cell (a title, a note) until a row that fills several with different words: with a heading
- * these tools know among them, that row is taken; with none, it only seems to be.
+ * it fill one cell (a title, a note) until a row that fills several with different words. Such a row is
+ * taken only when it cannot well be a place: it has a heading that is hardly ever a value (plainHeading:
+ * "latitude", "place name"), or two that these tools know with rows of another kind under them. "Whalley,
+ * town" is a place although "town" is a heading elsewhere: any other such row only seems to be the
+ * headings, and one with a word that comes again under it is a row like the rest, and is not asked about.
  */
 export function headingRow(rows) {
   const first = rows.findIndex((r) => filled(r).length);
@@ -26,7 +29,11 @@ export function headingRow(rows) {
   const heads = filled(rows[at]);
   // A row that is not all different words, or with nothing under it, is not a row of headings.
   if (!heads.every(isText) || new Set(heads).size !== heads.length || !rows.slice(at + 1).some((r) => filled(r).length)) return none;
-  if (!heads.some(knownHeading)) return { ...none, seems: at };
+  const under = rows.slice(at + 1).filter((r) => filled(r).length), cell = (r, j) => String(r[j] ?? '').trim();
+  if (rows[at].some((_, j) => cell(rows[at], j) && under.some((r) => cell(r, j) === cell(rows[at], j)))) return none;
+  const like = (r) => Array.from({ length: rows[at].length }, (_, j) => (!cell(r, j) ? '-' : /\d/.test(cell(r, j)) ? '0' : 'a')).join('');
+  const told = heads.some(plainHeading) || (heads.filter(knownHeading).length > 1 && !under.every((r) => like(r) === like(rows[at])));
+  if (!told) return { ...none, seems: at };
   return { at, seems: undefined, above: rows.slice(first, at).flatMap(filled) };
 }
 

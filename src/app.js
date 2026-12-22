@@ -294,7 +294,7 @@ function start(action, earlier) {
     ...(isTable(input) && columns && reviewMapping !== undefined && mappingText(columnOptions()) !== reviewMapping ? { columns: columnOptions() } : {}) } });
   // Elenchos: a check given candidate sets (`earlier`), one file for each, to check the files chosen with.
   // The spreadsheet a workflow ends in gives the user's own columns first, so it is sent the table they came from.
-  else if (target === 'table-flat' && (isPlain() || methodos.step())) methodos.ownTable().then((t) => { const m = t && splitMatching(t.kept); runNow(m ? { files: t.files, columns: m.columns, ...m.reading } : undefined); });
+  else if (target === 'table-flat' && isPlain()) methodos.ownTable().then((t) => { const m = t && splitMatching(t.kept); runNow(m ? { files: t.files, columns: m.columns, ...m.reading } : undefined); });
   else runNow();
   function runNow(ownTable) { worker.postMessage({ cmd: 'run', files, action, target, candidates: action === 'check' && earlier?.length ? earlier : undefined, options: { base, ...(ownTable ? { ownTable } : {}), typing: $('typing').checked, cube: target === 'ntriples' && $('cube').checked, gzip: action === 'convert' && $('gzip').checked, authorityLinks: action === 'convert' && /^lpf/.test(target) && $('authority-links').checked,
     // Hermes: the matching of columns shown, as chosen (the same JSON as the command line's --columns,
@@ -481,7 +481,7 @@ const isSheet = (inp) => inp?.format === 'csv' && inp.container === 'workbook';
 const sheetOption = () => ({ ...(isSheet(input) && input.sheet !== undefined ? { sheet: input.sheet } : {}), ...(headingFor === input && headingRow ? { headingRow } : {}) });
 // The row the headings are in, once the user has said (the engine's own reading of it otherwise: hermes/heading-row.js),
 // for the file detected and the sheet read; sent with the sheet, by every command that reads the table.
-let headingFor = null, headingRow = null;
+let headingFor = null, headingRow = null, headingBefore = null, headingFault = null;
 /** How the table is read, for a workflow to keep with its columns: only what a run could not tell for itself, or null. */
 function readingKept() {
   if (!isTable(input)) return null;
@@ -523,6 +523,8 @@ function requestColumns(saved, from) {
 function onColumns(d) {
   if (d.id !== columnsAsked) return;                    // an answer about a file no longer chosen
   const W = COLUMN_WORDS;
+  // The row given for the headings cannot be read from: said beside the field, and the table is as it was.
+  if (d.error && headingFor === input && headingRow) { headingRow = headingBefore; headingBefore = null; headingFault = d.error; requestColumns(columnsSaved, columnsFrom); return; }
   if (d.error) {
     $('columns').innerHTML = `<h3 id="columns-h">${W.heading}</h3>${sheetControl()}<p class="warn">${escapeHtml(W.cannotRead(d.error))}</p>`;
     state.columns = { error: d.error };
@@ -535,7 +537,7 @@ function onColumns(d) {
     // A column of a gazetteer's ids: the pattern suggested for it, and the patterns confirmed (or saved).
     patterns: own(d.patterns || {}), suggested: own(d.suggested || {}), first: own(d.mapping),
     // The columns of values that look like dates, and the row the headings were read from.
-    dated: own(d.dated || {}), heading: d.heading || null,
+    dated: own(d.dated || {}), demoted: own(d.demoted || {}), heading: d.heading || null,
     // A region's level ("within"), and a column split into levels, as the engine read them (columns.js).
     levels: own(d.levels || {}), splits: own(Object.fromEntries(Object.entries(d.splits || {}).map(([h, x]) => [h, { ...x, levels: [...x.levels] }]))) };
   // A saved matching that numbers the rows (columns.js, ROW_NUMBER): the made column is shown last, as "Number the rows" adds it.
@@ -571,6 +573,7 @@ function countedWords() {
 }
 /** The headings read from another row: the table is then another, so its columns are read again and guessed afresh. */
 function useHeadings(row) {
+  headingBefore = headingFor === input ? headingRow : null; headingFault = null;
   headingFor = input; headingRow = row;
   columns = null; state.columns = null;
   spellings.reset(true);
@@ -652,8 +655,12 @@ function renderColumns() {
     + `<thead><tr><th scope="col">${W.column}</th><th scope="col">${W.examples}</th><th scope="col">${W.readAs}</th><th scope="col">${W.why}</th></tr></thead><tbody>${rows}</tbody></table></div>`
     + `<div id="columns-messages" aria-live="polite">${c.messages.map((m) => `<p>${escapeHtml(m)}</p>`).join('')}</div>`
     + `<div id="columns-warnings" aria-live="polite"></div><p id="columns-whg" class="columns-hint" hidden></p>`
-    + `<div class="actions columns-files"><button type="button" id="columns-save">${W.save}</button><button type="button" id="columns-load">${W.load}</button>`
+    + headingField() + `<div class="actions columns-files"><button type="button" id="columns-save">${W.save}</button><button type="button" id="columns-load">${W.load}</button>`
     + `<input type="file" id="columns-file" accept=".json,application/json" hidden aria-label="${W.loadLabel}"><small>${escapeHtml(W.saveNote)}</small></div>`;
+  if ($('columns-heading-read')) {
+    const use = () => { const n = Number($('columns-heading-row').value); if (Number.isInteger(n) && n >= 1) useHeadings(n); };
+    $('columns-heading-read').onclick = use; $('columns-heading-row').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); use(); } };
+  }
   $('columns-save').onclick = saveMatching;
   $('columns-load').onclick = () => $('columns-file').click();
   $('columns-file').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) loadMatching(f); };
@@ -666,6 +673,13 @@ function renderColumns() {
   columnsFold();
   renderColumnWarnings();
   lockColumns();
+}
+/** The row of the headings, for the user to give where these tools have it wrong and did not ask. A faulty one is said, and the fold it is in opened. */
+function headingField() {
+  if (!columns.heading) return '';
+  const W = COLUMN_WORDS, fault = headingFor === input ? headingFault : null;
+  if (fault) $('columns-expert').open = true;
+  return `<p class="columns-heading"><label>${escapeHtml(W.headingsField)} <input type="number" id="columns-heading-row" min="1" step="1" value="${columns.heading.row}"></label> <button type="button" id="columns-heading-read">${escapeHtml(W.headingsRead)}</button> <span class="warn" role="status">${escapeHtml(fault || '')}</span></p>`;
 }
 /** The row the headings were read from, where it is not simply the first, or may be another: said, with one press for each (hermes/heading-row.js). */
 function headingControl() {
@@ -688,7 +702,7 @@ function columnsFold() {
     if (!fold && node.parentElement === body) { columnMarks.get(node).replaceWith(node); columnMarks.delete(node); }
   }
   const files = document.querySelector('#columns .columns-files');
-  if (plain && files) $('columns-expert-files').replaceChildren(files);
+  if (plain && files) $('columns-expert-files').replaceChildren(...[document.querySelector('#columns .columns-heading'), files].filter(Boolean));
   if (!plain) { $('columns-expert-files').replaceChildren(); box.open = false; }
   box.hidden = !plain;
   box.querySelector('summary').textContent = PLAIN_COLUMNS.expertSummary; box.querySelector('.expert-note').textContent = PLAIN_COLUMNS.expertNote;
@@ -822,6 +836,9 @@ function chooseSplit(i, what, el) {
 }
 function renderColumnWarnings() {
   const warnings = columnWarnings(columns.mapping, columns.gazetteer, columns.suggested, columns.patterns, columns.levels, columns.splits);
+  // Coordinates the table seems to have, kept as notes because they could not be read: said, unless something else gives the location.
+  const read = Object.values(columns.mapping), locates = ['wkt', 'geometry', 'gridref'].some((f) => read.includes(f)) || (read.includes('latitude') && read.includes('longitude'));
+  if (!locates) for (const [h, why] of Object.entries(columns.demoted)) if (columns.mapping[h] === 'note') warnings.push(COLUMN_WORDS.coordinatesKept(isPlain() ? plainReason(why) : why));
   // A column chosen as a latitude or longitude, none of whose examples is one: every location would be lost, which is said here, where it can be put right.
   for (const h of columns.headers) if (noDegrees(columns.examples[h] || [], columns.mapping[h])) warnings.push(COLUMN_WORDS.noDegrees(h, columns.mapping[h], columns.examples[h][0]));
   // No ids: in place of the warning's sentence, what it means and the one press that puts it right.
@@ -1346,7 +1363,7 @@ function expertFold() {
   if (!plain) box.open = false;
   box.querySelector('summary').textContent = EXPERT_SUMMARY; box.querySelector('.expert-note').textContent = EXPERT_NOTE;
   plainWords(plain);
-  renderColumnOffers();
+  if (columns && $('columns-warnings')) renderColumnWarnings();   // what is said of the columns follows the step, and the answer on regions
   // The step is said in the centre's title: step 2's own heading ("Check it, convert it, …") is for the tools used on their own.
   $('action-h').hidden = plain && !tool;
   // With every step done, Convert is what is left of step 2: it stands alone, as the main button, without Check.

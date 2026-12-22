@@ -24,6 +24,15 @@ the commit of PLATO the tools are checked against is pinned in `package.json`.
 - Map your data: the columns step in plain words, with a region column offered to tell places of one
   name apart, years suggested as the date, and the downloaded spreadsheet with your own columns first.
 
+### Changed
+
+- Of a workbook with several sheets, the first that looks like a table of places is read, no longer
+  always the first; and where a title stands above the headings, they are read from their own row.
+- The rows of a CSV file are numbered in the reports as a spreadsheet numbers them, empty rows counted.
+- A date column holding a year, two years or a day alone gives the place those dates, not only the words.
+- A latitude or longitude with a decimal comma is read; a column headed as one whose numbers are too
+  large for degrees, or may have commas between thousands, is kept as a note, with a warning.
+
 ### Fixed
 
 - **Linked Places Format no longer states a date more exactly than the source did.** An open-ended date ("ends 1200") had gone to WHG as a start of 1200; a range from 1200 to 1300 is now written as earliest 1200, latest 1300, not as an exact start and end. What the format cannot say, and what it used to drop silently (dates and sources of descriptions, links and pictures; further labels; unread properties), is reported. `wd:` and `gn:` addresses are expanded as the other readers give them. The flat table no longer shows "by 1250" as a start.

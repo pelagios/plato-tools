@@ -89,7 +89,7 @@ export const GENERIC_KINDS = {
   'generic-geometry-invalid': 'loss',
   'generic-wkt-invalid': 'loss',
   'generic-gridref-invalid': 'loss',
-  'generic-decimal-comma': 'note',
+  'generic-decimal-comma': 'note', 'generic-comma-three-digits': 'warning', 'generic-coordinates-kept': 'warning',
   'generic-gridref-disagrees': 'warning',
   'generic-gridref-square-only': 'warning',
   'generic-date-invalid': 'loss',
@@ -252,18 +252,33 @@ const lostKind = (lost) => (lost === 'address-not-a-place' ? lost : lost === 'wh
 const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
 const isNumber = (s) => NUMBER.test(s);
 /**
- * A latitude's or longitude's text with its decimal comma made a point ("51,5413" is 51.5413), as German,
- * French or Spanish spreadsheets write them; any other text as it is. No degree has a thousand to
- * separate, so a comma after one to three digits is the decimal one, never a separator of thousands.
+ * What a comma is in these latitudes and longitudes: 'decimal' where one of them has other than three digits
+ * after it (51,38) or nothing but 0 before it; else 'thousands' where one is written with a point, or with two
+ * commas; else 'unsure' where one has three digits after it, since "147,300" is 147300 metres or 147.3 degrees;
+ * or undefined where none has a comma.
  */
-export const decimalPoint = (s) => (/^[+-]?\d{1,3},\d+$/.test(s) ? s.replace(',', '.') : s);
+export function commaIs(vs) {
+  const cs = vs.map((v) => /^[+-]?(\d{1,3}),(\d+)$/.exec(v)).filter(Boolean);
+  if (cs.some((m) => m[2].length !== 3 || /^0+$/.test(m[1]))) return 'decimal';
+  if (vs.some((v) => (isNumber(v) && v.includes('.')) || /^[+-]?\d{1,3}(,\d{3})+(\.\d+|,\d{3})$/.test(v))) return 'thousands';
+  return cs.length ? 'unsure' : undefined;
+}
+/**
+ * A latitude's or longitude's text with its decimal comma made a point ("51,5413" is 51.5413), as German,
+ * French or Spanish spreadsheets write them; any other text as it is. Three digits after the comma are
+ * read so only where the column's others say what it is (`comma`, of commaIs), or the user has chosen the column.
+ */
+export function decimalPoint(s, comma) {
+  const m = /^[+-]?(\d{1,3}),(\d+)$/.exec(s);
+  return m && (m[2].length !== 3 || /^0+$/.test(m[1]) || comma === 'decimal' || comma === 'unsure') ? s.replace(',', '.') : s;
+}
 /** The first of these values written with a decimal comma, or undefined. */
-export const decimalComma = (vs) => vs.find((v) => decimalPoint(v) !== v);
+export const decimalComma = (vs, comma = commaIs(vs)) => vs.find((v) => decimalPoint(v, comma) !== v);
 // A latitude or longitude: a number in degrees. A map grid's metres (an "x" of 533760) are not.
 const LIMIT = { latitude: 90, longitude: 180 };
-const isDegrees = (s, field) => isNumber(decimalPoint(s)) && Math.abs(Number(decimalPoint(s))) <= LIMIT[field];
+const isDegrees = (s, field, comma) => isNumber(decimalPoint(s, comma)) && Math.abs(Number(decimalPoint(s, comma))) <= LIMIT[field];
 /** Whether none of a column's values (some given) can be read as a latitude or longitude: read as one, it would give no location. */
-export const noDegrees = (vs, field) => vs.length > 0 && Object.hasOwn(LIMIT, field) && !vs.some((v) => isDegrees(v, field));
+export const noDegrees = (vs, field, comma = commaIs(vs)) => vs.length > 0 && Object.hasOwn(LIMIT, field) && !vs.some((v) => isDegrees(v, field, comma));
 // Values that read as names: at least half of them have a letter and are neither numbers nor web addresses.
 const wordy = (vs) => 2 * vs.filter((v) => /\p{L}/u.test(v) && !isNumber(v) && !isWebAddress(v)).length >= vs.length;
 // A column that could hold the places' names though its heading says nothing: words (each value has
@@ -327,6 +342,10 @@ function regionKind(n) {
  * of these may have no heading row at all (input.js, headingDoubt).
  */
 export const knownHeading = (h) => { const n = normaliseHeader(h); return BY_HEADING.has(n) || WEAK_NAME.has(n) || !!regionKind(n) || namesGazetteer(n) || n === 'pid'; };
+// Headings that are words of a table's own as often as headings: "title", "long" (a road), "label".
+const WORDS_TOO = new Set(['title', 'label', 'long', 'names', 'alias', 'breite', 'lange', 'laenge']);
+/** Whether a heading is hardly ever a value: one for a name or a coordinate, in full ("latitude", "place name", "Ortsname"), never "town", "x" or "to". */
+export const plainHeading = (h) => { const n = normaliseHeader(h); return n.length > 3 && !WORDS_TOO.has(n) && ['name', 'alternativeNames', 'latitude', 'longitude', 'gridref'].includes(BY_HEADING.get(n)); };
 /** Whether a heading says that its column names the place: its name (name, toponym; place, Site), or its web address. */
 export const namesPlace = (h) => { const n = normaliseHeader(h); return ['name', 'address'].includes(BY_HEADING.get(n)) || WEAK_NAME.has(n) || (namesGazetteer(n) && !otherThing(n)); };
 const isLevel = (l) => Number.isInteger(l) && l >= 1;
@@ -435,6 +454,8 @@ export function guessColumns(headers, sampleRows = [], headerText = {}, { ownGeo
   // (weakAddress), and on fewer than half: every row without one would be lost (a wikidata column filled
   // on 3 rows of 20, beside a full record_url). Of those that only may, the fullest, a page or a region last.
   const given = Object.create(null);   // column -> how many of the sampled rows give an address in it
+  // What a comma is in the latitude and the longitude, by the values of both; and the columns headed so and not read so.
+  const comma = commaIs(headers.filter((h) => ['latitude', 'longitude'].includes(BY_HEADING.get(norm(h)))).flatMap(values)), demoted = Object.create(null);
   for (const h of headers) given[h] = values(h).filter(namesAddress).length;
   const plain = headers.filter((h) => { const n = norm(h); return h !== FEATURE_ID && !weakAddress(n) && (BY_HEADING.get(n) === 'address' || GAZETTEER_PREFIX.test(n)) && given[h] > 0 && (2 * given[h] >= values(h).length || namesGazetteer(n)); });
   // The address two rows share, which says that a column is about something else, unless they are a gazetteer's: then the rows are about one place.
@@ -505,9 +526,12 @@ export function guessColumns(headers, sampleRows = [], headerText = {}, { ownGeo
     } else if (field === 'latitude' || field === 'longitude') {
       // One number in degrees is enough: a stray value that is not one ("north") is then reported, row by row.
       if (PAIRED[n] && !headers.some((o) => BY_HEADING.get(norm(o)) === PAIRED[n])) { reason = `the heading "${h}" could be a ${field}, but no column is the ${PAIRED[n]}, so it is kept in the notes`; field = 'note'; }
-      else if (noDegrees(vs, field) && vs.some((v) => isNumber(decimalPoint(v)))) { reason = `the heading "${h}" reads as ${field}, but its numbers (such as ${vs.find((v) => isNumber(decimalPoint(v)))}) are too large to be degrees: they may be metres on a map grid, so it is kept in the notes`; field = 'note'; }
-      else if (!vs.some((v) => isDegrees(v, field))) { reason = `the heading "${h}" reads as ${field}, but ${vs.length ? 'none of its values is a number in decimal degrees' : 'it is empty in the rows looked at'}, so it is kept in the notes`; field = 'note'; }
-      else if (decimalComma(vs)) reason += `; ${commaWords(vs)}`;
+      else if ((comma === 'unsure' || n === 'x' || n === 'y') && decimalComma(vs, comma)) {
+        const v = decimalComma(vs, comma);
+        reason = `the heading "${h}" reads as ${field}, but the comma in ${v} may be a decimal comma (${decimalPoint(v, 'decimal')}) or ${comma === 'unsure' ? 'separate thousands' : 'part of a map grid\'s number'}, so it is kept in the notes`; field = 'note'; demoted[h] = reason;
+      } else if (noDegrees(vs, field, comma) && vs.some((v) => isNumber(decimalPoint(v, comma)))) { reason = `the heading "${h}" reads as ${field}, but its numbers (such as ${vs.find((v) => isNumber(decimalPoint(v, comma)))}) are too large to be degrees: they may be metres on a map grid, so it is kept in the notes`; field = 'note'; demoted[h] = reason; }
+      else if (!vs.some((v) => isDegrees(v, field, comma))) { const was = field; reason = `the heading "${h}" reads as ${field}, but ${vs.length ? 'none of its values is a number in decimal degrees' : 'it is empty in the rows looked at'}, so it is kept in the notes`; field = 'note'; if (vs.length && n.length > 1 && was) demoted[h] = reason; }
+      else if (decimalComma(vs, comma)) reason += `; ${commaWords(vs, comma)}`;
     } else if (field === 'wkt') {
       // At least half of its values must be Well-Known Text of a shape on the earth (wktFault): a
       // "coord" column of "48.39,4.52" is not, and neither is Wikidata's Point on the Moon.
@@ -553,10 +577,24 @@ export function guessColumns(headers, sampleRows = [], headerText = {}, { ownGeo
       ? `; ${have} the form of ${GAZETTEER_WORDS[s.gazetteer]} ids, which are made into web addresses with the pattern ${s.pattern} once you confirm that pattern, and are kept in the notes until then`
       : `; but ${have} the form of ${GAZETTEER_WORDS[s.gazetteer]} ids, so it can be read as the place's web address, made with the pattern ${s.pattern}, once you confirm that pattern`;
   }
-  return { mapping, patterns: Object.create(null), levels, splits: Object.create(null), figures: Object.create(null), suggested, reasons, gazetteer: gazetteerColumns(headers, headerText) };
+  return { mapping, patterns: Object.create(null), levels, splits: Object.create(null), figures: Object.create(null), suggested, reasons, demoted, gazetteer: gazetteerColumns(headers, headerText) };
+}
+/** What a comma is in the latitude and longitude of a mapping (commaIs), by the sampled values of both. */
+export const commaOf = (mapping, sampleRows = []) => commaIs(Object.keys(mapping).filter((h) => mapping[h] === 'latitude' || mapping[h] === 'longitude').flatMap((h) => sampleRows.map((r) => cellText(r?.[h])).filter(Boolean)));
+const LOCATES = ['wkt', 'geometry', 'gridref'];
+/**
+ * The columns headed as a latitude or longitude whose values could not be read as one, and which the mapping keeps
+ * as notes: { column: why }, none where another column gives the place's location. To be said: the table has
+ * coordinates, and no place gets one.
+ */
+export function keptCoordinates(headers, sampleRows, headerText, mapping, options) {
+  const out = Object.create(null), read = Object.values(mapping);
+  if (LOCATES.some((f) => read.includes(f)) || (read.includes('latitude') && read.includes('longitude'))) return out;
+  for (const [h, why] of Object.entries(guessColumns(headers, sampleRows, headerText, options).demoted)) if (mapping[h] === 'note') out[h] = why;
+  return out;
 }
 /** What is said of a column of coordinates written with decimal commas: "numbers with a decimal comma: 51,5413 is read as 51.5413". */
-export const commaWords = (vs) => { const v = decimalComma(vs); return v === undefined ? '' : `numbers with a decimal comma: ${v} is read as ${decimalPoint(v)}`; };
+export const commaWords = (vs, comma = commaIs(vs)) => { const v = decimalComma(vs, comma); return v === undefined ? '' : `numbers with a decimal comma: ${v} is read as ${decimalPoint(v, comma)}`; };
 // ---- dates told by their values (plato-tools#42, "First mentioned") ---------------------------------------
 const YEAR = /^-?\d{3,4}(\.0+)?$/;
 const YEARS = /^(\d{3,4})\s*[-–—]\s*(\d{3,4})$/;
@@ -565,7 +603,9 @@ const DATED = (v) => { const y = YEAR.test(v) ? Number(v) : NaN, r = YEARS.exec(
   return (y >= 500 && y <= 2100) || (r && Number(r[1]) <= Number(r[2])) || /^\d{4}-\d{2}-\d{2}$/.test(v)
     || /^(c\.?|ca\.?|circa|about|before|after|um|vor|nach|vers|avant|apr[eè]s)\s*\d{3,4}$/i.test(v) || /^\d{1,2}(st|nd|rd|th|\.|e|er|ème)?\s*(century|cent\.?|c\.?|jh\.?|jahrhundert|si[eè]cle)$/i.test(v); };
 // Headings of plain numbers that are something else than years.
-const COUNTED = /(pop|inhab|people|house|hearth|famil|taxpay|elev|alt|height|depth|dist|area|size|length|width|count|total|number|num|nr|qty|cost|price|value|sum|page|folio|sheet|map|code|id|ref|einwohner|hohe|seite|habit|pagina)/;
+const COUNTED = /(pop|inhab|people|house|hearth|famil|taxpay|elev|alt|height|depth|dist|area|size|length|width|count|total|number|num|nr|qty|cost|price|value|sum|page|folio|sheet|map|code|id|ref|einwohner|hohe|seite|habit|pagina|nummer)|^nos?$/;
+// Numbers that run on by one (1500, 1501, 1502) count the rows, and date nothing.
+const running = (vs) => vs.length > 2 && vs.every((v, i) => /^\d+$/.test(v) && (!i || Number(v) === Number(vs[i - 1]) + 1));
 /**
  * The columns kept as notes whose values look like dates although their heading does not say so ("First
  * mentioned": 1212, 1259…), as { column: { fit, sampled } }, for the user to be asked: never read as
@@ -578,7 +618,7 @@ export function datedColumns(mapping, sampleRows = [], headerText = {}) {
   for (const [h, f] of Object.entries(mapping)) {
     if (f !== 'note' || COUNTED.test(normaliseHeader(Object.hasOwn(headerText, h) ? headerText[h] : h))) continue;
     const vs = sampleRows.map((r) => cellText(r?.[h])).filter(Boolean), fit = vs.filter(DATED).length;
-    if (fit && 4 * fit >= 3 * vs.length) out[h] = { fit, sampled: vs.length };
+    if (fit && 4 * fit >= 3 * vs.length && !running(vs)) out[h] = { fit, sampled: vs.length };
   }
   return out;
 }
@@ -984,7 +1024,7 @@ export function geometryToPlato(g, report = () => {}, where = '') {
  * `patterns` (resolveColumns) gives the pattern an address column's ids are made into addresses by;
  * a value that is already a web address is read as one, not through the pattern.
  */
-export function applyColumns(row, mapping, { where = '', report = () => {}, fileName = 'the file', geometry, idAsNote = false, patterns = {}, levels = {}, from = {}, withinNote: noteWithin = true } = {}) {
+export function applyColumns(row, mapping, { where = '', report = () => {}, fileName = 'the file', geometry, idAsNote = false, patterns = {}, levels = {}, from = {}, withinNote: noteWithin = true, comma } = {}) {
   let name, id, idCol, address, addressFrom, addressText, addressLost = false, language, languageCol, locator, date, start, end, wkt, lat = '', lon = '', geomCell;
   const alternatives = [], types = [], sources = [], notes = [], skipped = [], within = [], countries = [];
   const classes = [], aats = [], matches = [], ccodes = [], ccodeCells = [], descriptions = [], variantsSeen = new Set();
@@ -1008,8 +1048,13 @@ export function applyColumns(row, mapping, { where = '', report = () => {}, file
       } break;
       case 'description': if (!descriptions.includes(v)) descriptions.push(v); break;
       // A decimal comma (51,5413) is read as the point it is, and said once.
-      case 'latitude': lat = decimalPoint(v); if (lat !== v) report('generic-decimal-comma', `${where}, ${col}: ${v}, read as ${lat}`); break;
-      case 'longitude': lon = decimalPoint(v); if (lon !== v) report('generic-decimal-comma', `${where}, ${col}: ${v}, read as ${lon}`); break;
+      // One with three digits after it, in a column where nothing says it is not thousands, is read on the word of whoever chose the column, with a warning.
+      case 'latitude': case 'longitude': {
+        const d = decimalPoint(v, comma);
+        if (d !== v) report(comma === 'unsure' ? 'generic-comma-three-digits' : 'generic-decimal-comma', `${where}, ${col}: ${v}, read as ${d}`);
+        if (field === 'latitude') lat = d; else lon = d;
+        break;
+      }
       case 'wkt': {
         // Carried as written only when it is Well-Known Text of a shape on the earth (wktFault).
         const f = wktFault(v);

@@ -724,13 +724,15 @@ readers link to those headings, so keep them.
   are read again, never kept. A FeatureCollection streams too, read twice (columns, then rows).
 - **Reading the user's own table** (`heading-row.js`, `columns.js`, `generic.js`, `plain-columns.js`; audit of December
   2026). `headingRow(rows)` finds headings that stand under a title: where the first row fills one cell and is no known
-  heading, the first later row of several different words with rows under it is taken if it has a heading these tools know,
-  and only offered (`seems`) if it has none. The caller's own answer is `options.headingRow` (from 1, the file's row), put
+  heading, the first later row of several different words with rows under it is taken if it has a heading that is hardly
+  ever a value (`plainHeading`), or two known ones over rows of another kind; else it is only offered (`seems`), and not
+  even that where one of its words comes again under it ("Whalley, town" is a place). The caller's own answer is `options.headingRow` (from 1, the file's row), put
   on the input by `withReading`, as the first row's being a place is; the command line has `--heading-row`. CSV rows are
   read with their blank ones (`keepBlank`), so a row's number in the report is the spreadsheet's. German, French, Spanish
   and Italian headings are in `HEADINGS`; "Breite" and "Länge" (breadth, length) are coordinates only as a pair
-  (`PAIRED`). A decimal comma is read as a point and reported (`generic-decimal-comma`); numbers outside the degrees of
-  the earth are not guessed as coordinates. The reader counts `locations given` and `locations lost`, and `summary()`
+  (`PAIRED`). A decimal comma is read as a point and reported (`generic-decimal-comma`); three digits after it are read
+  so only where the latitudes and longitudes say what the comma is (`commaIs`), or, with a warning, where the user has
+  chosen the column. Columns headed as coordinates and not read as them are reported (`keptCoordinates`). The reader counts `locations given` and `locations lost`, and `summary()`
   then never says "No problems found." (`warn`). `datedColumns` suggests, and never assumes, a column of years as the
   date. `tableCounts` counts places and empty rows in a second message (`columns-count`), after the columns are shown,
   and not for a large file.
@@ -740,7 +742,8 @@ readers link to those headings, so keep them.
   with the columns when it was not simply the first row (`{ columns, reading }`, `splitMatching`), and the adapters
   give both to later steps. The spreadsheet a workflow ends in is given the user's table as `options.ownTable`
   (`methodos.ownTable`, `generic.js` `ownTable`): `FlatTable.ownLayout` puts their columns first, as they were, joined by
-  the place's id; with no id column, or none of these places in it, the layout is the tools' own.
+  the place's id, only in a workflow in plain words. The columns must be the very ones matched and each joined row of the
+  place's name, or a table read otherwise since would give a place another's cells: else the layout is the tools' own.
 - **Rows made one place** (`columns.js`, `generic.js`; #42). A heading that only ends in `uri`, `url` or
   `iri`, or is `link`, is weak evidence of the place's address (`weakAddress`): it is a note when the
   table has a column of ids (`link` excepted), when it names something else's address (`source_url`,
