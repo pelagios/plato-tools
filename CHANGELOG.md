@@ -18,6 +18,7 @@ the commit of PLATO the tools are checked against is pinned in `package.json`.
 
 ### Fixed
 
+- **Map your data reads your table better**: it chooses the likelier sheet of a workbook, finds headings under a title (and asks when unsure), reads German, French, Spanish and Italian headings and decimal commas, says when coordinates could not be read, offers to look places up within the regions your table gives, and keeps your own columns first in the downloaded spreadsheet.
 - **Georeferencing no longer loses control points silently** (plato-tools#44): a failed save is shown and asked about, a second tab never replaces another tab's points unasked, no licence is recorded by a stray key press, and what lies past 180° or 85° is said to be cut.
 - **Faults that passed without a word are now reported** by `check` and the converters: two places or attestations with one address, impossible or reversed dates, positions off the earth or with latitude and longitude swapped, unclosed polygons, a changed licence between releases, and numbers too large to keep exactly. RDF output leaves out addresses no RDF reader accepts, and says so.
 - **`--overwrite` keeps the old output until the new one is complete**, and never touches a folder or file of yours named like its working copy. CSV cells that a spreadsheet would run as formulas are guarded more completely.

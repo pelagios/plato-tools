@@ -15654,7 +15654,7 @@ def georef_checks(pw, url, tmp):
                 and 'Background map: Natural Earth (this site).' in (b['line'] or '') and 'Nothing is asked of any other site' in b['line'] and 'too coarse to find a village' in b['line']
                 and 'Natural Earth (public domain)' in (b['credit'] or '') and 'creativecommons.org/publicdomain/mark/1.0/' in b['credit'] and 'Natural Earth (public domain)' in (b['attribution'] or '')
                 and b['fallback'] is None and b['needs'] == [] and b['ticked'] == 'natural-earth'
-                and all(b['offered'].get(k) is True for k in ('natural-earth', 'ofm-liberty', 'ofm-bright', 'ofm-positron', 'osm', 'cawm', 'dare')) and b['offered'].get('carto-positron') is False
+                and all(b['offered'].get(k) is True for k in ('natural-earth', 'ofm-liberty', 'ofm-bright', 'ofm-positron', 'osm', 'cawm', 'dare')) and (bool(REMOTE) or b['offered'].get('carto-positron') is False)      # the deployed site is built with its CARTO key, so offers it
                 and len(mine) > 3 and to_ofm() == [] and sum(ofm_hits.values()) == 0 and b['layer'] and b['points'] == 9 and OFM not in b['policy'] and b['titles'] == 0), {
             'basemap': b, 'this site\'s own asked': len(mine), 'the stand-in had': dict(ofm_hits)}
     attempt('Georeference, background map: with nothing chosen the world map is on this site\'s own Natural Earth, and the page says so, with where its detail comes from, its credit and its licence; no permission is asked for, the finer ones are offered (CARTO, with no key, is not), and nothing has been asked of OpenFreeMap (its files from this site were)', basemap_default)
