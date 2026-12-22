@@ -78,7 +78,7 @@ export const OTHER = { note: 'kept in the notes, as "column: value"', skip: 'not
 
 /**
  * Each kind the reader reports, and how: 'loss' (not carried into PLATO), 'warning' (carried, but
- * worth a look) or 'error'. The words for each are in src/engine/report.js (LOSS_TEXT).
+ * worth a look), 'error' or 'note' (nothing wrong, but said). The words for each are in src/engine/report.js (LOSS_TEXT).
  */
 export const GENERIC_KINDS = {
   'generic-column-skipped': 'loss',
@@ -103,6 +103,10 @@ export const GENERIC_KINDS = {
   'generic-id-shape': 'loss',
   'generic-same-id-empty': 'loss',
   'generic-address-merges-ids': 'warning',
+  'generic-address-merges-names': 'warning',
+  'generic-address-shared': 'note',   // rows of one name under one address: what an address column is for, but never unsaid
+  'generic-dates-reversed': 'warning',
+  'generic-id-shown-otherwise': 'warning',
   'generic-fclass-invalid': 'loss',
   'generic-aat-invalid': 'loss',
   'generic-match-not-address': 'loss',
@@ -205,8 +209,17 @@ const GAZETTEER_PREFIX = /^(wikidata|pleiades|geonames?|whg|tgn|gazetteer)/;
 const ADDRESS_SUFFIX = /(uri|url|iri)$/;
 // A heading, normalised, that names a gazetteer or a web address: every address heading but "link".
 const namesGazetteer = (n) => GAZETTEER_PREFIX.test(n) || ADDRESS_SUFFIX.test(n);
-/** The columns whose headings name a gazetteer or a web address (uri, wikidata, geonames_id…), which the page and the command line warn of when none is the address. */
-export const gazetteerColumns = (headers, headerText = {}) => headers.filter((h) => h !== FEATURE_ID && namesGazetteer(normaliseHeader(Object.hasOwn(headerText, h) ? headerText[h] : h)));
+// A heading that only ends like an address (my_url), or "link", may hold the place's own address or that
+// of something else: it is guessed to be the place's only on the evidence of its values (guessColumns).
+const weakAddress = (n) => n === 'link' || (ADDRESS_SUFFIX.test(n) && !GAZETTEER_PREFIX.test(n) && !BY_HEADING.has(n));
+// What stands before uri, url or iri in a heading that says whose address it is, and it is not the
+// place's: the source's, a picture's, the licence's, the country's (source_url, image_url…). One value
+// often serves many rows, which would all become one place (#42). Not "resource" nor "authority".
+const OTHER_THING = /((?<!re)source|reference|citation|bibliograph|image|photo|picture|thumbnail|facsimile|manifest|licen[cs]e|copyright|website|homepage|title|document|download|creator|author(?!ity)|contributor|publisher|type|country|county|region)/;
+const OTHER_THING_WHOLE = /^(ref|bibref|img|pic|thumb|logo|media|video|audio|scan|iiif|rights|map|doc|file|pdf|page|web)$/;
+const namesOtherThing = (n) => { const stem = n.replace(ADDRESS_SUFFIX, ''); return weakAddress(n) && n !== 'link' && (OTHER_THING.test(stem) || OTHER_THING_WHOLE.test(stem)); };
+/** The columns whose headings name a gazetteer or a web address (uri, wikidata, geonames_id…), which the page and the command line warn of when none is the address; not one named for something else's address (source_url). */
+export const gazetteerColumns = (headers, headerText = {}) => headers.filter((h) => { const n = normaliseHeader(Object.hasOwn(headerText, h) ? headerText[h] : h); return h !== FEATURE_ID && namesGazetteer(n) && !namesOtherThing(n); });
 
 export const isWebAddress = (s) => typeof s === 'string' && /^https?:\/\/\S+$/i.test(s.trim()) && isAbsoluteIri(s.trim());
 // A value that names a place's address: a web address, or a form addresses.js rewrites into one
@@ -377,6 +390,11 @@ export function guessColumns(headers, sampleRows = [], headerText = {}, { ownGeo
   // (title_uri, source_url: WHG's LP-TSV gives where the NAME was found there, one value for many
   // places) is then not the place's address, which would make every row sharing it one place.
   const hasIdColumn = headers.some((h) => h === FEATURE_ID || BY_HEADING.get(norm(h)) === 'id');
+  // The column whose heading plainly names the place's address (uri, place_url, wikidata) and whose values bear it out.
+  const plainAddress = headers.find((h) => {
+    const n = norm(h), vs = values(h), k = vs.filter(namesAddress).length;
+    return h !== FEATURE_ID && !weakAddress(n) && (BY_HEADING.get(n) === 'address' || GAZETTEER_PREFIX.test(n)) && k > 0 && (2 * k >= vs.length || namesGazetteer(n));
+  });
   for (const h of headers) {
     const n = norm(h);
     let field = h === FEATURE_ID ? 'id' : BY_HEADING.get(n);
@@ -387,6 +405,12 @@ export function guessColumns(headers, sampleRows = [], headerText = {}, { ownGeo
       else if (wordy(values(h))) { field = 'name'; reason = `the heading "${h}" reads as ${FIELD_WORDS.name}`; }
     }
     if (!field && ADDRESS_SUFFIX.test(n) && !GAZETTEER_PREFIX.test(n) && hasIdColumn) { field = 'note'; reason = `the heading "${h}" ends like a web address, but the table has a column of ids, so it is kept in the notes (it is probably where something was found, not the place's own address; to read it as the address, name the column "uri" or "url")`; }
+    if ((!field || field === 'address') && weakAddress(n)) {
+      const web = values(h).filter(namesAddress), shared = web.find((v, i) => web.indexOf(v) !== i);
+      if (namesOtherThing(n)) { field = 'note'; reason = `the heading "${h}" reads as the web address of something else (a source or a picture, say), not of the place itself, so it is kept in the notes; if it says where the row's information comes from, it can be read as the source instead`; }
+      else if (plainAddress !== undefined) { field = 'note'; reason = `the heading "${h}" could be the place's web address, but the column "${plainAddress}" is read as that, so it is kept in the notes`; }
+      else if (shared !== undefined) { field = 'note'; reason = `the heading "${h}" could be the place's web address, but several of the rows looked at give the same one (${shared}), and would all be read as one place, so it is kept in the notes; if those rows are about one place, read it as the place's web address`; }
+    }
     if (!field && (GAZETTEER_PREFIX.test(n) || ADDRESS_SUFFIX.test(n))) { field = 'address'; reason = `the heading "${h}" reads as a web address`; }
     const vs = values(h);
     const kind = !field && h !== FEATURE_ID ? regionKind(n) : undefined;
@@ -717,7 +741,14 @@ const LANGUAGE = /^[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*$/;
 const GEOJSON_TYPES = new Set(['Point', 'MultiPoint', 'LineString', 'MultiLineString', 'Polygon', 'MultiPolygon']);
 // A year of fewer than four digits is padded to four ('921' -> '0921', '-50' -> '-0050'), as the
 // LPF reader does; anything else must already be a year of four or more digits or an ISO date.
-const pad = (s) => (/^-?\d{1,3}$/.test(s) ? (s.startsWith('-') ? '-' + s.slice(1).padStart(4, '0') : s.padStart(4, '0')) : s);
+// One written with .0 (1300.0), as pandas and the like write a column of years with a gap in it, is the year.
+const pad = (given) => { const s = given.replace(/^(-?\d+)\.0+$/, '$1'); return /^-?\d{1,3}$/.test(s) ? (s.startsWith('-') ? '-' + s.slice(1).padStart(4, '0') : s.padStart(4, '0')) : s; };
+/** Whether a start (a year or an ISO date, as ISO_OR_YEAR takes it) is after an end, as far as both say: 1300-06 is not after 1300. */
+function isAfter(start, end) {
+  const parts = (d) => { const m = /^(-?\d+)(.*)$/.exec(d); return [Number(m[1]), m[2]]; };
+  const [y1, rest1] = parts(start), [y2, rest2] = parts(end), n = Math.min(rest1.length, rest2.length);
+  return y1 !== y2 ? y1 > y2 : rest1.slice(0, n) > rest2.slice(0, n);
+}
 const clean = (o) => { for (const k of Object.keys(o)) if (o[k] === undefined || o[k] === '' || (Array.isArray(o[k]) && !o[k].length)) delete o[k]; return o; };
 const inRange = (lon, lat) => Number.isFinite(lon) && Number.isFinite(lat) && lon >= -180 && lon <= 180 && lat >= -90 && lat <= 90;
 
@@ -956,6 +987,8 @@ export function applyColumns(row, mapping, { where = '', report = () => {}, file
       default: note(col, v);
     }
   }
+  // Carried as the table gives them: which of the two is wrong, or whether they are the wrong way round, only the user can say.
+  if (start && end && isAfter(start, end)) report('generic-dates-reversed', `${where}: from ${start} to ${end}`);
   // The name, in the language the language column gives; a language with no name to be the language
   // of is kept in the notes rather than lost.
   const names = [];

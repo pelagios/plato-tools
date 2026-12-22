@@ -701,6 +701,19 @@ readers link to those headings, so keep them.
   and rows have no prototype, so a column called `__proto__` is kept. A CSV streams through Papa's
   chunk parser (`csvRecords`): the columns and guess read its header and first 50 rows, and the rows
   are read again, never kept. A FeatureCollection streams too, read twice (columns, then rows).
+- **Rows made one place** (`columns.js`, `generic.js`; #42). A heading that only ends in `uri`, `url` or
+  `iri`, or is `link`, is weak evidence of the place's address (`weakAddress`): it is a note when the
+  table has a column of ids (`link` excepted), when it names something else's address (`source_url`,
+  `image_url`: `namesOtherThing`, also left out of `gazetteerColumns`), when another column plainly is
+  the address, or when two sampled rows give one value. Rows that do share an address, guessed or
+  chosen, are always reported (`sayMerged`): with different ids (`generic-address-merges-ids`), with
+  different names (`generic-address-merges-names`), or as a note (`generic-address-shared`), except two
+  rows with one id and one name. `Map(address → its first row, id and name)` is held, never a row.
+- **Years and ids as other programs write them** (`columns.js`, `generic.js`). `1300.0` is the year 1300
+  (pandas writes a column of years with a gap so). A start after its end is carried and reported
+  (`generic-dates-reversed`). An id a workbook shows otherwise than it stores it (7 as `007`) makes its
+  address from what is stored, as before, so that published addresses do not move, and is reported
+  (`generic-id-shown-otherwise`; `openSheet`'s `cellShown`). The tables reader does not report it.
 - **A description, and names with their languages** (`columns.js`, `applyColumns`; #42). A column read as
   `description` (headed `description` or `descriptions`, as WHG's LP-TSV template has one) is the one
   exception to "never `properties`": each cell is a property of the row's attestation,
