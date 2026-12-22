@@ -36,15 +36,14 @@ test('the list beside Convert: the recipe\'s choices first, in plain words, then
 
 test('what a format cannot hold of the decisions: Linked Places Format (both versions) and the tables keep a link alone; the flat table also who decided; PLATO JSON loses nothing', () => {
   const lpf = lossyWords('lpf', 4);
-  assert.equal(lpf, 'Linked Places Format, the format chosen beside Convert, cannot hold everything in the 4 decisions this dataset records about which places are the same: each match is kept as a link, but not who decided it or from which candidate, and a place you said was not the same is left out. PLATO JSON keeps all of it.');
+  assert.equal(lpf, 'Linked Places Format cannot hold everything about the 4 decisions you made: each match is kept as a link, but not who made it or which suggestion it answered, and a place you said was different is left out. The full dataset (PLATO JSON, in the list of formats) keeps all of it.');
   assert.equal(lossyWords('lpf-seq', 4), lpf);
-  assert.match(lossyWords('lpf2', 1), /^Linked Places Format v2, the file for the World Historical Gazetteer, the format chosen beside Convert, cannot hold everything in the 1 decision this dataset records/);
-  assert.match(lossyWords('lpf2-seq', 2), /but not who decided it or from which candidate/);
-  assert.match(lossyWords('tables', 2), /^The spreadsheet tables, the format chosen beside Convert, cannot hold everything in the 2 decisions/);
+  assert.match(lossyWords('lpf2', 1), /^The file for the World Historical Gazetteer cannot hold everything about the decision you made:/);
+  assert.equal(lossyWords('lpf2-seq', 2), lossyWords('lpf2', 2));
+  assert.match(lossyWords('tables', 2), /^The set of spreadsheet tables cannot hold everything about the 2 decisions you made:/);
   const flat = lossyWords('table-flat', 7);
-  assert.match(flat, /^The spreadsheet, chosen beside Convert, is a summary of the 7 decisions/);
-  assert.match(flat, /each match is kept with its kind, the gazetteer it is in and who decided it, but not the candidate it answered, and a place you said was not the same is left out/);
-  assert.doesNotMatch(flat, /but not who decided it/);
+  assert.match(flat, /^The spreadsheet is a summary: each match is kept with its kind, its gazetteer and who made it, but not which suggestion it answered, and a place you said was different is left out\. The full dataset/);
+  assert.doesNotMatch(flat, /but not who made it/);
   for (const k of ['plato-json', 'plato-jsonl', 'ntriples']) assert.equal(lossyWords(k, 4), '', k);
   // Nothing decided (or not yet counted): nothing to say, of any format.
   for (const k of Object.keys(TARGETS)) { assert.equal(lossyWords(k, 0), '', k); assert.equal(lossyWords(k, null), '', k); }

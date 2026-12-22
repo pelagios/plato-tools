@@ -72,7 +72,7 @@ export function keptWords({ files = [], own = [], keeping = true, workflow = tru
   const bytes = files.reduce((n, f) => n + (f.size || 0), 0);
   const parts = [ownKept.length ? (ownKept.length === 1 ? 'your file' : `your ${ownKept.length} files`) : null,
     made.length ? `${made.length} ${made.length === 1 ? 'file' : 'files'} the steps made` : null].filter(Boolean);
-  return `Kept in this browser for the next steps: ${parts.join(' and ')} (${fmtBytes(bytes)}). Nothing leaves this computer. ${notKept}`;
+  return `Kept in this browser for the next steps: ${parts.join(' and ')} (${fmtBytes(bytes)}). They are sent nowhere unless you save the project to WHG. ${notKept}`;
 }
 
 const and = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);

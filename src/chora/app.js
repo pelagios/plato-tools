@@ -16,6 +16,8 @@ import { bboxOf, unionBbox } from '../engine/chora/geo.js';
 import * as basemaps from './basemaps.js';
 import * as contributors from './contributor.js';
 import { fingerprint, loadDrafts, saveDrafts, draftsWritten, forgetAllDrafts } from './drafts.js';
+import { onTheMap, MAP_MORE } from '../engine/plain-steps.js';
+import { plainOn } from '../engine/plain-panels.js';
 // What Chora keeps across the page's reload for a permission (the files, the place, the view).
 import { keepForReload, takeResume } from './resume.js';
 // The workflow's Scope, as the page gives it (Methodos's), checked as it is read.
@@ -89,6 +91,8 @@ const html = () => `<div class="chora-panel" id="chora-panel">
 
     <section id="chora-export" class="chora-export" aria-labelledby="chora-export-h" hidden></section>
 
+    <!-- At the step "See your places on a map" of Map your data, the parts that are not for looking are put in here, closed (lookOnly). -->
+    <details id="chora-more" class="chora-more" hidden><summary></summary></details>
     <section id="chora-saving" aria-labelledby="chora-saving-h" hidden>
       <h2 id="chora-saving-h"><span class="step">3</span> Save</h2>
       <p id="chora-pending-total"></p>
@@ -207,7 +211,7 @@ async function open(list, { traceKey: carried = null } = {}) {
   const problems = dataset.report?.errors ? ` <span class="warn">${esc(summary(dataset.report, 'check').problems)} <a href="#tool=check">Check the dataset</a> to see them.</span>` : '';
   $('phase').textContent = '';
   $('dataset').innerHTML = `<p class="dataset-title">${esc(h.title || dataset.input?.name || files[0].name)}</p>`
-    + `<p>${n(dataset.places)} place${dataset.places === 1 ? '' : 's'}, ${n(dataset.withGeometry)} with a location on record.${problems}</p>`;
+    + `<p><span class="dataset-count"></span>${problems}</p>`;
   $('save').textContent = `Save as ${choraSavedFormat(dataset.input).words}`;
   fp = fingerprint(files);
   drafts = await loadDrafts(fp);
@@ -225,10 +229,37 @@ async function open(list, { traceKey: carried = null } = {}) {
   $('places').hidden = false;
   query = ''; $('q').value = '';
   await search('first');
-  showSaving();
   $('export').hidden = false;
+  lookOnly();
   Object.assign(state, { phase: 'loaded', places: dataset.places, pendingCount: drafts.length });
   if (drafts.length) $('dataset').insertAdjacentHTML('beforeend', `<p class="note">${n(drafts.length)} unsaved drawing${drafts.length === 1 ? ' was' : 's were'} kept from last time, and ${drafts.length === 1 ? 'is' : 'are'} shown with ${drafts.length === 1 ? 'its place' : 'their places'}.</p>`);
+}
+
+/**
+ * At the step "See your places on a map" of a scholar-facing workflow the map is for looking: the places and which of them
+ * are on it come first, the historical maps, tracing and "Make a map" are in one fold below them, and saving is shown once
+ * there is something to save. Elsewhere every part is where it was.
+ */
+const looking = () => plainOn() && workflowStep()?.op === 'map.view';
+const FOLDED = ['maps', 'export'], foldedFrom = new Map();
+const NAMES_FOR = 60;   // how many places at most have their names beside their dots
+function lookOnly() {
+  if (!root) return;
+  const on = looking(), more = $('more');
+  for (const id of FOLDED) {
+    const node = $(id);
+    if (on && node.parentElement !== more) { const mark = document.createComment('look'); node.before(mark); foldedFrom.set(id, mark); more.append(node); }
+    if (!on && node.parentElement === more) { foldedFrom.get(id).replaceWith(node); foldedFrom.delete(id); }
+  }
+  more.hidden = !on; more.querySelector('summary').textContent = MAP_MORE;
+  mapApi.setNames(on && !!dataset && dataset.places <= NAMES_FOR);
+  sayPlaces(); showSaving();
+}
+/** How many places there are, and how many are on the map; at that step, which are not. */
+function sayPlaces() {
+  const p = $('dataset').querySelector('.dataset-count');
+  if (p && dataset) p.textContent = looking() ? onTheMap({ total: dataset.places, located: dataset.withGeometry, names: dataset.unlocated || [] })
+    : `${n(dataset.places)} place${dataset.places === 1 ? '' : 's'}, ${n(dataset.withGeometry)} with a location on record.`;
 }
 
 // ---- The place list ------------------------------------------------------------------------------
@@ -948,7 +979,7 @@ function tracedChanged(e) {
 // ---- Saving --------------------------------------------------------------------------------------
 function showSaving() {
   if (!dataset) return;
-  $('saving').hidden = false;
+  $('saving').hidden = looking() && !drafts.length && !$('save-result').childNodes.length;
   const own = drafts.filter((d) => d.kind !== 'feature');
   const places = new Set(own.map((d) => d.placeId)).size;
   const adoptions = own.filter((d) => d.kind === 'adoption').length, drawings = own.length - adoptions;
@@ -1946,7 +1977,7 @@ export function mountChora(rootEl, context = {}) {
     // Shown again: the map is fitted to its room, which it could not measure while hidden, and the files
     // chosen in step 1 meanwhile are opened.
     show() {
-      shown = true; mapApi.map.resize(); layers?.pause(false); chosen(host.files?.() || []);
+      shown = true; mapApi.map.resize(); lookOnly(); layers?.pause(false); chosen(host.files?.() || []);
       // At a workflow's step "trace" with nothing chosen: the dataset made from the map last traced (resumeSeed).
       started?.then(() => { if (!(host.files?.() || []).length) resumeSeed(); renderTrace(); });
     },

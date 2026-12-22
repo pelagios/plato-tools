@@ -4,11 +4,11 @@
 // (src/lib/csp-head.js), and cannot be widened afterwards: a site allowed while the page is running can be used only
 // from the next load. A workflow that looks places up in WHG used to meet that at its lookup, three or four steps in,
 // with a file chosen and work done: allow, then reload. So the question is put at the start instead, when a reload
-// costs nothing: a card says which step will ask the gazetteer and what it will see, and "Allow, and load the page
-// again" records the permission (src/lib/permissions.js set, as the Permissions panel does) and loads the page again
+// costs nothing: a card says which step will ask the gazetteer and what it will see, and "Allow, and reload"
+// records the permission (src/lib/permissions.js set, as the Permissions panel does) and loads the page again
 // at once, so that the policy written at that load already holds the gazetteer's site. The policy's design is as it
 // was: nothing is allowed without that click, nothing is sent by it, and the choice is in Permissions, to be changed
-// there. "Decide later" leaves it to the step, as before.
+// there. "Ask me later" leaves it to the step, as before.
 //
 // Pure: what to ask, and its words. src/methodos/page.js draws the card (index.html, #whg-ask) and src/app.js allows
 // and reloads.
@@ -20,7 +20,7 @@ export const WHG_OPS = new Set(['lookup', 'lookup.levels']);
  * What to put to the user of a workflow, or null: `steps` are its steps in order, each { op, title, st } ('done',
  * 'current', 'todo', 'unavailable'); `state` is the gazetteer's permission ('allowed', 'never', 'undecided') and
  * `inPolicy` whether this load's policy holds its sites; `enforced` false where the page's protection was not shown
- * to work (nothing is asked of any site then); `later`: the user said "Decide later" of this workflow; `justAllowed`:
+ * to work (nothing is asked of any site then); `later`: the user said "Ask me later" of this workflow; `justAllowed`:
  * the page was loaded again for this, a moment ago.
  *   { kind: 'allow' | 'reload' | 'allowed', n, title }   (n: the number of the first step that asks WHG, from 1)
  * Asked only while that step is still to come: at the step itself the lookup's own panel says what is needed. Never
@@ -38,27 +38,23 @@ export function whgAsk({ steps = [], state = 'undecided', inPolicy = false, enfo
   return null;
 }
 
-/** The card's words, by kind. */
+/** The card's words, by kind; the site in full once, then WHG. */
 export const WHG_ASK = {
   allow: {
-    heading: 'Allow the World Historical Gazetteer now?',
-    why: ({ n, title }) => `Step ${n} of this workflow, “${title}”, looks your places up in the World Historical Gazetteer, which is another site. A page can only be allowed to reach another site as it loads, so this is best settled now, before you begin: say yes, and the page loads again once, with your workflow kept.`,
-    what: 'Nothing is sent by allowing it. At that step you are shown exactly what would be sent, and you send it yourself; the gazetteer then sees the names you look up, and their language where one is sent with them. You can change your mind at any time, in Permissions.',
-    yes: 'Allow, and load the page again',
-    later: 'Decide later',
+    heading: 'Allow the World Historical Gazetteer?',
+    why: ({ n }) => `At step ${n}, places are looked up in the World Historical Gazetteer (WHG), which is another web site, so your browser must allow this page to reach it. The page reloads once, with your work kept.`,
+    what: 'Nothing is sent now. At that step you see what would be sent before you send it. You can change this in Permissions.',
+    yes: 'Allow, and reload',
+    later: 'Ask me later',
   },
   reload: {
-    heading: 'Load the page again now?',
-    why: ({ n, title }) => `The World Historical Gazetteer is allowed, and step ${n}, “${title}”, can use it once the page has loaded again. Now is the easy moment, before you have begun: your workflow is kept.`,
-    what: 'Nothing is sent by loading the page again. You can change your mind at any time, in Permissions.',
-    yes: 'Load the page again',
+    heading: 'Reload the page now?',
+    why: ({ n }) => `The World Historical Gazetteer (WHG) is allowed, and step ${n} can use it once the page has reloaded. Your work is kept.`,
+    what: 'Nothing is sent by reloading. You can change this in Permissions.',
+    yes: 'Reload the page',
     later: 'Later',
   },
-  allowed: {
-    heading: 'The World Historical Gazetteer is allowed',
-    why: ({ n, title }) => `Step ${n}, “${title}”, can now look your places up without another reload. Nothing has been sent: at that step you are shown exactly what would be sent, and you send it yourself.`,
-    what: 'You can change this at any time, in Permissions.',
-    yes: 'Carry on',
-  },
-  laterSaid: 'You will be asked at the step that looks your places up. Allowed then, the page has to load again before the gazetteer can be used.',
+  /** One line, with nothing to press: once the page has reloaded with WHG allowed, until the next step. */
+  allowedSaid: 'The World Historical Gazetteer is allowed. Nothing has been sent to it.',
+  laterSaid: 'You will be asked again at the step that looks your places up.',
 };

@@ -74,10 +74,10 @@ test('what a workflow keeps is the user\'s own file and every file its steps mad
   assert.deepEqual(startFiles(null), []);
 });
 
-test('the tracker says what is kept honestly: your file, the steps\' files, their size, that nothing leaves the computer; or that nothing of yours is kept', () => {
+test('the tracker says what is kept honestly: your file, the steps\' files, their size, that they are sent nowhere unless saved to WHG; or that nothing of yours is kept', () => {
   const own = [OWN];
   const both = keptWords({ files: [{ sha256: OWN.sha256, size: 1000 }, { sha256: 'c'.repeat(64), size: 1048 }, { sha256: 'f'.repeat(64), size: 48 }], own });
-  assert.equal(both, 'Kept in this browser for the next steps: your file and 2 files the steps made (2 KB). Nothing leaves this computer. ');
+  assert.equal(both, 'Kept in this browser for the next steps: your file and 2 files the steps made (2 KB). They are sent nowhere unless you save the project to WHG. ');
   assert.match(keptWords({ files: [{ sha256: OWN.sha256, size: 10 }], own }), /^Kept in this browser for the next steps: your file \(10 bytes\)/);
   assert.match(keptWords({ files: [{ sha256: 'c'.repeat(64), size: 10 }], own }), /: 1 file the steps made \(10 bytes\)/);
   assert.match(keptWords({ files: [{ sha256: 'a'.repeat(64), size: 1 }, { sha256: 'b'.repeat(64), size: 1 }], own: [OWN, ref('files', 'b.csv', 'b')] }), /: your 2 files \(/);

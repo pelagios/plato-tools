@@ -34,7 +34,7 @@ import { RELOAD_LOSES } from './lib/permission-words.js';
 import { LOOKUP_WORDS, TOKEN_FIELD, SCOPE_WORDS } from './engine/words.js';
 import { createLookup, WHG_ENDPOINT, isWhg, whgLang } from './engine/gazetteer/index.js';
 import { languageCombobox } from './krisis/lang-combobox.js';
-import { showTokenView, giveToken, rememberToken, forgetToken, noteInput } from './lib/token-field.js';
+import { showTokenView, giveToken, rememberToken, forgetToken, noteInput, tokenHelpHtml } from './lib/token-field.js';
 import { runLookup, planLookup, gazetteerPermission, permittedFetch, serviceOf, iriFromTemplate, iriVia, manifestSettings, newWork, defaultChoice, licenceOf, PLACE_CHOICES, WHG_REQUESTS_A_DAY } from './engine/krisis/lookup.js';
 import { mountWikidata } from './krisis/wikidata-panel.js';
 import { candidateSource } from './engine/krisis/identity.js';
@@ -59,6 +59,7 @@ import { workbench, sharedToken, isId } from './engine/workbench.js';
 import { chosenWords, wentOn, resultLabel } from './methodos/layout.js';
 import { outcome, targetList, PLAIN_TOOLS, PLAIN_REPORT, decisionsSummary, DECISION_HINT, COUNTRY_HINT, TYPE_CODE, EXPERT_SUMMARY, EXPERT_NOTE,
   PLAIN_FINISH, PLAIN_PARTS, FINISH_EXPERT_SUMMARY, FINISH_EXPERT_NOTE, LOOKUP_EXPERT_SUMMARY, LOOKUP_EXPERT_NOTE, LOOKUP_SENT, ALLOW_WHG, plainCites, PLAIN_RECORDED } from './engine/plain.js';
+import { lookupSends, lookUpButton, PLAIN_WHICH, PLAIN_PANEL, tokenKept } from './engine/plain-steps.js';
 import { isCountryHeading } from './engine/hermes/columns.js';
 const $ = (id) => document.getElementById(id);
 const state = (window.__plato = { phase: 'loading' });
@@ -595,17 +596,23 @@ function onColumnsCount(d) {
   columns.counts = { rows: d.rows, empty: d.empty, filled: Object.assign(Object.create(null), d.filled) };
   sayChosen();
   state.columns.counted = countedWords();
+  methodos.offerMap();
 }
 /**
  * The table in a few words: "12 places, 5 columns (1 empty row skipped)". Each row is a place where one column is the
  * name and none the address (rows of one address are one place); otherwise the rows are counted as rows.
  */
-function countedWords() {
+function columnsAsPlaces() {
   const c = columns?.counts;
   if (!c) return null;
   const read = (f) => columns.headers.filter((h) => columns.mapping[h] === f), [name] = read('name');
   const each = name !== undefined && !read('address').length && !read('alternativeNames').length && !$('reading-sameId')?.checked;
-  const places = each ? c.filled[name] : undefined;
+  return { c, each, places: each ? c.filled[name] : undefined };
+}
+function countedWords() {
+  const counted = columnsAsPlaces();
+  if (!counted) return null;
+  const { c, each, places } = counted;
   return COLUMN_WORDS.counted({ places, rows: c.rows, columns: columns.headers.filter((h) => h !== ROW_NUMBER).length, empty: c.empty, unnamed: each ? c.rows - places : 0 });
 }
 /** The headings read from another row: the table is then another, so its columns are read again and guessed afresh. */
@@ -1384,20 +1391,22 @@ const LOOKUP_GO = ['lookup-allow-card', 'regions-offer', 'lookup-permission', 'l
 // suggestions to be exported first: there the candidate set is the step's own, and stays in sight). Each part is put into its fold, closed, and
 // put back where it was when the workflow is left.
 const INNER_FOLDS = [
-  { box: 'lookup-expert', body: 'lookup-expert-body', summary: LOOKUP_EXPERT_SUMMARY, note: LOOKUP_EXPERT_NOTE, parts: ['#lookup .lookup-service', '#lookup-advanced'] },
+  { box: 'lookup-expert', body: 'lookup-expert-body', summary: LOOKUP_EXPERT_SUMMARY, note: LOOKUP_EXPERT_NOTE, parts: ['#lookup .lookup-service', '#lookup-advanced', '#lookup-which'] },
   { box: 'finish-expert', body: 'finish-expert-body', summary: FINISH_EXPERT_SUMMARY, note: FINISH_EXPERT_NOTE, parts: ['#save-review', '#save-review-note', '.review-end .draft-answers', '.review-end .candidate-export'] },
 ].map((f) => ({ ...f, nodes: f.parts.map((sel) => document.querySelector(sel)) }));
 const innerMarks = new Map();
 // The page's own words for what a scholar-facing workflow says in plain ones (index.html, data-plain-words; the list beside "Prepare").
+$('lookup-variants-text').textContent = VW.option;
 const OWN_WORDS = new Map([...document.querySelectorAll('[data-plain-words]')].map((e) => [e, e.textContent]));
 const OWN_PARTS = new Map([...document.querySelectorAll('#part option')].map((o) => [o, o.textContent]));
 let plainShown = false;
-/** The lookup's and the review's own parts in plain words, their expert's choices folded (a scholar-facing workflow), or as they are (outside one). */
-function plainWords(plain) {
+/** Whether a part of a fold is folded now: which places are looked up is a choice only once some have been. */
+const foldsNow = (node) => !(node.classList.contains('candidate-export') && workflowStep?.op === 'relate.containment') && !(node.id === 'lookup-which' && reviewWork()?.lookups?.length);
+function foldParts(plain) {
   for (const f of INNER_FOLDS) {
     const box = $(f.box), body = $(f.body);
     for (const node of f.nodes) {
-      const fold = plain && !(node.classList.contains('candidate-export') && workflowStep?.op === 'relate.containment');
+      const fold = plain && foldsNow(node);
       if (fold && node.parentElement !== body) { const mark = document.createComment('expert'); node.before(mark); innerMarks.set(node, mark); body.append(node); }
       if (!fold && node.parentElement === body) { innerMarks.get(node).replaceWith(node); innerMarks.delete(node); }
     }
@@ -1405,13 +1414,17 @@ function plainWords(plain) {
     if (!plain) box.open = false;
     box.querySelector('summary').textContent = f.summary; box.querySelector('.expert-note').textContent = f.note;
   }
-  for (const [e, own] of OWN_WORDS) e.textContent = plain ? (PLAIN_FINISH[e.dataset.plainWords] ?? PLAIN_SUGGESTIONS[e.dataset.plainWords]) : own;
+}
+/** The lookup's and the review's own parts in plain words, their expert's choices folded (a scholar-facing workflow), or as they are (outside one). */
+function plainWords(plain) {
+  foldParts(plain);
+  for (const [e, own] of OWN_WORDS) e.textContent = plain ? (PLAIN_PANEL[e.dataset.plainWords] ?? PLAIN_FINISH[e.dataset.plainWords] ?? PLAIN_SUGGESTIONS[e.dataset.plainWords]) : own;
   $('convert').textContent = plain && methodos?.targetAt?.()?.choices?.length ? 'Download' : 'Convert';
   for (const [o, own] of OWN_PARTS) o.textContent = plain ? PLAIN_PARTS[o.value] : own;
   finishWords(plain);
   // The preview puts the queries exactly as sent where they belong (the fold, or under its own words), and a review open says what saving cites in the
   // words of the page as it now is: both drawn again when that changes (once the page's own script has run to its end: this is first called before it has).
-  if (plain !== plainShown) { plainShown = plain; queueMicrotask(() => { if (columns && isTable(input)) { renderColumns(); sayChosen(); } else columnsFold(); refreshPreview(); if (work) $('finish-cites').textContent = (plain ? plainCites : LW.cites)(citedSources()); regionIdentityWords(); if (!$('regions').hidden) drawRegions(); wikidata.refresh(); redrawReview(); }); }
+  if (plain !== plainShown) { plainShown = plain; queueMicrotask(() => { scopeUi?.show(); tokenHelp(); fillChoices(); if (columns && isTable(input)) { renderColumns(); sayChosen(); } else columnsFold(); refreshPreview(); if (work) $('finish-cites').textContent = (plain ? plainCites : LW.cites)(citedSources()); regionIdentityWords(); if (!$('regions').hidden) drawRegions(); wikidata.refresh(); redrawReview(); }); }
 }
 /**
  * In a scholar-facing workflow, step 2 shows what is the step's own and nothing else, by the list in plain-flow.js (shows):
@@ -1577,7 +1590,7 @@ const choraShown = () => !$('chora').hidden;
 const choraInHash = () => { try { return new URLSearchParams(location.hash.replace(/^#/, '')).has('chora'); } catch { return false; } };
 async function openChora() {
   if (choraShown()) return;
-  $('chora').hidden = false; document.body.dataset.chora = ''; toolsShown(false);
+  $('chora').hidden = false; document.body.dataset.chora = ''; toolsShown(false); methodos.mapShown();
   leaveGeoref();   // one of the two in the centre at a time
   $('toolbox').querySelector('.tool-link[href="#chora"]')?.setAttribute('aria-current', 'true');   // its card marked, as a tool's is when chosen
   if (files.length && input?.format && input.reason === undefined) foldFiles(true);   // step 1, its file recognised: one line above the map
@@ -1628,7 +1641,7 @@ async function openChora() {
 function leaveChora() {
   if (!choraShown()) return;
   chora?.hide();
-  $('chora').hidden = true; delete document.body.dataset.chora; toolsShown(false);
+  $('chora').hidden = true; delete document.body.dataset.chora; toolsShown(false); methodos.mapShown();
   $('toolbox').querySelector('.tool-link[href="#chora"]')?.removeAttribute('aria-current');
   if (!document.body.dataset.workflow) foldFiles(false);   // step 1 open again, as outside a workflow it is
   setHash(tool);
@@ -1833,6 +1846,8 @@ methodos = mountMethodos({
     // What the file chosen is: 'table' once its columns are read, 'other' for data that is no table, 'none' where it cannot be read, null while it is looked at.
     table: () => (state.phase === 'detecting' || !input ? null : !readable(input) ? 'none' : !isTable(input) ? 'other' : state.columns?.error ? 'none' : columns ? 'table' : null),
     headings: () => columns?.headers || [],
+    // How many places the table chosen has, once counted, where each row is one; else null (the opening's offer to put them on a map).
+    placesCounted: () => columnsAsPlaces()?.places ?? null,
     // Whether a run may begin now: nothing running, and the file chosen recognised, its columns read.
     idle: () => !busy && !looking && state.phase !== 'detecting' && !columnsPending(),
     run: (op) => { if (op === 'apply') { finishReview(); return; } if (op === 'convert') fillTargets(); start(op); },
@@ -2982,7 +2997,8 @@ permissions.mount({ state });
 // browser while working data is kept, and chosen again as it is taken up after the reload, so nothing is said to be lost.
 const workflowKeepsFiles = () => !!workflowStep && !!methodos?.id() && permissions.keepWorkingData();
 permissions.onBeforeReload(() => {}, { loses: () => (files.length && !(choraShown() && chora?.holds(files)) && !workflowKeepsFiles() ? RELOAD_LOSES.files(files.map((f) => f.name)) : null) });
-permissions.onBeforeReload(() => {}, { loses: () => (busy ? RELOAD_LOSES.running : null) });
+// (Not the page's own reading of the places, which a change of permission itself sets off and the next load does again: it is no run of the user's.)
+permissions.onBeforeReload(() => {}, { loses: () => (busy && !placesWaiting ? RELOAD_LOSES.running : null) });
 permissions.onBeforeReload(() => {}, { loses: () => (work && unsaved ? RELOAD_LOSES.review(unsaved) : null) });
 // Leaving the page, reloading it or closing the tab (robust-R-02, R-06): the browser asks first, in its own words, while
 // a review on screen holds decisions that neither a saved file nor a workflow has, and while a lookup is running, whose
@@ -3204,8 +3220,9 @@ function typesSent(first) {
 }
 // The choice of places: after a match, those it found nothing for; once a lookup has run, those not answered.
 function fillChoices() {
-  const sel = $('lookup-places'), want = defaultChoice(reviewWork());
-  sel.innerHTML = PLACE_CHOICES.map((k) => `<option value="${k}"${k === want ? ' selected' : ''}>${escapeHtml(LOOKUP_WORDS.choices[k])}</option>`).join('');
+  const sel = $('lookup-places'), want = defaultChoice(reviewWork()), words = isPlain() ? PLAIN_WHICH : LOOKUP_WORDS.choices;
+  sel.innerHTML = PLACE_CHOICES.map((k) => `<option value="${k}"${k === want ? ' selected' : ''}>${escapeHtml(words[k])}</option>`).join('');
+  foldParts(isPlain());
 }
 /** The preview: places, queries, requests, the share of WHG's allowance, and the first queries exactly as sent. */
 // Each refresh is numbered: one overtaken while it waited for the places draws nothing, so an older
@@ -3245,10 +3262,10 @@ async function refreshPreview() {
   const places = g?.places ?? null;
   if (!places && !reviewWork()) { box.innerHTML = `<p class="warn">${escapeHtml(busy ? LW.busy : LW.placesNotRead)}</p>`; return; }
   showRegionOffer(g);   // Krisis: region review
-  const p = planFor(svc, lookupOptions(), places).preview;
+  const planned = planFor(svc, lookupOptions(), places), p = planned.preview;
   const lines = LOOKUP_WORDS.preview(p);
-  // In a scholar-facing workflow the queries are in the lookup's fold, and the line that leads to them ("The first 6 queries, as sent:") goes there with them.
-  const folded = isPlain(), lead = folded && p.first.length && /as sent:$/.test(lines.at(-1)) ? lines.pop() : LOOKUP_SENT;
+  // In a scholar-facing workflow the queries are in the lookup's fold, under a line of its own.
+  const folded = isPlain();
   if (svc.whg) lines.splice(1, 0, LW.share(p.requests, WHG_REQUESTS_A_DAY));
   if (!places) lines.push(LOOKUP_WORDS.linksUnknown);
   // Places the table gave no id are not among `places`: said, with how many, and what to do, where the lookup shows it.
@@ -3261,8 +3278,16 @@ async function refreshPreview() {
   const queries = p.first.length ? `<ol class="lookup-queries">${p.first.map((q) => `<li><code>${escapeHtml(JSON.stringify(shortTypes(q)))}</code></li>`).join('')}</ol>` + typesSent(p.first) : '';
   box.innerHTML = `<p>${at ? said.replace(at, ` sent as <code class="code-chip">${escapeHtml(p.lang)}</code>, `) : said}</p>`
     + (p.first.length ? (folded ? '' : queries) : `<p${nothing === LOOKUP_WORDS.noPlaces ? '' : ' class="warn" id="lookup-no-ids"'}>${escapeHtml(nothing)}</p>`);
-  $('lookup-expert-sent').innerHTML = folded && queries ? `<p class="lookup-sent">${escapeHtml(lead)}</p>${queries}` : '';
+  $('lookup-expert-sent').innerHTML = folded && queries ? `<p class="lookup-sent">${escapeHtml(LOOKUP_SENT)}</p>${queries}` : '';
   send.textContent = LW.send(p.queries, shortName(svc.service));
+  // In a scholar-facing workflow: what leaves the computer said whole and once, beside the button; the rest folded (plain-steps.js, lookupSends).
+  if (folded && p.queries) {
+    const keys = [...new Set(planned.queries.flatMap((q) => Object.keys(q.params || {})))];
+    const w = lookupSends(p, { keys, whg: !!svc.whg, name: shortName(svc.service), perDay: svc.whg ? WHG_REQUESTS_A_DAY : null }), para = (t) => (t ? `<p>${escapeHtml(t)}</p>` : '');
+    box.innerHTML = `<p class="lookup-sends">${escapeHtml(w.sent)}</p>${para([w.wait, w.cost].filter(Boolean).join(' '))}${para([...w.notes, noIds ? LOOKUP_WORDS.someNoIds(noIds) : ''].filter(Boolean).join(' '))}`
+      + `<details class="lookup-more"><summary>Details</summary><ul>${w.details.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul></details>`;
+    send.textContent = lookUpButton(p.places, shortName(svc.service));
+  }
   send.disabled = !p.queries || !!looking;
   // Gone back to with its answers kept: with nothing left to ask, the way on is "Go on to your suggestions", not a Send of nothing.
   if (isPlain() && !p.queries && existingReview()) { send.hidden = true; methodos?.onePrimary?.(); }
@@ -3553,12 +3578,19 @@ permissions.onChange(() => {
 });
 // The token field's words, from the one place Chora's are from too.
 document.querySelector('label[for="whg-token"]').textContent = TOKEN_FIELD.label;
-$('whg-remember').textContent = TOKEN_FIELD.remember; $('whg-forget').textContent = TOKEN_FIELD.forget; $('whg-token-help').textContent = TOKEN_FIELD.help;
+$('whg-remember').textContent = TOKEN_FIELD.remember; $('whg-forget').textContent = TOKEN_FIELD.forget;
+/** Under each of the page's token fields: where to get one, and how to give it (in a scholar-facing workflow, in fewer words). */
+function tokenHelp() {
+  const has = token.get() !== null;
+  for (const id of ['whg-token-help', 'whgp-token-help']) $(id).innerHTML = tokenHelpHtml(escapeHtml, { has, ...(isPlain() ? { help: has ? TOKEN_FIELD.revoke : tokenKept } : {}) });
+}
+tokenHelp();
+token.onChange(tokenHelp);
 // The project in WHG's own token field (index.html #whgp-token, in the tracker's "Save, open or share the project"), as the
 // lookup panel's: only what is typed or pasted is taken, Enter gives it for the tab, and it is never put back.
 function showWhgToken() { return showTokenView(token, { field: $('whgp-token'), remember: $('whgp-token-remember'), forget: $('whgp-token-forget'), state: $('whgp-token-state') }); }
 document.querySelector('label[for="whgp-token"]').textContent = TOKEN_FIELD.label;
-$('whgp-token-remember').textContent = TOKEN_FIELD.remember; $('whgp-token-forget').textContent = TOKEN_FIELD.forget; $('whgp-token-help').textContent = TOKEN_FIELD.help;
+$('whgp-token-remember').textContent = TOKEN_FIELD.remember; $('whgp-token-forget').textContent = TOKEN_FIELD.forget;
 $('whgp-token').addEventListener('input', noteInput);
 $('whgp-token').addEventListener('change', () => giveToken(token, $('whgp-token')));
 $('whgp-token').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); giveToken(token, $('whgp-token')); } });
@@ -3571,7 +3603,6 @@ showTokenBox();
 passToken();
 languageCombobox($('lookup-lang'), { onClose: showLangProblem });
 $('lookup-send').onclick = () => lookUp();
-$('lookup-variants-text').textContent = VW.option;
 $('lookup-stop').onclick = () => looking?.abort();
 $('lookup-resume').onclick = () => { $('lookup-resume').hidden = true; if (afterStop) lookUp({ which: 'pending' }); };
 // Krisis: region review (Methodos #28, stages 3 and 4). The regions a table's places lie in (Hermes's

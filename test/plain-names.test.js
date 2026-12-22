@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PLAIN_TOOLS, toolTip, PLAIN_REPORT, decisionsSummary, DECISION_HINT, SAME_PLACE_LABEL, COUNTRY_HINT, EXPERT_SUMMARY, FINISH_EXPERT_SUMMARY, LOOKUP_EXPERT_SUMMARY,
   PLAIN_WAITS, PLAIN_MAP, PLAIN_PARTS, PLAIN_PUBLISH, plainPart, publishNext, PLAIN_FINISH, PRESS_SAVE, plainCites, PLAIN_RECORDED, FINISH_EXPERT_NOTE, LOOKUP_EXPERT_NOTE } from '../src/engine/plain.js';
+import { PLAIN_PANEL } from '../src/engine/plain-steps.js';
 import { lookupPage } from '../src/engine/words.js';
 import { OPERATIONS } from '../src/engine/methodos/operations.js';
 import { RECIPES } from '../src/engine/methodos/recipes/index.js';
@@ -73,16 +74,16 @@ test('the step\'s headline in plain words has no tool\'s name; another workflow\
   assert.equal(resultLabel('Step 3 of 11: Prepare your places'), 'Result of step 3: Prepare your places');
 });
 
-test('recording the decisions, in plain words: "Recorded 7 decisions: 8 matches accepted, 0 places said to be different", and no "attestation"', () => {
+test('recording the decisions, in plain words: "Saved 7 decisions: 8 matches accepted", and no "attestation"', () => {
   const counts = { attestations: 7, matchAttestations: 7, relations: 8, distinctAttestations: 0, places: 6, versionCheck: { earlier: 6, later: 13, added: 7, changed: 0, lost: 0 } };
   const s = decisionsSummary({ counts, errors: 0 });
   assert.equal(s.problems, 'Your decisions were saved with your places.');
-  assert.equal(s.counted, 'Recorded 7 decisions: 8 matches accepted, 0 places said to be different. Your 6 places had 6 statements about them, and now have 13, with 7 added; nothing that was there before was deleted or changed.');
+  assert.equal(s.counted, 'Saved 7 decisions: 8 matches accepted. Your 6 places had 6 statements about them, and now have 13, with 7 added; nothing that was there before was deleted or changed.');
   assert.doesNotMatch(`${s.problems} ${s.counted}`, /attestation/i);
   // The control: the tools' own summary of the same run, which the plain one stands in for, says it in the engine's words.
   assert.match(summary({ counts, errors: 0 }, 'apply').counted, /^Made 7 new attestations: 7 accepting 8 matches, 0 saying that two places are different\./);
   const one = decisionsSummary({ counts: { attestations: 1, matchAttestations: 0, relations: 1, distinctAttestations: 1 }, errors: 0 });
-  assert.deepEqual(one, { problems: 'Your decisions were saved.', counted: 'Recorded 1 decision: 0 matches accepted, 1 place said to be different.' });
+  assert.deepEqual(one, { problems: 'Your decisions were saved.', counted: 'Saved 1 decision: 1 place said to be different.' });
   assert.equal(decisionsSummary({ counts: { attestations: 0, relations: 0, distinctAttestations: 0 }, errors: 0 }).problems, 'Nothing to save.');
   assert.equal(decisionsSummary({ counts: { attestations: 2, relations: 2, distinctAttestations: 0 }, errors: 1 }).problems, '1 problem found.');
   assert.equal(decisionsSummary({ counts: { places: 3 }, errors: 0 }), null, 'not a Finish: no summary of decisions');
@@ -107,7 +108,7 @@ test('the plain sentences say what they stand for, in no expert\'s word', () => 
   }
   assert.match(PLAIN_REPORT['stand-in-written'], /Permanent web addresses are only needed if you publish/);
   assert.match(DECISION_HINT, /“Not this one” sets this suggestion aside and writes nothing to your data\. “Different places” records, with your reason, that the two are known to be different places\./);
-  assert.match(COUNTRY_HINT, /^Also a hint when your places are looked up in a gazetteer: candidates in this country are listed first, and none is left out\.$/);
+  assert.match(COUNTRY_HINT, /^Also a hint when your places are looked up in a gazetteer: suggestions in this country are listed first, and none is left out\.$/);
   assert.equal(EXPERT_SUMMARY, 'More options (for experts)');
   // No two folds that can be on one screen have one name.
   assert.equal(new Set([EXPERT_SUMMARY, FINISH_EXPERT_SUMMARY, LOOKUP_EXPERT_SUMMARY]).size, 3);
@@ -168,8 +169,8 @@ test('the publishing steps in plain words: the list beside Prepare is named entr
 });
 
 test('the end of the review in plain words: every part marked on the page has its words, none an expert\'s, and the page keeps the tools\' own for use outside the workflow', () => {
-  const marked = [...HTML.matchAll(/data-plain-words="([a-z-]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]);
-  // The list of suggestions (the tools' "candidate set") has its plain words in plain-panels.js (test/plain-panels.test.js).
+  const marked = [...HTML.matchAll(/data-plain-words="([a-z-]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]).filter(([k]) => !Object.hasOwn(PLAIN_PANEL, k));
+  // The lookup's own, and the list of formats', are in plain-steps.js (test/plain-steps.test.js). The list of suggestions (the tools' "candidate set") has its plain words in plain-panels.js (test/plain-panels.test.js).
   assert.deepEqual(marked.map((m) => m[0]), ['who', 'none', 'one', 'one', 'copy', 'copy-note', 'export', 'earlier', 'export-note', 'legend', 'dataset', 'attestations', 'draft-legend', 'withdraw', 'replace', 'draft-note', 'button']);
   assert.deepEqual(Object.keys(PLAIN_FINISH).sort(), marked.map((m) => m[0]).filter((k) => !['none', 'one', 'export', 'earlier', 'export-note'].includes(k)).sort());
   for (const [k, v] of Object.entries(PLAIN_FINISH)) { assert.doesNotMatch(v, GREEK, k); assert.doesNotMatch(v, /attestation|candidate|version check|Finish/i, k); }
@@ -190,7 +191,7 @@ test('the end of the review in plain words: every part marked on the page has it
   assert.doesNotMatch(`${plainCites(sources)} ${PLAIN_RECORDED} ${FINISH_EXPERT_NOTE}`, /attestation|Finish/i);
 });
 
-test('the folds within the lookup and the review\'s end are on the page, closed and hidden until a scholar-facing workflow fills them; the lookup\'s expert choices are together, after "Which places"', () => {
+test('the folds within the lookup and the review\'s end are on the page, closed and hidden until a scholar-facing workflow fills them; the lookup\'s expert choices are together, after what is sent', () => {
   assert.ok(HTML.includes('<details id="lookup-expert" class="expert lookup-expert" hidden><summary></summary><p class="expert-note"></p><div id="lookup-expert-body"></div><div id="lookup-expert-sent"></div></details>'));
   assert.ok(HTML.includes('<details id="finish-expert" class="expert finish-expert" hidden><summary></summary><p class="expert-note"></p><div id="finish-expert-body"></div></details>'));
   const at = (s) => { const i = HTML.indexOf(s); assert.ok(i > 0, s); return i; };
@@ -199,6 +200,6 @@ test('the folds within the lookup and the review\'s end are on the page, closed 
   for (const id of ['lookup-all-names', 'lookup-variants', 'lookup-lang', 'lookup-countries', 'lookup-near', 'lookup-near-km', 'lookup-disagree-km']) assert.ok(block.includes(`id="${id}"`), id);
   // What a scholar is left with is outside the block: the token, which places, the preview and the button.
   for (const id of ['whg-token', 'lookup-places', 'lookup-preview', 'lookup-send']) { assert.ok(HTML.includes(`id="${id}"`), id); assert.ok(!block.includes(`id="${id}"`), id); }
-  assert.ok(at('id="lookup-places"') < at('id="lookup-expert"') && at('id="lookup-expert"') < begin && end < at('id="lookup-preview"') && at('id="lookup-preview"') < at('id="lookup-send"'));
-  assert.match(LOOKUP_EXPERT_NOTE, /filters, and the first queries exactly as they would be sent/);
+  assert.ok(at('id="lookup-places"') < begin && end < at('id="lookup-preview"') && at('id="lookup-preview"') < at('id="lookup-expert"') && at('id="lookup-expert"') < at('id="lookup-send"'));
+  assert.match(LOOKUP_EXPERT_NOTE, /filters, and the first searches exactly as they would be sent/);
 });

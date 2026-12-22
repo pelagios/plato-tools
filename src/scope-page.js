@@ -34,7 +34,9 @@
 // when that mode is first opened, so the main page loads no MapLibre until then. The page's policy needs
 // nothing more for it (its worker is a blob:, its style, glyphs and tiles 'self').
 import * as permissions from './lib/permissions.js';
-import { SCOPE_WORDS as SW } from './engine/words.js';
+// In a scholar-facing workflow the same parts in plain words ("Narrow the search"), read as the page stands (plain-panels.js, plainOn).
+import { SCOPE_SAID as SW, NARROW } from './engine/plain-steps.js';
+import { plainOn } from './engine/plain-panels.js';
 import { normaliseScope, emptyScope, isEmptyScope, excludesUndated, yearsProblem, scopeType, containerId, areaCheck, UNDATED_TAKEN, WHERE_MODES, YEAR_RANGE } from './engine/krisis/scope.js';
 import { TYPE_SHORTLIST, BUNDLED_SOURCES, COUNTRY_CODES } from './engine/krisis/scope-data.js';
 import { tokenFieldHtml, giveToken, rememberToken, forgetToken, noteInput } from './lib/token-field.js';
@@ -198,7 +200,12 @@ export function mountScope({ methodos, lookup, token, onChange, state }) {
   function show(s = current()) {
     line.hidden = !methodos.following?.();
     if (!line.hidden) trackerLine(s);
-    if (panel) {
+    if (panel && plainOn()) {
+      // In plain words: a question while nothing is narrowed, or what it is narrowed to, with the one way to change it.
+      const none = isEmptyScope(s);
+      panel.replaceChildren(none ? h('p', { className: 'scope-line' }, `${NARROW.ask} `, editButton('#lookup-scope .scope-edit', NARROW.button), ` ${NARROW.by}`)
+        : h('p', { className: 'scope-line' }, h('strong', {}, NARROW.to), ' ', editButton('#lookup-scope .scope-edit', NARROW.change)), ...(none ? [] : [chipsList(s)]), excludesUndated(s) ? undatedMark() : '');
+    } else if (panel) {
       panel.replaceChildren(h('p', { className: 'scope-line' }, h('strong', {}, `${SW.heading}: `), inWorkflow() ? SW.panelWorkflow : SW.panelTab),
         chipsList(s), excludesUndated(s) ? undatedMark() : '', h('p', { className: 'scope-edit-line' }, editButton('#lookup-scope .scope-edit', SW.editScope)));
     }

@@ -42,13 +42,13 @@ export function targetList(targets, choices = [], own = null) {
  */
 export function lossyWords(target, decided) {
   if (!decided) return '';
-  const n = `the ${decided.toLocaleString('en-GB')} ${decided === 1 ? 'decision' : 'decisions'} this dataset records about which places are the same`;
-  const kept = 'The workflow keeps the full dataset (PLATO JSON), which has all of it: choose PLATO JSON in the list to download that too.';
-  const links = (name) => `${name}, the format chosen beside Convert, cannot hold everything in ${n}: each match is kept as a link, but not who decided it or from which candidate, and a place you said was not the same is left out. PLATO JSON keeps all of it.`;
+  const n = decided === 1 ? 'the decision you made' : `the ${decided.toLocaleString('en-GB')} decisions you made`;
+  const full = 'The full dataset (PLATO JSON, in the list of formats) keeps all of it.';
+  const links = (name) => `${name} cannot hold everything about ${n}: each match is kept as a link, but not who made it or which suggestion it answered, and a place you said was different is left out. ${full}`;
   if (target === 'lpf' || target === 'lpf-seq') return links('Linked Places Format');
-  if (target === 'lpf2' || target === 'lpf2-seq') return links('Linked Places Format v2, the file for the World Historical Gazetteer');
-  if (target === 'tables') return links('The spreadsheet tables');
-  if (target === 'table-flat') return `The spreadsheet, chosen beside Convert, is a summary of ${n}: each match is kept with its kind, the gazetteer it is in and who decided it, but not the candidate it answered, and a place you said was not the same is left out. ${kept}`;
+  if (target === 'lpf2' || target === 'lpf2-seq') return links('The file for the World Historical Gazetteer');
+  if (target === 'tables') return links('The set of spreadsheet tables');
+  if (target === 'table-flat') return `The spreadsheet is a summary: each match is kept with its kind, its gazetteer and who made it, but not which suggestion it answered, and a place you said was different is left out. ${full}`;
   return '';
 }
 
@@ -116,14 +116,16 @@ export const PLAIN_REPORT = {
 
 /**
  * What recording a review's decisions came to, in plain words (the page's summary of Finish in a scholar-facing
- * workflow), from the run's counts: "Recorded 7 decisions: 8 matches accepted, 0 places said to be different."
+ * workflow), from the run's counts: "Saved 7 decisions: 8 matches accepted."
  * Returns { problems, counted } as words.js summary() does, or null where the counts are not Finish's.
  */
 export function decisionsSummary(report) {
   const c = report?.counts || {}, nErr = report?.errors || 0, v = c.versionCheck;
   if (c.attestations === undefined) return null;
   const many = (k, one, more) => `${n(k || 0)} ${k === 1 ? one : more}`;
-  const made = `Recorded ${many(c.attestations, 'decision', 'decisions')}: ${many((c.relations || 0) - (c.distinctAttestations || 0), 'match', 'matches')} accepted, ${many(c.distinctAttestations, 'place', 'places')} said to be different`
+  const matched = (c.relations || 0) - (c.distinctAttestations || 0);
+  const kinds = [matched || !c.distinctAttestations ? `${many(matched, 'match', 'matches')} accepted` : '', c.distinctAttestations ? `${many(c.distinctAttestations, 'place', 'places')} said to be different` : ''].filter(Boolean);
+  const made = `Saved ${many(c.attestations, 'decision', 'decisions')}: ${kinds.join(', ')}`
     + `${c.retracted ? `, ${many(c.retracted, 'earlier answer', 'earlier answers')} withdrawn` : ''}.`
     + (c.replaced ? ` ${many(c.replaced, 'earlier answer was', 'earlier answers were')} taken out and replaced.` : '')
     + (c.unchanged ? ` ${many(c.unchanged, 'decision was', 'decisions were')} already in your data, saying the same, and not written again.` : '');
@@ -136,14 +138,14 @@ export function decisionsSummary(report) {
 
 /** A lookup whose gazetteer is not allowed yet: the step's one button, by what stands in the way, and what pressing it does (src/app.js, allowShown). */
 export const ALLOW_WHG = {
-  allow: { button: 'Allow WHG, and load the page again', why: 'The World Historical Gazetteer (WHG) is another site, so this page may reach it only if you allow it. Nothing is sent by allowing it: you see what would be sent, and send it yourself. Your work is kept.' },
-  reload: { button: 'Load the page again', why: 'The World Historical Gazetteer (WHG) is allowed. This page can reach it once it has loaded again. Your work is kept.' },
+  allow: { button: 'Allow, and reload', why: 'The World Historical Gazetteer (WHG) is another web site, so your browser must allow this page to reach it. The page reloads once, with your work kept. Nothing is sent until you press the button to look your places up.' },
+  reload: { button: 'Reload the page', why: 'The World Historical Gazetteer (WHG) is allowed. This page can reach it once it has loaded again. Your work is kept.' },
   never: { button: 'Open Permissions', why: 'You set the World Historical Gazetteer (WHG) to Never, so nothing can be looked up there. Change it in Permissions to go on.' },
 };
 /** At the review: its own button, under the step's title, does the step (src/app.js, goOnLabel), so none is offered beside it. */
-export const PLAIN_REVIEW_NEXT = 'Decide on each suggestion below, then press the button above.';
+export const PLAIN_REVIEW_NEXT = 'Decide on each suggestion below, then save your matches and go on.';
 /** The same while there is nothing to save yet: the button is then at the review's end, as a way on without matches. */
-export const PLAIN_REVIEW_FIRST = 'Decide on each suggestion below. The button to save them comes here with your first decision.';
+export const PLAIN_REVIEW_FIRST = 'Decide on each suggestion below. A button to save your matches appears with your first decision.';
 /**
  * What a step that is the scholar's own waits for, in plain words, by its operation, where the tools' own words
  * (operations.js, waitsFor) are an expert's: completes "This step is yours: it waits for …".
@@ -224,14 +226,14 @@ export const onlyDecisions = (title) => `This run is not counted as the step “
 export const FINISH_EXPERT_SUMMARY = 'More about saving (for experts)';
 export const LOOKUP_EXPERT_SUMMARY = 'More ways to look up (for experts)';
 export const FINISH_EXPERT_NOTE = 'A copy of the review as a file, what happens to an answer you change later, and the list of suggestions for publishing. None of it is needed to save your decisions.';
-export const LOOKUP_EXPERT_NOTE = 'Another service, each place’s other names and spellings, the language of the names, filters, and the first queries exactly as they would be sent. None of it is needed to look your places up.';
-export const LOOKUP_SENT = 'The first queries, exactly as they would be sent:';
+export const LOOKUP_EXPERT_NOTE = 'Another service, each place’s other names and spellings, the language of the names, filters, and the first searches exactly as they would be sent. None of it is needed to look your places up.';
+export const LOOKUP_SENT = 'The first searches, exactly as they would be sent:';
 /** Under a candidate's buttons in the review: what the two ways of saying no each do. */
 export const DECISION_HINT = '“Not this one” sets this suggestion aside and writes nothing to your data. “Different places” records, with your reason, that the two are known to be different places.';
 /** The label of the list that says what a "Same place" is recorded as (exact match, close match). */
 export const SAME_PLACE_LABEL = 'Record “Same place” as';
 /** Beside a column read as the country each place lies in: what else it does (a lookup's hint, never a filter). */
-export const COUNTRY_HINT = 'Also a hint when your places are looked up in a gazetteer: candidates in this country are listed first, and none is left out.';
+export const COUNTRY_HINT = 'Also a hint when your places are looked up in a gazetteer: suggestions in this country are listed first, and none is left out.';
 /** Before a type's code that has no readable name in the data, in the review. */
 export const TYPE_CODE = 'type code';
 /** The fold that holds what is not the step's own, in a scholar-facing workflow. */

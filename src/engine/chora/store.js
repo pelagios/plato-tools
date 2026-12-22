@@ -319,11 +319,16 @@ export async function load(input, env, db, { name } = {}) {
   if (withGeometry && store.one('SELECT 1 FROM p WHERE w > e LIMIT 1')) {
     bbox = unionBbox((function* () { for (const q of store.rows('SELECT w, s, e, nn FROM p WHERE w IS NOT NULL ORDER BY n')) yield [q.get(0), q.get(1), q.get(2), q.get(3)]; })());
   }
+  const unlocated = [];
+  if (withGeometry < places) for (const r of store.rows('SELECT label, id FROM p WHERE w IS NULL ORDER BY n LIMIT 6')) unlocated.push(r.get(0) || r.get(1));
   store.loaded = {
     // A CSV or plain GeoJSON has no profile of its own: the one its column matching gave the run, so
     // that the storage a save needs counts a triple store only where it was read through one.
     input: { format: input.format, profile: input.profile || (input.format === 'csv' || input.format === 'geojson' ? await genericProfile(input) : null), name: name || input.name || input.files?.[0]?.name || null },
-    header, places, bbox, withGeometry, withdrawn: store.one('SELECT COUNT(*) FROM wd'), report: r.report, incomplete: !!r.incomplete,
+    header, places, bbox, withGeometry,
+    // The first of the places with no location, by name: the map step of Map your data says which are not on the map.
+    unlocated,
+    withdrawn: store.one('SELECT COUNT(*) FROM wd'), report: r.report, incomplete: !!r.incomplete,
   };
   return store;
 }

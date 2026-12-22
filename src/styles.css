@@ -573,6 +573,12 @@ ul.pending.traced .traced-name { font-weight: 700; }
 .basemaps label { display: block; }
 .basemaps label.disabled { color: var(--muted); }
 .basemaps small { display: block; color: var(--muted); }
+/* A place's name beside its dot (src/chora/map.js, setNames): the map's basemap does not change with the theme, and nor does this. */
+.place-name { font: 600 .78rem/1.2 var(--font-text); color: #1d2330; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; pointer-events: none; white-space: nowrap; }
+/* Before a place is chosen there is nothing to draw on, at the step where the map is only looked at. */
+body[data-plain][data-step-op="map.view"] .map-tools[hidden] { display: none; }
+.chora-more { margin: .8rem 0; }
+.chora-more > summary { cursor: pointer; font-weight: 700; }
 button.link { border: 0; background: none; color: var(--accent); padding: 0; text-decoration: underline; font-size: .85rem; }
 .maplibregl-map { font: inherit; }
 /* MapLibre's attribution sits on the map, whose basemap does not change with the theme, on its own
@@ -755,10 +761,21 @@ code.code-chip { font-family: var(--font-mono); font-size: .85em; padding: 0 .3e
 /* The one line that opens the interview (in the workflow rail; above step 1 on a narrow screen): quiet, and secondary to step 1's drop zone. */
 .methodos-banner { margin: 1.25rem 0 -.5rem; font-size: .95rem; color: var(--muted); }
 .methodos-banner a { color: var(--accent); }
-/* The opening's call to action (index.html, #methodos-banner): Map your data named, with its Start; the other ways in beneath it, small. */
-.methodos-banner .banner-start { display: block; color: var(--fg); font-size: 1rem; }
-.methodos-banner .banner-start button { margin-left: .35rem; }
-.methodos-banner .banner-else { display: block; margin-top: .5rem; font-size: .85rem; }
+/* The other ways in, small, in the rail. */
+.methodos-banner .banner-else { display: block; }
+/* The opening's call to action (index.html, #methodos-door): Map your data, first in the centre; and the same, offered of a
+   table chosen with no workflow followed (#map-offer). */
+main.layout > .methodos-door { border: 2px solid var(--accent); border-radius: 10px; background: var(--card); padding: 1rem 1.25rem; margin-top: 1.25rem; }
+.methodos-door[hidden], .map-offer[hidden] { display: none; }
+.methodos-door h2 { margin: 0 0 .5rem; font-size: 1.35rem; }
+.methodos-door p { margin: .5rem 0; }
+.map-offer { border: 2px solid var(--accent); border-radius: 8px; padding: .7rem .9rem; margin: .8rem 0 0; }
+.map-offer p { margin: 0 0 .6rem; }
+/* Followed, Map your data has no use for what the page says of its formats, nor for the picture. */
+body[data-plain] .intro .lede-more, body[data-plain] .intro .plato-mark, body[data-plain] #intro-toggle { display: none; }
+.drop .drop-plain, body[data-plain] .drop .drop-any { display: none; }
+body[data-plain] .drop .drop-plain { display: block; }
+.methodos-locate-unknown > .warn[hidden] { display: none; }
 #methodos-tracker-h { display: block; }
 /* A step not yet available is greyed, not numbered and skipped; the reason stays readable. */
 .track-step.is-unavailable { counter-increment: none; border: 1px dashed var(--line); }
@@ -823,7 +840,7 @@ body[data-workflow] #action:not([hidden]) + #progress:not([hidden]):has(+ #resul
      steps 1 to 5, the storage warning, and, from 60rem to 78rem, the tools; the browser checks hold it to twelve
      or fewer, layout_checks), then the flexible row that a rail taller than the steps fills. */
   main.layout { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; grid-template-rows: repeat(12, auto) 1fr; column-gap: 1.5rem; align-items: start; padding-top: 1.25rem; }
-  main.layout > * { grid-column: 1; margin-top: 0; margin-bottom: 1.25rem; }
+  main.layout > *, main.layout > .methodos-door { grid-column: 1; margin-top: 0; margin-bottom: 1.25rem; }
   main.layout > .workflow-rail { grid-column: 2; grid-row: 1 / -1; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; overscroll-behavior: contain; margin: 0;
     display: flex; flex-direction: column; }
   /* The tracker as a column in the rail, of which only the list of steps scrolls: the step's message and its
@@ -854,7 +871,7 @@ body[data-workflow] #action:not([hidden]) + #progress:not([hidden]):has(+ #resul
 @media (min-width: 78rem) {
   header.top, main.layout, footer { max-width: 84rem; }
   main.layout { grid-template-columns: 13.5rem minmax(0, 46rem) 18rem; column-gap: 2rem; justify-content: center; }
-  main.layout > * { grid-column: 2; }
+  main.layout > *, main.layout > .methodos-door { grid-column: 2; }
   main.layout > .workflow-rail { grid-column: 3; }
   main.layout > #toolbox { grid-column: 1; grid-row: 1 / -1; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0 .2rem .5rem 0; }
   /* The tools rail: each card its name and label, the whole card still the link to the tool (Chora's to its
@@ -947,6 +964,8 @@ body[data-georef] #methodos-chora, body[data-georef] #for-tool .step-link:has(a[
 }
 /* A map narrower than the basemap's switcher and the key side by side: the key goes to the top right, under the zoom buttons. */
 section.chora .chora-mapwrap { container: chora-map / inline-size; }
+/* The credit takes two lines on a map this narrow: the basemap's switcher stands clear of it. */
+@container chora-map (width < 60rem) { .basemaps { bottom: 3.4rem; } }
 @container chora-map (width < 34rem) { .map-key { top: 4.6rem; bottom: auto; } }
 /* A map narrower than Chora's own page gave it (beside the workflow rail, or in a narrow column): the panel of
    tracing with assistance narrower and smaller, so that it leaves the map's middle, where a trace is clicked, clear. */
@@ -1556,3 +1575,17 @@ body[data-review-zero] .review-bar, body[data-review-zero] .review-bulk, body[da
 .namesakes { margin: .4rem 0 0; }
 /* The panel of Wikidata items is only for who said they would make some: elsewhere in a scholar-facing workflow it is not offered. */
 body[data-plain]:not(:has(#methodos-track li[data-step="wikidata"])) #wikidata { display: none; }
+/* What a lookup sends, said whole and once above its button's details. */
+body[data-plain] .lookup-sends { margin-top: .4rem; }
+.lookup-more { margin: .3rem 0 .6rem; }
+.lookup-more > summary { cursor: pointer; }
+.lookup-more ul { margin: .3rem 0; padding-left: 1.2rem; }
+/* At a phone's width the review is long, and the one button that saves it and goes on is under the step's title, far above:
+   there it stays at the foot of the window, in reach wherever the reader is (src/app.js, finishWords puts it in #step-own). */
+@media (width < 60rem) {
+  body[data-plain][data-review-step] #step-own:has(> #finish):not([hidden]) { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; margin: 0; padding: .6rem 1rem calc(.6rem + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -2px 8px rgb(0 0 0 / .14); }
+  body[data-plain][data-review-step] #step-own > #finish { width: 100%; }
+  body[data-plain][data-review-step] #step-own > #finish-note { margin: .3rem 0 0; font-size: .9rem; }
+  body[data-plain][data-review-step]:has(#step-own:not([hidden]) > #finish) { padding-bottom: 6.5rem; }
+  body[data-plain][data-review-step] #review { scroll-padding-bottom: 6.5rem; }
+}

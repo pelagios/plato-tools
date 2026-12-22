@@ -233,7 +233,7 @@ export async function placeFacts(subjects, ids, env, { signal } = {}) {
  *   features      records read by the caller, by id or address (none is fetched here);
  *   reopen, discard   as save() takes them: the file written, read back for the version check, and removed if refused.
  * Returns { report, outputs, plan: { counts, leftWhy, unknownUsed, places }, withUnknown: the counts with such sources used,
- * withUnknownPlan: { leftWhy, unknownUsed } of that plan, batch?, incomplete? }.
+ * withUnknownPlan: { leftWhy, unknownUsed, places } of that plan, batch?, incomplete? }.
  * `outputs` is empty when nothing was written (planOnly, or no location to use: the dataset is as it was).
  */
 export async function locate({ subjects, work, options = {} }, env) {
@@ -256,7 +256,7 @@ async function locating({ subjects, work, options }, env) {
   for (const k of COUNTS.filter((x) => x !== 'use')) {
     for (const x of p.places.filter((y) => y.count === k)) rep.add('warning', `locate-${x.status}`, LOCATE_TEXT[k], `${x.label || x.id}${LOCATE_TEXT.why[x.status] ? `: ${LOCATE_TEXT.why[x.status]}` : ''}${x.reason ? ` (${x.reason})` : ''}`);
   }
-  const result = { plan: shown(p), withUnknown, withUnknownPlan: { leftWhy: pu.leftWhy, unknownUsed: pu.unknownUsed }, words: locateWords(p.counts, p.leftWhy), reviewer: w.reviewer?.name ?? null };
+  const result = { plan: shown(p), withUnknown, withUnknownPlan: { leftWhy: pu.leftWhy, unknownUsed: pu.unknownUsed, places: shown(pu).places }, words: locateWords(p.counts, p.leftWhy), reviewer: w.reviewer?.name ?? null };
   if (options.planOnly) return { report: rep.toJSON(), outputs: [], ...result };
   if (!p.counts.use) { rep.warning('locate-nothing', LOCATE_TEXT.nothing); return { report: rep.toJSON(), outputs: [], ...result }; }
 

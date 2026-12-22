@@ -99,6 +99,7 @@ export const FLOW = {
   stillOpen: (open) => ({ head: `${places(open)} still ${open === 1 ? 'has' : 'have'} suggestions you have not decided on.`,
     text: `${open === 1 ? 'It' : 'They'} will be left without a match. Go on?`, yes: 'Go on', no: 'Keep deciding' }),
   /** The step that takes the matched places' locations, in its row once done. */
+  kept: 'Your matched places keep the locations in your table.',
   located: (k) => (k ? `${n(k)} ${k === 1 ? 'location' : 'locations'} added from your matches.` : 'No location was taken from the matches.'),
   nothingToSave: 'No matches to save. Your places go on as they are.',
 

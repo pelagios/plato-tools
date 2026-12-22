@@ -59,20 +59,20 @@ test('what is asked follows the permission: undecided, allow; allowed since the 
 
 test('the card\'s words: plain, say that nothing is sent by allowing, what the gazetteer will see, and where to change it', () => {
   const at = { n: 4, title: 'Find your places in WHG' };
-  for (const kind of ['allow', 'reload', 'allowed']) {
-    const w = WHG_ASK[kind];
-    for (const s of [w.heading, w.why(at), w.what, w.yes, w.later || '']) {
-      assert.doesNotMatch(s, /Methodos|Krisis|Chora|Content Security|CSP|\bpolic|\borigin|connect-src|\btoken\b/i, `${kind}: ${s}`);
-    }
-    assert.match(w.why(at), /“Find your places in WHG”/, kind);
-    assert.match(w.what, /in Permissions\.$/, kind);
+  for (const kind of ['allow', 'reload']) {
+    const w = WHG_ASK[kind], said = [w.heading, w.why(at), w.what, w.yes, w.later].join(' ');
+    assert.doesNotMatch(said, /Methodos|Krisis|Chora|Content Security|CSP|\bpolic|\borigin|connect-src|\btoken\b/i, kind);
+    assert.match(w.why(at), /step 4\b/, kind);
+    assert.match(w.what, /^Nothing is sent .* in Permissions\.$/, kind);
+    assert.ok(said.split(/\s+/).length <= 80, `${kind}: ${said.split(/\s+/).length} words, where the card had some 130`);
   }
-  assert.equal(WHG_ASK.allow.heading, 'Allow the World Historical Gazetteer now?');
-  assert.match(WHG_ASK.allow.why(at), /^Step 4 of this workflow, .* say yes, and the page loads again once, with your workflow kept\.$/);
-  assert.match(WHG_ASK.allow.what, /^Nothing is sent by allowing it\. .* you send it yourself; the gazetteer then sees the names you look up/);
-  assert.deepEqual([WHG_ASK.allow.yes, WHG_ASK.allow.later], ['Allow, and load the page again', 'Decide later']);
-  assert.equal(WHG_ASK.allowed.later, undefined, 'a confirmation has one button');
-  assert.match(WHG_ASK.laterSaid, /^You will be asked at the step that looks your places up\./);
+  assert.equal(WHG_ASK.allow.heading, 'Allow the World Historical Gazetteer?');
+  assert.match(WHG_ASK.allow.why(at), /another web site.* The page reloads once, with your work kept\.$/);
+  assert.deepEqual([WHG_ASK.allow.yes, WHG_ASK.allow.later], ['Allow, and reload', 'Ask me later']);
+  // Afterwards, one line: nothing to press.
+  assert.equal(WHG_ASK.allowed, undefined);
+  assert.equal(WHG_ASK.allowedSaid, 'The World Historical Gazetteer is allowed. Nothing has been sent to it.');
+  assert.equal(WHG_ASK.laterSaid, 'You will be asked again at the step that looks your places up.');
 });
 
 test('nothing is allowed without the click: the page records the permission in one place, for the card\'s own button and the lookup step\'s, and the card is on the page', () => {

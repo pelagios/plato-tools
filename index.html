@@ -40,14 +40,22 @@
   </div>
   <div id="intro" class="intro">
     <img class="plato-mark" src="./src/plato-thinking.png" width="320" height="217" alt="">
-    <p class="lede">Check and convert data about places in the formats of PLATO, compare the versions of a dataset, prepare it for publishing, and see it on the map; the <a href="https://plato.pelagios.org/guide/">PLATO guide</a> explains the formats, and <a href="https://plato.pelagios.org/guide/tools.html">how to use each tool</a>. <span class="promise">Your files stay on your computer, and nothing is sent to any other site unless you allow it.</span> A dataset of a million places has been checked and converted in this page; <a href="https://plato.pelagios.org/guide/tools.html#large-datasets">how large a dataset your browser can take</a>, and what changes on <a href="https://github.com/pelagios/plato-tools#from-the-command-line">the command line</a>, which also takes many files at once, is in the guide.</p>
+    <p class="lede"><span class="lede-more">Check and convert data about places in the formats of PLATO, compare the versions of a dataset, prepare it for publishing, and see it on the map; the <a href="https://plato.pelagios.org/guide/">PLATO guide</a> explains the formats, and <a href="https://plato.pelagios.org/guide/tools.html">how to use each tool</a>. </span><span class="promise">Your files stay on your computer, and nothing is sent to any other site unless you allow it.</span><span class="lede-more"> A dataset of a million places has been checked and converted in this page; <a href="https://plato.pelagios.org/guide/tools.html#large-datasets">how large a dataset your browser can take</a>, and what changes on <a href="https://github.com/pelagios/plato-tools#from-the-command-line">the command line</a>, which also takes many files at once, is in the guide.</span></p>
   </div>
 </header>
 <main class="layout">
+  <!-- The opening's call to action, first in the centre: Map your data, what it does and what it needs, begun with a file or with a
+       pasted list (src/methodos/page.js). Hidden once a file is chosen: a table then has its own offer (#map-offer). -->
+  <section id="methodos-door" class="methodos-door" aria-labelledby="methodos-door-h">
+    <h2 id="methodos-door-h">Map your data: put your list of places on a map</h2>
+    <p>Have a spreadsheet, or just a list of names? Each name is looked up in the World Historical Gazetteer (WHG), a free index of historical places. You choose which suggestion, if any, is your place, and you get your spreadsheet back with a link and a map location for each match.</p>
+    <p class="methodos-buttons"><button type="button" id="methodos-quick" class="primary">Start with a spreadsheet</button> <button type="button" id="methodos-quick-paste">Paste a list of names</button></p>
+    <p class="muted">Your file stays on your computer. The names are sent to WHG only when you say so, and you need a free account there.</p>
+  </section>
   <!-- The workflow rail: beside the steps from 60rem (src/styles.css), sticky, it holds the one line that opens Methodos's
        interview while no workflow is followed, and the tracker while one is; below 60rem its contents flow with the page. -->
   <div id="workflow-rail" class="workflow-rail">
-    <p id="methodos-banner" class="methodos-banner"><span class="banner-start"><strong>Have a list of place names? Map your data</strong>: find each place in a gazetteer, step by step. <button type="button" id="methodos-quick" class="primary">Start</button></span> <span class="banner-else">Something else? <a href="#methodos" id="methodos-ask">Answer two questions</a><span class="banner-or">, or <button type="button" id="methodos-open-banner" class="link">open a project</button> saved before, or <button type="button" id="whg-open-banner" class="link">one kept in WHG</button>.</span></span></p>
+    <p id="methodos-banner" class="methodos-banner"><span class="banner-else">Something else? <a href="#methodos" id="methodos-ask">Answer two questions</a><span class="banner-or">, or <button type="button" id="methodos-open-banner" class="link">open a project</button> saved before, or <button type="button" id="whg-open-banner" class="link">one kept in WHG</button>.</span></span></p>
     <!-- A project (.platoproj, src/engine/methodos/project.js) chosen here or in the tracker; what came of it is said here while no workflow is shown. -->
     <input type="file" id="methodos-project-file" accept=".platoproj" hidden>
     <p id="methodos-project-said" class="methodos-project-said" role="status" hidden></p>
@@ -106,7 +114,7 @@
         </div>
       </details>
       <!-- How Methodos follows the tools: below the buttons and folded, so that the step list, the message and the buttons stay in view in the rail. -->
-      <details class="track-about"><summary>How the steps are followed</summary><p class="track-note">The workflow keeps your place and sees what is done on this page: a step is done when its run on the right file finishes, and a step that stops or fails says why. Only a step that is yours to do (checking columns, deciding on matches, drawing on the map) waits for you to say it is done. <span class="greek-name">Methodos</span> is the tool that does this.</p></details>
+      <details class="track-about"><summary>How this works</summary><p class="track-note">Some steps need nothing from you, and tick themselves off when they have finished; one that stops says why. Others are yours (checking columns, deciding on matches, looking at the map), and wait for you to say you have finished. You can go back a step, or close the page and return: your place is kept in this browser. <span class="greek-name">Methodos</span> is the tool that does this.</p></details>
       <p id="methodos-said" class="visually-hidden" aria-live="polite"></p>
     </section>
   </div>
@@ -116,7 +124,7 @@
     <form id="methodos-interview" class="interview">
       <fieldset class="question" id="mq-have"><legend>1. What do you have?</legend></fieldset>
       <fieldset class="question" id="mq-want"><legend>2. What do you want at the end?</legend></fieldset>
-      <fieldset class="question" id="mq-more" hidden><legend>3. Anything of these?</legend></fieldset>
+      <fieldset class="question" id="mq-more" hidden><legend>3. A few details</legend></fieldset>
     </form>
     <p id="methodos-verdict" class="methodos-verdict" aria-live="polite"></p>
     <div id="methodos-plan" class="methodos-plan" hidden></div>
@@ -156,15 +164,18 @@
     <h2 id="files-h" tabindex="-1"><span class="step">1</span> Choose your data</h2>
     <p id="for-tool" class="for-tool" hidden></p>
     <!-- The file kept from last time (src/lib/kept-file.js), offered on a new visit or a reload; filled by src/app.js (keptOffer). -->
-    <p id="kept-file" class="kept-file" role="status" hidden><span class="kept-what"></span> <button type="button" id="kept-use" class="primary">Use it</button> <button type="button" id="kept-forget">Forget it</button></p>
+    <p id="kept-file" class="kept-file" role="status" hidden><span class="kept-what"></span> <button type="button" id="kept-use">Use it</button> <button type="button" id="kept-forget">Forget it</button></p>
     <label class="drop compact-drop" id="drop">
       <input type="file" id="picker" multiple>
       <span>Drop a file here, or <u>choose one</u>.</span>
-      <small>Any format PLATO tools reads (<a href="https://plato.pelagios.org/guide/tools.html#what-it-reads-and-writes">which</a>). Then choose what to do with it, or start from one of the tools. No data to hand? <a id="try-files" href="./try/plato-tools-try-files.zip" download>Download example files</a> (zip, 344 KB), with what each should show. New to PLATO? Start from <a id="get-templato" href="https://plato.pelagios.org/guide/spreadsheets/index.html#get-templato">temPlato</a>, the spreadsheet template: fill its sheets, and drop the workbook here.</small>
+      <small class="drop-plain">A spreadsheet (.xlsx) or a CSV file, with a row for each place. Nothing to hand? <a href="./try/plato-tools-try-files.zip" download>Download example files</a>.</small>
+      <small class="drop-any">Any format PLATO tools reads (<a href="https://plato.pelagios.org/guide/tools.html#what-it-reads-and-writes">which</a>). Then choose what to do with it, or start from one of the tools. No data to hand? <a id="try-files" href="./try/plato-tools-try-files.zip" download>Download example files</a> (zip, 344 KB), with what each should show. New to PLATO? Start from <a id="get-templato" href="https://plato.pelagios.org/guide/spreadsheets/index.html#get-templato">temPlato</a>, the spreadsheet template: fill its sheets, and drop the workbook here.</small>
     </label>
     <!-- Hermes: a pasted list of names, read as a table of places of one column; filled by src/app.js, worded in src/engine/words.js (PASTE_WORDS). -->
     <details id="paste" class="paste"></details>
     <div id="chosen" hidden></div>
+    <!-- A table of places chosen with no workflow followed: what it can be used for, before every tool's own actions (src/methodos/page.js, mapOffer). -->
+    <div id="map-offer" class="map-offer" hidden><p><strong></strong> <span></span></p><button type="button" id="map-offer-go" class="primary"></button></div>
     <!-- In a workflow, once its file is chosen and recognised, step 1 folds to this one line, with a way to open it again (src/app.js, foldFiles). -->
     <p id="chosen-line" class="chosen-line" hidden><span class="chosen-what"></span> <button type="button" id="change-file" class="link" aria-controls="files">Change</button></p>
   </section>
@@ -209,7 +220,7 @@
     <div class="actions" data-tools="check convert figures">
       <button id="check" class="primary" data-tools="check">Check</button>
       <span class="or" data-tools="">or</span>
-      <label for="target" class="visually-hidden" data-tools="convert figures">Convert to</label>
+      <label for="target" class="visually-hidden" data-tools="convert figures" data-plain-words="target">Convert to</label>
       <select id="target" data-tools="convert figures"></select>
       <button id="convert" data-tools="convert figures">Convert</button>
     </div>
@@ -277,7 +288,7 @@
         <div class="lookup-other" hidden>
           <label for="lookup-endpoint">Its address</label>
           <input id="lookup-endpoint" type="url" placeholder="https://example.org/reconcile" size="40">
-          <label for="lookup-iri">How to make a candidate's address from its id (if its ids are not addresses)</label>
+          <label for="lookup-iri"><span data-plain-words="lookup-iri">How to make a candidate's address from its id (if its ids are not addresses)</span></label>
           <input id="lookup-iri" type="text" placeholder="https://www.wikidata.org/wiki/{{id}}" size="40">
         </div>
       </fieldset>
@@ -292,33 +303,34 @@
         </div>
         <small id="whg-token-help"><a href="https://whgazetteer.org/" target="_blank" rel="noopener noreferrer">Get your token: sign in at whgazetteer.org, open your profile, and copy the token shown there</a> (it opens in a new tab; nothing is sent from here). Press Enter to use it in this tab only, or Remember my token to keep it in this browser. Forgetting a token does not revoke it: only regenerating it in your WHG profile does.</small>
       </div>
-      <label for="lookup-places">Which places</label>
+      <!-- (In a scholar-facing workflow, put in the fold below at the first lookup, where every choice is the same places: src/app.js, whichPlaces.) -->
+      <div id="lookup-which"><label for="lookup-places">Which places</label>
       <select id="lookup-places"></select>
-      <button id="lookup-only-unlinked" type="button" class="link">Only places without a gazetteer link</button>
-      <!-- In a scholar-facing workflow (Map your data) the service, the block below and the queries exactly as sent are put in here, folded
-           (src/app.js, plainWords): which places and the button are the choices left. Outside one it is hidden, and every part is where it was. -->
-      <details id="lookup-expert" class="expert lookup-expert" hidden><summary></summary><p class="expert-note"></p><div id="lookup-expert-body"></div><div id="lookup-expert-sent"></div></details>
+      <button id="lookup-only-unlinked" type="button" class="link">Only places without a gazetteer link</button></div>
       <div id="lookup-advanced">
-      <label><input id="lookup-all-names" type="checkbox"> Also send each place's other names, one query each (the preview shows the cost)</label>
+      <label><input id="lookup-all-names" type="checkbox"> <span data-plain-words="lookup-names">Also send each place's other names, one query each (the preview shows the cost)</span></label>
       <!-- Krisis × Methodos: query variants (opt-in); its words are words.js variantWords, put in by src/app.js. -->
-      <label><input id="lookup-variants" type="checkbox"> <span id="lookup-variants-text"></span></label>
+      <label><input id="lookup-variants" type="checkbox"> <span id="lookup-variants-text" data-plain-words="lookup-variants"></span></label>
       <label for="lookup-lang">The dataset's language, for names that give none of their own: a code such as <code class="code-chip">en</code>, <code class="code-chip">la</code> or <code class="code-chip">ang</code>, or type a language's name to find its code (for the World Historical Gazetteer only; leave it empty to send none)</label>
       <div class="lang-box"><input id="lookup-lang" type="text" autocomplete="off" spellcheck="false" maxlength="35" size="8" aria-describedby="lookup-lang-problem"></div>
       <p id="lookup-lang-problem" class="warn" role="alert" hidden></p>
       <fieldset class="lookup-filters">
         <legend>Filters, each off unless you turn it on</legend>
-        <label><input id="lookup-countries" type="checkbox"> Only candidates in the place's own countries. This is a filter: it hides everything outside it, including the right answer if the countries are wrong.</label>
-        <label><input id="lookup-near" type="checkbox"> Only candidates near the place. This is a filter: it hides everything outside it, including the right answer. It sends the place's coordinates.</label>
+        <label><input id="lookup-countries" type="checkbox"> <span data-plain-words="lookup-countries">Only candidates in the place's own countries. This is a filter: it hides everything outside it, including the right answer if the countries are wrong.</span></label>
+        <label><input id="lookup-near" type="checkbox"> <span data-plain-words="lookup-near">Only candidates near the place. This is a filter: it hides everything outside it, including the right answer. It sends the place's coordinates.</span></label>
         <label for="lookup-near-km">Near means within this many kilometres</label>
         <input id="lookup-near-km" type="number" min="1" max="20015" step="1" value="25">
       </fieldset>
       <!-- A place whose own address is a gazetteer's (a TEI ref, a Recogito link) is kept so, and flagged for the reviewer when WHG's best candidate is further than this (lookup.js refCheck). -->
-      <label for="lookup-disagree-km">Flag a place whose own gazetteer link is further than this many kilometres from WHG's best candidate (it is then left for you, never accepted in bulk)</label>
+      <label for="lookup-disagree-km" data-plain-words="lookup-disagree">Flag a place whose own gazetteer link is further than this many kilometres from WHG's best candidate (it is then left for you, never accepted in bulk)</label>
       <input id="lookup-disagree-km" type="number" min="1" max="20015" step="1" value="25">
       </div>
       <!-- Scope (Issue #33): the workflow's, or outside one this tab's, with a way to edit it (src/scope-page.js). -->
       <div id="lookup-scope" class="lookup-scope"></div>
       <div id="lookup-preview"></div>
+      <!-- In a scholar-facing workflow (Map your data) the service, the block above and the queries exactly as sent are put in here, folded
+           (src/app.js, plainWords): which places and the button are the choices left. Outside one it is hidden, and every part is where it was. -->
+      <details id="lookup-expert" class="expert lookup-expert" hidden><summary></summary><p class="expert-note"></p><div id="lookup-expert-body"></div><div id="lookup-expert-sent"></div></details>
       <p id="lookup-permission" hidden></p>
       <!-- In a scholar-facing workflow, in place of that line: the one button the step then has (src/app.js, allowShown). -->
       <div id="lookup-allow-card" class="lookup-allow" hidden><button id="lookup-allow" type="button"></button><p id="lookup-allow-why"></p></div>

@@ -213,6 +213,30 @@ export function createMap(container, { state, onPlaceClick, onStyleError, onSour
     map.easeTo({ center: f.geometry.coordinates, zoom });
   });
 
+  let naming = false, nameMarkers = [], namesFor = '';
+  const clearNames = () => { for (const m of nameMarkers) m.remove(); nameMarkers = []; namesFor = ''; };
+  function drawNames() {
+    if (!naming || !map.getLayer('chora-overview-points')) return;
+    const seen = new Set(), placed = [], out = [];
+    for (const f of map.queryRenderedFeatures({ layers: ['chora-overview-points'] })) {
+      const { id, label } = f.properties, coords = f.geometry.coordinates;
+      if (!label || seen.has(id)) continue;
+      seen.add(id);
+      const p = map.project(coords), box = { x: p.x + 6, y: p.y - 9, w: label.length * 7 + 6, h: 18 };
+      if (placed.some((b) => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h)) continue;
+      placed.push(box); out.push({ label, coords });
+    }
+    const now = JSON.stringify(out);
+    if (now === namesFor) return;   // as they are already: a marker added would ask for another frame, and another idle
+    clearNames(); namesFor = now;
+    nameMarkers = out.map(({ label, coords }) => {
+      const el = document.createElement('span');
+      el.className = 'place-name'; el.textContent = label; el.setAttribute('aria-hidden', 'true');   // (the list beside the map has them for a reader)
+      return new maplibregl.Marker({ element: el, anchor: 'left', offset: [7, 0] }).setLngLat(coords).addTo(map);
+    });
+  }
+  map.on('idle', drawNames);
+
   // Drawing. Terra Draw keeps its own layers; they go when the style changes, so the drawings are
   // taken out first and put back after.
   function startDraw() {
@@ -291,6 +315,16 @@ export function createMap(container, { state, onPlaceClick, onStyleError, onSour
         return new maplibregl.Marker({ element: el }).setLngLat(c.coords).addTo(map);
       });
     },
+    /**
+     * The places' names beside their dots, or none: for a few places looked at, not a dataset (src/chora/app.js). HTML
+     * markers, as no style is asked for glyphs. A place held in a cluster has none until the map is nearer, nor has one
+     * whose name would lie over another's.
+     */
+    setNames(on) {
+      naming = !!on;
+      if (naming) drawNames(); else clearNames();
+    },
+    names: () => nameMarkers.map((m) => m.getElement().textContent),
     /** The candidates' markers on the map now, for tests: [{ id, n, lngLat }]. */
     candidateMarkers: () => markers.map((m) => ({ id: m.getElement().dataset.cand, n: Number(m.getElement().textContent), lngLat: m.getLngLat().toArray() })),
     fit(bbox, maxZoom = 9) {

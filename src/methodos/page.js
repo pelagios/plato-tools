@@ -21,6 +21,7 @@ import { stepMark, whereWords, lower } from './layout.js';
 import { whgAsk as whgUpFront, WHG_ASK, WHG_OPS } from './whg-ask.js';
 import { lossyWords, toolTip, PLAIN_WAITS, PLAIN_REVIEW_NEXT, PLAIN_REVIEW_FIRST, PLAIN_MAP, PLAIN_PUBLISH, plainPart, publishNext, PRESS_SAVE, onlyDecisions, decisionsSummary, outcome } from '../engine/plain.js';
 import { FLOW, STAGES, stagesOf, runsItself, backTo as lastOwn, reviewTally, downloadName, flatTally, brief, endCard, anyAnswer, faultyRows } from '../engine/plain-flow.js';
+import { MODEL, mapOffer, chooseTable, PLAIN_ASKS, PLAIN_BASE, notIncluded, doneWords, locatePlain, LOCATE_PLAIN, lookAtMap } from '../engine/plain-steps.js';
 import { whyWords, shareLink, ENROL, WorkbenchError, WORDS, capWords } from '../engine/workbench.js';
 import { stateOf, fromSnapshot } from './whg.js';
 
@@ -219,12 +220,14 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   radios(want, 'methodos-want', WANT);
   const picked = (name) => q(interview, `input[name="${name}"]:checked`)?.value;
 
+  /** Whether what the answers lead to is said in plain words (Map your data). */
+  const plainChoice = () => choice?.kind === 'recipe' && !!RECIPES[choice.recipe]?.plain;
   function askMore() {
     for (const n of [...more.children]) if (n.tagName !== 'LEGEND') n.remove();
     const qs = questionsFor(choice);
     more.hidden = !qs.length;
     for (const { key, question, answers, default: dflt } of qs) {
-      const fs = el('fieldset', { className: 'yes-no' }, el('legend', { textContent: question }));
+      const fs = el('fieldset', { className: 'yes-no' }, el('legend', { textContent: (plainChoice() && PLAIN_ASKS[key]) || question }));
       fs.dataset.ask = key;
       const box = el('div', { className: 'choices' });
       // A question whose two answers are two ways of doing a thing says them in its own words, and has the one it defaults to chosen.
@@ -244,16 +247,20 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   function baseField() {
     const asked = baseAsked(choice, yesNo);
     let fs = q(more, '#methodos-base-q');
+    if (fs && asked && fs.dataset.plain !== String(plainChoice() && !asked.needed)) { fs.remove(); fs = null; }   // asked in the other words
     if (!asked) { fs?.remove(); more.hidden = !questionsFor(choice).length; return; }
     if (!fs) {
+      const plain = plainChoice() && !asked.needed;
       const input = el('input', { type: 'url', id: 'methodos-base', name: 'methodos-base', autocomplete: 'url', spellcheck: false, value: page.base?.() || '' });
       input.setAttribute('aria-describedby', 'methodos-base-help');
-      fs = el('div', { id: 'methodos-base-q', className: 'methodos-text' }, el('label', { htmlFor: 'methodos-base', textContent: asked.question }), input,
-        el('p', { id: 'methodos-base-help', className: 'muted', textContent: `${asked.needed ? baseWhy(asked) : asked.why || 'Optional: minting takes it, where the dataset has none of its own.'} It is the base address in Options, which this changes too.` }));
+      const parts = [el('label', { htmlFor: 'methodos-base', textContent: plain ? PLAIN_BASE.question : asked.question }), input, el('p', { id: 'methodos-base-help', className: 'muted' })];
+      // For a scholar, a question few have an answer to: behind its own fold, open where an address is held already.
+      fs = el('div', { id: 'methodos-base-q', className: 'methodos-text' }, ...(plain ? [el('details', { open: !!input.value }, el('summary', { textContent: PLAIN_BASE.fold }), ...parts)] : parts));
+      fs.dataset.plain = String(plain);
       more.append(fs);
     } else if (q(fs, '#methodos-base') !== document.activeElement) q(fs, '#methodos-base').value = page.base?.() || q(fs, '#methodos-base').value;
     // Said afresh: the words change with the answers (with regions, what leaving it empty does).
-    q(fs, '#methodos-base-help').textContent = `${asked.needed ? baseWhy(asked) : asked.why || 'Optional: minting takes it, where the dataset has none of its own.'} It is the base address in Options, which this changes too.`;
+    q(fs, '#methodos-base-help').textContent = plainChoice() && !asked.needed ? PLAIN_BASE.help : `${asked.needed ? baseWhy(asked) : asked.why || 'Optional: minting takes it, where the dataset has none of its own.'} It is the base address in Options, which this changes too.`;
     const field = q(fs, '#methodos-base');
     field.required = asked.needed; field.setAttribute('aria-required', String(asked.needed));
     texts.base = field.value;
@@ -310,11 +317,13 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     }
     const p = plan(choice.recipe, answersFor(choice, yesNo, texts));
     verdict.textContent = `Your workflow: ${p.title}, in ${runs(p).length} steps.`;
+    if (plainChoice()) planEl.append(el('p', { className: 'track-note track-model', textContent: MODEL }));
     const list = el('ol', { className: 'track' });
     list.setAttribute('role', 'list');   // list-style: none drops the list's semantics in Safari without it
     stepList(list, p.steps, null, [], p.notes, !!RECIPES[p.key]?.plain);
     planEl.append(list);
-    if (p.left.length) planEl.append(el('p', { className: 'track-left', textContent: `Left out by your answers: ${p.left.map((s) => lower(s.title)).join('; ')}.` }));
+    const leftOut = plainChoice() ? notIncluded(p.left.map((s) => s.id)) : p.left.length ? `Left out by your answers: ${p.left.map((s) => lower(s.title)).join('; ')}.` : '';
+    if (leftOut) planEl.append(el('p', { className: 'track-left', textContent: leftOut }));
     // What the workflow cannot carry from the files it begins with (the recipe's `cannot`), said before it is followed.
     if (p.cannot.length) planEl.append(el('p', { className: 'track-left', textContent: 'What it cannot carry from your files:' }), el('ul', { className: 'track-note track-cannot' }, ...cannotItems(p.cannot)));
     // What is to be known before it is followed (the recipe's `before`, under these answers): a gazetteer's daily cap.
@@ -328,7 +337,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       planEl.append(el('p', { className: 'track-note track-before track-needs-whg' }, 'Looking the places up needs an account with the World Historical Gazetteer, and its token: the account is free, at ', a,
         ', and the token is on your profile there. The steps before the lookup need neither, and nothing is sent to the gazetteer until you allow it.'));
     }
-    startB.textContent = `Follow “${p.title}”`; startB.hidden = false;
+    startB.textContent = `${plainChoice() ? 'Start' : 'Follow'} “${p.title}”`; startB.hidden = false;
     planEl.hidden = false;
   }
 
@@ -350,8 +359,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   planEl.addEventListener('click', (e) => {
     // "paste a list of place names": the box under the drop zone (index.html, #paste), opened, the focus in it.
     if (e.target.closest('#methodos-paste')) {
-      const box = document.getElementById('paste');
-      if (box) { box.open = true; box.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center' }); box.querySelector('textarea')?.focus({ preventScroll: true }); }
+      openPaste();
       return;
     }
     const a = e.target.closest('a[data-methodos-tool]');
@@ -366,7 +374,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (h) { if (!h.hasAttribute('tabindex')) h.tabIndex = -1; h.closest('nav, section')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' }); h.focus({ preventScroll: true }); }
   });
   q(interview, '#methodos-close').addEventListener('click', () => close(true));
-  startB.addEventListener('click', async () => {
+  startB.addEventListener('click', () => startIt());
+  async function startIt() {
     const recipe = RECIPES[choice.recipe];
     const p = plan(recipe.key, answersFor(choice, yesNo, texts));
     // A workflow followed before, begun or not, is left for this one: its record and its files go.
@@ -391,19 +400,41 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     // A file already chosen in step 1 begins the workflow at once.
     const files = page.files();
     if (files.length) chosen(files);
-  });
+  }
 
-  // The opening's Start (index.html, #methodos-quick): Map your data begun with every answer its default, as if "A list of
-  // place names" and "Places on a map" were answered and Follow pressed. Should an answer be needed after all, the interview opens.
-  q(banner, '#methodos-quick')?.addEventListener('click', () => {
+  // The opening's Start (index.html, #methodos-quick; also "Paste a list of names", and the offer made of a table chosen first):
+  // Map your data begun with every answer its default, as if "A list of place names" and "Places on a map" were answered and
+  // Start pressed. Should an answer be needed after all, the interview opens.
+  async function quickStart() {
     for (const [name, v] of [['methodos-have', 'table'], ['methodos-want', 'map']]) q(interview, `input[name="${name}"][value="${v}"]`).checked = true;
     for (const k of Object.keys(yesNo)) delete yesNo[k];
     choice = choose('table', 'map');
     askMore(); baseField(); verdictNow();
-    if (answered(choice, yesNo, texts)) startB.click(); else open();
-  });
+    if (answered(choice, yesNo, texts)) await startIt(); else open();
+  }
+  const door = document.getElementById('methodos-door'), offerEl = document.getElementById('map-offer');
+  q(door, '#methodos-quick')?.addEventListener('click', quickStart);
+  offerEl?.querySelector('button').addEventListener('click', quickStart);
+  /** The box a list of names is pasted in (under the drop zone), opened, the focus in it. */
+  function openPaste() {
+    const box = document.getElementById('paste');
+    if (box) { box.open = true; box.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center' }); box.querySelector('textarea')?.focus({ preventScroll: true }); }
+  }
+  q(door, '#methodos-quick-paste')?.addEventListener('click', async () => { await quickStart(); if (pending) openPaste(); });
+  /** A table of places chosen with nothing followed: offered to Map your data, before every tool's own actions; the opening's card is then put away. */
+  function offerMap() {
+    const free = !banner.hidden && !viewing, chosenNow = !!page.files?.().length;
+    if (door) door.hidden = !free || chosenNow;
+    if (!offerEl) return;
+    const was = offerEl.hidden;
+    offerEl.hidden = !free || !chosenNow || page.table?.() !== 'table';
+    if (offerEl.hidden) return;
+    const w = mapOffer(page.placesCounted?.() ?? null);
+    offerEl.querySelector('strong').textContent = w.head; offerEl.querySelector('span').textContent = w.text; offerEl.querySelector('button').textContent = w.button;
+    if (was) offerEl.scrollIntoView({ block: 'nearest', behavior: 'auto' });   // (step 2 was brought into view as the file was recognised)
+  }
 
-  const bannerNow = () => { banner.hidden = !interview.hidden || !!wf || !!pending || !!changed; };
+  const bannerNow = () => { banner.hidden = !interview.hidden || !!wf || !!pending || !!changed; offerMap(); };
   const backTo = () => (banner.hidden ? document.querySelector('#methodos-card') : banner.querySelector('a'))?.focus();
   let opener = null;
   function open() {
@@ -820,7 +851,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (act === 'save') { saveP.click(); return; }
     if (act === 'map') { location.hash = '#chora'; return; }
     if (act === 'other') { page.otherFormats?.(); return; }
-    if (act === 'another') { const again = () => banner.querySelector('#methodos-quick')?.click(); chain(async () => { if (!await askDiscard(again)) leave(again); }); return; }
+    if (act === 'another') { const again = () => quickStart(); chain(async () => { if (!await askDiscard(again)) leave(again); }); return; }
     chain(async () => {
       const last = lastWritten();
       if (!last) return;
@@ -842,6 +873,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
    * without a word where nothing has been made yet, nor ever was (`further`); else it is asked whether to start again with it.
    */
   function tableRead(table) {
+    offerMap();
     return chain(async () => {
       if (viewing || changed || !chosenRefs) return;
       if (pending && RECIPES[pending.key]?.plain) {
@@ -966,6 +998,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   function chosen(files) {
     // At the columns, the matching shown is held as another file takes its place: "Keep the first file" puts it back.
     if (plainWf() && atStep()?.op === 'read.columns' && sameRefs(currentInput(wf, atStep()), chosenRefs)) { const m = matchingNow(); leftAs = m ? { mapping: JSON.parse(JSON.stringify(m)), name: 'columns.json' } : null; }
+    offerMap();
     chain(async () => {
       files = [...(files || [])];
       if (!files.length) return;
@@ -1325,7 +1358,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (!s || active) return;
     const went = loc?.refs || locateInputs(s)?.refs;
     if (!went) return;
-    wf = runner.complete(locateTake(s), s.id, { dataset: went }, { result: { locate: { taken: 0, why: 'declined' }, ...(plainWf() ? { said: FLOW.located(0) } : {}) } });
+    const c = loc?.plan?.counts, alreadyThere = !!c?.located && c.located === c.matched;   // every match has a location of its own already
+    wf = runner.complete(locateTake(s), s.id, { dataset: went }, { result: { locate: { taken: 0, why: 'declined' }, ...(plainWf() ? { said: alreadyThere ? FLOW.kept : FLOW.located(0) } : {}) } });
     loc = null;
     say(plainWf() ? null : `No location was taken from the matches: the workflow goes on with ${names(went)}, as it was.`);
     arrive(); await keep(); render(false); await carryOn();
@@ -1421,16 +1455,17 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     for (const node of CENTRE) move(node, head);
     for (const node of [keptEl, leaveB]) move(node, footEl);
     // Under the title: what is asked, else the step's one button; then what to do, in words.
-    document.getElementById('workflow-title').after(questEl, hereEl, ...(own ? [own] : []), locEl, tMsg, endEl);
+    document.getElementById('workflow-title').after(questEl, hereEl, ...(own ? [own] : []), tMsg, locEl, endEl);
   }
   /**
    * In a workflow in plain words one button is marked as the one to press, the first of these that is shown; every
    * other is as plain as the rest. Called as the tracker is drawn, and by the host when its own of them change (src/app.js).
    */
+  const onMapNow = () => document.body.dataset.chora !== undefined;   // the map is open (its link is then not shown: styles.css)
   function onePrimary() {
     if (!centred) return;
     const lead = [questEl.querySelector('button.primary'), pickB, useB, compareB, runB, onB, reviewB, downloadB, locGoB, locSkipB, ...['columns-number', 'lookup-allow', 'regions-start', 'lookup-resume', 'lookup-send', 'convert', 'publish'].map((id) => document.getElementById(id)).filter((b) => own?.contains(b)), choraB, doneB, reopenB, restartB].filter(Boolean);
-    const shown = (b) => !b.hidden && !b.closest('[hidden]');
+    const shown = (b) => !b.hidden && !b.closest('[hidden]') && !(b === choraB && onMapNow());
     // Where the step's own button is in a panel below the title (the regions being settled), none of these is marked.
     const first = page.panelLeads?.() ? null : lead.find(shown);
     for (const b of lead) if (b.closest('#methodos-asked') === null) b.classList.toggle('primary', b === first);
@@ -1715,7 +1750,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   };
   // ---- The World Historical Gazetteer, asked for as the workflow is begun (whg-ask.js; index.html, #whg-ask) ----
   // The page's policy is written as it loads, so a site allowed later needs a reload: asked here, before any work, the
-  // reload costs nothing, and the policy of that load holds the gazetteer. "Decide later" (of this workflow) and "the page
+  // reload costs nothing, and the policy of that load holds the gazetteer. "Ask me later" (of this workflow) and "the page
   // was loaded again for this" are the tab's own (sessionStorage): they are not the workflow's record.
   const askEl = document.getElementById('whg-ask'), askSaid = document.getElementById('whg-ask-said');
   const ASK_LATER = 'plato-tools.methodos.whg-ask-later', ASK_ALLOWED = 'plato-tools.methodos.whg-ask-allowed';
@@ -1724,16 +1759,22 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   let asked = null, askFor = null, laterHere = null, askOf = [null, null];
   // Drawn again as it was last asked (a permission decided, a button of the card pressed): the card alone, not the tracker.
   const redrawWhgAsk = () => drawWhgAsk(...askOf);
+  // What is said of it afterwards ("allowed", "you will be asked again") is of the step it was said at, and goes with it.
+  const stepOfAsk = (steps) => String(steps?.findIndex((x) => x.st === 'current') ?? '');
+  function sayOfWhg(words, steps) { if (askSaid) { askSaid.textContent = words; askSaid.dataset.step = stepOfAsk(steps); askSaid.hidden = false; } }
   function drawWhgAsk(steps, id = null) {
     if (!askEl) return;
     askOf = [steps, id];
     const later = id !== null && (laterHere === id || tabGet(ASK_LATER) === id), just = tabGet(ASK_ALLOWED) === '1';
     asked = steps && page.whg ? whgUpFront({ steps, ...page.whg(), later, justAllowed: just }) : null;
+    // Loaded again with the gazetteer allowed: said in one line, with nothing to press, until the next step.
+    const allowed = asked?.kind === 'allowed';
+    if (allowed) { asked = null; tabSet(ASK_ALLOWED, null); sayOfWhg(WHG_ASK.allowedSaid, steps); }
     askFor = id;
     // The confirmation is shown once, for the workflow it was allowed in: with nothing to say of it any more, it is forgotten.
-    if (just && asked?.kind !== 'allowed' && steps && page.whg?.().inPolicy) tabSet(ASK_ALLOWED, null);
+    if (just && !allowed && steps && page.whg?.().inPolicy) tabSet(ASK_ALLOWED, null);
     askEl.hidden = !asked;
-    if (askSaid && (asked || !steps || steps.some((x) => WHG_STEPS.has(x.op) && x.st !== 'todo'))) { askSaid.hidden = true; askSaid.textContent = ''; }
+    if (askSaid && (asked || !steps || askSaid.dataset.step !== stepOfAsk(steps))) { askSaid.hidden = true; askSaid.textContent = ''; }
     if (!asked) { delete askEl.dataset.kind; return; }
     const w = WHG_ASK[asked.kind];
     askEl.dataset.kind = asked.kind;
@@ -1745,9 +1786,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   }
   askEl?.querySelector('#whg-ask-yes').addEventListener('click', async () => {
     if (!asked) return;
-    if (asked.kind === 'allowed') { tabSet(ASK_ALLOWED, null); redrawWhgAsk(); return; }
     // Allowed by this click and no other; then the page loads again (permissions.reload keeps what is open, and asks first
-    // if anything would be lost: then the card stays, as "Load the page again now?").
+    // if anything would be lost: then the card stays, as "Reload the page now?").
     tabSet(ASK_ALLOWED, '1');
     const went = await (asked.kind === 'allow' ? page.allowWhg() : page.reloadPage());
     if (!went) redrawWhgAsk();
@@ -1756,7 +1796,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (!asked) return;
     laterHere = askFor; tabSet(ASK_LATER, askFor); tabSet(ASK_ALLOWED, null);
     redrawWhgAsk();
-    if (askSaid) { askSaid.textContent = WHG_ASK.laterSaid; askSaid.hidden = false; }
+    sayOfWhg(WHG_ASK.laterSaid, askOf[0]);
   });
   function render(focus) {
     bannerNow();
@@ -1802,7 +1842,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     cannotEl.querySelector('ul').replaceChildren(...cannotItems(cannot));
     const i = at ? steps.findIndex((s) => s.id === at.id) : -1;
     const s = i >= 0 ? steps[i] : null;
-    const title = s ? whereWords(i, steps.length, OPERATIONS[s.op].tool, s.title, plain) : null;   // also the centre's title, and the strip's words
+    const title = s && plain && !shown ? chooseTable(tTitle.textContent) : s ? whereWords(i, steps.length, OPERATIONS[s.op].tool, s.title, plain) : null;   // also the centre's title, and the strip's words
     const where = s ? `${title}.`
       : own ? own.words : `Every one of the ${steps.length} steps is done.${pendingNotes(shown).length ? ` ${pendingNotes(shown).join(' ')}` : ''}`;
     tWhere.textContent = where;
@@ -1832,7 +1872,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     // The matched places' locations: what would be done, in counts, before anything is (asked of the engine once); then one press.
     else if (s && s.op === 'locate' && wf && !changed && s.state !== 'running') {
       locateAsk(s);
-      next = loc.state === 'asking' ? 'Counting the matched places whose location can be used…' : loc.state === 'failed' ? loc.words
+      if (plain && loc.state === 'ready') next = locatePlain((locUnknown.checked && loc.withUnknownPlan.places) || loc.plan.places || []);
+      else next = loc.state === 'asking' ? 'Counting the matched places whose location can be used…' : loc.state === 'failed' ? loc.words
         : `${locateWords(locCounts(), locUnknown.checked ? loc.withUnknownPlan.leftWhy : loc.plan.leftWhy)}${locCounts().use ? ` ${LOCATE_TEXT.point} Nothing is taken until you press the button.` : ''}`;
     }
     // The places seen on the map: said with how many locations there are to see, or that there is none yet.
@@ -1863,6 +1904,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     tSaid.textContent = [where, run, message].filter(Boolean).join(' ');
     // Not for the map's step: its download in Chora does it (mapped), and nothing chosen here could.
     doneB.hidden = !(s && op.kind === 'interactive' && s.op !== 'map.export' && !(plain && s.op === 'review') && !changed && wf);   // (in plain words the review has one button at its end, which does this step too: src/app.js, saveAndGoOn)
+    doneB.textContent = plain ? doneWords(s?.op, onMapNow()) : doneWords();
     if (plain && s) {
       // Not before it could be said: while the rows need numbers (that button goes on by itself), and until every region is settled.
       if (s.op === 'read.columns' && page.needsIds?.()) doneB.hidden = true;
@@ -1885,17 +1927,20 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     // The box: only where ticking it would use a source with no licence stated, and in the number it would use (a place
     // matched to two such records, or to one beside a licensed one, would then have two that may be used, and is not among them).
     locUnknownP.hidden = !(lc && loc.withUnknownPlan.unknownUsed > 0);
-    if (lc) locUnknownWords.textContent = LOCATE_TEXT.unknownBox(loc.withUnknownPlan.unknownUsed, loc.plan.counts.unknownLicence);
+    // (In plain words the places it would add are named, and what is written of them is said in the same sentence.)
+    const byName = plain && lc ? (loc.withUnknownPlan.places || []).filter((x) => x.status === 'use' && x.unknown).map((x) => x.label) : [];
+    locUnknownP.lastElementChild.hidden = byName.length > 0;
+    if (lc) locUnknownWords.textContent = byName.length ? LOCATE_PLAIN.unknown(byName) : LOCATE_TEXT.unknownBox(loc.withUnknownPlan.unknownUsed, loc.plan.counts.unknownLicence);
     const held = lc?.use ? page.contributor?.() || null : null;
     locWho.hidden = !lc?.use;
     if (lc?.use) {
       // With the box ticked, only the name held on this page will do; without, the review's own reviewer is taken where none is held.
       const fromReview = !held && !locUnknown.checked && loc.reviewer;
-      locWho.textContent = LOCATE_TEXT.who(held?.name || (fromReview ? loc.reviewer : null), !!fromReview);
+      locWho.textContent = plain ? LOCATE_PLAIN.who(held?.name || (fromReview ? loc.reviewer : null)) : LOCATE_TEXT.who(held?.name || (fromReview ? loc.reviewer : null), !!fromReview);
       locWho.classList.toggle('warn', !held && !fromReview);
     }
     locGoB.hidden = !(lc && lc.use);
-    if (lc?.use) locGoB.textContent = LOCATE_TEXT.go(lc.use);
+    if (lc?.use) locGoB.textContent = (plain ? LOCATE_PLAIN : LOCATE_TEXT).go(lc.use);
     locSkipB.hidden = !(atLoc && loc.state !== 'asking');
     locSkipB.textContent = LOCATE_TEXT.skip(lc?.use || 0);
     locAgainB.hidden = !(atLoc && loc.state === 'failed' && !!loc.files);
@@ -1973,7 +2018,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (!s) return '';
     if (made?.id === s.id || quest) return '';
     if (run && s.state !== 'waiting') return s.state === 'running' || (WHG_STEPS.has(s.op) && page.lookupSaid?.()) ? '' : run;
-    if (s.op === 'read.columns') return page.table?.() === 'table' ? `Check what each column of your table holds, below.${page.needsIds?.() ? '' : ' Then say this step is done.'}` : '';
+    if (s.op === 'read.columns') return page.table?.() === 'table' ? `Check what each column of your table holds, below.${page.needsIds?.() ? '' : ` Then press “${doneWords(s.op)}”.`}` : '';
     if (s.op === 'lookup.levels') return page.regionsSettled?.() ? 'Every region is settled: say this step is done.' : page.reviewShown?.() ? 'Decide on each region below, the widest first.' : '';
     if (s.op === 'review') {
       const t = page.reviewTally?.();
@@ -1981,10 +2026,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       return t.none.length === t.total && !t.decided ? '' : t.open && !t.toSave ? PLAIN_REVIEW_FIRST : PLAIN_REVIEW_NEXT;   // (nothing found for any: the review says so, with the ways on)
     }
     if (s.op === 'lookup' && !onB.hidden) return FLOW.stillThere;
-    if (s.op === 'lookup') return page.regionsBegun?.() ? 'Look your places up inside the regions you settled, below.' : 'WHG is sent the names of your places, and nothing else of your table unless you say so below.';
-    if (s.op === VIEW) { const went = currentInput(wf, s), n = went ? locationsOf(went) : null;
-      return n === 0 ? 'None of your places has a location yet, so there is nothing to see: say this step is done, or put them on the map by hand and save there.' 
-        : `${n ? `${n.toLocaleString('en-GB')} ${n === 1 ? 'location is' : 'locations are'} on record. ` : ''}Look at your places on the map. You can put more there by hand: save on the map to keep them. Then say this step is done.`; }
+    if (s.op === 'lookup') return page.regionsBegun?.() ? 'Look your places up inside the regions you settled, below.' : '';
+    if (s.op === VIEW) { const went = currentInput(wf, s); return lookAtMap(went ? locationsOf(went) : null); }
     if (runsItself(wf.recipe.key, s.id) || (s.op === 'convert' && writesResult(s))) return '';
     return next;
   }
@@ -2702,6 +2745,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     } catch { return null; }
   }
   const stepNow = () => { const s = wf && !changed && !viewing ? atStep() : null; return s ? { id: s.id, op: s.op, next: followed(wf)[followed(wf).indexOf(s) + 1]?.op ?? null, answers: { ...wf.answers } } : null; };
-  return { open, chosen, tableRead, onePrimary, reviewChanged, columnsChanged, allowWhgHere: (first) => (first ? page.allowWhg() : page.reloadPage()), openEarlier: () => chain(openEarlier), asIs: () => (atStep() ? downloadB : endEl.querySelector('[data-act="full"]') || endEl.querySelector('[data-act="again"]'))?.click(), carryOn: () => chain(carryOn), goBackTo: (id, more) => chain(() => goBackTo(id, more)), placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
+  /** The map opened, or left: the step's own button is said, and marked, as it now stands. */
+  const mapShown = () => { if (centred) { doneB.textContent = doneWords(atStep()?.op, onMapNow()); onePrimary(); } };
+  return { open, chosen, tableRead, offerMap, mapShown, onePrimary, reviewChanged, columnsChanged, allowWhgHere: (first) => (first ? page.allowWhg() : page.reloadPage()), openEarlier: () => chain(openEarlier), asIs: () => (atStep() ? downloadB : endEl.querySelector('[data-act="full"]') || endEl.querySelector('[data-act="again"]'))?.click(), carryOn: () => chain(carryOn), goBackTo: (id, more) => chain(() => goBackTo(id, more)), placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
     scope: scopeNow, setScope, scoped: () => !!(wf || pending || changed), viewShared, openFromWhg, shareTokens: () => [...shareTokens], tokenGiven };
 }

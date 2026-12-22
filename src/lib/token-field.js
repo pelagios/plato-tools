@@ -76,6 +76,15 @@ export function showTokenView(token, { field, remember, forget, state }) {
   return v;
 }
 
+/**
+ * What is under the field, as HTML: where to get a token, with the link (gone once there is one), then how to give it.
+ * The words that used to be put over the markup's own took its link away with them (W-18): both are from here now.
+ */
+export function tokenHelpHtml(esc, { help = TF.help, has = false } = {}) {
+  const g = TF.get;
+  return `${has ? '' : `<span class="token-get">${esc(g.before)}<a href="${esc(g.href)}" target="_blank" rel="noopener noreferrer">${esc(g.site)}<span class="visually-hidden">${esc(g.tab)}</span></a>${esc(g.after)} </span>`}<span class="token-how">${esc(help)}</span>`;
+}
+
 /** The field as HTML (Chora's panel is drawn as a whole), its ids made from `id`: `${id}`, `${id}-remember`, `${id}-forget`, `${id}-state`, `${id}-help`. */
 export function tokenFieldHtml(token, id, esc) {
   const v = tokenView(token);
@@ -84,5 +93,5 @@ export function tokenFieldHtml(token, id, esc) {
     <button type="button" id="${id}-remember"${v.remember ? '' : ' hidden'}>${esc(TF.remember)}</button>
     <button type="button" id="${id}-forget"${v.forget ? '' : ' hidden'}>${esc(TF.forget)}</button>
     <span id="${id}-state" class="token-state" role="status">${esc(v.state)}</span></span>
-    <small id="${id}-help" class="token-help">${esc(TF.help)}</small>`;
+    <small id="${id}-help" class="token-help">${tokenHelpHtml(esc, { has: v.has })}</small>`;
 }

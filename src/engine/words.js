@@ -871,6 +871,10 @@ export const TOKEN_FIELD = {
   forTab: 'Token kept for this tab only',
   /** Under the field, always: how to give it, and that forgetting it does not revoke it (never a message on Forget). */
   help: 'Press Enter to use it in this tab only, or Remember my token to keep it in this browser. Forgetting a token does not revoke it: only regenerating it in your WHG profile does.',
+  /** The last of that alone, once there is a token (in a scholar-facing workflow). */
+  revoke: 'Forgetting a token does not revoke it: only regenerating it in your WHG profile does.',
+  /** Before that: where to get one, whose link opens in a new tab (src/lib/token-field.js, tokenHelpHtml). */
+  get: { before: 'No token yet? Sign in at ', site: 'whgazetteer.org', href: 'https://whgazetteer.org/', tab: ' (opens in a new tab)', after: ' (the account is free), open your profile, and copy the token shown there.' },
 };
 export const CHORA_ADOPT_PAGE = {
   find: 'Find in a gazetteer…',
