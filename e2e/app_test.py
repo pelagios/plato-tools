@@ -6516,7 +6516,8 @@ def myd_review_checks(pw, url, tmp):
         page.set_input_files('#picker', [str(table)])
         until(page, "() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && !document.getElementById('methodos-done').hidden", 60)
         if page.is_visible('#columns-regions [data-regions="no"]'): page.click('#columns-regions [data-regions="no"]')
-        page.click('#columns-number'); step_is(page, 'columns', 'done', 15)   # one press numbers the rows and goes on; the check and the conversion run by themselves
+        # In one act, not a press and a release: the columns are drawn again shortly after the file is read, and in Firefox a press begun on the one button and ended on the next is no click.
+        page.evaluate("() => document.getElementById('columns-number').click()"); step_is(page, 'columns', 'done', 15)   # one press numbers the rows and goes on; the check and the conversion run by themselves
         step_is(page, 'lookup', 'current', 180)
         page.fill('#whg-token', LOOKUP_TOKEN); page.press('#whg-token', 'Tab')
         until(page, "() => /^Send \\d+ quer/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 60)
