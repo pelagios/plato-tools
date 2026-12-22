@@ -1590,7 +1590,7 @@ const choraShown = () => !$('chora').hidden;
 const choraInHash = () => { try { return new URLSearchParams(location.hash.replace(/^#/, '')).has('chora'); } catch { return false; } };
 async function openChora() {
   if (choraShown()) return;
-  $('chora').hidden = false; document.body.dataset.chora = ''; toolsShown(false); methodos.mapShown();
+  $('chora').hidden = false; document.body.dataset.chora = ''; toolsShown(false); methodos?.mapShown();
   leaveGeoref();   // one of the two in the centre at a time
   $('toolbox').querySelector('.tool-link[href="#chora"]')?.setAttribute('aria-current', 'true');   // its card marked, as a tool's is when chosen
   if (files.length && input?.format && input.reason === undefined) foldFiles(true);   // step 1, its file recognised: one line above the map
@@ -1641,7 +1641,7 @@ async function openChora() {
 function leaveChora() {
   if (!choraShown()) return;
   chora?.hide();
-  $('chora').hidden = true; delete document.body.dataset.chora; toolsShown(false); methodos.mapShown();
+  $('chora').hidden = true; delete document.body.dataset.chora; toolsShown(false); methodos?.mapShown();
   $('toolbox').querySelector('.tool-link[href="#chora"]')?.removeAttribute('aria-current');
   if (!document.body.dataset.workflow) foldFiles(false);   // step 1 open again, as outside a workflow it is
   setHash(tool);

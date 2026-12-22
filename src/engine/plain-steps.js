@@ -71,7 +71,7 @@ export function lookupSends(p, { keys = [], whg = true, name = 'WHG', perDay = n
     p.countryHints ? `${places(p.countryHints)} ${p.countryHints === 1 ? 'has' : 'have'} a country in your table. It is not sent, and leaves nothing out: suggestions in that country are listed first.` : '',
     p.withoutCountries ? `${places(p.withoutCountries)} ${p.withoutCountries === 1 ? 'has' : 'have'} no country, and ${p.withoutCountries === 1 ? 'is' : 'are'} looked for everywhere.` : '',
     p.withoutPoint ? `${places(p.withoutPoint)} ${p.withoutPoint === 1 ? 'has' : 'have'} no coordinates, and ${p.withoutPoint === 1 ? 'is' : 'are'} looked for at any distance.` : '',
-    p.lang ? `Names are sent as ${p.lang}, the language you gave.` : '',
+    p.lang ? `Names with no language of their own are sent as ${p.lang}, the language you gave.` : '',
     whg && p.withoutLanguage ? `${n(p.withoutLanguage)} ${p.withoutLanguage === 1 ? 'name is' : 'names are'} sent without a language.` : '',
     `${n(p.queries)} ${p.queries === 1 ? 'search' : 'searches'}, in ${n(p.requests)} ${p.requests === 1 ? 'request' : 'requests'}${perDay ? ` of the ${n(perDay)} a day WHG allows` : ''}.`].filter(Boolean);
   return { sent, cost, wait, notes, details };

@@ -34,6 +34,8 @@ test('what a lookup sends is said whole: the names alone, and each other thing e
     assert.ok(x.queries.some((q) => q.params && Object.hasOwn(q.params, key)), `control: ${key} is sent`);
     assert.match(x.w.sent, words, key); assert.doesNotMatch(plain.w.sent, words, key);
   }
+  // A language given goes only with the names that have none of their own, and is said so.
+  assert.ok(said([A, B], { lang: 'la' }).w.details.includes('Names with no language of their own are sent as la, the language you gave.')); assert.ok(!plain.w.details.join(' ').includes('the language you gave'));
   // The filter by country on, and no place with a country: nothing of the kind is sent, nor said to be.
   assert.doesNotMatch(said([B], { countries: true }).w.sent, /countr/);
   const all = said([A, B], { allNames: true });
