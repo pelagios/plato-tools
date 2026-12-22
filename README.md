@@ -51,7 +51,7 @@ looks at, what each format keeps when converting, and what the version check rep
 [guide](https://plato.pelagios.org/guide/) explains PLATO itself. How the tools work, and how they are
 tested, is in [DEVELOPERS.md](DEVELOPERS.md).
 
-**Browsers.** Tested: current Chrome (Chromium) and Firefox, in an ordinary window. Not supported: a
+**Browsers.** Tested: current Chrome (Chromium), in an ordinary window; Firefox only for some parts (Check, Georeference, reviewing matches), not a whole workflow or a conversion. Not supported: a
 private or incognito window in Firefox, where the browser gives pages no private file storage and
 Check and Convert fail. <!-- SAFARI-LINE --> Safari: not yet checked. <!-- /SAFARI-LINE -->
 
