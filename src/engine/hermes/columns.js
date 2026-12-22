@@ -20,7 +20,7 @@
 // latest end, a type column a type's label (and its identifier, when it is a web address).
 import { isAbsoluteIri } from '../../lib/context.js';
 import { expandLpf, LPF_PREFIXES, FCLASS, GN_CLASS, DCT_DESCRIPTION, nameAndLanguage } from '../../formats/lpf.js';
-import { placeAddress, addressNote, addressFromPattern, patternProblem, patternId, GAZETTEER_PATTERNS } from './addresses.js';
+import { placeAddress, isGazetteerAddress, addressNote, addressFromPattern, patternProblem, patternId, GAZETTEER_PATTERNS } from './addresses.js';
 import { withinNote } from './within.js';
 import { countryOf } from '../countries.js';
 import { parseGridRef, gridRefToWgs84, looksLikeGridRef, isMissingMarker } from './gridref.js';
@@ -219,13 +219,29 @@ const namesGazetteer = (n) => GAZETTEER_PREFIX.test(n) || ADDRESS_SUFFIX.test(n)
 // of something else: it is guessed to be the place's only on the evidence of its values (guessColumns).
 const weakAddress = (n) => n === 'link' || (ADDRESS_SUFFIX.test(n) && !GAZETTEER_PREFIX.test(n) && !BY_HEADING.has(n));
 // What stands before uri, url or iri in a heading that says whose address it is, and it is not the
-// place's: the source's, a picture's, the licence's, the country's (source_url, image_url…). One value
-// often serves many rows, which would all become one place (#42). Not "resource" nor "authority".
-const OTHER_THING = /((?<!re)source|reference|citation|bibliograph|image|photo|picture|thumbnail|facsimile|manifest|licen[cs]e|copyright|website|homepage|title|document|download|creator|author(?!ity)|contributor|publisher|type|country|county|region)/;
-const OTHER_THING_WHOLE = /^(ref|bibref|img|pic|thumb|logo|media|video|audio|scan|iiif|rights|map|doc|file|pdf|page|web)$/;
-const namesOtherThing = (n) => { const stem = n.replace(ADDRESS_SUFFIX, ''); return weakAddress(n) && n !== 'link' && (OTHER_THING.test(stem) || OTHER_THING_WHOLE.test(stem)); };
-/** The columns whose headings name a gazetteer or a web address (uri, wikidata, geonames_id…), which the page and the command line warn of when none is the address; not one named for something else's address (source_url). */
-export const gazetteerColumns = (headers, headerText = {}) => headers.filter((h) => { const n = normaliseHeader(Object.hasOwn(headerText, h) ? headerText[h] : h); return h !== FEATURE_ID && namesGazetteer(n) && !namesOtherThing(n); });
+// place's (source_url, image_url…), with the words for it. One value often serves many rows, which would
+// all become one place (#42). A word that is part of others is matched whole: not prototype, subtitle,
+// resource nor authority.
+const OTHER_THINGS = [
+  { words: 'a source', source: true, test: /(?<!re)source|reference|citation|bibliograph|^(bib)?ref$/ },
+  { words: 'the source of a name or title', source: true, test: /^title$/ },
+  { words: 'a picture', test: /image|photo|picture|thumbnail|facsimile|^(img|pic|thumb|logo|scan)$/ },
+  { words: 'a IIIF image or its manifest', test: /manifest|^iiif$/ },
+  { words: 'a recording', test: /^(media|video|audio)$/ },
+  { words: 'a licence', test: /licen[cs]e|copyright|^rights$/ },
+  { words: 'a website', test: /website|homepage|^web$/ },
+  { words: 'a document or a file', source: true, test: /document|download|^(doc|file|pdf)$/ },
+  { words: 'a map', test: /^map$/ },
+  { words: 'a person or a publisher', test: /creator|author(?!ity)|contributor|publisher/ },
+  { words: 'a kind of place', test: /^(place|feature)?types?$/ },
+];
+const otherThing = (n) => { const stem = n.replace(ADDRESS_SUFFIX, ''); return weakAddress(n) && n !== 'link' ? OTHER_THINGS.find((t) => t.test.test(stem)) : undefined; };
+// One that may be the place's, but says less than any other: a page, or a region (county_uri, in a table
+// of counties). It is the address only where no two rows share one and no other column could be it.
+const regionOf = (n) => (weakAddress(n) && n !== 'link' ? regionKind(n.replace(ADDRESS_SUFFIX, '')) : undefined);
+const weakest = (n) => !!regionOf(n) || /^(web)?page(uri|url|iri)$/.test(n);
+/** The columns whose headings name a gazetteer or a web address (uri, wikidata, geonames_id…), which the page and the command line warn of when none is the address; not one named for the address of something else (source_url) or of a region (county_uri). */
+export const gazetteerColumns = (headers, headerText = {}) => headers.filter((h) => { const n = normaliseHeader(Object.hasOwn(headerText, h) ? headerText[h] : h); return h !== FEATURE_ID && namesGazetteer(n) && !otherThing(n) && !regionOf(n); });
 
 export const isWebAddress = (s) => typeof s === 'string' && /^https?:\/\/\S+$/i.test(s.trim()) && isAbsoluteIri(s.trim());
 // A value that names a place's address: a web address, or a form addresses.js rewrites into one
@@ -312,7 +328,7 @@ function regionKind(n) {
  */
 export const knownHeading = (h) => { const n = normaliseHeader(h); return BY_HEADING.has(n) || WEAK_NAME.has(n) || !!regionKind(n) || namesGazetteer(n) || n === 'pid'; };
 /** Whether a heading says that its column names the place: its name (name, toponym; place, Site), or its web address. */
-export const namesPlace = (h) => { const n = normaliseHeader(h); return ['name', 'address'].includes(BY_HEADING.get(n)) || WEAK_NAME.has(n) || (namesGazetteer(n) && !namesOtherThing(n)); };
+export const namesPlace = (h) => { const n = normaliseHeader(h); return ['name', 'address'].includes(BY_HEADING.get(n)) || WEAK_NAME.has(n) || (namesGazetteer(n) && !otherThing(n)); };
 const isLevel = (l) => Number.isInteger(l) && l >= 1;
 const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 
@@ -414,11 +430,20 @@ export function guessColumns(headers, sampleRows = [], headerText = {}, { ownGeo
   // (title_uri, source_url: WHG's LP-TSV gives where the NAME was found there, one value for many
   // places) is then not the place's address, which would make every row sharing it one place.
   const hasIdColumn = headers.some((h) => h === FEATURE_ID || BY_HEADING.get(norm(h)) === 'id');
-  // The column whose heading plainly names the place's address (uri, place_url, wikidata) and whose values bear it out.
-  const plainAddress = headers.find((h) => {
-    const n = norm(h), vs = values(h), k = vs.filter(namesAddress).length;
-    return h !== FEATURE_ID && !weakAddress(n) && (BY_HEADING.get(n) === 'address' || GAZETTEER_PREFIX.test(n)) && k > 0 && (2 * k >= vs.length || namesGazetteer(n));
-  });
+  // Which column is the place's address, where several could be. One whose heading plainly names it (uri,
+  // place_url, wikidata) is, unless it names one on fewer rows than a column that only may be it
+  // (weakAddress), and on fewer than half: every row without one would be lost (a wikidata column filled
+  // on 3 rows of 20, beside a full record_url). Of those that only may, the fullest, a page or a region last.
+  const given = Object.create(null);   // column -> how many of the sampled rows give an address in it
+  for (const h of headers) given[h] = values(h).filter(namesAddress).length;
+  const plain = headers.filter((h) => { const n = norm(h); return h !== FEATURE_ID && !weakAddress(n) && (BY_HEADING.get(n) === 'address' || GAZETTEER_PREFIX.test(n)) && given[h] > 0 && (2 * given[h] >= values(h).length || namesGazetteer(n)); });
+  // The address two rows share, which says that a column is about something else, unless they are a gazetteer's: then the rows are about one place.
+  const sharedIn = (h) => { const web = values(h).filter(namesAddress); return web.every((v) => isGazetteerAddress(placeAddress(v).iri)) && !regionOf(norm(h)) ? undefined : web.find((v, i) => web.indexOf(v) !== i); };
+  const weak = headers.filter((h) => { const n = norm(h); return weakAddress(n) && given[h] > 0 && (n === 'link' ? 2 * given[h] >= values(h).length : !hasIdColumn) && !otherThing(n) && sharedIn(h) === undefined; })
+    .sort((a, b) => weakest(norm(a)) - weakest(norm(b)) || given[b] - given[a]);
+  const most = Math.max(0, ...plain.map((h) => given[h]));
+  const weakWins = weak.length > 0 && (!plain.length || (!weakest(norm(weak[0])) && most < given[weak[0]] && 2 * most < sampleRows.length));
+  const addressColumn = weakWins ? weak[0] : plain[0];
   for (const h of headers) {
     const n = norm(h);
     let field = h === FEATURE_ID ? 'id' : BY_HEADING.get(n);
@@ -430,11 +455,12 @@ export function guessColumns(headers, sampleRows = [], headerText = {}, { ownGeo
     }
     if (!field && ADDRESS_SUFFIX.test(n) && !GAZETTEER_PREFIX.test(n) && hasIdColumn) { field = 'note'; reason = `the heading "${h}" ends like a web address, but the table has a column of ids, so it is kept in the notes (it is probably where something was found, not the place's own address; to read it as the address, name the column "uri" or "url")`; }
     if ((!field || field === 'address') && weakAddress(n)) {
-      const web = values(h).filter(namesAddress), shared = web.find((v, i) => web.indexOf(v) !== i);
-      if (namesOtherThing(n)) { field = 'note'; reason = `the heading "${h}" reads as the web address of something else (a source or a picture, say), not of the place itself, so it is kept in the notes; if it says where the row's information comes from, it can be read as the source instead`; }
-      else if (plainAddress !== undefined) { field = 'note'; reason = `the heading "${h}" could be the place's web address, but the column "${plainAddress}" is read as that, so it is kept in the notes`; }
-      else if (shared !== undefined) { field = 'note'; reason = `the heading "${h}" could be the place's web address, but several of the rows looked at give the same one (${shared}), and would all be read as one place, so it is kept in the notes; if those rows are about one place, read it as the place's web address`; }
-    }
+      const other = otherThing(n), region = regionOf(n), shared = sharedIn(h);
+      const could = `the heading "${h}" ${region ? `reads as the web address of ${region.words}` : "could be the place's web address"}`;
+      if (other) { field = 'note'; reason = `the heading "${h}" reads as the web address of ${other.words}, not of the place itself, so it is kept in the notes${other.source ? "; if it says where the row's information comes from, it can be read as the source instead" : ''}`; }
+      else if (given[h] && addressColumn !== undefined && addressColumn !== h) { field = 'note'; reason = `${could}, but the column "${addressColumn}" is read as the place's, so it is kept in the notes`; }
+      else if (shared !== undefined) { field = 'note'; reason = `${could}, but several of the rows looked at give the same one (${shared}), and would all be read as one place, so it is kept in the notes; if those rows are about one place, read it as the place's web address`; }
+    } else if (weakWins && plain.includes(h)) { field = 'note'; reason = `the heading "${h}" reads as a web address, but only ${given[h]} of the ${sampleRows.length} rows looked at ${given[h] === 1 ? 'gives' : 'give'} one, and the column "${addressColumn}" gives one in ${given[addressColumn]}, so that is read as the place's web address and this is kept in the notes; to keep these as links, read it as the same place elsewhere`; }
     if (!field && (GAZETTEER_PREFIX.test(n) || ADDRESS_SUFFIX.test(n))) { field = 'address'; reason = `the heading "${h}" reads as a web address`; }
     const vs = values(h);
     const kind = !field && h !== FEATURE_ID ? regionKind(n) : undefined;
@@ -566,6 +592,16 @@ export function yearsOf(v) {
   if (/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v)) return { startEarliest: v, endLatest: v };
   const r = YEARS.exec(v);
   return r && Number(r[1]) <= Number(r[2]) ? { startEarliest: pad(r[1]), endLatest: pad(r[2]) } : {};
+}
+/**
+ * The column a mapping reads as the address only because its heading ends like one (my_url, link): the
+ * guess, whether made here or given back unchanged (as the page gives every mapping). A plain heading
+ * (uri, wikidata), a pattern, or a column the guess would not have taken is not one: undefined.
+ */
+export function guessedAddress(headers, sampleRows, headerText = {}, mapping = {}, patterns = {}, options) {
+  const h = headers.find((c) => mapping[c] === 'address');
+  if (h === undefined || h === FEATURE_ID || Object.hasOwn(patterns, h) || !weakAddress(normaliseHeader(Object.hasOwn(headerText, h) ? headerText[h] : h))) return undefined;
+  return guessColumns(headers, sampleRows, headerText, options).mapping[h] === 'address' ? h : undefined;
 }
 // How many of a column's sampled values are web addresses: "49 of its 50 sampled values are web addresses".
 const webAddresses = (k, n) => (n === 1 ? 'its one sampled value is a web address' : k === n ? `all ${n} of its sampled values are web addresses` : `${k} of its ${n} sampled values ${k === 1 ? 'is a web address' : 'are web addresses'}`);

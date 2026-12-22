@@ -78,6 +78,8 @@ test('M7: of a workbook, the sheet that is a table of places is read, not the no
   assert.equal(likeliestSheet([{ name: 'h', hidden: true, rows: table[1] }, { name: 'n', rows: notes[1] }]).name, 'n');
   assert.equal(tableLikeness([['x', 'y'], ['1', '2']]), 1);
   assert.equal(tableLikeness(notes[1]), 0);
+  assert.equal(tableLikeness([['wikidata_url', 'note'], ['https://www.wikidata.org/entity/Q22889', 'x']]), 3, 'an address names a place');
+  assert.equal(tableLikeness([['image_url', 'note'], ['https://example.org/a.jpg', 'x']]), 1, 'an address of something else does not');
 });
 test('M7: a row in the report has the number the spreadsheet gives it, with blank rows between', async () => {
   const r = await read(csv(['id,name', 'a,Bath', '', 'a2,', 'b,Wells']));

@@ -27,7 +27,7 @@ import { LOSS_TEXT } from '../report.js';
 import { tableIds } from '../../formats/tables.js';
 // The tables reader's own forms for a workbook's numbers and dates, so that a sheet reads alike either way.
 import { numberText, dateText } from '../pipeline.js';
-import { resolveColumns, applyColumns, expandSplits, splitRow, matchBasis, GENERIC_KINDS, FEATURE_ID, FIELDS, OTHER, FIGURE_FIELDS, datedColumns } from './columns.js';
+import { resolveColumns, guessedAddress, applyColumns, expandSplits, splitRow, matchBasis, GENERIC_KINDS, FEATURE_ID, FIELDS, OTHER, FIGURE_FIELDS, datedColumns } from './columns.js';
 import { containerKey, CONTAINED_IN } from './within.js';
 import { sha256 } from '../../lib/sha256.js';
 /** The id a region is minted with, under the base address: "region-" and 16 hex digits of the SHA-256 of its containerKey. */
@@ -592,16 +592,18 @@ export async function* genericSource(given, rep, options = {}, defaultBase = 'ht
   };
   let standIn = false;
   // An address -> the first row that gave it, the first of its rows with an id and the first with a name,
-  // so that rows made one place are always said to be: with ids that differ, with names that differ, or
-  // (a note) with neither. Only that is held, never a row.
+  // so that rows made one place are always said to be: a warning where their ids differ, or where their
+  // names do and the column is only guessed to be the address (guessedAddress); else a note, as rows about
+  // one place under several names are what a column of addresses is for. Only that is held, never a row.
+  const guessed = guessedAddress(t.headers, t.sample, t.headerText, mapping, patterns, { ownGeometry: t.ownGeometry }) !== undefined;
   const addressAt = new Map();
   const nameKey = (s) => s.normalize('NFC').toLowerCase();
   const sayMerged = (a, where) => {
     const first = addressAt.get(a.address), id = a.id === undefined ? undefined : { id: a.id, where }, name = a.label ? { label: a.label, where } : undefined;
     if (first === undefined) { addressAt.set(a.address, { where, id, name }); return; }
     if (id && first.id && id.id !== first.id.id) report('generic-address-merges-ids', `${where} (id ${id.id}) and ${first.id.where} (id ${first.id.id}) both give ${a.address}`);
-    else if (name && first.name && nameKey(name.label) !== nameKey(first.name.label)) report('generic-address-merges-names', `${where} ("${name.label}") and ${first.name.where} ("${first.name.label}") both give ${a.address}`);
-    // Two rows with one id are the user's own word that they are one place.
+    else if (name && first.name && nameKey(name.label) !== nameKey(first.name.label)) report(guessed ? 'generic-address-merges-names' : 'generic-address-shared', `${where} ("${name.label}") and ${first.name.where} ("${first.name.label}") both give ${a.address}`);
+    // Two rows with one id and one name are the user's own word that they are one place.
     else if (!id || !first.id) report('generic-address-shared', `${where} and ${first.where} both give ${a.address}`);
     first.id ??= id; first.name ??= name;
   };
