@@ -6,14 +6,13 @@
 
 /**
  * The tools in plain words, by their own names: what each is called first in the list of tools and in a
- * scholar-facing workflow's steps, its own (Greek) name kept beside it, small, with toolTip() as its title.
+ * line that says which is chosen, its own (Greek) name kept beside it, small. A scholar-facing workflow's steps
+ * name no tool (Stephen, 22 December 2026).
  */
 export const PLAIN_TOOLS = {
   Methodos: 'Guided steps', Hermes: 'Read my table', Elenchos: 'Check', Metaphrasis: 'Convert', Arithmos: 'Count and compare',
   Krisis: 'Find in gazetteers', Chora: 'Map', Agora: 'Publish', Mneme: 'Compare versions',
 };
-/** The title of a tool's own name where it stands beside the plain one: "Krisis: the tool that does this". */
-export const toolTip = (tool) => `${tool}: the tool that does this`;
 
 /**
  * The formats a scholar asks for first, in plain words, by a conversion's target key: the names they have

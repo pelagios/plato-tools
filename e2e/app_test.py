@@ -6486,6 +6486,8 @@ def myd_tracker_checks(pw, url, tmp):
             SCREEN = """() => ({ words: document.body.innerText, title: document.getElementById('workflow-title').textContent,
               fold: (() => { const d = document.getElementById('expert'); return d && !d.hidden && !d.closest('[hidden]') ? { open: d.open, summary: d.querySelector('summary').textContent, parts: d.querySelector('#expert-body').children.length } : null; })(),
               rows: [...document.querySelectorAll('#methodos-track li.track-step')].map((li) => [...li.querySelectorAll('.track-act, .track-tool')].map((e) => e.className + ':' + e.textContent)),
+              tracker: document.getElementById('methodos-tracker').textContent, about: getComputedStyle(document.querySelector('.track-about .about-tool') || document.body).display,
+              under: document.getElementById('for-tool').textContent, tools: [...document.querySelectorAll('#toolbox .greek-name')].map((e) => e.textContent.trim()),
               heading: !!document.getElementById('action-h').offsetParent })"""
             seen = {}
             def at(step): seen[step] = page.evaluate(SCREEN)
@@ -6547,7 +6549,7 @@ def myd_tracker_checks(pw, url, tmp):
             steps = ['columns', 'lookup', 'review', 'see', 'out']
             found = {k: [w for w in EXPERT if w in v['words']] for k, v in seen.items()}
             titles = [seen[k]['title'] for k in steps]
-            # A row of the tracker: what the step does first, then its tool's own name, small.
+            # A row of the tracker: what the step does, and no tool's name (Stephen, 22 December 2026), nor under the step's title; the list of tools has them (the presence).
             rows = seen['columns']['rows']
             ok = (list(seen) == steps + ['the spreadsheet written', 'the file for WHG written'] and all(v == [] for v in found.values())
                   # The presences: the fold on every screen, closed; opened, it holds what the screens do not show.
@@ -6556,8 +6558,10 @@ def myd_tracker_checks(pw, url, tmp):
                   # The headlines: the step by what the scholar does, no tool's name; step 2's own heading only where the step narrows to a tool.
                   and titles == ['Step 1 of 11: Check your columns', 'Step 4 of 11: Find your places in WHG', 'Step 5 of 11: Decide which matches are right', 'Step 10 of 11: See your places on a map', 'Step 11 of 11: Choose a format and download']
                   and not any(g in t for t in titles for g in GREEK)
-                  and len(rows) == 11 and rows[0] == ['track-act:Check your columns', 'track-tool:Hermes'] and rows[3] == ['track-act:Find your places in WHG', 'track-tool:Krisis']
-                  and rows[10] == ['track-act:Choose a format and download', 'track-tool:Metaphrasis'] and all(len(r) == 2 and r[0].startswith('track-act:') for r in rows)
+                  and len(rows) == 11 and rows[0] == ['track-act:Check your columns'] and rows[3] == ['track-act:Find your places in WHG']
+                  and rows[10] == ['track-act:Choose a format and download'] and all(len(r) == 1 for v in seen.values() for r in v['rows'])
+                  and not any(g in v['under'] or g in v['tracker'].replace('Methodos is the tool that does this.', '') for v in seen.values() for g in GREEK) and all(v['about'] == 'none' for v in seen.values())
+                  and all(set(GREEK) <= set(v['tools']) for v in seen.values())
                   and not any(seen[k]['heading'] for k in steps)
                   # The plain words of the review and of the decisions saved.
                   and label == 'Record “Same place” as' and len(hint) == 1 and hint[0].startswith('“Not this one” sets this suggestion aside and writes nothing to your data.')
@@ -6573,10 +6577,10 @@ def myd_tracker_checks(pw, url, tmp):
                   and any(x.startswith('Your places have working ids for now (4 places). WHG would keep those ids as they are') for x in card)
                   and any(x.startswith("This is WHG's schema for Linked Places Format v2") for x in card) and '1 place has no id (@id).' in card)
             return ok, {'expert words on a screen': found, 'the fold opened': {'Data Cube': 'Data Cube' in opened['words'], 'promotedFrom': 'promotedFrom' in opened['words']}, 'folds': {k: v['fold'] for k, v in seen.items()},
-                        'titles': titles, 'rows': rows[:4], 'step 2\'s heading': {k: v['heading'] for k, v in seen.items()}, 'label': label, 'hint': hint, 'saved': saved[:200],
+                        'titles': titles, 'rows': rows[:4], 'under the steps': {k: v['under'] for k, v in seen.items()}, 'the tools listed': seen['columns']['tools'], 'step 2\'s heading': {k: v['heading'] for k, v in seen.items()}, 'label': label, 'hint': hint, 'saved': saved[:200],
                         'the list at the end': target, 'files': [flat, whg_name], 'leaves out': leaves, 'card': card, 'the spreadsheet': flat_out, 'for WHG': whg_out, 'the verdict in the report': verdict.get('message')}
         finally: ctx.close()
-    attempt('Map your data in plain words: from "Start", no screen of the five steps that ask for a decision (nor of the two results) names the Data Cube, promotedFrom or --base, each has the closed fold "More options (for experts)" (which, opened, shows them), no headline names a tool and each row says the act before its tool; the review\'s label and hint and the decisions saved are in plain words; the spreadsheet is offered first and chosen, then the file for WHG, and each result says what came of it ("2 of 5 places would be accepted by WHG; 3 would be refused:", each reason, its examples and its remedy)', plain_screens)
+    attempt('Map your data in plain words: from "Start", no screen of the five steps that ask for a decision (nor of the two results) names the Data Cube, promotedFrom or --base, each has the closed fold "More options (for experts)" (which, opened, shows them), no headline, row of the steps or line under a step names a tool, which the list of tools does; the review\'s label and hint and the decisions saved are in plain words; the spreadsheet is offered first and chosen, then the file for WHG, and each result says what came of it ("2 of 5 places would be accepted by WHG; 3 would be refused:", each reason, its examples and its remedy)', plain_screens)
 
     def folds_ok():
         lc, lo, lg = (folds.get(k) or {} for k in ('lookup closed', 'lookup open', 'language given'))

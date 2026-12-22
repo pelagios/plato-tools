@@ -1603,11 +1603,11 @@ function chooseTool(key) {
     note.append(w, ' ');
   }
   if (tool && isPlain()) {
-    // A scholar-facing workflow: the step is said in its title; here only where the guide explains it, and the tool's own name, small.
-    const [anchor, words] = TOOLS[tool].guide, name = TOOLS[tool].name;
+    // A scholar-facing workflow: the step is said in its title; here only where the guide explains it. No tool is named (Stephen, 22 December 2026).
+    const [anchor, words] = TOOLS[tool].guide;
     // (No help is offered under a step that runs by itself: there is nothing to do there to be helped with.)
-    const link = runsItself($('methodos-tracker').dataset.recipe, workflowStep?.id) ? '' : `<a href="${GUIDE}#${anchor}">${words}</a> `;
-    note.insertAdjacentHTML('beforeend', `${link}<span class="greek-name">${escapeHtml(PLAIN_TOOLS[name])} · ${name}</span>`);
+    if (!runsItself($('methodos-tracker').dataset.recipe, workflowStep?.id)) note.insertAdjacentHTML('beforeend', `<a href="${GUIDE}#${anchor}">${words}</a>`);
+    note.hidden = !note.textContent.trim();
   } else if (tool) {
     const [anchor, words] = TOOLS[tool].guide, name = TOOLS[tool].name;
     note.insertAdjacentHTML('beforeend', `For <strong>${escapeHtml(PLAIN_TOOLS[name])}</strong> <span class="greek-name">${name}</span>, ${escapeHtml(TOOLS[tool].what)}. <a href="${GUIDE}#${anchor}">${words}</a>. `);

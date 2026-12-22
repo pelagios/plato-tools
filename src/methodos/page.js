@@ -19,7 +19,7 @@ import { stepAt, currentInput, startFiles, keptBy, keptFor, keptWords, distinct,
 import { regionsSettled, notReviewed, relateProblem, unexported, reviewDiffers, writesItself, columnsProblem } from '../engine/methodos/containment.js';
 import { stepMark, whereWords, lower } from './layout.js';
 import { whgAsk as whgUpFront, WHG_ASK, WHG_OPS } from './whg-ask.js';
-import { lossyWords, toolTip, PLAIN_WAITS, PLAIN_REVIEW_NEXT, PLAIN_REVIEW_FIRST, PLAIN_MAP, PLAIN_PUBLISH, plainPart, publishNext, PRESS_SAVE, onlyDecisions, decisionsSummary, ownPlaces, outcome } from '../engine/plain.js';
+import { lossyWords, PLAIN_WAITS, PLAIN_REVIEW_NEXT, PLAIN_REVIEW_FIRST, PLAIN_MAP, PLAIN_PUBLISH, plainPart, publishNext, PRESS_SAVE, onlyDecisions, decisionsSummary, ownPlaces, outcome } from '../engine/plain.js';
 import { FLOW, STAGES, stagesOf, runsItself, backTo as lastOwn, reviewTally, downloadName, flatTally, brief, endCard, anyAnswer, faultyRows } from '../engine/plain-flow.js';
 import { PASTED_FILE_NAME } from '../engine/hermes/pasted.js';
 import { PLAIN_COLUMNS } from '../engine/plain-columns.js';
@@ -52,16 +52,11 @@ const georefName = () => document.querySelector('#georef-h [data-georef-name]')?
 const georefOpen = () => `Open “${georefName()}”`;
 /**
  * A step's tool and what it does, in a row of a list of steps: "Hermes: Match the columns to PLATO"; in a workflow in plain
- * words (a recipe's `plain`), the act first and the tool's own name after it, small, titled "Hermes: the tool that does this".
+ * words (a recipe's `plain`), the act alone (Stephen, 22 December 2026): the tools' own names are in the list of tools.
  */
-function stepWords(s, plain, now = false) {
+function stepWords(s, plain) {
   const act = el('span', { className: 'track-act', textContent: s.title });
-  if (!s.tool) return [act];
-  const tool = el('span', { className: 'track-tool', textContent: s.tool });
-  if (!plain) return [tool, ': ', act];
-  // Its tooltip (src/lib/tooltip.js, data-tip: never a title attribute) at the step at hand alone: a tooltip's element is a stop for the keyboard, and a list of eleven steps would add eleven.
-  if (now) tool.dataset.tip = toolTip(s.tool);
-  return [act, ' ', tool];
+  return !s.tool || plain ? [act] : [el('span', { className: 'track-tool', textContent: s.tool }), ': ', act];
 }
 /** What to put right, from a run's report with errors or a run that did not finish (as adapters.js's problemOf, without the engine). */
 function problemOf(r) {
@@ -160,7 +155,7 @@ function stepList(list, steps, at, done, notes = [], plain = false) {
   for (const [n, s] of steps.entries()) {
     const st = s.available !== true ? 'unavailable' : done.includes(s.id) ? 'done' : s.id === at ? 'current' : 'todo';
     if (plain) list.append(...[stageRow(steps, n)].filter(Boolean));
-    list.append(stepRow(s.id, st, ...stepWords(s, plain, st === 'current'),
+    list.append(stepRow(s.id, st, ...stepWords(s, plain),
       st === 'unavailable' ? el('span', { className: 'track-why', textContent: s.available }) : null,
       n === steps.length - 1 && notes.length ? el('span', { className: 'track-end', textContent: notes.join(' ') }) : null));
   }
@@ -2146,7 +2141,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     for (const [n, s] of rows.entries()) {
       const words = s.run && RUN_WORDS[s.run.state] ? (plain && centred ? FLOW.state[s.run.state] : RUN_WORDS[s.run.state](s.run)) : '';
       if (plain) list.append(...[stageRow(rows, n)].filter(Boolean));
-      const li = stepRow(s.id, s.st, ...stepWords(s, plain, s.st === 'current'),
+      const li = stepRow(s.id, s.st, ...stepWords(s, plain),
         s.st === 'unavailable' ? el('span', { className: 'track-why', textContent: s.available }) : null,
         words ? el('span', { className: `track-run${['stopped', 'failed'].includes(s.run.state) ? ' warn' : ''}`, textContent: words }) : null,
         s.findings ? el('span', { className: 'track-findings warn', textContent: findingsWords(s.findings) }) : null,
