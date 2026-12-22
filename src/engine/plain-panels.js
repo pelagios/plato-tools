@@ -100,7 +100,7 @@ export const PLAIN_WIKIDATA = {
   noBatch: 'Write a batch first: the items are checked against its rows.',
   pastedCounts: (p) => `${many(p.pairs.length, 'number')} set against the batch’s rows${p.extraQids ? `; ${many(p.extraQids, 'number')} beyond its rows ignored` : ''}${p.rowsLeft ? `; ${many(p.rowsLeft, 'row')} without one` : ''}.`,
   record: (k) => `Record ${many(k, 'match', 'matches')}`,
-  recorded: (k) => `${many(k, 'match', 'matches')} recorded in the review: “Save your decisions” writes ${k === 1 ? 'it' : 'them'} into your data. Save the review as well.`,
+  recorded: (k) => `${many(k, 'match', 'matches')} recorded in the review: “Save your decisions” writes ${k === 1 ? 'it' : 'them'} into your data.`,
   needName: 'Give your name as the reviewer first: each match records who made it.',
 };
 export const WIKIDATA_SAID = wordsOf(WIKIDATA_WORDS, PLAIN_WIKIDATA);
@@ -140,7 +140,7 @@ export function plainExported(c = {}) {
   const left = c.leftOut ? ` ${many(c.leftOut, 'suggestion was', 'suggestions were')} already in a list saved before, and ${c.leftOut === 1 ? 'is' : 'are'} left out of this one.` : '';
   if (c.candidates === undefined) return 'The list of suggestions could not be made.';
   if (!c.candidates) return `No list was written: every suggestion was already in a list saved before.${left}`;
-  return `The list of suggestions was saved: it holds ${many(c.candidates, 'suggestion')}.${left} Save the review as well (“Save the review”): it now records which list each suggestion is in.`;
+  return `The list of suggestions was saved: it holds ${many(c.candidates, 'suggestion')}.${left} Your review now records which list each suggestion is in.`;
 }
 /**
  * What stands in the way of saving the decisions with the regions, in plain words (containment.js relateProblem and

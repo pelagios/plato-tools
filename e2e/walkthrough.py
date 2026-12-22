@@ -371,31 +371,31 @@ def places_walk(w):
         r['bulk said'] = w.page.inner_text('#bulk-result')
         gebal = [c.get('decision') for c in s['work']['candidates'] if c['candidate_source'].endswith('/Travelab_2')]
         w.show('#review-bulk', 'start'); w.pause(1.0)
-        bars = [beside(w, '.review-bar'), beside(w, '#review-bulk')]
-        return (all(ok for ok, _ in bars) and len(cands) == 6 and one == 1 and r['bulk'] == "Accept the 3 that pass WHG's guards" and r['after bulk'] == 4 and gebal == [None, None]), \
+        w.click('#review-how > summary'); bars = [beside(w, '#review-how')]; w.click('#review-how > summary')
+        return (all(ok for ok, _ in bars) and len(cands) == 6 and one == 1 and r['bulk'] == 'Accept the 3 clear matches' and r['after bulk'] == 4 and gebal == [None, None]), \
             {'candidates': len(cands), 'bulk': r['bulk'], 'said': r['bulk said'], 'after bulk': r['after bulk'], 'Gebal': gebal, 'progress': w.page.inner_text('#review-progress'), 'labels beside their lists': [b for _, b in bars]}
-    w.step('review', 'Review the matches: one by hand (Emesa is Homs), then all that pass WHG\'s guards at once.', review)
+    w.step('review', 'Review the matches: one by hand (Emesa is Homs), then all the clear matches at once.', review)
 
     def left_for_you():
         by_hand('Gebal')
         s = w.state(lambda s: True, 5); r['matched'] = decided(s)
         progress = w.page.inner_text('#review-progress')
         w.show('#review-progress', 'start')
-        return r['matched'] == 5 and progress.startswith('5 of 12 places reviewed'), {'matched': r['matched'], 'progress': progress}
-    w.step('tie', 'Gebal has two candidates of its name in its country, so it was left for you: the first is the one.', left_for_you)
+        return r['matched'] == 5 and progress.endswith('5 decided, 0 to decide, 7 matched already in your data.'), {'matched': r['matched'], 'progress': progress}
+    w.step('tie', 'Gebal has two suggestions of its name in its country, so it was left for you: the first is the one.', left_for_you)
 
     def record():
-        w.click('#methodos-done'); w.step_is('review', 'done', 15)
-        w.page.check('input[name="review-output"][value="dataset"]')
-        s = w.run('#finish'); w.step_is('apply', 'done', 30)
+        r['button'] = w.page.inner_text('#finish')
+        w.click('#finish'); w.step_is('review', 'done', 15); w.step_is('apply', 'done', 60)   # one press: the review is done, and its decisions are saved
+        s = w.state(lambda s: s.get('phase') in ('done', 'error'), 30, 'the decisions saved')
         name = next(o['name'] for o in (s.get('outputs') or []) if o['name'].endswith('.krisis-dataset.json'))
         r['applied'] = w.download(name)
         doc = json.loads(r['applied'].read_text())
         ids = sum(len(a.get('identities') or []) for e in doc['spatialEntities'] for a in e.get('attestations') or [])
         w.step_is('locate', 'current', 15)
         w.show('#methodos-tracker', 'start')
-        return ids >= r['matched'], {'identities in the dataset': ids, 'decided': r['matched']}
-    w.step('record', 'The decisions are saved into the dataset: who decided, when, and from which candidate.', record)
+        return ids >= r['matched'] and r['button'] == 'Save my 5 matches and go on', {'button': r['button'], 'identities in the dataset': ids, 'decided': r['matched']}
+    w.step('record', 'One press saves the matches into the dataset (who decided, when, and from which suggestion) and goes on.', record)
 
     def gate():
         w.until("() => !document.getElementById('methodos-locate-go').hidden", 60)
@@ -510,9 +510,9 @@ def regions_walk(w):
             w.page.click('#review-next')
         badge = w.page.eval_on_selector_all('#review-place .badge.namesakes', 'els => els.map((e) => e.textContent)')
         w.show('#review-place', 'start')
-        return (n == 8 and '1 place has 2 candidates of its name where it was looked for' in said and wood == [None, None]
-                and badge == ['2 places of this name in Ashby (Lancashire): left for you, not accepted in bulk.']), {'bulk': bulk, 'said': said, 'Wood Lane': wood, 'badge': badge}
-    w.step('review', 'Eight pass WHG\'s guards and are accepted at once. Wood Lane has two places of its name in its parish: left for you, and the page says why.', review)
+        return (n == 8 and '1 place has 2 suggestions of its name where it was looked for' in said and wood == [None, None]
+                and badge == ['2 places of this name in Ashby (Lancashire): which one is yours to decide.']), {'bulk': bulk, 'said': said, 'Wood Lane': wood, 'badge': badge}
+    w.step('review', 'Eight are clear matches, and are accepted at once. Wood Lane has two places of its name in its parish: left for you, and the page says why.', review)
 
     def record():
         w.click('#methodos-done'); w.step_is('review', 'done', 15)

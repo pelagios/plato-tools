@@ -410,7 +410,7 @@
   <section id="review" aria-labelledby="review-h" hidden>
     <h2 id="review-h"><span class="step">5</span> Review the matches</h2>
     <form id="review-who" class="review-who" hidden>
-      <label for="review-name">Before you start: your name, to record you as the reviewer</label>
+      <label for="review-name" data-plain-words="who">Before you start: your name, to record you as the reviewer</label>
       <input id="review-name" type="text" autocomplete="name" size="30" required>
       <button type="submit">Use this name</button>
     </form>
@@ -437,6 +437,7 @@
       <select id="review-filter">
         <option value="undecided">places still to decide</option>
         <option value="all">all places</option>
+        <option value="none">places with no suggestion</option>
       </select></span>
       <span class="field"><label for="identity-type">Record “Same place” as</label>
       <select id="identity-type">
@@ -447,6 +448,9 @@
     </div>
     <!-- Krisis × Methodos: the order of the places, and the bulk accept of what passes WHG's guards; drawn by src/app.js (words.js guardWords). -->
     <div id="review-bulk" class="review-bulk"></div>
+    <!-- In a scholar-facing workflow (src/app.js, foldHow): how a match is recorded, the order of the places and the keys, put here; and the places nothing was suggested for. -->
+    <details id="review-how" class="expert review-how" hidden><summary id="review-how-summary"></summary><div id="review-how-body"></div></details>
+    <p id="review-none" class="review-none" hidden></p>
     <p id="review-warning" class="warn" hidden></p>
     <article id="review-place" tabindex="-1" aria-labelledby="review-subject"></article>
     <div class="review-nav">
@@ -454,7 +458,7 @@
       <button id="review-skip" type="button">Skip <kbd>s</kbd></button>
       <button id="review-next" type="button">Next <kbd>j</kbd></button>
     </div>
-    <p class="note review-keys">Keys: <kbd>a</kbd> same place (or <kbd>1</kbd>–<kbd>9</kbd> for that candidate), <kbd>n</kbd> not this one, <kbd>d</kbd> different places, <kbd>s</kbd> skip, <kbd>j</kbd> next, <kbd>k</kbd> previous. They act on the highlighted candidate, and do nothing while you are typing.</p>
+    <p class="note review-keys">Keys: <kbd>a</kbd> same place (or <kbd>1</kbd>–<kbd>9</kbd> for that suggestion), <kbd>n</kbd> not this one, <kbd>d</kbd> different places, <kbd>s</kbd> skip, <kbd>j</kbd> next, <kbd>k</kbd> previous. They act on the highlighted suggestion, and do nothing while you are typing.</p>
     <!-- Krisis: Wikidata items for the places no gazetteer knows (Issue #36; src/krisis/wikidata-panel.js; the words are words.js WIKIDATA_WORDS). -->
     <details id="wikidata" class="lookup wikidata" data-tools="match" hidden>
       <summary>Wikidata items for the places no gazetteer knows</summary>
@@ -491,8 +495,8 @@
       <button id="wikidata-record" type="button" class="primary" hidden></button>
     </details>
     <div class="review-end">
-      <button id="save-review" type="button">Save the review</button>
-      <small>Saves your decisions so far, to carry on later with <em>Resume a review</em>.</small>
+      <button id="save-review" type="button" data-plain-words="copy">Save the review</button>
+      <small id="save-review-note" data-plain-words="copy-note">Saves your decisions so far, to carry on later with “Resume a review”.</small>
       <!-- Krisis: the review's progress kept in this browser as it is made (src/lib/review-progress.js; the words are words.js REVIEW_KEPT). -->
       <p id="review-kept" class="review-kept" hidden><span id="review-kept-text" role="status"></span> <button id="review-kept-use" type="button" hidden></button> <button id="review-kept-clear" type="button" class="link" hidden></button></p>
       <div class="candidate-export">
@@ -517,6 +521,7 @@
         <details id="finish-expert" class="expert finish-expert" hidden><summary></summary><p class="expert-note"></p><div id="finish-expert-body"></div></details>
         <p id="finish-cites" class="note"></p>
         <button id="finish" type="button" class="primary" data-plain-words="button">Finish</button>
+        <p id="finish-note" class="note" hidden></p>
       </fieldset>
     </div>
   </section>

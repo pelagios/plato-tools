@@ -103,7 +103,7 @@ test('the Wikidata panel in plain words: an item\'s number, not a Q-id; a match,
   assert.equal(PLAIN_WIKIDATA.record(1), 'Record 1 match');
   assert.equal(PLAIN_WIKIDATA.record(3), 'Record 3 matches');
   assert.equal(WIKIDATA_WORDS.record(3), 'Record 3 identities');
-  assert.equal(PLAIN_WIKIDATA.recorded(2), `2 matches recorded in the review: “${PLAIN_FINISH.button}” writes them into your data. Save the review as well.`);
+  assert.equal(PLAIN_WIKIDATA.recorded(2), `2 matches recorded in the review: “${PLAIN_FINISH.button}” writes them into your data.`);
   assert.equal(PLAIN_WIKIDATA.howTo.length, WIKIDATA_WORDS.howTo.length);
   assert.deepEqual(PLAIN_WIKIDATA.howTo.slice(0, 3), WIKIDATA_WORDS.howTo.slice(0, 3));
   // Why places are left out: the plain reasons where there are any, the tools' own for the rest, in one line.
@@ -151,7 +151,7 @@ test('the list of suggestions at the review\'s end: the page marks its three par
   assert.match(plainBareRegions(1, 2), /^1 of the 2 regions has no web address of its own yet, .*“Web address for your identifiers”/);
   for (const s of [PLAIN_NO_REGIONS, plainBareRegions(2, 3), plainUnexported(2)]) assert.doesNotMatch(s, EXPERT, s);
   // What saving the list came to.
-  assert.equal(plainExported({ candidates: 5, leftOut: 1 }), 'The list of suggestions was saved: it holds 5 suggestions. 1 suggestion was already in a list saved before, and is left out of this one. Save the review as well (“Save the review”): it now records which list each suggestion is in.');
+  assert.equal(plainExported({ candidates: 5, leftOut: 1 }), 'The list of suggestions was saved: it holds 5 suggestions. 1 suggestion was already in a list saved before, and is left out of this one. Your review now records which list each suggestion is in.');
   assert.equal(plainExported({ candidates: 0, leftOut: 2 }), 'No list was written: every suggestion was already in a list saved before. 2 suggestions were already in a list saved before, and are left out of this one.');
   assert.equal(plainExported({}), 'The list of suggestions could not be made.');
   for (const c of [{ candidates: 5, leftOut: 1 }, { candidates: 0, leftOut: 2 }, {}]) assert.doesNotMatch(plainExported(c), EXPERT);

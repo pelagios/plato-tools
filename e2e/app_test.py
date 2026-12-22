@@ -3297,6 +3297,7 @@ def main():
             match_two_checks(pw, url, tmp)
             tracker_review_checks(pw, url, tmp)
             myd_tracker_checks(pw, url, tmp)
+            myd_review_checks(pw, url, tmp)
             locate_checks(pw, url, tmp)
             release_workflow_checks(pw, url, tmp)
             project_checks(pw, url, tmp)
@@ -4738,8 +4739,8 @@ def map_your_data_checks(pw, url, tmp):
         page.click('#methodos-done'); step_is('review', 'done', 15)
         r['reviewed'] = True
         return (within.get('Mill Farm') == ['gn:2641434'] and within.get('Wood Lane') == ['gn:2657441'] and len(within) == 10
-                and '1 place has 2 candidates of its name where it was looked for' in said and len(wood) == 2 and all(c.get('decision') is None for c in wood)
-                and badge == ['2 places of this name in Ashby (Lancashire): left for you, not accepted in bulk.']
+                and '1 place has 2 suggestions of its name where it was looked for' in said and len(wood) == 2 and all(c.get('decision') is None for c in wood)
+                and badge == ['2 places of this name in Ashby (Lancashire): which one is yours to decide.']
                 and track()['steps'].get('relate') == 'current'), {'said': said[:300], 'badge': badge, 'at': page.inner_text('#review-subject')[:80], 'within': within, 'Wood Lane': [(c['gazetteer']['id'], c.get('decision')) for c in wood], 'steps': track()['steps']}
     attempt('Map your data: the places looked up within their parishes as the lookup step, the eight that pass WHG\'s guards accepted in bulk, Wood Lane (two places of its name in its parish) left to the reviewer and said so, and the review step done', places_and_review)
 
@@ -5916,7 +5917,7 @@ def myd_tracker_checks(pw, url, tmp):
             page.click('#lookup-send'); step_is(page, 'lookup', 'done', 90)
             until(page, "() => !document.getElementById('bulk-accept').disabled", 30); at('review')
             hint = page.eval_on_selector_all('#review-place .acts-hint', 'es => es.map((e) => e.textContent)')
-            label = page.inner_text('label[for="identity-type"]')
+            label = page.text_content('label[for="identity-type"]')
             page.click('#bulk-accept'); wait_state(page, lambda s: decided(s) == 4, T(15), 'accepted')
             page.click('#methodos-done'); step_is(page, 'review', 'done', 15); at('apply')
             folds['finish closed'] = page.evaluate(FINISH_FOLD); folds['finish said'] = track(page)['message']
@@ -6056,13 +6057,11 @@ def myd_tracker_checks(pw, url, tmp):
     def reload_at_the_record():
         need('reviewed')
         page.reload()
-        if wait_state(page, lambda s: s.get('phase') in ('ready', 'detected', 'unrecognised'), T(60), 'the page again').get('phase') not in ('ready', 'detected'): raise RuntimeError('the page did not start again')
+        if wait_state(page, lambda s: s.get('phase') in ('ready', 'detected', 'unrecognised', 'reviewing'), T(60), 'the page again').get('phase') not in ('ready', 'detected', 'reviewing'): raise RuntimeError('the page did not start again')
         step_is(page, 'apply', 'current', 30)
-        until(page, f"() => !!({SHOWN})('methodos-open-review')", 30)
-        offer = page.evaluate(SHOWN, 'methodos-open-review'); t = track(page)
-        finish_before = page.is_visible('#finish')
-        page.click('#methodos-open-review')
+        # The review opens again by itself: nothing is pressed for it.
         s = wait_state(page, lambda s: decided(s) == 4, T(30), 'the review open again')
+        until(page, "() => /is open again/.test(document.getElementById('methodos-message').textContent)", 15); t = track(page)
         until(page, "() => !document.getElementById('review').hidden && !document.getElementById('finish').disabled", 30)
         total = len((s.get('work') or {}).get('candidates', []))
         page.check('input[name="review-output"][value="dataset"]')
@@ -6070,10 +6069,10 @@ def myd_tracker_checks(pw, url, tmp):
         n = next(o['name'] for o in (done.get('outputs') or []) if o['name'].endswith('.krisis-dataset.json'))
         r['applied'] = download(page, n, out / n)
         made = len(re.findall(r'"identities"\s*:', r['applied'].read_text()))
-        return (offer.startswith('Open the review (') and 'the decisions you made are in it. Then press “Save your decisions”, below the review.' in t['message'] and finish_before is False
+        return ('with the decisions you made: press “Save your decisions”, below the review, to record them.' in t['message']
                 and decided(s) == 4 and total == 4 and made == 4 and track(page)['steps'].get('locate') == 'current'), \
-            {'offered': offer, 'said': t['message'], 'Finish before': finish_before, 'decided': f'{decided(s)} of {total}', 'attestations written': made, 'steps': track(page)['steps']}
-    attempt('Map your data (tracker): a reload after the review is said done offers "Open the review" (no Finish before it); it opens with 4 of 4 decided, and Finish writes 4 attestations as the step, the workflow then at the matched places\' locations', reload_at_the_record)
+            {'said': t['message'], 'decided': f'{decided(s)} of {total}', 'attestations written': made, 'steps': track(page)['steps']}
+    attempt('Map your data (tracker): after a reload once the review is said done, the review opens again by itself with 4 of 4 decided, and Finish writes 4 attestations as the step, the workflow then at the matched places\' locations', reload_at_the_record)
 
     def already_located():
         need('applied')
@@ -6141,6 +6140,206 @@ def myd_tracker_checks(pw, url, tmp):
     attempt('Map your data (tracker): the places are seen on the map first (five locations on record, the table\'s own, said; no download offered there), and that step said done, at "Download your results" the spreadsheet is chosen in the list (first, before the file for WHG) and Convert is the one primary button, the tracker saying what the spreadsheet keeps of the 4 decisions and what it does not; with Linked Places Format chosen it says what that cannot hold, and with PLATO JSON Lines chosen it says nothing of it', write_it_out)
     try: ctx.close(); browser.close()
     except Exception: pass
+
+# ---- Map your data: the match review (audit of December 2026: M2 parts 2 and 3, M4, M18, M19, W-11) ----
+# A table of two Newtons (one in Cheshire, one in Lancashire), two places with one clear match and two that WHG (a stub,
+# never the real one) knows nothing of, its rows numbered for ids: each place is headed by what its own row says, the
+# suggestions are numbered on a map, one answer goes on to the next place, and one button saves the matches and goes on.
+MYD_REVIEW_CSV = ('Place,County,First mentioned,Source,Notes\nNewton,Lancashire,1212,Book of Fees,\nNewton,Cheshire,1259,Chester Plea Rolls,near Middlewich\n'
+                  'Preston,Lancashire,1086,Domesday Book,\nBolton,Lancashire,1185,Pipe Rolls,\nTrafford (lost?),Lancashire,1206,Assize Rolls,\nOver Hulton,Lancashire,1200,Pipe Rolls,\n')
+MYD_REVIEW_ANSWERS = {'Newton': [mydata_answer('place:gn:7200001', 'Newton', [-2.45, 53.26]), {**mydata_answer('place:gn:7200002', 'Newton', [-2.63, 53.45]), 'score': 98}, {**mydata_answer('place:gn:7200003', 'Newton', [-71.2, 42.34]), 'score': 97, 'ccodes': ['US'], 'description': 'Country: US'}],
+                      'Preston': [mydata_answer('place:gn:7200004', 'Preston', [-2.7, 53.76])], 'Bolton': [mydata_answer('place:gn:7200005', 'Bolton', [-2.43, 53.58])]}
+# What the reader sees of the review: what is shown (not what is in a closed fold), and what each part says.
+MYD_REVIEW_SEEN = """() => { const el = (id) => document.getElementById(id), vis = (e) => !!e && e.getClientRects().length > 0 && e.checkVisibility(), t = (e) => (vis(e) ? e.innerText.replace(/\\s+/g, ' ').trim() : null), one = (s) => document.querySelector(s);
+  return { place: t(el('review-subject')), row: t(one('#review-place .row-of')), given: [...document.querySelectorAll('#review-place .given div')].filter(vis).map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]),
+    words: el('review').innerText, progress: t(el('review-progress')), none: t(el('review-none')), last: t(one('.review-last')), done: t(one('.review-all-done')), finish: t(el('finish')), note: t(el('finish-note')), warned: t(el('review-warning')),
+    buttons: [...document.querySelectorAll('#review-place button')].filter((b) => vis(b) && !b.closest('.review-map')).map((b) => b.textContent + (b.disabled ? ' (off)' : '')), suggestions: [...document.querySelectorAll('#review-place li.candidate')].map((li) => li.querySelector('h4').textContent + ' | ' + (li.querySelector('.facts')?.textContent ?? '')),
+    badges: [...document.querySelectorAll('#review-place .badge')].filter(vis).map((b) => b.textContent), folds: [...document.querySelectorAll('#review-place details[data-fold]')].map((d) => d.open),
+    lists: [...document.querySelectorAll('.review-bar select, #review-bulk select')].filter(vis).map((s) => s.id), bulk: t(el('bulk-accept')), clear: t(el('bulk-clear')), name: vis(el('review-who')) ? t(one('label[for="review-name"]')) : null,
+    map: { ...(window.__plato.reviewMap || {}), canvas: vis(one('.review-map-canvas canvas')), markers: [...document.querySelectorAll('.review-map .cand-marker')].filter(vis).map((m) => m.textContent), said: t(one('.review-map .note')) },
+    zero: vis(one('.review-zero')) }; }"""
+MYD_REVIEW_MADE = """() => (window.__plato.work?.candidates || []).filter((c) => c.decision).map((c) => [c.gazetteer.id, c.decision.kind, c.decision.identityType ?? null]).sort()"""
+def myd_review_checks(pw, url, tmp):
+    import re
+    base = url.rstrip('/') + '/'
+    out = tmp / 'myd-review'; out.mkdir(exist_ok=True)
+    table = out / 'my places.csv'; table.write_text(MYD_REVIEW_CSV)
+    browser = pw.chromium.launch(headless=True, args=GL)
+    cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, content-type, accept, user-agent'}
+    asked = []
+    def stub(answers):
+        def answer(route):
+            req = route.request
+            if req.method == 'OPTIONS': return route.fulfill(status=204, headers=cors)
+            reply = lambda body, status=200: route.fulfill(status=status, headers={**cors, 'Content-Type': 'application/json'}, body=json.dumps(body))
+            if req.method == 'GET': return reply({'detail': 'Not found'}, 404)
+            qs = json.loads(req.post_data or '{}').get('queries') or {}; asked.extend(q.get('query') for q in qs.values())
+            reply({'attribution': LOOKUP_ATTRIBUTION, **{k: {'result': answers.get(q.get('query'), [])} for k, q in qs.items()}})
+        return answer
+    def fresh(answers, name='Review Tester', b=None, size=(1440, 900)):
+        ctx = (b or browser).new_context(accept_downloads=True, viewport={'width': size[0], 'height': size[1]}, reduced_motion='reduce')
+        ctx.add_init_script('window.__plato_forceDownload = true;')
+        ctx.route(re.compile(r'^https?://([^/]*\.)?whgazetteer\.org/'), stub(answers))
+        page = ctx.new_page(); page.set_default_timeout(T(15) * 1000)
+        page.goto(NOTOOLS if PROVE else base)
+        page.evaluate("(name) => { localStorage.setItem('plato-tools.permissions', JSON.stringify({ version: 1, grants: { 'gazetteer:whg': { state: 'allowed', at: '2026-12-01T10:00:00Z' } } })); if (name) localStorage.setItem('plato-tools.reviewer', JSON.stringify({ name })); }", name)
+        page.goto(NOTOOLS if PROVE else base)
+        if wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready').get('phase') != 'ready': raise RuntimeError('the main page did not start')
+        return ctx, page
+    def step_is(page, step, state, timeout=60):
+        until(page, f"() => document.querySelector('#methodos-track li[data-step=\"{step}\"]')?.dataset.state === '{state}'", timeout)
+    def to_review(page):
+        page.click('#methodos-quick'); until(page, "['pending', 'idle'].includes(document.getElementById('methodos-tracker').dataset.status)", 10)
+        page.set_input_files('#picker', [str(table)])
+        until(page, "() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && !document.getElementById('methodos-done').hidden", 60)
+        page.click('#columns-number'); wait_state(page, lambda x: ((x.get('columns') or {}).get('mapping') or {}).get('(row number)') == 'id', T(10), 'numbered')
+        page.click('#methodos-done'); step_is(page, 'columns', 'done', 15)
+        for button, step in (('#check', 'check'), ('#convert', 'dataset')):
+            page.click(button); wait_state(page, lambda s: s.get('phase') in ('done', 'error'), T(180), step); step_is(page, step, 'done')
+        until(page, "() => { const b = document.getElementById('methodos-use'); return !b.hidden && !b.closest('[hidden]'); }", 30); page.click('#methodos-use')
+        wait_state(page, lambda s: s.get('phase') == 'detected' and s.get('format') == 'plato-json', T(60), 'the converted dataset')
+        if not page.evaluate("() => document.getElementById('lookup').open"): page.click('#lookup > summary')
+        page.fill('#whg-token', LOOKUP_TOKEN); page.press('#whg-token', 'Tab')
+        until(page, "() => /^Send \\d+ quer/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 60)
+        page.click('#lookup-send'); step_is(page, 'lookup', 'done', 90); step_is(page, 'review', 'current')
+        until(page, "() => !document.getElementById('review').hidden && window.__plato.lookup.running === false", 30)
+    seen = lambda page: page.evaluate(MYD_REVIEW_SEEN)
+    act = lambda page, words, k=0: page.locator('#review-place button:visible', has_text=re.compile('^' + re.escape(words) + '$')).nth(k).click()
+    held = {}
+    try: ctx, page = fresh(MYD_REVIEW_ANSWERS)
+    except Exception: ctx = page = None
+    NEWTONS = ['1Newton | United Kingdom', '2Newton | United Kingdom', '3Newton | United States']
+
+    def card():
+        to_review(page)
+        until(page, "() => window.__plato.reviewMap?.phase === 'ready' && document.querySelectorAll('.review-map .cand-marker').length === 3", 60)
+        page.wait_for_timeout(800); first = seen(page)
+        apart = page.evaluate("() => { const [a, b] = [...document.querySelectorAll('.review-map .cand-marker')].map((m) => m.getBoundingClientRect()); return Math.hypot(a.x - b.x, a.y - b.y); }")
+        page.click('#review-next'); second = seen(page)
+        page.locator('#review-place li.candidate details summary').first.click()
+        opened = page.inner_text('#review-place li.candidate')
+        page.click('#review-place > details > summary'); more = page.inner_text('#review-place > details')
+        held['begun'] = True
+        ok = (first['place'] == second['place'] == 'Newton' and first['row'] == 'row 1 of your table (not counting the headings)' and second['row'] == 'row 2 of your table (not counting the headings)'
+              and ['First mentioned', '1212'] in first['given'] and ['Source', 'Book of Fees'] in first['given'] and any('Lancashire' in v for _, v in first['given'])
+              and ['First mentioned', '1259'] in second['given'] and ['Source', 'Chester Plea Rolls'] in second['given'] and ['Notes', 'near Middlewich'] in second['given'] and any('Cheshire' in v for _, v in second['given'])
+              # What is not evidence to this reader is not in sight, and is under its fold: shown there when it is opened.
+              and not any(w in first['words'] for w in ('temporary.invalid', 'no coordinates', 'w3id.org', 'guard', 'andidate', 'econcile', 'relative to the best')) and first['folds'] == [False] * 4
+              and 'w3id.org/whg/id/place:gn:7200001' in opened and 'relative to the best' in opened and 'Different places' in opened and 'A note to yourself (not included in your results)' in opened
+              and 'https://temporary.invalid/my-dataset/place/row-2' in more and 'no coordinates' in more and 'Leave it out of my results' in more
+              and first['suggestions'] == NEWTONS and first['map']['markers'] == ['1', '2', '3'] and first['map']['canvas'] and first['map']['phase'] == 'ready' and first['map']['said'] == 'Each number is a suggestion below. Number 3 is far from here: zoom out to see it.'
+              # The two near each other are apart on the map, far enough to tell which is which.
+              and apart > 20
+              and first['buttons'].count('Same place') == 3 and first['buttons'].count('Not this one') == 3 and 'None of these' in first['buttons'] and 'Decide later' in first['buttons'] and len(first['buttons']) == 9
+              and first['lists'] == ['review-filter'])
+        return ok, {'numbers apart': apart, 'first': {k: v for k, v in first.items() if k != 'words'}, 'second': [second['row'], second['given']], 'opened': opened[:400], 'more': more[:300]}
+    attempt('Map your data (review): two rows called Newton are told apart by their own rows (the row, the county, the date, the source, the note) at the head of each; the three suggestions are numbered on a map; the address, "no coordinates", WHG\'s figures and "Different places" are under Details, there when opened, and each suggestion has two buttons', card)
+
+    def some_none():
+        if not held.get('begun'): raise RuntimeError('the review was not begun')
+        s = seen(page)
+        page.select_option('#review-filter', 'none'); at = seen(page)
+        page.click('#review-next'); then = seen(page)
+        page.select_option('#review-filter', 'undecided')
+        page.locator('#review-none button', has_text='Trafford (lost?)').click(); named = seen(page)
+        n = len(asked)
+        page.click('#review-none button[data-again]')
+        wait_state(page, lambda s: (s.get('lookup') or {}).get('running') is False and len(asked) > n, T(30), 'searched again')
+        again = asked[n:]
+        return (s['progress'] == 'Place 2 of 6. 0 decided, 4 to decide, 2 with no suggestion.' and s['none'].startswith('4 of your 6 places have suggestions. 2 have none: Trafford (lost?), Over Hulton.')
+                and at['place'] == 'Trafford (lost?)' and then['place'] == 'Over Hulton' and named['place'] == 'Trafford (lost?)' and 'WHG found nothing for this place.' in named['words']
+                and 'Trafford (lost?)' in again and 'Trafford' in again and 'Newton' not in again), {'said': s['none'], 'progress': s['progress'], 'at': [at['place'], then['place'], named['place']], 'searched again for': again}
+    attempt('Map your data (review): the count says how many are decided, to decide and with no suggestion; the two places WHG found nothing for are named above the review, each a press away, listed by "places with no suggestion", and searched again under other forms of their names', some_none)
+
+    def one_answer():
+        if not held.get('begun'): raise RuntimeError('the review was not begun')
+        page.click('#bulk-accept'); bulk = seen(page)
+        act(page, 'Same place', 1); two = seen(page)
+        act(page, 'Undo'); back = seen(page); undone = page.evaluate(MYD_REVIEW_MADE)
+        act(page, 'Same place', 1)
+        made = page.evaluate(MYD_REVIEW_MADE); held['decided'] = True
+        # What is recorded is as it was: close matches from the bulk accept, an exact match from one press (the lists' own defaults), nothing of the other suggestions.
+        return (bulk['place'] == 'Newton' and bulk['row'].startswith('row 1 ') and bulk['progress'] == 'Place 1 of 6. 2 decided, 2 to decide, 2 with no suggestion.'
+                and two['place'] == 'Newton' and two['row'].startswith('row 2 ') and two['last'].startswith('Newton: the same place as Newton.') and two['progress'].startswith('Place 2 of 6. 3 decided, 1 to decide')
+                and back['row'].startswith('row 1 ') and len(undone) == 2
+                and made == [['place:gn:7200002', 'match', 'exactMatch'], ['place:gn:7200004', 'match', 'closeMatch'], ['place:gn:7200005', 'match', 'closeMatch']]), \
+            {'after the clear matches': [bulk['row'], bulk['progress']], 'after one answer': [two['row'], two['last'], two['progress']], 'undone': [back['row'], undone], 'recorded': made}
+    attempt('Map your data (review): after the clear matches are accepted the page goes to the first place left; "Same place" on one of three suggestions answers for the place and goes on, with what was decided said and Undo, which goes back; what is recorded is as before', one_answer)
+
+    def reopened():
+        if not held.get('decided'): raise RuntimeError('nothing was decided')
+        until(page, "() => window.__plato.reviewKept?.kind === 'kept' && window.__plato.reviewKept.reviewed === 3", 30)   # written in this browser a moment after each decision
+        page.reload()
+        until(page, "() => window.__plato?.work && !document.getElementById('review').hidden", 60)
+        until(page, "() => document.querySelectorAll('.review-map .cand-marker').length === 3", 60)
+        s = seen(page); made = page.evaluate(MYD_REVIEW_MADE); held['reopened'] = True
+        return (len(made) == 3 and s['place'] == 'Newton' and s['row'].startswith('row 2 ') and s['finish'] == 'Save my 3 matches and go on' and s['note'].startswith('1 place still has suggestions you have not decided on.')), \
+            {'decided': made, 'at': [s['place'], s['row']], 'button': s['finish'], 'note': s['note']}
+    attempt('Map your data (review): reloaded in the middle, the review opens again by itself, at the place left to decide, with the three decisions in it and the button "Save my 3 matches and go on", under which the place left is said', reopened)
+
+    def one_press():
+        if not held.get('reopened'): raise RuntimeError('the review was not open')
+        act(page, 'None of these'); s = seen(page); made = page.evaluate(MYD_REVIEW_MADE)
+        page.click('#finish')
+        step_is(page, 'review', 'done', 30); step_is(page, 'apply', 'done', 60); step_is(page, 'locate', 'current', 30)
+        o = [x['name'] for x in (wait_state(page, lambda s: s.get('phase') != 'running', T(20)).get('outputs') or [])]
+        return (s['done'].startswith('You have decided on every place that has a suggestion.') and s['progress'].startswith('Place 2 of 6. 4 decided, 0 to decide') and s['note'] is None and s['finish'] == 'Save my 3 matches and go on'
+                and [m for m in made if m[1] == 'not-this'] == [[f'place:gn:720000{k}', 'not-this', None] for k in (1, 2, 3)] and len(made) == 6), {'said': s['done'], 'progress': s['progress'], 'recorded': made, 'outputs': o}
+    attempt('Map your data (review): "None of these" sets the three suggestions aside and, nothing being left, says so; one press of "Save my 3 matches and go on" does the review step and saves the decisions, the workflow then at the locations', one_press)
+    try: ctx.close()
+    except Exception: pass
+
+    def none_at_all():
+        ctx, page = fresh({})
+        try:
+            to_review(page); s = seen(page)
+            n = len(asked)
+            page.click('.review-zero button[data-again="all"]')
+            wait_state(page, lambda s: (s.get('lookup') or {}).get('running') is False and len(asked) > n, T(30), 'searched again')
+            again = asked[n:]; still = seen(page)
+            page.click('.review-zero button[data-again="browse"]'); one = seen(page)
+            page.click('#finish'); step_is(page, 'review', 'done', 30)
+            return (s['zero'] and s['place'] == 'WHG found no match for any of your 6 places.' and s['buttons'][1:] == ['Go on without matches', 'Look at the places one by one'] and re.match(r'Search again with other forms of the names \(\d+ searches\)', s['buttons'][0])
+                    and s['finish'] is None and len(again) > 6 and 'Trafford' in again and still['zero'] and not one['zero'] and one['place'] == 'Newton' and one['finish'] == 'Go on without matches'), {'said': s['place'], 'buttons': s['buttons'], 'searched again': again, 'one by one': one['place'], 'finish': one['finish']}
+        finally: ctx.close()
+    attempt('Map your data (review): with nothing found for any place, the review says so and offers to search again with other forms of the names, to go on without matches, and to look at the places one by one; going on does the step', none_at_all)
+
+    def named_first():
+        ctx, page = fresh(MYD_REVIEW_ANSWERS, name=None)
+        try:
+            to_review(page); s = seen(page)
+            page.keyboard.press('Escape'); page.evaluate("() => document.activeElement.blur()"); page.keyboard.press('a'); keyed = page.evaluate(MYD_REVIEW_MADE)
+            page.fill('#review-name', 'Ada'); page.press('#review-name', 'Enter'); then = seen(page)
+            act(page, 'Same place'); made = page.evaluate(MYD_REVIEW_MADE)
+            return (s['name'] == 'Who is deciding? Your name is saved with each match, so others know who chose it.' and s['buttons'].count('Same place (off)') == 3 and keyed == []
+                    and then['name'] is None and then['buttons'].count('Same place') == 3 and len(made) == 1), {'asked': s['name'], 'buttons': s['buttons'], 'by the key': keyed, 'then': then['buttons'], 'made': made}
+        finally: ctx.close()
+    attempt('Map your data (review): the name of who decides is asked for first, the buttons and the keys waiting for it; given, they work', named_first)
+
+    def narrow():
+        ctx, page = fresh(MYD_REVIEW_ANSWERS)
+        try:
+            to_review(page); until(page, "() => document.querySelectorAll('.review-map .cand-marker').length === 3", 60)
+            if os.environ.get('E2E_SHOTS'): page.wait_for_timeout(1500); page.locator('#review').screenshot(path=os.environ['E2E_SHOTS'] + '/review-1440.png')
+            page.set_viewport_size({'width': 390, 'height': 844}); page.wait_for_timeout(800)
+            w = page.evaluate("() => ({ page: document.documentElement.scrollWidth, window: innerWidth, seen: (() => { const box = document.querySelector('.review-map-canvas').getBoundingClientRect(); return [...document.querySelectorAll('.review-map .cand-marker')].filter((m) => { const r = m.getBoundingClientRect(); return r.x >= box.x && r.right <= box.right && r.y >= box.y && r.bottom <= box.bottom; }).map((m) => m.textContent); })(), small: [...document.querySelectorAll('#review-place .candidate .acts button, .review-foot button')].filter((b) => b.checkVisibility() && b.getBoundingClientRect().height < 36).map((b) => b.textContent) })")
+            if os.environ.get('E2E_SHOTS'): page.locator('#review').screenshot(path=os.environ['E2E_SHOTS'] + '/review-390.png')
+            return w['page'] <= w['window'] and w['small'] == [] and w['seen'] == ['1', '2'], w
+        finally: ctx.close()
+    attempt('Map your data (review): on a phone\'s width nothing of the review runs off the page, the map is fitted again to the two suggestions near each other, and its buttons are tall enough to press', narrow)
+    browser.close()
+
+    def no_webgl():
+        ff = pw.firefox.launch(headless=True, firefox_user_prefs={'webgl.disabled': True})
+        try:
+            ctx, page = fresh(MYD_REVIEW_ANSWERS, b=ff)
+            faults = []; page.on('pageerror', lambda e: faults.append(str(e)[:200]))
+            to_review(page); until(page, "() => ['failed', 'ready'].includes(window.__plato.reviewMap?.phase)", 60)
+            s = seen(page); act(page, 'Same place'); then = seen(page)
+            return (s['map']['phase'] == 'failed' and s['map']['said'] == 'The map cannot be shown: it needs WebGL, which this browser or window has turned off. You can still decide from the list below.' and not s['map']['canvas'] and s['suggestions'] == NEWTONS
+                    and then['row'].startswith('row 2 ') and faults == []), {'map': s['map'], 'then': then['row'], 'page errors': faults}
+        finally: ff.close()
+    attempt('Map your data (review): in a window without WebGL (Firefox) the review says the map cannot be shown and why, and the suggestions are decided from the list all the same', no_webgl)
 
 # ---- Map your data: the matched places' locations (src/engine/chora/locate.js; the tracker's step, src/methodos/page.js) ----
 # A table of three names with no location of its own, looked up in a stub of WHG (never the real one) whose three records
