@@ -65,9 +65,6 @@ test('what is asked before anything is lost says what would be', () => {
   assert.doesNotMatch(FLOW.otherTable({ name: 'b.csv', first: 'a.csv', same: false, decided: 0 }).text, /decisions/);
   assert.equal(FLOW.stillOpen(3).head, '3 places still have suggestions you have not decided on.');
   assert.equal(FLOW.stillOpen(1).head, '1 place still has suggestions you have not decided on.');
-  assert.equal(FLOW.someNone({ total: 12, none: ['Trafford', 'Over Hulton', 'Malpas'] }), '9 of your 12 places have suggestions. 3 have none: Trafford, Over Hulton, Malpas.');
-  assert.match(FLOW.noneFound({ total: 12, scope: false, variants: false }).text, /historical spellings\. You can:$/);
-  assert.match(FLOW.noneFound({ total: 12, scope: true, variants: false }).text, /or that the Scope is too narrow/);
   assert.equal(someOf(['a', 'b', 'c'], 2), 'a, b and 1 more');
 });
 

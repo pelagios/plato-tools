@@ -103,7 +103,7 @@ test('the Wikidata panel in plain words: an item\'s number, not a Q-id; a match,
   assert.equal(PLAIN_WIKIDATA.record(1), 'Record 1 match');
   assert.equal(PLAIN_WIKIDATA.record(3), 'Record 3 matches');
   assert.equal(WIKIDATA_WORDS.record(3), 'Record 3 identities');
-  assert.equal(PLAIN_WIKIDATA.recorded(2), `2 matches recorded in the review: “${PLAIN_FINISH.button}” writes them into your data. Save the review as well.`);
+  assert.equal(PLAIN_WIKIDATA.recorded(2), `2 matches recorded in the review: “${PLAIN_FINISH.button}” writes them into your data.`);
   assert.equal(PLAIN_WIKIDATA.howTo.length, WIKIDATA_WORDS.howTo.length);
   assert.deepEqual(PLAIN_WIKIDATA.howTo.slice(0, 3), WIKIDATA_WORDS.howTo.slice(0, 3));
   // Why places are left out: the plain reasons where there are any, the tools' own for the rest, in one line.
@@ -135,6 +135,9 @@ test('the list of suggestions at the review\'s end: the page marks its three par
   for (const k of Object.keys(PLAIN_SUGGESTIONS)) { assert.ok(marked[k], `${k} is not marked on the page`); assert.doesNotMatch(PLAIN_SUGGESTIONS[k], EXPERT, k); assert.equal(PLAIN_FINISH[k], undefined, k); }
   assert.equal(marked.export, 'Export the suggestions as a candidate set');   // the tools' own, kept outside the workflow
   assert.equal(PLAIN_SUGGESTIONS.export, 'Save the list of suggestions');
+  // One of them is a candidate in the tools' own words, and a suggestion in the workflow: the keys' line and the "Show" list.
+  assert.deepEqual([marked.one, marked.none], ['candidate', 'places with no candidate']);
+  assert.deepEqual([PLAIN_SUGGESTIONS.one, PLAIN_SUGGESTIONS.none], ['suggestion', 'places with no suggestion']);
   const work = { regions: { 'https://example.org/r/1': {} }, candidates: [{ decision: { kind: 'match' } }, { decision: { kind: 'distinct' } }, { decision: { kind: 'not-this' } }, { decision: { kind: 'match' }, iri: 'https://example.org/c/1' }, {}] };
   assert.equal(unexported(work), '2 decisions do not name the candidate they answer yet: export the suggestions first ("Export the suggestions as a candidate set", under the review), so that each identity records it (promotedFrom).');
   assert.equal(unexported(work, { plain: true }), '2 of your decisions do not yet say which suggestion they answer: press “Save the list of suggestions”, under the review, first, and then “Save your decisions” again.');
@@ -151,7 +154,7 @@ test('the list of suggestions at the review\'s end: the page marks its three par
   assert.match(plainBareRegions(1, 2), /^1 of the 2 regions has no web address of its own yet, .*“Web address for your identifiers”/);
   for (const s of [PLAIN_NO_REGIONS, plainBareRegions(2, 3), plainUnexported(2)]) assert.doesNotMatch(s, EXPERT, s);
   // What saving the list came to.
-  assert.equal(plainExported({ candidates: 5, leftOut: 1 }), 'The list of suggestions was saved: it holds 5 suggestions. 1 suggestion was already in a list saved before, and is left out of this one. Save the review as well (“Save the review”): it now records which list each suggestion is in.');
+  assert.equal(plainExported({ candidates: 5, leftOut: 1 }), 'The list of suggestions was saved: it holds 5 suggestions. 1 suggestion was already in a list saved before, and is left out of this one. Your review now records which list each suggestion is in.');
   assert.equal(plainExported({ candidates: 0, leftOut: 2 }), 'No list was written: every suggestion was already in a list saved before. 2 suggestions were already in a list saved before, and are left out of this one.');
   assert.equal(plainExported({}), 'The list of suggestions could not be made.');
   for (const c of [{ candidates: 5, leftOut: 1 }, { candidates: 0, leftOut: 2 }, {}]) assert.doesNotMatch(plainExported(c), EXPERT);

@@ -135,5 +135,13 @@ export function withinLevels(events) {
 
 /** The note a written attestation carries for its chain: "Within (as the source gives it): England > Surrey > Rotherhithe". */
 export function withinNote(chain, name) {
-  return `Within (as the source gives it): ${[...chain.map((c) => c.value), ...(name ? [name] : [])].join(' > ')}`;
+  return `${WITHIN_NOTE}${[...chain.map((c) => c.value), ...(name ? [name] : [])].join(' > ')}`;
+}
+const WITHIN_NOTE = 'Within (as the source gives it): ';
+/** The regions a line of such a note names, widest first, without the place's own name at its end; or null for any other line. */
+export function chainOfNote(line, name) {
+  if (typeof line !== 'string' || !line.startsWith(WITHIN_NOTE)) return null;
+  const parts = line.slice(WITHIN_NOTE.length).split(' > ').map((s) => s.trim()).filter(Boolean);
+  if (typeof name === 'string' && parts.at(-1) === name.trim()) parts.pop();
+  return parts.length ? parts : null;
 }

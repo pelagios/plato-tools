@@ -11,6 +11,7 @@
 //     the uri is the base address its candidates were exported for, the dataset having none of its own), others: { title, uri?, titleFrom?, files },
 //     (titleFrom: 'gazetteer', 'given' by the person matching, or 'file-name' when neither gave one)
 //     places: { <subject place IRI>: { label, names, point: [lon, lat] | null, ccodes?, countryHint?, types? } },
+//       (given? [[key or heading, value], …]: what the place's own row says of it, for the review to show: evidence.js)
 //       (countryHint { code, name }: the country a table's country column names, by which a lookup orders
 //       its candidates when the place has no ccodes; never published, never sent: lookup.js hintOf)
 //     candidates: [{ id, candidate_source, candidate_candidate, similarity_score, distance_km: number | null,
@@ -72,6 +73,7 @@ import { REGION_WORDS } from '../words.js';
 import { fileSha256 } from './digest.js';
 import { qualifierIds } from './qualifiers.js';
 import { isWhg, WHG_ENDPOINT } from '../gazetteer/index.js';
+import { isGiven } from './evidence.js';
 import { kindFit, candidateTypes } from './kinds.js';
 import { checkMint } from './mint-section.js';
 
@@ -202,6 +204,7 @@ function* workSteps(w) {
   for (const [iri, p] of Object.entries(w.places)) {
     if (!isIri(iri)) bad(`a place is listed by "${iri}", which is not a web address (an IRI).`);
     if (!isObject(p) || typeof p.label !== 'string' || !isNames(p.names) || !isPoint(p.point ?? null)) bad(`the place ${iri} is not given as a label, names and a point.`);
+    if (p.given !== undefined && !isGiven(p.given)) bad(`what the row of the place ${iri} says of it is not given as pairs of words (given).`);
     if (Object.hasOwn(p, 'within') && !(typeof p.within === 'string' && Object.hasOwn(regions, p.within))) bad(REGION_WORDS.work.placeWithin(iri, p.within));
     if (Object.hasOwn(p, 'level') && !(isLevel(p.level) && Object.hasOwn(p, 'within') && regions[p.within].level === p.level)) bad(REGION_WORDS.work.placeLevel(iri));
     if (++n % STEP === 0) yield;
@@ -435,6 +438,16 @@ export function decide(work, candidateId, kind, { identityType = 'exactMatch', b
     if (kind === 'match') d.certainty = certainty;
   }
   c.decision = d; c.candidate_status = STATUS_OF[kind];
+  return c;
+}
+
+/** A candidate's decision as it stands, to be put back by decideAgain: what Undo needs, so that an answer changed is not an answer lost. */
+export const decisionOf = (work, id) => { const c = work.candidates.find((x) => x.id === id); return { id, decision: c?.decision ? structuredClone(c.decision) : null, status: c?.candidate_status }; };
+/** The candidate's decision as decisionOf gave it, whole (its reason, its certainty and its time too), or none where there was none. */
+export function decideAgain(work, { id, decision, status }) {
+  const c = work.candidates.find((x) => x.id === id);
+  if (!c) throw new Error(`No candidate ${id}`);
+  c.decision = decision; c.candidate_status = status;
   return c;
 }
 

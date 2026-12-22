@@ -482,6 +482,8 @@ const placeRecord = (p, work) => ({ label: p.label, names: p.names || [p.label],
 const hintRecord = (p) => (p?.countryHint && typeof p.countryHint.code === 'string' ? { countryHint: { code: upper(p.countryHint.code), name: typeof p.countryHint.name === 'string' ? p.countryHint.name : upper(p.countryHint.code) } } : {});
 /** A looked-up place's hint, kept on its record in the work file: one just made, or one a local match made before (which reads none). */
 const keepHint = (work, p) => { if (p?.countryHint && Object.hasOwn(work.places, p.iri) && !work.places[p.iri].countryHint) Object.assign(work.places[p.iri], hintRecord(p)); };
+/** What a place's own row says of it (evidence.js), kept for the review; a record made before it was read is given it. */
+const keepGiven = (work, p) => { if (p?.given?.length && Object.hasOwn(work.places, p.iri) && !work.places[p.iri].given) work.places[p.iri].given = p.given; };
 /** Is this key one of the review's regions (work.js, version 3), not a place? */
 const isRegionKey = (work, key) => Object.hasOwn(work.regions || {}, key);
 // placeholder (#21): a record whose every name is a cataloguing placeholder (placeholders.js), counted once per answer it was in.
@@ -496,7 +498,7 @@ export function startLookup(work, { service, parameters, plan, now = new Date().
   const queries = {};
   for (const p of plan.chunks.flatMap((c) => c.places)) {
     if (!isRegionKey(work, p.iri) && !Object.hasOwn(work.places, p.iri)) work.places[p.iri] = placeRecord(p, work);
-    if (!isRegionKey(work, p.iri)) keepHint(work, p);
+    if (!isRegionKey(work, p.iri)) { keepHint(work, p); keepGiven(work, p); }
     const mine = plan.queries.filter((q) => q.key[0] === p.iri);
     queries[p.iri] = { state: 'pending', sent: mine.map((q) => q.query), ...(p.constraint ? { constraint: storedConstraint(p.constraint) } : {}) };
     // Scope: which of its parts this place was sent under (scope.js), so that an empty answer can say why.
@@ -524,7 +526,7 @@ export function mergeAnswers(work, record, place, lists, { now = new Date().toIS
   const iri = place.iri, c = record.counts, q = record.queries[iri] || (record.queries[iri] = { state: 'pending', sent: lists.map((l) => l.key?.[1]).filter(Boolean) });
   // Krisis: region review. A region's answers are kept under its key, in `regions`, never as a place.
   if (!isRegionKey(work, iri) && !Object.hasOwn(work.places, iri)) work.places[iri] = placeRecord(place, work);
-  if (!isRegionKey(work, iri)) keepHint(work, place);
+  if (!isRegionKey(work, iri)) { keepHint(work, place); keepGiven(work, place); }
   // The service's word on a spatial filter (WHG's scope), kept; and a filter it could not apply that so
   // answered nothing (applied false, no candidates) FAILED CLOSED: not answered, never "no match".
   const scope = lists.find((l) => l.scope && typeof l.scope === 'object')?.scope;

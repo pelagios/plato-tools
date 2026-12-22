@@ -72,14 +72,6 @@ export const FLOW = {
   goOnWith: { mine: (name) => `Go on with ${name}`, made: 'Continue with your prepared places' },
   compareAgain: 'Compare with your places as they were before matching',
 
-  /** The review with no suggestion in it at all: what it may mean, and the three ways on. `scope`: the search was limited; `variants`: spellings were tried. */
-  noneFound: ({ total, scope, variants }) => ({
-    head: `WHG found no match for ${total === 1 ? 'your place' : `any of your ${places(total)}`}.`,
-    text: variants && !scope ? 'Other spellings were tried too. You can go on without matches: your places keep everything your table says of them.'
-      : `This often means that ${variants ? 'the Scope is too narrow' : `the names are historical spellings${scope ? ', or that the Scope is too narrow' : ''}`}. You can:`,
-    again: 'Search again with spelling variants', scope: 'Change the Scope', on: 'Go on without matches' }),
-  /** Above the review, when some places have no suggestion: which. */
-  someNone: ({ total, none }) => `${n(total - none.length)} of your ${places(total)} ${total - none.length === 1 ? 'has' : 'have'} suggestions. ${n(none.length)} ${none.length === 1 ? 'has' : 'have'} none: ${someOf(none)}.`,
   /** The review said done with places still open. */
   stillOpen: (open) => ({ head: `${places(open)} still ${open === 1 ? 'has' : 'have'} suggestions you have not decided on.`,
     text: `${open === 1 ? 'It' : 'They'} will be left without a match. Go on?`, yes: 'Go on', no: 'Keep deciding' }),
