@@ -9356,8 +9356,8 @@ def myd_door_checks(pw, url, tmp):
 
     def whg_asked_at_the_start():
         page = fresh()
-        asks = []
-        page.on('request', lambda q: asks.append(q.url) if 'whgazetteer.org' in q.url else None)
+        asks, errors = [], []
+        page.on('request', lambda q: asks.append(q.url) if 'whgazetteer.org' in q.url else None); page.on('pageerror', lambda e: errors.append(str(e)))
         before = page.evaluate(WHG_ASKED)                            # no workflow: nothing is asked, and the policy holds no other site
         asked = begun(page)                                          # a workflow with a lookup to come (Make an open map) begun, before any file: the card
         with page.expect_navigation(timeout=T(30) * 1000): page.click('#whg-ask-yes')
@@ -9373,8 +9373,8 @@ def myd_door_checks(pw, url, tmp):
               and asked['buttons'] == ['Allow, and reload', 'Ask me later'] and asked['origins'] == [] and asked['grant'] is None and asked['recipe'] == 'make-an-open-map'
               and not after['shown'] and after['said'] == 'The World Historical Gazetteer is allowed. Nothing from your data has been sent to it.'
               and sorted(after['origins'] or []) == WHG_SITES and after['grant'] == 'allowed' and after['status'] == 'pending' and after['recipe'] == 'make-an-open-map'
-              and not gone['shown'] and gone['said'] is None and asks == [])
-        return ok, {'before any workflow': before, 'the workflow begun': asked, 'allowed, and loaded again': after, 'at the lookup': gone, 'requests to WHG': asks}
+              and not gone['shown'] and gone['said'] is None and asks == [] and errors == [])
+        return ok, {'page errors': errors, 'before any workflow': before, 'the workflow begun': asked, 'allowed, and loaded again': after, 'at the lookup': gone, 'requests to WHG': asks}
     attempt('A workflow with a lookup to come, the gazetteer asked for up front: begun, a card asks whether to allow the World Historical Gazetteer, naming the step that will use it; "Allow, and reload" records the permission and loads the page once, the workflow still there, one line saying it is allowed with nothing more to press, gone by the lookup, and the policy of that load holding the gazetteer\'s two sites, where before it held none; nothing is sent to it', whg_asked_at_the_start)
 
     def whg_decided_later():

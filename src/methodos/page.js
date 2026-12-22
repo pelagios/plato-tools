@@ -576,8 +576,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   const say = (words, warn = false) => { note = words ? { words, warn } : null; };
   const recipeOf = (r) => RECIPES[r.recipe?.key];
   /** Whether the workflow followed is one said in plain words (a recipe's `plain`: Map your data). */
-  /** A step's title as it is shown: the columns of a list pasted here are names to look over, which its user never put in columns. */
-  const titleOf = (state, s) => (s.op === 'read.columns' && recipeOf(state)?.plain && state.files[fileKey(recipeOf(state))]?.[0]?.name === PASTED_FILE_NAME ? PLAIN_COLUMNS.pasted.title : s.title);
+  /** A step's title as it is shown: the columns of a list pasted here are names to look over, which its user never put in columns. (No `state` yet: the workflow is planned, and waits for its file.) */
+  const titleOf = (state, s) => (state && s.op === 'read.columns' && recipeOf(state)?.plain && state.files[fileKey(recipeOf(state))]?.[0]?.name === PASTED_FILE_NAME ? PLAIN_COLUMNS.pasted.title : s.title);
   const plainWf = () => !!(wf && recipeOf(wf)?.plain);
   // The key of the files a workflow begins with, step 1's; undefined for a recipe that begins from none (Trace a historical map).
   const fileKey = (recipe) => Object.keys(recipe?.files || {}).find((k) => !recipe.files[k].late);
