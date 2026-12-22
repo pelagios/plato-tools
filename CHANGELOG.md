@@ -29,6 +29,8 @@ the commit of PLATO the tools are checked against is pinned in `package.json`.
 
 ### Changed
 
+- Libraries updated, among them the map renderer (MapLibre GL 6.23) and the RDF library (N3 2.13): RDF output is unchanged; compressed downloads differ by a few bytes, their contents do not.
+
 - Of a workbook with several sheets, the first that looks like a table of places is read, no longer
   always the first; and where a title stands above the headings, they are read from their own row.
 - The rows of a CSV file are numbered in the reports as a spreadsheet numbers them, empty rows counted.
