@@ -3642,7 +3642,8 @@ def page_shell_checks(pw, url, tmp):
             if not without.get('phase'): return False, {'with room': with_room, 'allowed 6 MB': without}
             ok = (with_room['phase'] == 'done' and with_room['step'] == 'done' and len(with_room['saves']) == 1 and len(with_room['outputs']) == 1 and with_room['outputs'][0][1] > 6000000
                   and 'No problems found' in (with_room['summary'] or '')
-                  and without['quota'] == 6000000 and without['phase'] == 'error' and without['said'] == NO_ROOM_WORDS and without['summary'] == NO_ROOM_WORDS
+                  # (The quota the page is told is not asked: Chromium now says some 10 GiB whatever is allowed, and still refuses what goes over it.)
+                  and without['phase'] == 'error' and without['said'] == NO_ROOM_WORDS and without['summary'] == NO_ROOM_WORDS
                   and without['step'] != 'done' and without['saves'] == [] and without['outputs'] == [])
             return ok, {'with room': with_room, 'allowed 6 MB': without}
         attempt('Page shell: when the browser\'s storage fills while a conversion writes its result (Map your data, 30,000 places, the site allowed 6 MB) the run fails in plain words, "no room left for the result, so nothing was written", the step is not ticked and no cut file is offered or kept; with room, the same table is converted, the step done and the file offered', no_room_for_the_result)

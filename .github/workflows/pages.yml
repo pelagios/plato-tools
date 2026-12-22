@@ -72,7 +72,7 @@ jobs:
   build:
     needs: plan
     if: needs.plan.outputs.deploy == 'true'
-    # Pinned: ubuntu-latest is now Ubuntu 26.04, which Playwright 1.59 refuses; upgrading to Playwright 1.62 or later lifts the pin.
+    # Named, not ubuntu-latest, so that the machine changes when it is changed here (Playwright 1.62 and later run on 26.04 too).
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -168,7 +168,7 @@ jobs:
   deploy:
     needs: [plan, build]
     if: needs.plan.outputs.deploy == 'true'
-    # Pinned: ubuntu-latest is now Ubuntu 26.04, which Playwright 1.59 refuses; upgrading to Playwright 1.62 or later lifts the pin.
+    # Named, not ubuntu-latest, so that the machine changes when it is changed here (Playwright 1.62 and later run on 26.04 too).
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment:
