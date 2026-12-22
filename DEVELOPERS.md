@@ -221,6 +221,11 @@ recorded in `package.json` and `public/plato/VERSION.json`, shown at the foot of
 - `node scripts/vendor-plato.mjs --ref NAME` pins to a PLATO branch or commit, for testing a design
   before it reaches main. Such a pin is a draft, and `VERSION.json`, the page footer and
   `--version` all say so, so that it cannot pass for a release.
+- Whether the pinned commit is a tagged release of PLATO is kept with the pin (`tag` in both files, null
+  for none) and said by `--version`. It is asked of GitHub when the pin is made; where the tag comes
+  after the pin, `node scripts/vendor-plato.mjs --tag` asks again. The build never asks.
+- `--version` also gives the tools' own commit (`src/node/build-info.js`), unless it is run from a clone
+  at the tag of its version.
 
 The JSON Schemas give PLATO's identifiers the format `iri`, so that an address with a non-ASCII
 letter is valid as written. The JSON Schema library's formats package does not define `iri`, and
@@ -242,6 +247,12 @@ are held to.
   `https://temporary.invalid/my-dataset/` (`DEFAULT_TABLE_BASE` in `pipeline.js`). A base given that
   differs from `base_uri` is used, with a warning. Writing tables, a place's or source's address
   survives only if reading the tables back would mint the same one.
+- **`--overwrite` replaces with something whole** (`takePlace` in `src/node/host.js`). What replaces a
+  file or a tree is written beside it, as `<name>.partial`, and renamed into its place when the run has
+  succeeded, so a run that fails, is stopped or is killed leaves the last good output. It needs room for
+  both. A tree cannot be renamed over another, so the old one is first renamed to `<name>.old`: a
+  computer that stops between those two renames leaves both, and no tree under the name. An output
+  that replaces nothing is written under its own name, and removed if the run fails.
 - **Names where RDF needs addresses.** PLATO's context reads a gazetteer's `contributor` or an
   identity match's `assertedBy` as an IRI, and the schema allows a name. A name there cannot be
   written in RDF, and is reported as lost whenever the output is RDF or is made through it. An address
@@ -1155,7 +1166,9 @@ conversion, for what the JSON Schema cannot say. Its words are in `CHECK_TEXT` (
   (`duplicate-place-id`, `duplicate-attestation-id`). RDF makes one node of them, so it is looked for
   while the records are apart; in RDF input they are merged already, and nothing can be said. One
   address for a place and an attestation is not judged. The spreadsheet tables' own check says of a
-  repeated `place_id`.
+  repeated `place_id`. Publishing (`src/engine/agora/index.js`) is stopped by two attestations with one
+  address only in a draft: a published dataset's addresses cannot change, so there it is a warning. A place
+  given twice stops nothing by itself: the site says it in its own words (`duplicate-place`).
 - **The rest are warnings**: a date no calendar has (29 February is allowed in a Julian leap year up
   to 1923, and in any year before the common era), a start after its end (1300 is not after
   1300-05-01), a position off the earth, one that would be on it the other way round, a `reprPoint`
@@ -5837,7 +5850,10 @@ another site, and `src/lib/permissions-panel.js` the panel; its words are in
 - **Memory that grows with the addresses checked.** `RecordCheck` (`src/engine/impossible.js`)
   remembers the address of every place and attestation, to find one given to two things, as a 96-bit
   hash in a typed array (`src/lib/seen.js`): 24 to 48 bytes each, 403 MB at its limit of 16.7 million,
-  past which the report says that the rest were not checked for repeats. SCALE_E1
+  past which the report says that the rest were not checked for repeats. `plato-tools
+  check` of DEEP (539,372 places, 1,414,328 attestations) takes 46 s and 331 MB at its peak, against
+  43 s and 266 MB without these checks (one run each, December 2026). `e2e/check_scale.mjs EXPORT
+  --work-dir DIR` measures it again, and plants repeats to see that exactly those are found.
 - **Memory that grows with the named things written.** Streaming keeps memory flat in the number
   of records, except for two sets that grow, linearly, with the distinct addresses written: with
   typing (the default for N-Triples; `--no-typing` leaves it out), `Json2Rdf` keeps each named node

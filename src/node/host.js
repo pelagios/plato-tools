@@ -1,7 +1,7 @@
 // The engine in Node, as src/engine/worker.js is the engine in the browser: the same pipeline,
 // given a triple store in a file on disk, outputs written straight to disk, and PLATO's vendored
 // files read from public/plato/. Also how command-line arguments become inputs.
-import { openAsBlob, mkdirSync, mkdtempSync, openSync, writeSync, closeSync, rmSync, rmdirSync, existsSync, statSync } from 'node:fs';
+import { openAsBlob, mkdirSync, mkdtempSync, openSync, writeSync, closeSync, rmSync, rmdirSync, existsSync, statSync, accessSync, constants, fchmodSync, realpathSync, renameSync, copyFileSync, writeFileSync } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -80,16 +80,64 @@ export async function openFiles(paths) {
 /** A system error (a file that cannot be read or written) rather than a problem in the data. */
 export const isSystemError = (e) => !!(e && typeof e.code === 'string' && /^E[A-Z]+$/.test(e.code));
 
+// ---- replacing what is there (--overwrite) ----------------------------------------------------------
+// What replaces something is written beside it, under its name with this added, and takes its place only
+// when the run has succeeded: a run that fails, is stopped or loses its power leaves the last good
+// output as it was (until December 2026 it was emptied first, and then removed). It needs room for both
+// at once. A run cut off leaves this file behind, and the next one writes over it.
+const PARTIAL = '.partial';
+/** Where to write what is to replace the regular file at `path`: { partial, target, mode }, `target` being the file itself where `path` is a link to it. */
+function beside(path) {
+  accessSync(path, constants.W_OK);   // a file its owner made read-only is refused, as opening it to write was
+  const target = realpathSync(path);
+  return { target, partial: target + PARTIAL, mode: statSync(target).mode };
+}
+/** Put what was written beside `target` in its place: at once, by renaming, so that there is never less than one of the two. */
+function takePlace({ partial, target, tree }) {
+  if (tree) {
+    // A folder cannot be renamed over one with anything in it, so the old one steps aside first.
+    const old = target + '.old';
+    rmSync(old, { recursive: true, force: true });
+    renameSync(target, old);
+    try { renameSync(partial, target); } catch (e) { renameSync(old, target); throw e; }
+    rmSync(old, { recursive: true, force: true });
+    return;
+  }
+  try { renameSync(partial, target); }
+  catch {
+    // Someone else's file in a folder like /tmp may be written to by us, and not renamed over.
+    copyFileSync(partial, target); rmSync(partial, { force: true });
+  }
+}
+/**
+ * Write a small text output whole, for what no run writes (QuickStatements, a candidate set): never over a
+ * file unasked (EEXIST), and with `overwrite` in place of it at once.
+ */
+export function writeWhole(path, text, { overwrite = false } = {}) {
+  mkdirSync(dirname(path), { recursive: true });
+  if (!overwrite || !statSync(path, { throwIfNoEntry: false })?.isFile()) { writeFileSync(path, text, { flag: overwrite ? 'w' : 'wx' }); return; }
+  const r = beside(path);
+  try { writeFileSync(r.partial, text, { mode: r.mode }); takePlace(r); } catch (e) { rmSync(r.partial, { force: true }); throw e; }
+}
+
 /**
  * Take back what a failed run wrote: its files; the roots of trees it began, whole; then every
- * folder it made that is now empty, deepest first. A folder that was there before the run is never
- * removed, even when --overwrite emptied it, and one that still holds something is kept.
+ * folder it made that is now empty, deepest first. What was there before the run is as it was: what
+ * was to replace it was written beside it (takePlace), and a folder that still holds something is kept.
  */
 function undo(run) {
   for (const p of run.created) rmSync(p, { force: true });
   for (const r of run.roots) rmSync(r, { recursive: true, force: true });
   for (const d of [...run.dirs].sort((a, b) => b.length - a.length)) {
     try { rmdirSync(d); } catch { /* gone already, or not empty */ }
+  }
+}
+
+/** Put in place, one by one, what a run that succeeded wrote beside what it replaces. Were one not to take its place, those before it have, and the rest are taken back. */
+function commit(run) {
+  while (run.replacing.length) {
+    try { takePlace(run.replacing[0]); } catch (e) { for (const r of run.replacing) rmSync(r.partial, { recursive: true, force: true }); throw e; }
+    run.replacing.shift();
   }
 }
 
@@ -118,7 +166,8 @@ export class NodeHost {
     // made to hold them, and the roots of the trees it began (env.folder) where there was none.
     // Every database it opened (the triple store, and any other: identity relations held back for a
     // PLATO JSON document, the version check's ledger), each closed and deleted by finish().
-    const run = { dbs: [], store: null, created: [], dirs: new Set(), roots: [] };
+    // And what is to take the place of something, when it has succeeded (takePlace).
+    const run = { dbs: [], store: null, created: [], dirs: new Set(), roots: [], replacing: [] };
     this.running = run;
     const env = {
       resources, csvMeta: resources.csvMeta, xlsx, progress,
@@ -137,24 +186,29 @@ export class NodeHost {
         // One name, never a path: the tree's own folder is all that --overwrite may clear.
         if (!name || /[/\\]/.test(name) || name === '.' || name === '..') throw new Error(`not a name for a folder: ${name}`);
         const root = join(host.outDir, name);
+        let at = root;   // where the tree is written until the run has succeeded
         if (!existsSync(root)) run.roots.push(root);
         else if (host.overwrite) {
-          // Replaced, not written over: a file the last run wrote and this one does not (a place
-          // since left out) must not stay behind to be served. It is made again at once, so that it
-          // counts as the folder that was there, which a failure empties but never removes.
-          rmSync(root, { recursive: true, force: true });
-          mkdirSync(root);
+          // Replaced whole, not written over: a file the last run wrote and this one does not (a place
+          // since left out) must not stay behind to be served.
+          const target = realpathSync(root);
+          at = target + PARTIAL;
+          rmSync(at, { recursive: true, force: true });
+          mkdirSync(at);
+          run.roots.push(at);
+          run.replacing.push({ partial: at, target, tree: true });
         }
         return {
           path: root,
           file: async (rel) => {
             if (rel.split('/').some((p) => p === '..' || p === '.' || p === '')) throw new Error(`not a path inside the folder: ${rel}`);
-            return create(join(root, rel), rel);
+            return create(join(at, rel), rel, join(root, rel));
           },
         };
       },
     };
-    function create(path, name) {
+    /** A file to write at `path`, which its result calls `shown` where the tree it is in will be moved. */
+    function create(path, name, shown = path) {
       // An input is read lazily, so opening it to write would empty it before it was read, and the
       // failure that followed would remove it as a partial output. Refused whatever --overwrite says.
       const key = fileKey(path);
@@ -166,25 +220,31 @@ export class NodeHost {
         run.dirs.add(d);
         if (dirname(d) === d) break;
       }
-      const fd = openSync(path, host.overwrite ? 'w' : 'wx');   // wx: never replace a file unasked
-      run.created.push(path);
+      // Only a file is written beside: a pipe or a device given a name here is written to as it is.
+      const replaces = host.overwrite && statSync(path, { throwIfNoEntry: false })?.isFile() ? beside(path) : null;
+      if (replaces && inputs.has(fileKey(replaces.partial))) throw Object.assign(new Error(`${replaces.partial} is one of the files being read, and is where the new ${name} would be written until it is whole; give --out for somewhere else.`), { code: 'EINPUT', path });
+      const to = replaces ? replaces.partial : path;
+      const fd = openSync(to, host.overwrite ? 'w' : 'wx');   // wx: never replace a file unasked
+      run.created.push(to);
+      if (replaces) { run.replacing.push(replaces); try { fchmodSync(fd, replaces.mode); } catch { /* a file system with no modes */ } }
       let size = 0;
       const put = (buf) => { let at = 0; while (at < buf.length) at += writeSync(fd, buf, at, buf.length - at); size += buf.length; };
       return {
         write: (s) => put(Buffer.from(s, 'utf8')),
         writeBytes: (b) => put(b),
-        close: async () => { closeSync(fd); return { name, size, path }; },
+        close: async () => { closeSync(fd); return { name, size, path: shown }; },
       };
     }
     return {
       env,
-      /** After the run: close and delete its databases; on failure, delete its partial outputs. */
+      /** After the run: close and delete its databases; put what replaces something in its place; on failure, delete its partial outputs, and leave what was there. */
       finish(failed) {
         host.running = null;
         for (const db of run.dbs) { try { db.close(); } catch { /* closed already */ } host.open.delete(db); }
         // The triple store's size; null where the input streamed straight through, with no store.
         const storeBytes = run.store ? run.store.bytes : null;
         if (failed) undo(run);
+        else commit(run);
         return { storeBytes, removed: failed ? run.created : [] };
       },
     };

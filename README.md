@@ -141,7 +141,7 @@ node bin/plato-tools.mjs preview --limit 5 my-places.csv                 # the f
   exists). Warnings, and what a conversion cannot carry over, do not count as problems. For
   `compare`: 0 if nothing was deleted or changed, 1 if something was, 2 if the two versions could
   not be compared, including when either cannot be read to the end.
-- **Outputs are never replaced** unless `--overwrite` is given, and an output left incomplete, by a
+- **Outputs are never replaced** unless `--overwrite` is given (and then only once the new one is whole: a run that fails leaves the old one), and an output left incomplete, by a
   file that could not be read to the end or by identity relations that could not be held back for a
   PLATO JSON document, is removed.
 - `--json` prints one JSON object per input, one per line, then one for the total: the page's

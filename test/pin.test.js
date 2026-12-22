@@ -11,14 +11,18 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { draftNote } from '../src/engine/words.js';
+import { atRelease, toolsCommit } from '../src/node/build-info.js';
 
 const root = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const json = (p) => JSON.parse(readFileSync(p, 'utf8'));
 
 test('the pin is PLATO main: VERSION.json and package.json agree, and neither is marked a draft', () => {
   const v = json(root('public/plato/VERSION.json')), pkg = json(root('package.json'));
-  assert.deepEqual(Object.keys(v).sort(), ['commit', 'repository', 'versionInfo']);
-  assert.deepEqual(Object.keys(pkg.plato).sort(), ['commit', 'repository']);
+  assert.deepEqual(Object.keys(v).sort(), ['commit', 'repository', 'tag', 'versionInfo']);
+  assert.deepEqual(Object.keys(pkg.plato).sort(), ['commit', 'repository', 'tag']);
+  assert.equal(pkg.plato.tag, v.tag);
+  // A release of PLATO is tagged with its own version.
+  if (v.tag !== null) assert.equal(v.tag, `v${v.versionInfo}`);
   assert.equal(pkg.plato.commit, v.commit);
   assert.match(v.commit, /^[0-9a-f]{40}$/);
   assert.equal(draftNote(v), '');
@@ -35,6 +39,11 @@ const STUB = `
 const SHA = { main: 'b'.repeat(40), 'some-design': 'a'.repeat(40) };
 globalThis.fetch = async (url) => {
   const u = new URL(url);
+  if (u.hostname === 'api.github.com' && u.pathname.endsWith('/tags')) {
+    // Two pages, the tag on the second, and one name that is no version: an annotated tag is given by its commit.
+    if (u.searchParams.get('page') === '1') return Response.json([{ name: 'draft-tag', commit: { sha: 'a'.repeat(40) } }, ...Array.from({ length: 99 }, (_, i) => ({ name: 'v0.0.' + i, commit: { sha: 'd'.repeat(40) } }))]);
+    return Response.json([{ name: 'v9.9.9', commit: { sha: 'b'.repeat(40) } }]);
+  }
   if (u.hostname === 'api.github.com') {
     const sha = SHA[decodeURIComponent(u.pathname.split('/').pop())];
     return sha ? new Response(sha) : new Response('', { status: 404 });
@@ -53,7 +62,7 @@ test('a draft pin (--ref) is marked as a draft everywhere the pin is shown, and 
     writeFileSync(join(dir, 'stub.mjs'), STUB);
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'x', plato: { repository: 'r', commit: 'c'.repeat(40) } }));
     let { out, pkg, v } = vendor(dir, '--ref', 'some-design');
-    assert.deepEqual(pkg.plato, { repository: 'https://github.com/pelagios/place-attestation-ontology', commit: 'a'.repeat(40), ref: 'some-design', draft: true });
+    assert.deepEqual(pkg.plato, { repository: 'https://github.com/pelagios/place-attestation-ontology', commit: 'a'.repeat(40), ref: 'some-design', draft: true, tag: null });
     assert.deepEqual([v.commit, v.versionInfo, v.ref, v.draft], ['a'.repeat(40), '9.9.9', 'some-design', true]);
     assert.match(v.note, /not a release/);
     assert.match(out, /DRAFT: branch some-design/);
@@ -64,10 +73,34 @@ test('a draft pin (--ref) is marked as a draft everywhere the pin is shown, and 
     assert.deepEqual([v.commit, v.draft, v.ref, pkg.plato.draft], ['a'.repeat(40), true, 'some-design', true]);
     // Re-pinning to main clears it.
     ({ pkg, v } = vendor(dir, '--latest'));
-    assert.deepEqual(Object.keys(v).sort(), ['commit', 'repository', 'versionInfo']);
-    assert.deepEqual([v.commit, pkg.plato.draft, pkg.plato.ref], ['b'.repeat(40), undefined, undefined]);
+    assert.deepEqual(Object.keys(v).sort(), ['commit', 'repository', 'tag', 'versionInfo']);
+    assert.deepEqual([v.commit, v.tag, pkg.plato.tag, pkg.plato.draft, pkg.plato.ref], ['b'.repeat(40), 'v9.9.9', 'v9.9.9', undefined, undefined]);
     assert.equal(draftNote(v), '');
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test('the build vendors without asking for tags; --tag asks again, and keeps the pin', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'plato-pin-'));
+  try {
+    writeFileSync(join(dir, 'stub.mjs'), STUB);
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'x', plato: { repository: 'r', commit: 'b'.repeat(40) } }));
+    assert.equal('tag' in vendor(dir).v, false, 'a pin that does not say is not made to');
+    const { v, pkg } = vendor(dir, '--tag');
+    assert.deepEqual([v.commit, v.tag, pkg.plato], ['b'.repeat(40), 'v9.9.9', { repository: 'r', commit: 'b'.repeat(40), tag: 'v9.9.9' }]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+test("--version names the tools' own commit, unless a clone is at the tag of its version", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'plato-at-'));
+  const git = (...a) => { const r = spawnSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.org', ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  try {
+    assert.equal(atRelease('1.2.3', dir), false, 'not a clone');
+    git('init', '-q'); git('commit', '-q', '--allow-empty', '-m', 'x');
+    assert.equal(atRelease('1.2.3', dir), false);
+    git('tag', 'v1.2.30'); assert.equal(atRelease('1.2.3', dir), false, 'the tag of another version');
+    git('tag', 'v1.2.3'); assert.equal(atRelease('1.2.3', dir), true);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  const { stdout } = spawnSync(process.execPath, [root('bin/plato-tools.mjs'), '--version'], { encoding: 'utf8' });
+  const { version } = json(root('package.json')), own = toolsCommit()?.commit, v = json(root('public/plato/VERSION.json'));
+  assert.equal(stdout, `plato-tools ${version}${own && !atRelease(version) ? ` at ${own}` : ''}, checking against PLATO ${v.versionInfo} at ${v.commit}${v.tag ? ` (release ${v.tag})` : ' (not a tagged release)'}\n`);
 });
 test('vendoring copies the candidate set profile beside the dataset profiles', () => {
   const dir = mkdtempSync(join(tmpdir(), 'plato-pin-'));
