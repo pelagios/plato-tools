@@ -10403,9 +10403,12 @@ def chora_vague_checks(page, base, tmp):
         return loc == 'Point, approximate (estimated from maps or descriptions), to within 25 km' and ctl == 'Point', {'Roughly North': loc, 'Unsaid Well': ctl}
     attempt("Chora: the place card names a location's precision in words, with PLATO's gloss, and how far out it may be", card_words)
 
-def chora_checks(pw, url, tmp):
-    base = url.rstrip('/') + '/'; here = urlparse(base).netloc
-    ctx = pw.chromium.launch_persistent_context(str(tmp / 'chora-profile'), headless=True, accept_downloads=True, args=GL,
+# Chora's checks are three sections, each in a browser profile of its own, so that the gates share them out (e2e/sections.py): opening
+# and reading a dataset (chora_checks), drawing and saving (chora_draw_checks), permissions and basemaps (chora_permissions_checks).
+def chora_profile(pw, base, tmp, profile):
+    """A profile with Chora's stand-ins in it, and what its pages ask for, say and get wrong, as each of the three reads them."""
+    here = urlparse(base).netloc
+    ctx = pw.chromium.launch_persistent_context(str(tmp / profile), headless=True, accept_downloads=True, args=GL,
                                                 viewport={'width': 1400, 'height': 900}, reduced_motion='reduce')
     ctx.add_init_script('window.__plato_forceDownload = true;')
     # The storage the browser says it allows, when a check asks for an answer of its own (storage_short).
@@ -10414,7 +10417,7 @@ def chora_checks(pw, url, tmp):
     # Any call of navigator.storage.persist() or persisted() is recorded, and answered without asking the browser.
     ctx.add_init_script('''(() => { try { window.__e2e_persistCalls = []; for (const k of ['persist', 'persisted'])
       Object.defineProperty(navigator.storage, k, { value: async () => { window.__e2e_persistCalls.push(k); return false; }, configurable: true }); } catch {} })();''')
-    requests, errors, loads = [], [], []
+    requests, errors = [], []
     ctx.on('request', lambda r: requests.append(r.url))
     ctx.on('page', lambda p: p.on('pageerror', lambda e: errors.append(str(e)[:200])))
     said = []                                                   # what the pages Chora was in wrote to the console
@@ -10425,6 +10428,13 @@ def chora_checks(pw, url, tmp):
     foreign = lambda since=0: sorted({urlparse(u).netloc for u in web(since) if urlparse(u).netloc != here})
     page = ctx.pages[0] if ctx.pages else ctx.new_page()
     page.on('pageerror', lambda e: errors.append(str(e)[:200]))
+    return ctx, page, requests, errors, said, web, foreign
+
+def chora_checks(pw, url, tmp):
+    """Opening and reading: the basemap, the guard, the list and its search, the place card, the tooltips, the marks of precision."""
+    base = url.rstrip('/') + '/'; here = urlparse(base).netloc
+    ctx, page, requests, errors, said, web, foreign = chora_profile(pw, base, tmp, 'chora-profile')
+    loads = []
     ant = EX / 'place-centric-antonine.json'; antj = json.loads(ant.read_text())
     ant_places = len(antj['spatialEntities'])
     ant_located = sum(1 for p in antj['spatialEntities'] if any(a.get('geometries') for a in p['attestations']))
@@ -10727,10 +10737,24 @@ def chora_checks(pw, url, tmp):
     attempt('Chora: a relation named only is plain text that places nothing, a location between two places is a line in words that is not drawn, the span of the texts is drawn hatched as a mention (a drawn location and a dated claim are not), and a name known only in transliteration says so', name_only_and_evidence)
     chora_vague_checks(page, base, tmp)
 
+    # Over everything above: loading and reading.
+    attempt('Chora: across the checks of opening and reading, no request went to any other site, and no page error', lambda: (
+        len(web()) > 50 and 'loaded' in loads and not foreign() and not errors, {'requests': len(web()), 'foreign': foreign(), 'errors': errors[:5]}))
+    ctx.close()
+
+def chora_draw_checks(pw, url, tmp):
+    """Drawing and saving, Chora opened from the card and step 2, and Chora in two tabs."""
+    base = url.rstrip('/') + '/'
+    ctx, page, _, errors, _, web, foreign = chora_profile(pw, base, tmp, 'chora-draw-profile')
+    loads = []
+    ant = EX / 'place-centric-antonine.json'; antj = json.loads(ant.read_text())
+    ant_places = len(antj['spatialEntities'])
+    judgements = EX / 'place-centric-judgements.json'
+
     # Drawing, in one file: each check below opens it afresh and finds what the one before left.
     draws = {'file': fixture(ant, 'antonine-draw.json', tmp)}
     def draw_three():
-        f = draws['file']; chora_boot(page, base, [f]); draws['place'] = chora_pick(page, 'londinium')
+        f = draws['file']; loads.append(chora_boot(page, base, [f])['phase']); draws['place'] = chora_pick(page, 'londinium')
         x, y = map_centre(page)
         draw(page, 'point', [(x + 150, y + 60)])
         draw(page, 'linestring', [(x - 200, y - 100), (x - 100, y - 150), (x, y - 100), (x, y - 100)])   # the last vertex again ends the line
@@ -11223,11 +11247,18 @@ def chora_checks(pw, url, tmp):
             except Exception: pass
     attempt('Chora: a large dataset opens without asking the browser to keep its storage (no persist(), no note), and the plain space warning is still given', no_persist)
 
-    # Over everything above: loading, drawing, saving, Chora opened from the card and step 2, and two tabs.
+    # Over everything above: drawing, saving, Chora opened from the card and step 2, and two tabs.
     attempt('Chora: across all these checks, no request went to any other site, and no page error', lambda: (
         len(web()) > 50 and 'loaded' in loads and not foreign() and not errors, {'requests': len(web()), 'foreign': foreign(), 'errors': errors[:5]}))
+    ctx.close()
 
-    # ---- Permissions. After that check, since these ask other sites (each answered here, by a route).
+def chora_permissions_checks(pw, url, tmp):
+    """Permissions, basemaps, and what another site could do or be told. The other sites these ask are each answered here, by a route."""
+    base = url.rstrip('/') + '/'
+    ctx, page, requests, _, _, _, foreign = chora_profile(pw, base, tmp, 'chora-permissions-profile')
+    ant = EX / 'place-centric-antonine.json'; antj = json.loads(ant.read_text())
+    ant_places = len(antj['spatialEntities'])
+
     # Each check sets the permissions it needs in this profile's storage, and reloads, as a user would.
     PNG = __import__('base64').b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')
     OSM = 'https://tile.openstreetmap.org'

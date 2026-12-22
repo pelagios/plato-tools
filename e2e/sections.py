@@ -2,7 +2,7 @@
 none is dropped without notice. No dependency: the gates' `plan` and `same-checks` jobs run it with the plain python3.
 
     python3 e2e/sections.py --list                      every section, its seconds in each mode
-    python3 e2e/sections.py --plan=e2e:5,prove-it-fails:3   the jobs' matrix, as JSON: the sections shared out by their seconds
+    python3 e2e/sections.py --plan=e2e:7,prove-it-fails:4   the jobs' matrix, as JSON: the sections shared out by their seconds
     python3 e2e/sections.py --check [app_test.py]       every check in the source belongs to a section listed here
     python3 e2e/sections.py --join=DIR                  after the jobs: DIR holds what each recorded (app_test.py --record=)
 
@@ -28,7 +28,9 @@ SECTIONS = [
     ('page-shell', 'page_shell_checks', 41, 31),
     ('methodos', 'methodos_checks', 30, 14),
     ('chora-layout', 'chora_layout_checks', 11, 7),
-    ('chora', 'chora_checks', 383, 432),
+    ('chora', 'chora_checks', 130, 170),               # Chora's in three, each in a profile of its own: opening and reading,
+    ('chora-draw', 'chora_draw_checks', 150, 160),     # drawing and saving,
+    ('chora-permissions', 'chora_permissions_checks', 110, 105),   # and permissions and basemaps
     ('chora-adopt', 'chora_adopt_checks', 64, 12),
     ('map-your-data', 'map_your_data_checks', 10, 1),
     ('recipes', 'recipes_checks', 8, 1),
@@ -71,14 +73,14 @@ SECTIONS = [
 WALKTHROUGH = 'walkthrough'
 MODES = ('e2e', 'prove-it-fails')
 # At least this many checks run in each mode. Raised when it is passed by a good deal; lowered only with checks taken out on purpose.
-CHECKS_AT_LEAST = 765
+CHECKS_AT_LEAST = 810
 
 def names(): return [s[0] for s in SECTIONS]
 def functions(): return {s[0]: s[1] for s in SECTIONS if s[1]}
 def weight(s, mode): return (tuple(s[2:4]) if len(s) >= 4 else DEFAULT)[MODES.index(mode)]
 
 def plan(spec):
-    """'e2e:5,prove-it-fails:3' as the matrix of jobs: each section, longest first, to the job with least to do so far."""
+    """'e2e:7,prove-it-fails:4' as the matrix of jobs: each section, longest first, to the job with least to do so far."""
     jobs = []
     for part in spec.split(','):
         mode, n = part.split(':'); n = int(n)

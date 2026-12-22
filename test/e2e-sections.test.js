@@ -28,7 +28,7 @@ test('every function of browser checks is reached from a section that is listed,
 test('the jobs planned have every section once in each mode, however many they are', () => {
   const listed = sections('--list').stdout.trim().split('\n').map((l) => l.split(/\s/)[0]).sort();
   assert.ok(listed.length > 30 && listed.includes('chora') && listed.includes('walkthrough'));
-  for (const [a, b] of [[5, 3], [1, 1], [60, 2]]) {
+  for (const [a, b] of [[7, 4], [1, 1], [60, 2]]) {
     const jobs = JSON.parse(sections(`--plan=e2e:${a},prove-it-fails:${b}`).stdout);
     for (const mode of ['e2e', 'prove-it-fails']) assert.deepEqual(jobs.filter((j) => j.mode === mode).flatMap((j) => j.sections.split(',')).sort(), listed, `${mode}, of ${a} and ${b}`);
     assert.ok(jobs.every((j) => j.sections && j.leg >= 1));
@@ -77,5 +77,5 @@ test('the gates take the jobs from that plan, and their last job stands for all 
   const jobs = [...yml.slice(yml.indexOf('\njobs:')).matchAll(/^ {2}([\w-]+):$/gm)].map((m) => m[1]);
   assert.deepEqual(jobs, ['plan', 'unit', 'e2e', 'same-checks', 'gates']);
   assert.ok(yml.includes(`needs: [${jobs.slice(0, -1).join(', ')}]\n    if: always()`), 'gates waits for every other job, whatever became of it');
-  assert.ok(yml.includes(`length == ${jobs.length - 1} and all`));
+  assert.ok(yml.includes(`keys == ${JSON.stringify(jobs.slice(0, -1).sort()).replaceAll(',', ', ')} and`), 'and asks for each by name (what it makes of them: test/ci.test.js)');
 });
