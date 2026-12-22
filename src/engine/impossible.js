@@ -14,6 +14,7 @@
 // each, so memory is bounded: see DEVELOPERS.md, Limits, for the measurement.
 import { list, isContainedIn } from '../formats/shared.js';
 import { SeenSet } from '../lib/seen.js';
+import { inYearZero } from '../lib/years.js';
 import { CHECK_TEXT } from './report.js';
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -25,9 +26,9 @@ const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /**
  * The days month `m` of year `y` can have. 29 February is allowed wherever either calendar has it: every
  * fourth year of the Julian, in use somewhere until 1923 (29 February 1700 is a good English date), and
- * any year before the common era, whose numbering is not settled here.
+ * carried back before the common era, where PLATO has no year 0 (lib/years.js): 1 BCE, 5 BCE, 9 BCE and so on.
  */
-const daysIn = (y, m) => (m === 2 && !(y <= 0 || (y % 4 === 0 && (y <= 1923 || y % 100 !== 0 || y % 400 === 0))) ? 28 : DAYS[m - 1]);
+const daysIn = (y, m) => (m === 2 && !(y < 0 ? (y + 1) % 4 === 0 : (y % 4 === 0 && (y <= 1923 || y % 100 !== 0 || y % 400 === 0))) ? 28 : DAYS[m - 1]);
 /** A timespan's bound as { y, m, d } (m and d undefined where not given), { bad: true } for a date no calendar has, or null for what is not a bound (the schema's to report). */
 export function readBound(s) {
   const x = typeof s === 'string' ? BOUND.exec(s) : null;
@@ -91,6 +92,11 @@ export class RecordCheck {
     else if (type === 'attestation') this.attestation(value, typeof value.about === 'string' ? value.about : undefined);
     else if (type === 'idr') this.identity(value, undefined);
   }
+  /** The dataset's header: the first and last dates it covers. */
+  header(h) {
+    const g = isObject(h) && isObject(h.gazetteer) ? h.gazetteer : null;
+    if (g && isObject(g.temporal)) for (const k of ['startDate', 'endDate']) if (inYearZero(g.temporal[k])) this.warn('date-year-zero', `${g['@id'] ?? g.title ?? '(no address)'}: ${g.temporal[k]}`);
+  }
   record(rec) {
     const id = rec['@id'];
     this.once('p', id, 'warning', 'duplicate-place-id');
@@ -134,6 +140,7 @@ export class RecordCheck {
     if (!isObject(t)) return;
     const b = {};
     for (const k of ['startEarliest', 'startLatest', 'endEarliest', 'endLatest']) {
+      if (inYearZero(t[k])) { this.warn('date-year-zero', `${at}: ${t[k]}`); continue; }
       b[k] = readBound(t[k]);
       if (b[k]?.bad) { this.warn('date-impossible', `${at}: ${t[k]}`); b[k] = null; }
     }

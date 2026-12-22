@@ -12256,7 +12256,10 @@ def chora_adopt_checks(pw, url, tmp):
         m = re.search(r'/entity/([^/]+)/api', req.url)
         ent = m and m.group(1)
         if ent == 'place:tgn:7011781': return reply(route, 451, fx('whg-451.json'))
-        if ent in ('place:gn:2641673', 'place:whg:1320:41'): return reply(route, 200, fx('lpf-point.json'))
+        if ent == 'place:gn:2641673': return reply(route, 200, fx('lpf-point.json'))
+        if ent == 'place:whg:1320:41':   # the same, begun in 150 BCE, which Linked Places Format writes -0149 (plato-tools#43)
+            old = fx('lpf-point.json'); old['geometry']['when'] = {'timespans': [{'start': {'in': '-0149'}, 'end': {'latest': '0410'}}]}
+            return reply(route, 200, old)
         return reply(route, 404, {'detail': 'Not found'})
     ctx.route(re.compile(r'^https?://([^/]*\.)?whgazetteer\.org/'), fake_whg)
     ctx.on('request', lambda r: asked.append(r.url) if 'whgazetteer.org' in r.url else None)
@@ -12434,13 +12437,15 @@ def chora_adopt_checks(pw, url, tmp):
         page.click('#adopt-candidates li[data-cand="place:whg:1320:41"] button[data-preview]')
         until(page, '() => window.__chora.adopt.phase === "preview"', 30)
         gets = [c for c in calls[since:] if c['method'] == 'GET']
+        dated = page.inner_text('#adopt-preview')
         page.click('#adopt-candidates li[data-cand="place:whg:1319:277"] button[data-preview]')
         page.wait_for_timeout(500)
         gets2 = [c for c in calls[since:] if c['method'] == 'GET']
         text = page.inner_text('#adopt-preview')
         return (ms == ['place:whg:1320:41'] and len(gets) == 1 and gets[0]['headers'].get('authorization') == f'Bearer {ADOPT_TOKEN}'
-                and len(gets2) == 1 and 'consulted, not copied' in text), {'markers': ms, 'gets': [(g['url'], 'authorization' in g['headers']) for g in gets2], 'text': text[:200]}
-    attempt("Chora adopt: a WHG record is fetched with the token (the control for its absence on an authority's); a dataset that may not be redistributed has no marker, is never fetched, and is consulted, not copied", whg_native)
+                and '-0150–0410' in dated and '0149' not in dated
+                and len(gets2) == 1 and 'consulted, not copied' in text), {'markers': ms, 'dated': dated[:300], 'gets': [(g['url'], 'authorization' in g['headers']) for g in gets2], 'text': text[:200]}
+    attempt("Chora adopt: a WHG record is fetched with the token (the control for its absence on an authority's), its years BCE shown as PLATO counts them; a dataset that may not be redistributed has no marker, is never fetched, and is consulted, not copied", whg_native)
 
     # The place already linked: the geometry only; the place said to be different: struck through, nothing to adopt.
     def linked_and_denied():

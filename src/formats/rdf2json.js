@@ -7,7 +7,8 @@
 // subjects that point at a node, so the same code runs on an in-memory graph (tests, small files)
 // and on the on-disk SQLite store (any size). Whatever it cannot place is reported as a loss.
 import { RDF, PLATO, compileContext, child } from '../lib/context.js';
-import { numberLiteral, boundDatatype } from './json2rdf.js';
+import { numberLiteral } from './json2rdf.js';
+import { boundDatatype, dateOf } from '../lib/years.js';
 import { QB, SDMX_ATTRIBUTE, SDMX_DIMENSION, isDerived } from './cube.js';
 
 const RDF_TYPE = RDF + 'type', RDF_FIRST = RDF + 'first', RDF_REST = RDF + 'rest', RDF_NIL = RDF + 'nil', RDF_JSON = RDF + 'JSON';
@@ -18,6 +19,8 @@ const NEST_DEF = { qualification: 'qualification', relations: 'relation', meta: 
 const DOC_LINKS = new Set(['contains_entity', 'contains_attestation', 'contains_identity_relation'].map((x) => PLATO + x));
 const XSD_STRING = XSD + 'string', XSD_BOOLEAN = XSD + 'boolean';
 const BOUNDS = new Set(['start_earliest', 'start_latest', 'end_earliest', 'end_latest'].map((x) => PLATO + x));
+// Every date of PLATO's own numbering: the bounds, and the first and last a gazetteer covers.
+const DATES = new Set([...BOUNDS, 'http://www.w3.org/ns/dcat#startDate', 'http://www.w3.org/ns/dcat#endDate']);
 // A name's text keys, whose language tags are weighed against its language key (_nameTags), in the
 // order they are weighed; the toponym and the source's form may give the key its value.
 const NAME_TEXT_ORDER = ['toponym', 'sourceLabel', 'romanized', 'ipa'];
@@ -357,7 +360,7 @@ export class Rdf2Json {
       if (t.type === '@vocab') { const key = [...e.ctx.terms.entries()].find(([, v]) => v.iri === o.value); if (key) put(e, key[0]); else if (!o.value.startsWith(PLATO)) this.loss({ kind: 'unmapped-type', value: o.value }); continue; }
       if (t.container === '@list') { if (o.termType === 'Literal') { const xy = o.value.match(/POINT\s*\(\s*(\S+)\s+(\S+)\s*\)/i); if (xy) put({ ...e, shape: { ...e.shape, array: false } }, [Number(xy[1]), Number(xy[2])]); } else put({ ...e, shape: { ...e.shape, array: false } }, this._list(o)); continue; }
       if (t.type === '@json') { put(e, this._scalar(o, e.shape)); continue; }
-      if (o.termType === 'Literal') { const v = this._scalar(o, e.shape); this._literalLoss(id, p, o, v, t, nameTags, e.path ? null : e.key); put(e, v); continue; }
+      if (o.termType === 'Literal') { let v = this._scalar(o, e.shape); if (typeof v === 'string' && DATES.has(p)) v = dateOf(o); this._literalLoss(id, p, o, v, t, nameTags, e.path ? null : e.key); put(e, v); continue; }
       const oid = this._key(o);
       const sh = e.shape;
       // A shared node with its own IRI (a source cited by many places) is written out in full

@@ -24,6 +24,7 @@ import { recordIdentity, gazetteerSource } from '../krisis/identity.js';
 import { upstreamLicence, WHG_SERVICE, distanceKm } from '../krisis/lookup.js';
 import { linkState } from '../krisis/identities.js';
 import { normaliseWhgIri, namespaceOf, whgIri, whgPlaceId } from '../gazetteer/whg.js';
+import { toHistorical } from '../../lib/years.js';
 import { isContainedIn } from '../../formats/shared.js';
 import { newGeometryAttestation, checkGeoJSON, DrawError } from './draw.js';
 import { reprPointOf } from './geo.js';
@@ -58,7 +59,8 @@ export function rolesFor(type) {
 // ---- dates ------------------------------------------------------------------------------------------
 // LPF's `when` (Linked Places Format 1.2): { timespans: [{ start: {in|earliest|latest}, end: {…} }],
 // periods: [{ name, uri }], label, duration }. Each part goes to PLATO's four-date timespan; anything it
-// cannot hold as it is refuses the geometry, rather than being dropped or reworded.
+// cannot hold as it is refuses the geometry, rather than being dropped or reworded. LPF's years BCE are ISO
+// 8601's, and are turned to PLATO's (lib/years.js).
 const ISO_OR_YEAR = /^-?\d{4,}(-\d{2}(-\d{2}(T\d{2}:\d{2}(:\d{2})?Z?)?)?)?$/;
 const DURATION = /^-?P(?=\d|T\d)(\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/;
 const WHEN_KEYS = new Set(['timespans', 'periods', 'label', 'duration']);
@@ -69,7 +71,7 @@ function bound(b, side, out) {
   if (b === undefined || b === null) return;
   if (!isObject(b)) throw new AdoptError(`The record's ${side} date is not one PLATO can hold.`);
   for (const k of Object.keys(b)) if (!BOUND_KEYS.has(k)) throw cannotHold(`The record's ${side} date`, k);
-  const date = (v) => { if (typeof v !== 'string' || !ISO_OR_YEAR.test(v.trim())) throw new AdoptError(`The record's ${side} date "${v}" is not an ISO date or a year of four digits, which PLATO needs.`); return v.trim(); };
+  const date = (v) => { if (typeof v !== 'string' || !ISO_OR_YEAR.test(v.trim())) throw new AdoptError(`The record's ${side} date "${v}" is not an ISO date or a year of four digits, which PLATO needs.`); return toHistorical(v.trim()); };
   if (b.in !== undefined) { out[side + 'Earliest'] = date(b.in); out[side + 'Latest'] = date(b.in); }
   if (b.earliest !== undefined) out[side + 'Earliest'] = date(b.earliest);
   if (b.latest !== undefined) out[side + 'Latest'] = date(b.latest);

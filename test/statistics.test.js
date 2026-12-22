@@ -208,7 +208,7 @@ test('refPeriod: one year is an xsd:gYear, one day an xsd:date, anything else is
   assert.deepEqual(refPeriod('1851', '1851-03-30'), { value: '1851', datatype: Y });
   assert.deepEqual(refPeriod('1851-03-30', '1851-03-30'), { value: '1851-03-30', datatype: D });
   assert.deepEqual(refPeriod('1851-03-30T00:00:00Z', '1851-03-30T23:59:59Z'), { value: '1851-03-30', datatype: D });
-  assert.deepEqual(refPeriod('-12000', '-12000'), { value: '-12000', datatype: Y });
+  assert.deepEqual(refPeriod('-12000', '-12000'), { value: '-11999', datatype: Y });
   for (const [a, b] of [['1851', '1852'], ['1851-12-31', '1852-01-01'], ['1851', undefined], [undefined, '1851'], ['c. 1851', '1851'], ['1851', 'about 1851']]) assert.equal(refPeriod(a, b), null, `${a} to ${b}`);
 });
 test('--cube on the example adds exactly what Data Cube expects, and nothing else changes', async () => {

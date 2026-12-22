@@ -7,6 +7,7 @@
 // changed: featureAttestation wraps what it makes, and adds the names, kinds and date. Every rule PLATO
 // makes of a geometry is still newGeometryAttestation's. Pure: no DOM, nothing fetched.
 import { newGeometryAttestation, DrawError } from './draw.js';
+import { toHistorical } from '../../lib/years.js';
 import { scheme, keyProblem, normaliseBase } from '../agora/address.js';
 
 /**
@@ -105,13 +106,13 @@ export function mapTimespan(text) {
   const [a, b] = [years[0], years[years.length - 1]].sort();
   return { startEarliest: a, endLatest: b, sourceLabel: t };
 }
-/** What the map's date field is pre-filled with from a navDate (manifestNavDate): its year when it is 1 January at midnight, else its date. */
+/** What the map's date field is pre-filled with from a navDate (manifestNavDate): its year when it is 1 January at midnight, else its date; a navDate is ISO 8601's, and is turned to PLATO's years. */
 export function navDateWords(navDate) {
   if (typeof navDate !== 'string') return '';
   const m = /^(-?\d{4,})-(\d{2})-(\d{2})T00:00(:00(\.0+)?)?(Z|[+-]00:00)?$/.exec(navDate);
-  if (m && m[2] === '01' && m[3] === '01') return m[1];
+  if (m && m[2] === '01' && m[3] === '01') return toHistorical(m[1]);
   const d = /^(-?\d{4,}-\d{2}-\d{2})/.exec(navDate);
-  return d ? d[1] : '';
+  return d ? toHistorical(d[1]) : '';
 }
 
 /**

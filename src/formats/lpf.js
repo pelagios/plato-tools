@@ -6,6 +6,7 @@
 // Writing LPF from PLATO is lossy by design (bundling, locators, form status, numeric certainty
 // and more have no LPF slot); every loss is reported, with counts.
 import { PLATO, isAbsoluteIri } from '../lib/context.js';
+import { toAstronomical, toHistorical } from '../lib/years.js';
 import { canonicalAddress } from '../engine/hermes/addresses.js';
 import { list, isDenial, isAlternative, qualificationLosses, currentAttestations, isFigure, dropKeys, dropKey, isComputed, isComputedFacet, identityBundleLosses, acceptedMatches, matchProvenanceLoss, evidenceSpanLosses, isContainedIn } from './shared.js';
 
@@ -48,7 +49,8 @@ const pad = (s0) => {
   const s = typeof s0 === 'number' && Number.isInteger(s0) ? String(s0) : s0;
   return typeof s === 'string' && /^-?\d{1,3}$/.test(s) ? (s.startsWith('-') ? '-' + s.slice(1).padStart(4, '0') : s.padStart(4, '0')) : s;
 };
-const bound = (b, which) => (b === undefined ? undefined : typeof b === 'string' ? pad(b) : pad(b.in ?? b[which]));
+// LPF's dates are ISO 8601's, in which 500 BCE is -0499; PLATO's are not (lib/years.js), so each is turned as it is read, and as it is written.
+const bound = (b, which) => (b === undefined ? undefined : toHistorical(pad(typeof b === 'string' ? b : b.in ?? b[which])));
 const clean = (o) => { for (const k of Object.keys(o)) if (o[k] === undefined || (Array.isArray(o[k]) && !o[k].length)) delete o[k]; return o; };
 
 // LPF's three certainty words are PLATO's three CertaintyLevels (since PLATO 9d2c36e), so they
@@ -136,9 +138,10 @@ function whenToPlato(when, loss) {
 }
 function citationsToSources(cits, loss) {
   for (const c of list(cits)) unread(c, 'citation', 'citations', loss);
+  const dated = (y) => { const d = toHistorical(pad(String(y))); return { sourceLabel: d === pad(String(y)) ? String(y) : String(Number(d)), startEarliest: d, endLatest: d }; };
   return many(cits, 'citations', loss).map((c) => clean({
     ...(c['@id'] ? { '@id': expand(c['@id'], loss) } : {}), title: c.label || c['@id'] || 'untitled', authorityType: 'source',
-    timespan: c.year !== undefined ? { sourceLabel: String(c.year), startEarliest: pad(String(c.year)), endLatest: pad(String(c.year)) } : undefined,
+    timespan: c.year !== undefined ? dated(c.year) : undefined,
   }));
 }
 function attestation(facets, when, cits, loss, extra = {}) {
@@ -245,7 +248,7 @@ export { KEEPS as LPF_KEEPS };
 const dates = (earliest, latest) => (earliest === undefined && latest === undefined ? undefined : earliest === latest ? { in: earliest } : clean({ earliest, latest }));
 /**
  * The four dates of a PLATO timespan as an LPF timespan that says as much, and never more; null for no
- * date at all, and 'open' for what LPF cannot say.
+ * date at all, and 'open' for what LPF cannot say. Years BCE are written as ISO 8601 counts them.
  *   - Each date is written as what it is: a start with only its earliest is { earliest }, not { in },
  *     which would say that it began in that very year. A single date is where the earliest start and the
  *     latest end are one ("for a single year, put it in both": the tables' from and to), or a bound's two are.
@@ -256,7 +259,7 @@ const dates = (earliest, latest) => (earliest === undefined && latest === undefi
  *     end known only to be no earlier than a date, of the start: 'open'.
  */
 export function timespanToLpf(t) {
-  const [se, sl, ee, el] = ['startEarliest', 'startLatest', 'endEarliest', 'endLatest'].map((k) => t[k] ?? undefined);
+  const [se, sl, ee, el] = ['startEarliest', 'startLatest', 'endEarliest', 'endLatest'].map((k) => toAstronomical(t[k] ?? undefined));
   // (A latest start or earliest end that contradicts the single date is written, not passed over.)
   if (se !== undefined && se === el && [sl, ee].every((d) => d === undefined || d === se)) return { start: { in: se } };
   const start = dates(se, sl), end = dates(ee, el);
@@ -306,7 +309,7 @@ function citationYear(ts, loss) {
     if (k === 'qualification' && typeof ts[k] === 'object') { for (const q of Object.keys(ts[k])) if (ts[k][q] !== undefined && ts[k][q] !== null) loss({ kind: 'dropped', key: `source.timespan.qualification.${q}` }); continue; }
     loss({ kind: 'dropped', key: `source.timespan.${k}` });
   }
-  return y !== undefined ? Number(y) : undefined;
+  return y !== undefined ? Number(toAstronomical(y)) : undefined;
 }
 function platoToCitations(a, loss) {
   const out = [];

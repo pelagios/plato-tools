@@ -14,6 +14,7 @@
 //     reported as not placeable on the time axis; its period is never guessed.
 import { RDF, XSD, PLATO } from '../lib/context.js';
 import { iri, literal, bnode } from '../lib/ntriples.js';
+import { typedDate, dateOf } from '../lib/years.js';
 
 export const QB = 'http://purl.org/linked-data/cube#';
 export const SDMX_DIMENSION = 'http://purl.org/linked-data/sdmx/2009/dimension#';
@@ -30,17 +31,19 @@ function when(s) {
   m = MONTH.exec(s) || YEAR.exec(s); if (m) return { year: m[1], day: null };
   return null;
 }
+const period = (date) => { const d = typedDate(date); return d && { value: d.value, datatype: d.datatype }; };
 /**
- * The refPeriod of a figure from its timespan's earliest start and latest end (lexical values):
+ * The refPeriod of a figure from its timespan's earliest start and latest end (as PLATO writes dates):
  * { value, datatype } for one day (xsd:date) or one year (xsd:gYear), or null when the span is open,
- * longer, or not written as a date, which is then reported rather than guessed.
+ * longer, in the year 0, or not written as a date, which is then reported rather than guessed. A year
+ * BCE is given in XSD's numbering (lib/years.js).
  */
 export function refPeriod(startEarliest, endLatest) {
   if (typeof startEarliest !== 'string' || typeof endLatest !== 'string') return null;
   const a = when(startEarliest.trim()), b = when(endLatest.trim());
   if (!a || !b) return null;
-  if (a.day && a.day === b.day) return { value: a.day, datatype: XSD + 'date' };
-  if (a.year === b.year) return { value: a.year, datatype: XSD + 'gYear' };
+  if (a.day && a.day === b.day) return period(a.day);
+  if (a.year === b.year) return period(a.year);
   return null;
 }
 
@@ -71,7 +74,7 @@ export function derive(g, obsKey) {
     if (spans.length === 1) {
       const so = g.out(key(spans[0].o));
       const se = so.filter((t) => t.p === P('start_earliest')), el = so.filter((t) => t.p === P('end_latest'));
-      if (se.length === 1 && el.length === 1) rp = refPeriod(se[0].o.value, el[0].o.value);
+      if (se.length === 1 && el.length === 1) rp = refPeriod(dateOf(se[0].o), dateOf(el[0].o));
     }
     if (rp) periods.set(rp.value + '\u0001' + rp.datatype, rp); else noPeriod = true;
   }

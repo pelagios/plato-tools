@@ -523,6 +523,7 @@ export const CHECK_TEXT = {
   'repeats-not-all': (n) => `The dataset has more than ${n.toLocaleString('en-GB')} addresses, so whether any is given to two things was checked for those only.`,
   // Values that cannot be true (src/engine/impossible.js).
   'date-impossible': 'A date is one no calendar has (a thirteenth month, a thirty-first of April). The example gives it.',
+  'date-year-zero': "A date is in the year 0, which PLATO does not have: its years before the common era are historical, so 1 BCE is -0001, the year after it is 0001, and 500 BCE is -0500. ISO 8601 counts otherwise (its 0000 is 1 BCE, and its -0499 is 500 BCE): if your dates were written that way, every one before the common era is a year out, and needs one more. The example gives it.",
   'date-order': 'A date ends before it starts, its start may be later than its end may, or an earliest bound is later than its latest: the two may be the wrong way round. The example gives them.',
   'position-off-earth': 'A position is not on the earth: a longitude is from -180 to 180 and a latitude from -90 to 90 (a shape that crosses the 180th meridian is cut there). The coordinates may not be in degrees. The example gives it, longitude first.',
   'position-turned': 'A position is not on the earth as it stands (longitude first, then latitude), but would be the other way round: the two are probably swapped. The example gives it as it is.',

@@ -860,7 +860,7 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
         header = ev.value;
         if (input.format.startsWith('plato') && !V.header(header)) rep.error('schema', `The document header does not match the PLATO JSON Schema: ${ajvMessage(V.header.errors)}`);
         dry.header(header);
-        figures.header(header);
+        figures.header(header); recordCheck.header(header);
         writer && writer.header(header);
         cands?.dataset(header);
         continue;
@@ -917,7 +917,7 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
         if (ev.type === 'codes') { figureCodes = ev.value; continue; }
         // The header goes to the store's converter alone, which reports what it cannot use: given to
         // `dry` as well, each of its problems was reported twice. The candidate checks still read it.
-        if (ev.type === 'header') { header = ev.value; w.header(header); figures.header(header); cands?.dataset(header); if (!V.header(header)) rep.error('schema', `The document header does not match the PLATO JSON Schema: ${ajvMessage(V.header.errors)}`); continue; }
+        if (ev.type === 'header') { header = ev.value; w.header(header); figures.header(header); recordCheck.header(header); cands?.dataset(header); if (!V.header(header)) rep.error('schema', `The document header does not match the PLATO JSON Schema: ${ajvMessage(V.header.errors)}`); continue; }
         checkRecord(ev);
         keepWithin(ev);
         if (cands && ev.value) cands.record(ev.value);
@@ -1000,7 +1000,7 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
       }
       const head = docId ? { $schema: 'https://w3id.org/plato/schemas/place-centric.schema.json', ...r2j.header(docId) } : { profile: 'place-centric', gazetteer: { title: input.files[0].name } };
       head.profile = 'place-centric';
-      if (isRdf) figures.header(head);   // read back from the graph: a dataset's own header was given as it was read
+      if (isRdf) { figures.header(head); recordCheck.header(head); }   // read back from the graph: a dataset's own header was given as it was read
       writer && writer.header(head);
       // From RDF, what the candidate set rules read is in the records as they are read back.
       const fromGraph = isRdf && cands;

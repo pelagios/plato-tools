@@ -2,6 +2,7 @@
 // through the compiled JSON-LD context. Memory is per record: a document's header is read
 // once, then each SpatialEntity (or attestation, or identity relation) is converted and
 // forgotten. Blank nodes are labelled per record so that labels never collide.
+import { typedDate } from '../lib/years.js';
 import { RDF, XSD, PLATO, child, expandIri, isAbsoluteIri, compileContext } from '../lib/context.js';
 import { iri, bnode, literal } from '../lib/ntriples.js';
 import { SeenSet } from '../lib/seen.js';
@@ -39,17 +40,12 @@ export function numberLiteral(n) {
   if (Number.isInteger(n) && Math.abs(n) < 1e21) return literal(n.toFixed(0), XSD_INTEGER);
   return literal(canonicalDouble(n), XSD_DOUBLE);
 }
-export function boundDatatype(s) {
-  if (/^-?\d{4,}$/.test(s)) return XSD + 'gYear';
-  if (/^-?\d{4,}-\d{2}-\d{2}$/.test(s)) return XSD + 'date';
-  if (/^-?\d{4,}-\d{2}-\d{2}T/.test(s)) return XSD + 'dateTime';
-  return null;
-}
 
 /**
  * options.types: { domain: Map<iri, classIri>, range: Map<iri, classIri> } adds rdf:type from the
  *   ontology's declared domains and ranges (the DEEP triplifier's rule).
- * options.typedBounds: timespan bounds typed xsd:gYear / xsd:date / xsd:dateTime by their shape.
+ * options.typedBounds: timespan bounds typed xsd:gYear / xsd:date / xsd:dateTime by their shape,
+ *   a year BCE in XSD's numbering (lib/years.js); untyped, a bound is the string PLATO JSON has.
  * options.wktPoints: reprPoint written as a geo:wktLiteral POINT, as the ontology declares,
  *   rather than as the RDF list the context produces.
  */
@@ -301,7 +297,7 @@ export class Json2Rdf {
         return iri(x);
       }
       if (term.type) return literal(v, term.type);
-      if (this.opt.typedBounds && BOUNDS.has(term.iri)) { const dt = boundDatatype(v); if (dt) return literal(v, dt); }
+      if (this.opt.typedBounds && BOUNDS.has(term.iri)) { const d = typedDate(v); if (d) return d; }
       return literal(v);
     }
     if (Number.isInteger(v) && !Number.isSafeInteger(v) && Math.abs(v) < 1e21) this.issues({ kind: 'number-rounded', value: String(v), where: term.key });

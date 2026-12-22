@@ -80,7 +80,7 @@ const geom = (o) => att(1, { geometries: [o] });
 const said = async (a, over) => (await check(json([place(1, [a], over)]))).report.items.filter((i) => i.severity !== 'error').map((i) => i.kind);
 test('a date no calendar has, and a start after its end, are warned of', async () => {
   for (const d of ['1800-13-45', '1800-13', '1800-00', '1801-02-29', '1900-04-31', '2100-02-29']) assert.deepEqual(await said(span({ startEarliest: d })), ['date-impossible'], d);
-  for (const d of ['1800-12-31', '1700-02-29', '1900-02-29', '2000-02-29', '-0044-02-29', '-12000', '1800-01-01T24:00:00Z']) assert.deepEqual(await said(span({ startEarliest: d })), [], d);
+  for (const d of ['1800-12-31', '1700-02-29', '1900-02-29', '2000-02-29', '-0045-02-29', '-12000', '1800-01-01T24:00:00Z']) assert.deepEqual(await said(span({ startEarliest: d })), [], d);
   for (const o of [{ startEarliest: '1900', endLatest: '1800' }, { startEarliest: '1300', startLatest: '1200' }, { endEarliest: '-0100', endLatest: '-0200' }, { startLatest: '1600', endLatest: '1500' }, { startEarliest: '1600', endEarliest: '1500' }, { startEarliest: '1300-06-02', endLatest: '1300-06-01' }]) assert.deepEqual(await said(span(o)), ['date-order'], JSON.stringify(o));
   for (const o of [{ startEarliest: '1300-06-01', endLatest: '1300' }, { startEarliest: '1300', endLatest: '1300-01-01' }, { startEarliest: '-0200', endLatest: '-0100' }, { startEarliest: '1300', startLatest: '1350', endEarliest: '1320', endLatest: '1400' }]) assert.deepEqual(await said(span(o)), [], JSON.stringify(o));
   for (const o of [{ startLatest: '1500', endLatest: '1500' }, { startEarliest: '1500-06', endEarliest: '1500' }, { startLatest: '1600', endEarliest: '1500' }]) assert.deepEqual(await said(span(o)), [], JSON.stringify(o));

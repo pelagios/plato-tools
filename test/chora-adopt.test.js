@@ -145,7 +145,7 @@ test("a geometry whose when PLATO cannot hold is refused with the reason; one it
     assert.ok(r.refused.reason.length > 10);
     assert.ok(adopt.featureGeometries(feature(when))[0].refused, 'the offer says so before it is chosen');
   }
-  const ok = adopt.adoptionAttestations({ ...base, feature: feature({ timespans: [{ start: { in: '-0300' }, end: { earliest: '0410' } }], duration: 'P700Y' }) });
+  const ok = adopt.adoptionAttestations({ ...base, feature: feature({ timespans: [{ start: { in: '-0299' }, end: { earliest: '0410' } }], duration: 'P700Y' }) });
   assert.deepEqual(ok.attestations.at(-1).timespans, [{ startEarliest: '-0300', startLatest: '-0300', endEarliest: '0410', duration: 'P700Y' }]);
   assert.equal(valid(ok.attestations.at(-1)), null);
 });

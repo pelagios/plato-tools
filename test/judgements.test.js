@@ -12,7 +12,7 @@ import Papa from 'papaparse';
 import { res, file, textFile, outText, go } from './engine.js';
 import { recordToFeature, featureToRecord } from '../src/formats/lpf.js';
 import { recordToRows, rowToAttestation, tableIds } from '../src/formats/tables.js';
-import { boundDatatype } from '../src/formats/json2rdf.js';
+import { boundDatatype } from '../src/lib/years.js';
 
 const EX = `${PLATO_REPO}/schemas/examples`;
 const JUDGEMENTS = `${EX}/place-centric-judgements.json`;
@@ -214,24 +214,24 @@ test('transcription judgements go into the names sheet, and are reported where L
 });
 
 // ---- years of more than four digits -------------------------------------------------------------
-test('a deep-time year is typed as xsd:gYear in typed N-Triples, and kept by LPF both ways', async () => {
+test('a year of more than four digits is typed as xsd:gYear in typed N-Triples, and goes to LPF and back', async () => {
   assert.equal(boundDatatype('-12000'), 'http://www.w3.org/2001/XMLSchema#gYear');
   assert.equal(boundDatatype('120000'), 'http://www.w3.org/2001/XMLSchema#gYear');
   assert.equal(boundDatatype('-12000-01-01'), 'http://www.w3.org/2001/XMLSchema#date');
   assert.equal(boundDatatype('921'), null, 'three digits are not a year here');
   const nt = outText((await go([file(JUDGEMENTS)], 'convert', 'ntriples', { typing: true })).e, 'place-centric-judgements.nt');
-  assert.match(nt, /plato#start_earliest> "-12000"\^\^<http:\/\/www\.w3\.org\/2001\/XMLSchema#gYear>/);
+  assert.match(nt, /plato#start_earliest> "-11999"\^\^<http:\/\/www\.w3\.org\/2001\/XMLSchema#gYear>/);
   const fc = JSON.parse(outText((await go([file(JUDGEMENTS)], 'convert', 'lpf')).e, 'place-centric-judgements.geojson'));
   const cave = fc.features.find((f) => f['@id'].endsWith('/cave-site'));
-  assert.deepEqual(cave.types[0].when.timespans, [{ start: { earliest: '-12000' }, end: { latest: '-10000' } }]);
+  assert.deepEqual(cave.types[0].when.timespans, [{ start: { earliest: '-11999' }, end: { latest: '-9999' } }]);
   const back = featureToRecord(cave);
   assert.deepEqual(back.attestations.find((a) => a.types?.[0]?.label === 'rock shelter').timespans[0], { startEarliest: '-12000', endLatest: '-10000', label: 'c. 12,000–10,000 BCE' });
   // An LPF year written as a number becomes a string, padded as before when short.
-  const n = featureToRecord({ '@id': 'https://example.org/p', type: 'Feature', properties: { title: 'P' }, names: [{ toponym: 'P', when: { timespans: [{ start: { in: -12000 }, end: { in: 921 } }] } }] });
+  const n = featureToRecord({ '@id': 'https://example.org/p', type: 'Feature', properties: { title: 'P' }, names: [{ toponym: 'P', when: { timespans: [{ start: { in: -11999 }, end: { in: 921 } }] } }] });
   assert.deepEqual(n.attestations[0].timespans[0], { startEarliest: '-12000', startLatest: '-12000', endEarliest: '0921', endLatest: '0921' });
   // A source dated to a deep-time year gives LPF citation its year.
   const f = recordToFeature({ '@id': 'https://example.org/p', label: 'P', attestations: [{ names: [{ toponym: 'P' }], sources: [{ title: 'S', timespan: { startEarliest: '-12000', endLatest: '-12000' } }] }] });
-  assert.equal(f.names[0].citations[0].year, -12000);
+  assert.equal(f.names[0].citations[0].year, -11999);
 });
 
 // ---- the spreadsheet tables, whole ----------------------------------------------------------------

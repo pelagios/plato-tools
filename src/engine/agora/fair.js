@@ -23,6 +23,7 @@
 // are they while the report finds errors of its own (a mistyped ORCID, a temporary base for a
 // published dataset): a deposit is for good, and would carry them to every index that harvests it.
 import { baseKind, doiOf, doiOk, normaliseBase, releaseProblem, servability, sourcesOf, unservableExample } from './address.js';
+import { toAstronomical } from '../../lib/years.js';
 import { TEXT as SHARED } from './index.js';
 import { attestationLicences, licenceKey, licenceTerms } from './licence.js';
 
@@ -152,10 +153,10 @@ export function slug(s) {
   const t = String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
   return t || 'dataset';
 }
-/** Temporal coverage as ISO 8601 'start/end', open at an end with '..' (ISO 8601-2), or null. */
+/** Temporal coverage as ISO 8601 'start/end', its years BCE as ISO 8601 counts them, open at an end with '..' (ISO 8601-2), or null. */
 function coverage(g) {
   const t = g.temporal && typeof g.temporal === 'object' ? g.temporal : {};
-  const a = str(t.startDate), b = str(t.endDate);
+  const a = toAstronomical(str(t.startDate)), b = toAstronomical(str(t.endDate));
   return a || b ? `${a || '..'}/${b || '..'}` : null;
 }
 /**
@@ -534,7 +535,7 @@ function zenodo(g, scheme, lic, release) {
   if (rel.length) z.related_identifiers = rel;
   const notes = [];
   const cov = coverage(g);
-  if (cov) notes.push(`Temporal coverage: ${escapeHtml(cov)} (ISO 8601).`);
+  if (cov) notes.push(`Temporal coverage: ${escapeHtml(cov)} (ISO 8601${/(^|\/)(-|0000)/.test(cov) ? ', in which 0000 is 1 BCE and -0499 is 500 BCE' : ''}).`);
   const sp = list(g.spatial).filter(isUri);
   if (sp.length) notes.push(`Spatial coverage: ${sp.map((u) => `<a href="${escapeHtml(u)}">${escapeHtml(u)}</a>`).join(', ')}.`);
   if (notes.length) z.notes = notes.map((n) => `<p>${n}</p>`).join('');

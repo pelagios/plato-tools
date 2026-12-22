@@ -26,15 +26,17 @@ import { CHORA_ADOPT_TEXT, lookupPage as LW } from '../engine/words.js';
 // The panel's words (words.js CHORA_ADOPT_PAGE, plain in themselves); in a scholar-facing workflow what a search sends is said without the gazetteer's ids (plain-panels.js).
 import { ADOPT_SAID as W } from '../engine/plain-panels.js';
 import { shapeWord } from './card.js';
+import { toHistorical } from '../lib/years.js';
 import * as permissions from '../lib/permissions.js';
 import { tokenFieldHtml, giveToken, rememberToken, forgetToken, noteInput } from '../lib/token-field.js';
 
 const SUBJ = gazetteerPermission(WHG_ENDPOINT);   // 'whg'
 const ROLE_WORDS = { RepresentativePoint: 'a point standing for it', Extent: 'the whole place', FeaturePoint: 'a feature of it', LabelAnchor: 'where its label goes', Itinerary: 'a route' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// (Its years BCE as PLATO counts them, which is how the location adopted has them.)
 const whenText = (w) => {
   if (!w || typeof w !== 'object') return '';
-  const spans = [].concat(w.timespans || []).map((t) => [t?.start && (t.start.in ?? t.start.earliest ?? t.start.latest), t?.end && (t.end.in ?? t.end.latest ?? t.end.earliest)].map((x) => x ?? '…').join('–'));
+  const spans = [].concat(w.timespans || []).map((t) => [t?.start && (t.start.in ?? t.start.earliest ?? t.start.latest), t?.end && (t.end.in ?? t.end.latest ?? t.end.earliest)].map((x) => toHistorical(x) ?? '…').join('–'));
   return [w.label, ...spans, ...[].concat(w.periods || []).map((p) => p?.name)].filter(Boolean).join('; ');
 };
 
