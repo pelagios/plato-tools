@@ -255,6 +255,17 @@ const BETA_SIGNATURE = /[*()/\\=|+0-9]/;
 // <TEI> or <teiCorpus> in no namespace is P5 without its xmlns (tei-no-namespace): xml:id and
 // xml:lang are read as in P5, and id and lang are not.
 //
+/**
+ * The most characters a file's own entities may add to it: written out in the DOCTYPE (an entity of
+ * entities), and again wherever they are used. Seven entities, each ten of the one before, make 10 MB of
+ * a 2 KB file, and a few more would fill the memory. What is counted is what each adds beyond the
+ * reference written, so &nbsp; for one character never counts. A long file may add more: up to
+ * ENTITY_TEXT_TIMES the characters of it read so far, so that no edition is refused for being long.
+ */
+export const ENTITY_TEXT_MAX = 1_000_000;
+const ENTITY_TEXT_TIMES = 8;
+const TOO_MUCH = 'That is far more than an edition needs, and enough to stop a computer, so the file is not read past that point.';
+const ENTITY_REF = /&(#x[0-9a-fA-F]+|#[0-9]+|[^\s&;]+);/g;
 // ---- the ISO entity sets ---------------------------------------------------------------------------
 // A file whose DOCTYPE names an outside DTD (an external subset, <!DOCTYPE TEI.2 PUBLIC … "tei2.dtd">,
 // or a parameter entity declared as another file and used in the internal subset, <!ENTITY % ISOgrk1
@@ -408,6 +419,7 @@ export class TeiReader {
     // The editors' parts of an edition (below, "Whose words"): whether the <text> being read has a
     // top-level div type="edition", and whether that is known yet; the top-level div open now.
     this.editionSeen = false; this.editionDecided = false; this.topDiv = null;
+    this.ownEntities = new Map(); this.entityText = 0; this.charsRead = 0;   // the entities the file declares with their text, each with what using it has added; the whole of that; and the file read so far (ENTITY_TEXT_MAX)
     this.held = [];              // place names whose words may be the editors', until that is known
     const p = this.parser = new SaxesParser({ xmlns: true, position: true });
     // Each entity name looked up, so that an undefined one can be named.
@@ -418,6 +430,12 @@ export class TeiReader {
       if (typeof k !== 'string') return target[k];
       this.lastEntity = k;
       const v = target[k];
+      if (this.ownEntities.has(k)) {
+        const more = Math.max(0, v.length - k.length - 2);
+        this.ownEntities.set(k, this.ownEntities.get(k) + more);
+        // The one named is the one that has added most, which need not be the one used last.
+        if ((this.entityText += more) > this.entityLimit()) throw this.tooMuch([...this.ownEntities].reduce((a, b) => (b[1] > a[1] ? b : a))[0]);
+      }
       if (v !== undefined || !this.isoNames || !ENTITY_NAME.test(k)) return v;
       this.unknownUsed.set(k, (this.unknownUsed.get(k) || 0) + 1);
       return UNKNOWN_OPEN + k + UNKNOWN_CLOSE;
@@ -464,15 +482,32 @@ export class TeiReader {
     if (open < 0 || close < open) return;
     const E = this.parser.ENTITIES, declared = new Set();
     const refuse = (name, why) => Object.defineProperty(E, name, { configurable: true, get: () => { throw new DataError(`The file uses the entity &${name};, ${why}`); } });
+    // What writing out entities within entities makes: of one, at most entityLimit(); of all of them
+    // together, four times that. Each is measured before it is written out, so no more is ever made, and
+    // one that is refused counts for nothing against those after it.
+    let made = 0;
+    const tooLong = new Map();   // name -> the entity whose text is too long, itself or one it uses; null where only all of them together are
     const DECL = /<!ENTITY\s+(%\s+)?([^\s%"'>]+)\s+(?:"([^"]*)"|'([^']*)'|((?:SYSTEM|PUBLIC)\b[^>]*))\s*>/g;
     for (const [, param, name, dq, sq, external] of text.slice(open + 1, close).matchAll(DECL)) {
       // A parameter entity is the DTD's own; the first declaration counts; XML's five are XML's.
       if (param || declared.has(name) || ['lt', 'gt', 'amp', 'apos', 'quot'].includes(name)) continue;
       declared.add(name);
       if (external !== undefined) { refuse(name, `which the file's DOCTYPE declares as another file (${this.norm(external)}). An entity from another file is never read, for safety, so the file cannot be read past it: write the entity's text in its place.`); continue; }
+      let own = 0, fault;
+      for (const [, ref] of (dq ?? sq).matchAll(ENTITY_REF)) { if (fault === undefined) fault = tooLong.get(ref); if (declared.has(ref)) own += Object.getOwnPropertyDescriptor(E, ref)?.value?.length ?? 0; }
+      if (fault === undefined && own > this.entityLimit()) fault = name;
+      if (fault === undefined && made + own > 4 * this.entityLimit()) fault = null;
+      if (fault !== undefined) {
+        const most = this.entityLimit();
+        tooLong.set(name, fault);
+        refuse(name, fault === null ? `and the entities declared in its DOCTYPE, written out in full, together come to more than ${(4 * most).toLocaleString('en-GB')} characters. ${TOO_MUCH} Take out the declarations that are not needed, or write the entities' text in their place.`
+          : `${fault === name ? 'whose text' : `which uses &${fault};, whose text`}, written out in full, is more than ${most.toLocaleString('en-GB')} characters. ${TOO_MUCH} Write what it stands for in its place, or make the declaration in the DOCTYPE shorter.`);
+        continue;
+      }
+      made += own;
       let bad = false;
       const iso = [];   // the ISO names its text uses, counted each time it is used
-      const value = (dq ?? sq).replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[^\s&;]+);/g, (all, ref) => {
+      const value = (dq ?? sq).replace(ENTITY_REF, (all, ref) => {
         if (ref[0] === '#') { const n = ref[1] === 'x' ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10); try { return String.fromCodePoint(n); } catch { bad = true; return all; } }
         if (!declared.has(ref) && this.isoNames?.has(ref)) { iso.push(ref); return this.isoNames.get(ref).value; }
         const v = (declared.has(ref) ? Object.getOwnPropertyDescriptor(E, ref)?.value : undefined) ?? { lt: '<', gt: '>', amp: '&', apos: "'", quot: '"' }[ref];
@@ -482,10 +517,15 @@ export class TeiReader {
       // Markup in an entity's text (<hi>…</hi>), or an entity of an entity not declared, is not supported yet.
       if (this.isoNames && MARKER.test(value)) throw this.markerRefusal(`declares an entity (&${name};) holding U+FDD0 or U+FDD1`);
       if (bad || /</.test(dq ?? sq)) { refuse(name, 'whose text in the DOCTYPE holds markup or an entity that is not declared, which is not supported yet: write its text in its place.'); continue; }
+      this.ownEntities.set(name, 0);
       if (iso.length) Object.defineProperty(E, name, { enumerable: true, configurable: true, get: () => { for (const n of iso) this.useIso(n); return value; } });
       else Object.defineProperty(E, name, { value, enumerable: true, configurable: true, writable: true });
     }
   }
+  /** The most characters the file's own entities may add to it, by how much of it has been read. */
+  entityLimit() { return Math.max(ENTITY_TEXT_MAX, ENTITY_TEXT_TIMES * this.charsRead); }
+  /** The refusal of a file whose uses of its own entities add more than that, naming the one that adds most. */
+  tooMuch(name) { return new DataError(`The file's own entities, written out in full where they are used, add more than ${this.entityLimit().toLocaleString('en-GB')} characters to it, most of them from &${name};. ${TOO_MUCH} Write what it stands for in its place, or make its declaration in the DOCTYPE shorter.`); }
   /** Give the parser the ISO entity sets, each name counted when read; the file's own declarations, made after, replace them. */
   installIso() {
     if (this.isoNames) return;
@@ -515,6 +555,7 @@ export class TeiReader {
    */
   write(chunk) {
     if (MARKER.test(chunk)) { if (this.isoNames) throw this.markerRefusal(); this.markerSeen = true; }
+    this.charsRead += chunk.length;
     this.parser.write(chunk); return this.take();
   }
   markerRefusal(how = 'holds U+FDD0 or U+FDD1') {
