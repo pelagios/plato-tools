@@ -10641,7 +10641,8 @@ def chora_checks(pw, url, tmp):
             x, y = map_centre(b); draw(b, 'point', [(x + 80, y + 40)]); b.click('#chora-draw-tools button[data-mode="static"]')
             soon(b, '() => window.__chora.pendingCount === 1', 10)
             b.evaluate("() => localStorage.setItem('chora-contributor', JSON.stringify({ name: 'Ada Test' }))")
-            b.click('#chora-save'); until(b, '() => window.__chora.lastSave || window.__chora.phase === "error"', 120)
+            # Until "saved", not lastSave alone: that is set before the file is moved to chora-saved/, which is read below.
+            b.click('#chora-save'); until(b, '() => ["saved", "error"].includes(window.__chora.phase)', 120)
             sb = cstate(b); a.bring_to_front(); outs, chora_outs = opfs_names(a, 'outputs'), chora_saved_names(a)
             lines = download(a, a_out[0], tmp / 'twotabs.jsonl').read_text().strip().split('\n') if a_out and a_out[0] in outs else []
             again = run_case(a, [fixture(EX / 'place-centric-king-john.json', 'king-john-twotabs.json', tmp)], 'check')
@@ -10653,7 +10654,8 @@ def chora_checks(pw, url, tmp):
         return (r['first'] == 'done' and r['chora']['phase'] == 'loaded' and (r['save'] or {}).get('passed') and r['again'] == 'done' and r['again errors'] == 0), r
     attempt('Chora and the main page open at once: Chora opens and saves a dataset, and the main page still runs', two_tabs_run)
     attempt('Chora and the main page open at once: Chora\'s save leaves the main page\'s unsaved output in place, and it saves',
-            lambda: (bool(both) and both['a_out'] and both['a_out'][0] in both['outputs'] and 'antonine-twotabs.chora.json' in both['chora-saved'] and both['lines'] > 1, both))
+            lambda: (bool(both) and both['a_out'] and both['a_out'][0] in both['outputs'] and 'antonine-twotabs.chora.json' in both['chora-saved'] and both['lines'] > 1,
+                     {k: both.get(k) for k in ('a_out', 'outputs', 'chora-saved', 'lines', 'save')}))
 
     # Chora's working database is in a SQLite pool one tab alone can hold, so a second Chora tab cannot
     # start. It must say so in words, not show the browser's createSyncAccessHandle error; the first tab
