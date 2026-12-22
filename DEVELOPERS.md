@@ -153,6 +153,25 @@ they are tested, and the conventions to keep. For what the tools are and how to 
 - **The other formats** are in `src/formats/`: `tables.js`, `lpf.js`, `annotations.js`, `cube.js`,
   and `shared.js` for the rules the lossy writers share (denials, the current state, computed
   values, figures, bundled identities).
+- **Dates in the lossy formats** say as much as the data does and never more. PLATO's `startEarliest`
+  alone (the tables' `from`) means "no earlier than", so LPF gets `{ earliest }`, not `{ in }`
+  (`timespanToLpf` in `lpf.js`); `in` is written only where a bound's two dates are one, or the
+  earliest start and latest end are (a single year is put in both `from` and `to`). LPF reads a
+  missing end as the start's own interval, so an end not known is written as no earlier than the
+  start, and it requires a start, so a start not known is written as no later than the end. A start
+  with only its latest date, or an end with only its earliest, and nothing else, has no true LPF form
+  and is reported (`lpf-date-open`). `test/lpf-dates.test.js` sends every combination of the four
+  through LPF and back. The reader takes a start with no end as the end too only where it is `in` or has
+  both its dates (LPF: the start's own interval), and
+  does not store a date that only follows from the others. A feature's one `when` has a certainty only where all its dates agree on it
+  (`lpf-when-certainty`). The flat table leaves such a half-known start or end empty
+  (`flat-date-open`); the ten tables report a bound whose exactness `from` and `to` cannot say
+  (`tables-date-exact`). `undated` alone in a table's `date` column is the tables' word for no date,
+  and is read as none.
+- **What the LPF reader does not read** is reported by name (`lpf-member`; `READS` in `lpf.js` lists
+  what it does, so a member read from now on is added there). A prefixed identifier goes through
+  `canonicalAddress`, so `wd:Q84` and `gn:2643743` become the addresses every other reader gives them;
+  an address written in full is kept; an unknown prefix is kept and reported (`lpf-prefix-unknown`).
 - **Errors.** A file whose content stops a reader is a `DataError`, thrown by the readers in
   `src/engine/input.js`; `run()` turns it into a problem in the report, marked incomplete. A new
   reader must throw `DataError` for bad input, or a fault in the data will look like a fault in
@@ -525,7 +544,10 @@ readers link to those headings, so keep them.
   (`fromKey`, through `addressFromPattern` in `addresses.js`); keys with no pattern are counted by
   prefix and reported at `close()`. `teiKeyPrefixes(input)` streams the file through a `TeiReader`
   with an `onKey` hook, for the page's prefill. Entities declared with their text in the file's own DOCTYPE are given to
-  saxes' `ENTITIES`; an external entity is never read. The file is parsed as a stream with saxes, with
+  saxes' `ENTITIES`; an external entity is never read. They may add at most `ENTITY_TEXT_MAX` characters
+  to the file, or 8 times what has been read of it if that is more (`entityLimit()`): one entity written
+  out in `doctype()`, and all uses together, beyond the length of the reference; the DOCTYPE's entities
+  together, four times that. Past it the file is refused, naming the entity that adds most. The file is parsed as a stream with saxes, with
   no DOM (a Web Worker has none); the only thing held to the end is a place name waiting for a
   `<place>` later in the file, indexed by the id it waits for. The edition, from its `teiHeader`, is the source; a place name's
   `xml:id` is never the attestation's `@id`. A file that declares an encoding other than UTF-8 is
@@ -699,6 +721,22 @@ readers link to those headings, so keep them.
   and rows have no prototype, so a column called `__proto__` is kept. A CSV streams through Papa's
   chunk parser (`csvRecords`): the columns and guess read its header and first 50 rows, and the rows
   are read again, never kept. A FeatureCollection streams too, read twice (columns, then rows).
+- **Rows made one place** (`columns.js`, `generic.js`; #42). A heading that only ends in `uri`, `url` or
+  `iri`, or is `link`, is weak evidence of the place's address (`weakAddress`): it is a note when the
+  table has a column of ids (`link` excepted), when it names something else's address (`source_url`,
+  `image_url`: `otherThing`, also left out of `gazetteerColumns`), when two sampled rows give one value
+  that is not a known gazetteer's (`isGazetteerAddress`), or when another column is taken: a plain one
+  (`uri`, `wikidata`), unless it names an address on fewer sampled rows and on fewer than half, or a
+  fuller weak one; a page or a region (`county_uri`: `weakest`) gives way to any. Rows that do share an
+  address are always reported (`sayMerged`), except two with one id and one name: a warning for different
+  ids (`generic-address-merges-ids`), and for different names where the column is a weak guess
+  (`generic-address-merges-names`; `guessedAddress`, which also knows the guess given back unchanged, as
+  the page always gives it), else a note (`generic-address-shared`). `Map(address → its first row, id and name)` is held, never a row.
+- **Years and ids as other programs write them** (`columns.js`, `generic.js`). `1300.0` is the year 1300
+  (pandas writes a column of years with a gap so). A start after its end is carried and reported
+  (`generic-dates-reversed`). An id a workbook shows otherwise than it stores it (7 as `007`) makes its
+  address from what is stored, as before, so that published addresses do not move, and is reported
+  (`generic-id-shown-otherwise`; `openSheet`'s `cellShown`). The tables reader does not report it.
 - **A description, and names with their languages** (`columns.js`, `applyColumns`; #42). A column read as
   `description` (headed `description` or `descriptions`, as WHG's LP-TSV template has one) is the one
   exception to "never `properties`": each cell is a property of the row's attestation,
@@ -5859,8 +5897,10 @@ another site, and `src/lib/permissions-panel.js` the panel; its words are in
 
 ```bash
 npm test                                  # the engine and the command line, in Node
+pip install -r e2e/requirements.txt       # once, in a .venv: Playwright and what the browser checks read pictures with
 python3 e2e/app_test.py                   # the page itself, in Playwright's bundled Chromium
-python3 e2e/app_test.py --url=https://plato.pelagios.org/tools/   # the deployed page
+python3 e2e/app_test.py --sections=whg,scope   # those sections alone (python3 e2e/sections.py --list)
+python3 e2e/app_test.py --url=https://plato.pelagios.org/tools/   # the deployed page, once it is made from the commit checked out here
 python3 e2e/app_test.py --prove-it-fails  # every check pointed at a page with no tools: all must fail
 python3 e2e/walkthrough.py                # Map your data walked through, recorded: a video and screenshots (below)
 python3 e2e/walkthrough.py --headed --slow   # the same in a window, paced for showing it live
@@ -5876,10 +5916,22 @@ PERSEUS_P4_FILE=/path/to/text.xml node scripts/check-perseus-p4.mjs   # TEI P4 a
 
 **The full gates run on GitHub, not here.** Every branch pushed (any but `main`) runs
 `.github/workflows/gates.yml`: its jobs side by side, each with PLATO checked out at the pinned
-commit, on every branch: **unit**, **e2e** and **prove-it-fails**, plus **same-checks**. They also run
-every night on `main` (03:17 UTC), and by hand with `gh workflow run Gates --ref <branch>`.
-**same-checks** runs whenever prove-it-fails does, and compares the two.
+commit: **unit**, **e2e** and **prove-it-fails** (each in several jobs, numbered), **same-checks**,
+and last **gates**, which passes only if all the others did and is the one name to ask of a commit.
+They also run every night on `main` (03:17 UTC), and by hand with `gh workflow run Gates --ref <branch>`.
 
+- **The sections**: `e2e/app_test.py` is run in sections, each in a browser profile of its own, and
+  `e2e/sections.py` is the one list of them, with about how long each takes. The job **plan** shares
+  them out among the browser jobs from that list (`--plan=e2e:5,prove-it-fails:3` in `gates.yml`: more
+  jobs are asked for there), so no list of a job's checks is kept by hand. **A new section** (a function
+  `(pw, url, tmp)` that makes its own profile) is one line in `SECTIONS`; a new check in a section needs
+  nothing. The main page is one section and cannot be divided: its checks share a page, and one of
+  them is that nothing before it asked another site. A section that raises is one failed check, and
+  the next still runs. Here: `python3 e2e/app_test.py --sections=whg,scope`, and `--list` of
+  `sections.py` for the names. How long each took is in every job's log (`section …`): put a figure
+  right when the jobs grow uneven.
+- **What keeps a check from being dropped unseen**: functions of checks that no section reaches fail
+  `test/e2e-sections.test.js` (and the job **plan**); the rest is **same-checks**, below.
 - **unit**: `npm test`, `scripts/install-test.mjs` (the tools installed as npx installs them, and
   the command run) and `npm run build`. It installs `librsvg2-bin`, `fonts-dejavu-core` and
   `fonts-noto-core` first, for the test that draws a map as Commons does (`test/chora-export-rsvg.test.js`),
@@ -5904,15 +5956,21 @@ every night on `main` (03:17 UTC), and by hand with `gh workflow run Gates --ref
   wait on what the page has, an absence after a wait that timed out, a state set 3 s later by a
   script tag, by `evaluate()`, by an init script) were each caught, October 2026. The run's last
   lines give the number of checks and of waits cut short, and a run that cut none short fails (the
-  shortener no longer recognises the page). The step takes some twelve minutes on GitHub and the job
-  about thirteen; it is given 20. Most of what is left is the pages whose init scripts define an
+  shortener no longer recognises the page; of a run in parts, same-checks asks it of them all). Most of
+  the time left is the pages whose init scripts define an
   async function (the stand-ins for `navigator.storage`, which Chora's context has), waited on in
   full by the rule above.
-- **same-checks**: the names of the checks run in **e2e** and in **prove-it-fails**, sorted (a check
-  run twice counts twice), must be the same list. prove-it-fails says only that every check that ran
-  failed; a check it never reached (a section stopped early) would otherwise go unnoticed. A
-  difference is shown as a diff, and an empty list from **e2e** fails too.
-- **The walkthrough** (below) runs in both browser jobs after the checks, with no pauses, as a step
+- **A pause in the browser checks** is `time.sleep()`, which in `e2e/app_test.py` is not the module's: Playwright's
+  synchronous API delivers events (a download, a request, a routed request) only while it is called, so over a plain
+  sleep a list a listener fills cannot grow, a wait for it is in vain and an absence read from it cannot fail. The
+  file's own (`pause()`) lets Playwright go on working, and every run first checks that it does
+  (`delivers_events()`), or stops. In another script, give it the Playwright (`A.deliver_through(pw)`).
+- **same-checks**: `e2e/sections.py --join` over what each browser job recorded (`--record=`): every
+  section listed was run to its end once in each mode; every `check()` and `attempt()` in the source
+  was reached in each mode (by its line); the names of the checks run in **e2e** and in
+  **prove-it-fails** are the same list (a check run twice counts twice); there are at least
+  `CHECKS_AT_LEAST` of them; and the walkthrough was run in each. Each thing left out is said by name.
+- **The walkthrough** (below) runs in one browser job of each mode after the checks, with no pauses, as a step
   of its own: in **e2e** every one of its steps must hold, and in **prove-it-fails** every one must
   fail. Its `RESULT:` or `PROVE-IT-FAILS:` line is in the summary, and its screenshots are kept with
   the logs when the job fails.
@@ -5925,7 +5983,8 @@ gh run watch <id> --interval 300 --exit-status          # exits non-zero if any 
 
 A branch lands on `main` when its Gates run is green: the hour-long browser runs on this desktop are
 no longer needed for landing. A new push to the branch cancels its run in progress. A job that
-fails uploads its log as an artifact (`gh run download <id>`). The run is given no secrets: what
+fails uploads its log as an artifact (`gh run download <id>`), and every browser job the details of its
+failures in full (`ran-<mode>-<n>`; the log cuts each short). The run is given no secrets: what
 needs a token (`WHG_TOKEN`) is skipped, as it is locally without one. Keep quick, targeted checks
 local while working (`node --test test/x.test.js`, `npm test`), and push for the full gates.
 

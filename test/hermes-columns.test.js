@@ -286,7 +286,7 @@ test('every kind the reader reports has words, and a severity the report knows',
     assert.ok(k in GENERIC_KINDS, `${k} is not among ${Object.keys(GENERIC_KINDS).join(', ')}`);
   for (const [k, sev] of Object.entries(GENERIC_KINDS)) {
     assert.ok(LOSS_TEXT[k], k);
-    assert.ok(['loss', 'warning', 'error'].includes(sev), k);
+    assert.ok(['loss', 'warning', 'error', 'note'].includes(sev), k);
     assert.doesNotMatch(LOSS_TEXT[k], /contribution|submission/i, k);
   }
 });

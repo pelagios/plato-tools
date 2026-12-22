@@ -72,17 +72,18 @@ jobs:
   build:
     needs: plan
     if: needs.plan.outputs.deploy == 'true'
-    # Pinned: ubuntu-latest is now Ubuntu 26.04, which Playwright 1.59 refuses; upgrading to Playwright 1.62 or later lifts the pin.
+    # Named, not ubuntu-latest, so that the machine changes when it is changed here (Playwright 1.62 and later run on 26.04 too).
     runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # PLATO's published site, at the commit the plan read: what the root of the site is.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: pelagios/place-attestation-ontology
           ref: ${{ needs.plan.outputs.site }}
           path: plato-site
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -90,17 +91,24 @@ jobs:
         id: plato
         run: echo "commit=$(node -p "require('./package.json').plato.commit")" >> "$GITHUB_OUTPUT"
       # The tests use PLATO's examples at the same commit the tools check against.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: pelagios/place-attestation-ontology
           ref: ${{ steps.plato.outputs.commit }}
           path: plato-repo
       - run: npm ci
+      # The runner's image lists a Microsoft repository that nothing here is installed from. It once answered 403, and "apt-get update" and the job
+      # failed with it (December 2026): left out, and an install that fails is tried once more.
+      - name: apt without the repository nothing here comes from
+        if: needs.plan.outputs.tested != 'true'
+        run: ls /etc/apt/sources.list.d && sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
       # librsvg's rsvg-convert and the fonts Wikimedia Commons draws a map's labels in (DejaVu Sans, Noto Sans), for
       # the test that renders a map made in Chora as Commons would (test/chora-export-rsvg.test.js): absent, it fails.
       - name: rsvg-convert and the fonts Commons has
         if: needs.plan.outputs.tested != 'true'
-        run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends librsvg2-bin fontconfig fonts-dejavu-core fonts-noto-core
+        run: |
+          install() { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends librsvg2-bin fontconfig fonts-dejavu-core fonts-noto-core; }
+          install || { sleep 20; install; }
       - name: Unit and conversion tests
         if: needs.plan.outputs.tested != 'true'
         run: npm test
@@ -160,8 +168,9 @@ jobs:
   deploy:
     needs: [plan, build]
     if: needs.plan.outputs.deploy == 'true'
-    # Pinned: ubuntu-latest is now Ubuntu 26.04, which Playwright 1.59 refuses; upgrading to Playwright 1.62 or later lifts the pin.
+    # Named, not ubuntu-latest, so that the machine changes when it is changed here (Playwright 1.62 and later run on 26.04 too).
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
