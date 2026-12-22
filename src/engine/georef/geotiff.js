@@ -52,7 +52,7 @@ const INTERP = { 1: ['Gray'], 2: ['Gray', 'Alpha'], 3: ['Red', 'Green', 'Blue'],
 /**
  * A .vrt (GDAL's virtual dataset) of the image `name`, with the control points as ground control points in EPSG:3857, for any
  * fit. It holds no map and no pixels: GDAL warps from it on demand (`gdalwarp -tps map.vrt out.tif` for the thin plate spline,
- * `-order 1` for a straight fit), and the spline is then GDAL's own thin plate spline through the same points, which is an
+ * `-order 1` for a straight fit: GDAL's affine, never our Helmert), and the spline is then GDAL's own thin plate spline through the same points, which is an
  * approximation of ours and not the same code. `bands` is the number of bands of the image (1 to 4); the VRT refers to the
  * image by the name it has, and is to be kept in the same folder.
  */
@@ -72,7 +72,7 @@ export function vrtWithGcps(points, { name, width, height, bands, omitted = [] }
   const leftWords = left.length ? ` Of the tool's ${points.length} control points, ${left.length === 1 ? `number ${left[0]} is` : `numbers ${left.slice(0, -1).join(', ')} and ${left[left.length - 1]} are`} not listed here: left out of the tool's fit, which folded the map over or bent it too sharply with ${left.length === 1 ? 'it' : 'them'}. The others keep their numbers.` : '';
   const band = (b) => `  <VRTRasterBand dataType="Byte" band="${b + 1}">\n    <ColorInterp>${INTERP[bands][b]}</ColorInterp>\n    <SimpleSource><SourceFilename relativeToVRT="1">${xml(name)}</SourceFilename><SourceBand>${b + 1}</SourceBand></SimpleSource>\n  </VRTRasterBand>`;
   return `<VRTDataset rasterXSize="${width}" rasterYSize="${height}">\n`
-    + `  <!-- Made by ${xml(TOOL_NAME)}. This file holds no map and no pixels: it points at ${xml(name)} (keep the two in one folder) and lists the control points as GCPs in EPSG:3857, with each pixel measured from the image's top left corner. GDAL warps from it on demand: gdalwarp -tps this-file.vrt warped.tif (thin plate spline) or gdalwarp -order 1 (a straight fit). Its thin plate spline is GDAL's own, through the same points, and approximates the one in the tool.${leftWords} -->\n`
+    + `  <!-- Made by ${xml(TOOL_NAME)}. This file holds no map and no pixels: it points at ${xml(name)} (keep the two in one folder) and lists the control points as GCPs in EPSG:3857, with each pixel measured from the image's top left corner. GDAL warps from it on demand: gdalwarp -tps this-file.vrt warped.tif (thin plate spline) or gdalwarp -order 1 (GDAL's own affine fit; for the tool's Helmert or affine fit itself use the .aux.xml). Its thin plate spline is GDAL's own, through the same points, and approximates the one in the tool.${leftWords} -->\n`
     + `  <GCPList Projection="EPSG:3857">\n${gcps.join('\n')}\n  </GCPList>\n${Array.from({ length: bands }, (_, b) => band(b)).join('\n')}\n</VRTDataset>\n`;
 }
 
@@ -166,16 +166,17 @@ function describe({ fit, licence, attribution, version }) {
 
 /**
  * The ImageDescription of a GeoTIFF written again from the pixels (src/georef/geotiff.worker.js): what the file is, how it was
- * placed, the licence and credit, in plain words. kind: 'flat' (the image as it is) or 'warped' (north up, drawn at zoom `z`).
+ * placed, the licence and credit, in plain words. kind: 'flat' (the image as it is) or 'warped' (north up, drawn at zoom `z`);
+ * `beyond`: in words, how much of the image lies past the edge of the world and so is not in a 'warped' one, or null.
  */
-export function tiffDescription(kind, { fit, licence, attribution, version, z = null }) {
+export function tiffDescription(kind, { fit, licence, attribution, version, z = null, beyond = null }) {
   const how = fit.fit === 'helmert' ? 'a Helmert (similarity) fit' : fit.fit === 'thinPlateSpline' ? 'a thin plate spline fit' : 'an affine fit';
   // Control points left out of the fit (omit.js) are said where the fit is: how many it is of, and which are not in it.
   const left = (fit.omitted || []).map((i) => i + 1), all = fit.metres?.length ?? 0;
   const of = left.length ? `${all - left.length} of its ${all} control points (${left.length === 1 ? `point ${left[0]} was` : `points ${left.slice(0, -1).join(', ')} and ${left[left.length - 1]} were`} left out of the fit, which folded the map over or bent it too sharply with ${left.length === 1 ? 'it' : 'them'})` : 'its control points';
   const what = kind === 'warped' ? `The map image drawn north up where ${how} of ${of} puts it, in EPSG:3857 (Web Mercator), at zoom ${z}, see-through outside the map,`
     : `The original map image, its pixels written again and not resampled, placed on the world in EPSG:3857 (Web Mercator) by ${how} of its control points,`;
-  return [`${what} made with ${TOOL_NAME}${version ? ` ${version}` : ''}.`, licence ? `Licence of the image: ${licence}.` : null, attribution ? `Credit: ${attribution}.` : null].filter(Boolean).join(' ');
+  return [`${what} made with ${TOOL_NAME}${version ? ` ${version}` : ''}.`, kind === 'warped' ? beyond : null, licence ? `Licence of the image: ${licence}.` : null, attribution ? `Credit: ${attribution}.` : null].filter(Boolean).join(' ');
 }
 
 function tooBig(total, n) {
