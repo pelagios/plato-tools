@@ -4,6 +4,10 @@
 # (e2e/sections.py). Every night the same run checks main itself.
 # `gates`, the last job, passes only if every other did: it is the one name to ask of a commit, however
 # the rest are divided.
+# What a push may leave out, each decided by the job `plan` (scripts/ci.mjs), and only when it is certain:
+# - the browser checks, when nothing but Markdown has changed since main; `gates` passes without them then, and only then;
+# - all but a sample of the heaviest unit tests (test/full-set.js), which the nightly run has in full, as has a run
+#   started by hand; a push has them in full too when no nightly run has succeeded for a week.
 # Push the branch and watch the run (DEVELOPERS.md, Testing); main is also tested by pages.yml.
 # No secrets: what needs a token (WHG_TOKEN) is skipped, as it is locally without one.
 name: Gates
@@ -13,7 +17,7 @@ on:
     branches-ignore: [main, gh-pages]
   workflow_dispatch:
   schedule:
-    - cron: '17 3 * * *'   # nightly, in full, on main
+    - cron: '17 3 * * *'   # nightly, in full, on main (the full set of unit tests with it)
 
 permissions:
   contents: read
@@ -29,22 +33,37 @@ jobs:
     # Named, not ubuntu-latest, so that the machine changes when it is changed here (Playwright 1.62 and later run on 26.04 too).
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read       # the list of nightly runs
     outputs:
       jobs: ${{ steps.jobs.outputs.jobs }}
+      browser: ${{ steps.what.outputs.browser }}
+      full: ${{ steps.what.outputs.full }}
+      playwright: ${{ steps.what.outputs.playwright }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0    # main too, for what has changed since
+      - name: What this run may leave out, and the version of Playwright
+        id: what
+        shell: bash
+        run: node scripts/ci.mjs plan 2> >(tee -a "$GITHUB_STEP_SUMMARY" >&2) | tee -a "$GITHUB_OUTPUT"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - id: jobs
         shell: bash
         run: |
           python3 e2e/sections.py --check
-          jobs=$(python3 e2e/sections.py --plan=e2e:5,prove-it-fails:3)
+          jobs=$(python3 e2e/sections.py --plan=e2e:7,prove-it-fails:4)
           echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
           jq -r '.[] | "\(.mode) (\(.leg)), about \(.seconds) s: \(.sections)"' <<<"$jobs" | tee -a "$GITHUB_STEP_SUMMARY"
 
   unit:
+    needs: plan
     # Named, not ubuntu-latest, so that the machine changes when it is changed here (Playwright 1.62 and later run on 26.04 too).
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -60,21 +79,18 @@ jobs:
           ref: ${{ steps.plato.outputs.commit }}
           path: plato-repo
       - run: npm ci
-      # The runner's image lists a Microsoft repository that nothing here is installed from. It once answered 403, and "apt-get update" and the job
-      # failed with it (December 2026): left out, and an install that fails is tried once more.
-      - name: apt without the repository nothing here comes from
-        run: ls /etc/apt/sources.list.d && sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
-      # librsvg's rsvg-convert and the fonts Wikimedia Commons draws a map's labels in (DejaVu Sans, Noto Sans), for
-      # the test that renders a map made in Chora as Commons would (test/chora-export-rsvg.test.js): absent, it fails.
+      # What the test that renders a map made in Chora as Wikimedia Commons would needs (test/chora-export-rsvg.test.js).
       - name: rsvg-convert and the fonts Commons has
-        run: |
-          install() { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends librsvg2-bin fontconfig fonts-dejavu-core fonts-noto-core; }
-          install || { sleep 20; install; }
+        run: bash scripts/ci-rsvg.sh
       - name: Unit and conversion tests
         shell: bash
         run: npm test 2>&1 | tee unit.log
         env:
           PLATO_REPO: plato-repo
+          PLATO_FULL_TESTS: ${{ needs.plan.outputs.full == 'true' && '1' || '0' }}
+      - name: The full set was run
+        if: needs.plan.outputs.full == 'true'
+        run: node test/full-set.js --ran unit.log
       - name: Install as npx does, and run the command
         shell: bash
         run: node scripts/install-test.mjs 2>&1 | tee install.log
@@ -89,6 +105,7 @@ jobs:
             echo '```'
             grep -E '^ℹ (tests|suites|pass|fail|cancelled|skipped|todo|duration_ms) ' unit.log || echo "no test summary (the run stopped before it)"
             echo '```'
+            grep -oE 'full set: .*' unit.log | sort | uniq -c || true
             if grep -q '^✖ failing tests:' unit.log 2>/dev/null; then echo "Failed:"; echo '```'; sed -n '/^✖ failing tests:/,$p' unit.log | head -60; echo '```'; fi
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
@@ -102,9 +119,16 @@ jobs:
   e2e:
     name: ${{ matrix.mode }} (${{ matrix.leg }})
     needs: plan
+    if: needs.plan.outputs.browser == 'true'
     # Named, not ubuntu-latest, so that the machine changes when it is changed here (Playwright 1.62 and later run on 26.04 too).
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Playwright's own image, with its browsers and all they need in it, so that nothing is installed by apt: of the version
+    # pinned in e2e/requirements.txt, read there by `plan`, so that the two cannot differ. Its user is the runner's (1001), who
+    # owns the files and the home folder (Firefox starts in no other's).
+    container:
+      image: mcr.microsoft.com/playwright/python:v${{ needs.plan.outputs.playwright }}-noble
+      options: --user 1001 --ipc=host --init
     strategy:
       fail-fast: false
       matrix:
@@ -115,11 +139,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
       - name: Pinned PLATO commit
         id: plato
+        shell: bash
         run: echo "commit=$(node -p "require('./package.json').plato.commit")" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
@@ -129,20 +151,16 @@ jobs:
       - run: npm ci
       - name: Build (vendors PLATO's files at the pinned commit)
         run: npm run build
-      # The runner's image lists a Microsoft repository that nothing here is installed from. It once answered 403, and "apt-get update" and the job
-      # failed with it (December 2026): left out, and an install that fails is tried once more.
-      - name: apt without the repository nothing here comes from
-        run: ls /etc/apt/sources.list.d && sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
-      - name: Playwright and Chromium
+      # Playwright is in the image already, and stays as it is; the rest of what the checks need is added.
+      - name: What the checks need besides
+        shell: bash
         run: |
-          python -m pip install --quiet -r e2e/requirements.txt
-          install() { python -m playwright install --with-deps chromium firefox; }   # firefox: the visited-card check (e2e/app_test.py)
-          install || { sleep 20; install; }
+          python3 -m pip install --quiet --user --break-system-packages --retries 5 -r e2e/requirements.txt
+          python3 -m pip list 2>/dev/null | grep -iE '^(playwright|pillow|numpy) '; ls "$PLAYWRIGHT_BROWSERS_PATH"
       - name: Browser checks (${{ matrix.mode }})
         shell: bash
-        run: python e2e/app_test.py --no-build --sections=${{ matrix.sections }} --record=ran/ran-${{ matrix.mode }}-${{ matrix.leg }}.json ${{ matrix.mode == 'prove-it-fails' && '--prove-it-fails' || '' }} 2>&1 | tee e2e.log
-        env:
-          PLATO_REPO: ${{ github.workspace }}/plato-repo
+        run: PLATO_REPO="$GITHUB_WORKSPACE/plato-repo" python3 e2e/app_test.py --no-build --sections=${{ matrix.sections }} --record=ran/ran-${{ matrix.mode }}-${{ matrix.leg }}.json ${{ matrix.mode == 'prove-it-fails' && '--prove-it-fails' || '' }} 2>&1 | tee e2e.log
+        env:                 # (PLATO_REPO is set above: github.workspace, in an expression, is not the path in the container)
           PYTHONUNBUFFERED: '1'
       # The walkthrough of Map your data (e2e/walkthrough.py), its two walks run as a check, with no pauses: every step
       # must hold against the build, and every step must fail against the page with no tools. Run whatever the checks
@@ -152,7 +170,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p ran
-          python e2e/walkthrough.py --no-build --pace=0 ${{ matrix.mode == 'prove-it-fails' && '--prove-it-fails' || '' }} 2>&1 | tee walkthrough.log
+          python3 e2e/walkthrough.py --no-build --pace=0 ${{ matrix.mode == 'prove-it-fails' && '--prove-it-fails' || '' }} 2>&1 | tee walkthrough.log
           grep -E '^(RESULT|PROVE-IT-FAILS):' walkthrough.log > ran/walked-${{ matrix.mode }}.txt
         env:
           PYTHONUNBUFFERED: '1'
@@ -199,7 +217,7 @@ jobs:
   # with no tools never reached: each is said here by name, and fails it.
   same-checks:
     needs: [plan, e2e]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.plan.outputs.browser == 'true' }}
     # Named, not ubuntu-latest, so that the machine changes when it is changed here (Playwright 1.62 and later run on 26.04 too).
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -214,7 +232,8 @@ jobs:
         run: python3 e2e/sections.py --join=ran | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The one name to ask of a commit (a ruleset on main): the jobs above may be divided or named otherwise, and it stays.
-  # A job skipped or cancelled is not a pass, so it runs whatever became of them.
+  # A job skipped or cancelled is not a pass, so it runs whatever became of them. The one exception: the browser jobs, when
+  # `plan` succeeded and said in so many words that they were not needed; they must then have been skipped, not have failed.
   gates:
     needs: [plan, unit, e2e, same-checks]
     if: always()
@@ -227,4 +246,6 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
-          jq -e 'length == 4 and all(.[]; .result == "success")' <<<"$NEEDS" > /dev/null
+          jq -e '(if .plan.outputs.browser == "false" then "skipped" else "success" end) as $browser
+            | keys == ["e2e", "plan", "same-checks", "unit"] and .plan.result == "success" and .unit.result == "success"
+              and .e2e.result == $browser and .["same-checks"].result == $browser' <<<"$NEEDS" > /dev/null

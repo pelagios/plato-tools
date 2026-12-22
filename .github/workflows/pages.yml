@@ -10,7 +10,9 @@
 # here all the same, the site is refused (scripts/assemble-site.mjs, forwardsHere) and the build fails.
 #
 # When it runs, and what it then does:
-# - a push to main: the tests, the build, the site, the deploy;
+# - a push to main: the tests, the build, the site, the deploy. The tests are left out when this very commit has a
+#   Gates run that succeeded (gates.yml, which ran the same tests on it, and is asked for before it may land): the
+#   list of runs is asked of GitHub (scripts/ci.mjs), and when it cannot be read, or has no such run, the tests run;
 # - every day, and when started by hand: so that what PLATO has published since is on the site within a day.
 #   PLATO's repository cannot start this workflow without a personal access token, and none is used: this one
 #   looks instead. It reads tools/deployed.json from the site, which the deploy before wrote: the commit of the
@@ -18,7 +20,7 @@
 #     - Both as they are now (a daily run): nothing is built or deployed.
 #     - The tools' commit as it is now, PLATO's site changed (or a run started by hand): the site is built and
 #       deployed again WITHOUT the tests. That is safe because tools/deployed.json is written only here, after
-#       the tests of that commit passed in the run that first deployed it, and nothing the tests read has
+#       the tests of that commit passed, in the run that first deployed it or in Gates, and nothing the tests read has
 #       changed since: the tools' code and the pinned PLATO commit they are checked against are both that
 #       commit's (package.json), the dependencies its package-lock.json's. PLATO's published site is no input to
 #       any test; it is copied as it is. The build itself is made afresh, with its own checks (the vendored
@@ -44,17 +46,23 @@ concurrency:
 
 jobs:
   # What this run has to do (above): `deploy`, whether anything is built and deployed; `tested`, whether the
-  # tools' commit is the one already deployed, its tests passed then; `site`, the commit of PLATO's `site` branch.
+  # tools' commit is the one already deployed, its tests passed then, or on a push has passed Gates; `site`, the commit of PLATO's `site` branch.
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read       # the list of Gates runs
     outputs:
       deploy: ${{ steps.plan.outputs.deploy }}
       tested: ${{ steps.plan.outputs.tested }}
       site: ${{ steps.plan.outputs.site }}
     steps:
+      - uses: actions/checkout@v7
       - id: plan
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           site=$(git ls-remote https://github.com/pelagios/place-attestation-ontology refs/heads/site | cut -f1)
@@ -63,11 +71,12 @@ jobs:
           live=$(curl -fsSL --retry 2 --max-time 30 https://plato.pelagios.org/tools/deployed.json || true)
           live_tools=$(jq -r '.tools // empty' <<<"$live" 2>/dev/null || true)
           live_site=$(jq -r '.platoSite // empty' <<<"$live" 2>/dev/null || true)
-          tested=false; deploy=true
-          if [ "${{ github.event_name }}" != push ] && [ "$live_tools" = "$GITHUB_SHA" ]; then tested=true; fi
+          tested=false; deploy=true; why='run'
+          if [ "${{ github.event_name }}" != push ] && [ "$live_tools" = "$GITHUB_SHA" ]; then tested=true; why='passed when this commit was first deployed, not run again'; fi
+          if [ "${{ github.event_name }}" = push ] && [ "$(node scripts/ci.mjs gates-passed || true)" = true ]; then tested=true; why='passed in the Gates run of this commit, not run again'; fi
           if [ "${{ github.event_name }}" = schedule ] && [ "$tested" = true ] && [ "$live_site" = "$site" ]; then deploy=false; fi
           { echo "site=$site"; echo "tested=$tested"; echo "deploy=$deploy"; } >> "$GITHUB_OUTPUT"
-          echo "Tools $GITHUB_SHA (deployed: ${live_tools:-none read}); PLATO's site $site (deployed: ${live_site:-none read}). Tests: $([ $tested = true ] && echo 'passed when this commit was first deployed, not run again' || echo 'run'). Deploy: $deploy." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Tools $GITHUB_SHA (deployed: ${live_tools:-none read}); PLATO's site $site (deployed: ${live_site:-none read}). Tests: $why. Deploy: $deploy." | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: plan
@@ -97,18 +106,10 @@ jobs:
           ref: ${{ steps.plato.outputs.commit }}
           path: plato-repo
       - run: npm ci
-      # The runner's image lists a Microsoft repository that nothing here is installed from. It once answered 403, and "apt-get update" and the job
-      # failed with it (December 2026): left out, and an install that fails is tried once more.
-      - name: apt without the repository nothing here comes from
-        if: needs.plan.outputs.tested != 'true'
-        run: ls /etc/apt/sources.list.d && sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
-      # librsvg's rsvg-convert and the fonts Wikimedia Commons draws a map's labels in (DejaVu Sans, Noto Sans), for
-      # the test that renders a map made in Chora as Commons would (test/chora-export-rsvg.test.js): absent, it fails.
+      # What the test that renders a map made in Chora as Wikimedia Commons would needs (test/chora-export-rsvg.test.js).
       - name: rsvg-convert and the fonts Commons has
         if: needs.plan.outputs.tested != 'true'
-        run: |
-          install() { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends librsvg2-bin fontconfig fonts-dejavu-core fonts-noto-core; }
-          install || { sleep 20; install; }
+        run: bash scripts/ci-rsvg.sh
       - name: Unit and conversion tests
         if: needs.plan.outputs.tested != 'true'
         run: npm test

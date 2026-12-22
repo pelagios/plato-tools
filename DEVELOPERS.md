@@ -2309,7 +2309,7 @@ below), and its engine `src/engine/chora/` (`store.js`, `view.js`, `draw.js`, `s
   browser's Back (a line being drawn stopped), and, in a workflow, "Open Chora", a reload at `#chora`, a
   save from another dataset that does not do the step, a save that does the step `place` with the very
   file it wrote, and reloads for a permission (while Chora starts, the file said lost; open, nothing,
-  and the file, place and view back; after a save, the file saved kept in step 1). In `chora_checks`,
+  and the file, place and view back; after a save, the file saved kept in step 1). In `chora_draw_checks`,
   a second save after the first's drawings are let go holds both, and a refused save leaves step 1's
   file readable.
 
@@ -6032,7 +6032,8 @@ another site, and `src/lib/permissions-panel.js` the panel; its words are in
 ## Testing
 
 ```bash
-npm test                                  # the engine and the command line, in Node
+npm test                                  # the engine and the command line, in Node (the heaviest tests on a sample)
+PLATO_FULL_TESTS=1 npm test               # the same, those tests in full (every night on GitHub)
 pip install -r e2e/requirements.txt       # once, in a .venv: Playwright and what the browser checks read pictures with
 python3 e2e/app_test.py                   # the page itself, in Playwright's bundled Chromium
 python3 e2e/app_test.py --sections=whg,scope   # those sections alone (python3 e2e/sections.py --list)
@@ -6054,14 +6055,27 @@ PERSEUS_P4_FILE=/path/to/text.xml node scripts/check-perseus-p4.mjs   # TEI P4 a
 `.github/workflows/gates.yml`: its jobs side by side, each with PLATO checked out at the pinned
 commit: **unit**, **e2e** and **prove-it-fails** (each in several jobs, numbered), **same-checks**,
 and last **gates**, which passes only if all the others did and is the one name to ask of a commit.
-They also run every night on `main` (03:17 UTC), and by hand with `gh workflow run Gates --ref <branch>`.
+They also run every night on `main` (03:17 UTC), and by hand with `gh workflow run Gates --ref <branch>`; both
+of those run everything. What a push may leave out is decided by the job **plan** (`scripts/ci.mjs`), which leaves
+a thing out only when it is certain, and says why in the run's summary (`test/ci.test.js` holds each rule):
+
+- **Only Markdown changed since `main`**: the browser jobs and same-checks are skipped, and **gates** passes
+  without them. It does so only when plan succeeded, said that they were not needed, and they were skipped; a job
+  skipped for any other reason fails it, as one that failed does. The unit tests always run (they read the README).
+- **The heaviest unit tests** (`FULL_SET` in `test/full-set.js`: 200,000 rows through the engine, and a null in every
+  position of every example) run on a sample: 10,000 rows, and one position of each kind. In full they run
+  every night, in a run started by hand, and with `PLATO_FULL_TESTS=1`. They cannot go unrun unnoticed: each says in
+  the log what it ran, and a run of the full set fails if one did not say "in full"; and when no nightly run has
+  succeeded for seven days (GitHub stops the schedule of a quiet repository), or GitHub cannot say, every push runs
+  them in full itself. A new one calls `amount()` and is added to `FULL_SET`.
 
 - **The sections**: `e2e/app_test.py` is run in sections, each in a browser profile of its own, and
   `e2e/sections.py` is the one list of them, with about how long each takes. The job **plan** shares
-  them out among the browser jobs from that list (`--plan=e2e:5,prove-it-fails:3` in `gates.yml`: more
+  them out among the browser jobs from that list (`--plan=e2e:7,prove-it-fails:4` in `gates.yml`: more
   jobs are asked for there), so no list of a job's checks is kept by hand. **A new section** (a function
   `(pw, url, tmp)` that makes its own profile) is one line in `SECTIONS`; a new check in a section needs
-  nothing. The main page is one section and cannot be divided: its checks share a page, and one of
+  nothing. Chora's are three (`chora`, opening and reading; `chora-draw`, drawing and saving;
+  `chora-permissions`), over one profile's making (`chora_profile()`). The main page is one section and cannot be divided: its checks share a page, and one of
   them is that nothing before it asked another site. A section that raises is one failed check, and
   the next still runs. Here: `python3 e2e/app_test.py --sections=whg,scope`, and `--list` of
   `sections.py` for the names. How long each took is in every job's log (`section …`): put a figure
@@ -6070,8 +6084,12 @@ They also run every night on `main` (03:17 UTC), and by hand with `gh workflow r
   `test/e2e-sections.test.js` (and the job **plan**); the rest is **same-checks**, below.
 - **unit**: `npm test`, `scripts/install-test.mjs` (the tools installed as npx installs them, and
   the command run) and `npm run build`. It installs `librsvg2-bin`, `fonts-dejavu-core` and
-  `fonts-noto-core` first, for the test that draws a map as Commons does (`test/chora-export-rsvg.test.js`),
+  `fonts-noto-core` first (`scripts/ci-rsvg.sh`: each attempt has a limit, and a second leaves out the mirror
+  the first used, which once took 18 minutes over 50 MB), for the test that draws a map as Commons does (`test/chora-export-rsvg.test.js`),
   which fails without them; locally, `sudo apt-get install librsvg2-bin fonts-dejavu-core fonts-noto-core`.
+- **The browser jobs' machine** is Playwright's own container image, with its browsers, their libraries and fonts in it:
+  nothing is installed by apt. Its tag is the version pinned in `e2e/requirements.txt`, read by plan, so a
+  new version there (Dependabot's, say) brings its own image.
 - **e2e**: `python e2e/app_test.py` against the build, in Playwright's Chromium. Its `RESULT:` line
   is in the run's summary, with every failing check named.
 - **prove-it-fails**: `python e2e/app_test.py --prove-it-fails`, green only when every check fails
@@ -6312,8 +6330,10 @@ npm run build    # the site in dist/; fetches PLATO's files at the pinned commit
 npx vite build   # the same, with the PLATO files already in public/plato/
 ```
 
-A push to `main` runs the tests, builds the site and publishes it to GitHub Pages
-(`.github/workflows/pages.yml`), at https://plato.pelagios.org/.
+A push to `main` builds the site and publishes it to GitHub Pages (`.github/workflows/pages.yml`), at
+https://plato.pelagios.org/. It runs the unit and install tests first, unless that very commit has a Gates run that
+succeeded, which ran them (`node scripts/ci.mjs gates-passed`; when GitHub cannot say, they run). The build's own checks
+are made every time.
 
 - **The site** (since November 2026) is PLATO's own published site at the root, copied as it is from the
   `site` branch of `pelagios/place-attestation-ontology` with every path kept (the guide, the specification,

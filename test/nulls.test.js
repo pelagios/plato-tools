@@ -10,6 +10,7 @@ import { tripleNT } from '../src/lib/ntriples.js';
 import { loadResources } from '../src/engine/resources.js';
 import { prepare, run } from '../src/engine/pipeline.js';
 import { detect } from '../src/engine/input.js';
+import { amount } from './full-set.js';
 
 const RES = prepare(await loadResources(async (f) => readFileSync(`public/plato/${f}`, 'utf8')));
 const CTX = JSON.parse(readFileSync('public/plato/plato.context.jsonld', 'utf8'));
@@ -50,7 +51,9 @@ test('control: the same place without a null reports nothing', () => {
   assert.deepEqual(convert(place([130.6, -3.78])).issues, []);
 });
 
-// Every position in every example, one at a time: the value there becomes null.
+// Every position in every example, one at a time: the value there becomes null. (Every one in the full set, test/full-set.js;
+// otherwise the first of each kind: spatialEntities.3.attestations.0.names and spatialEntities.0.attestations.2.names are one.)
+const ofEachKind = (paths) => [...new Map(paths.toReversed().map((p) => [p.map((k) => (/^\d+$/.test(k) ? '*' : k)).join('.'), p])).values()].reverse();
 function positions(v, path = []) {
   const out = [];
   if (v && typeof v === 'object') for (const [k, c] of Object.entries(v)) { out.push([...path, k]); out.push(...positions(c, [...path, k])); }
@@ -67,7 +70,7 @@ test('the examples swept for nulls are there to sweep', () => {
     assert.ok(JSON_EXAMPLES.includes(f), `${f} is not among ${JSON_EXAMPLES.join(', ')}`);
 });
 for (const f of JSON_EXAMPLES) {
-  test(`sweep: a null in any position of ${f} is reported, never thrown`, async () => {
+  test(`sweep: a null in any position of ${f} is reported, never thrown`, async (t) => {
     const doc = JSON.parse(readFileSync(`${EX}/${f}`, 'utf8'));
     // Inside a GeoJSON value a null is kept, as JSON, in the RDF literal: nothing is lost there.
     const all = positions(doc).filter((p) => p[0] !== '$schema' && p[0] !== '@context' && !p.slice(0, -1).includes('geojson'));
@@ -75,9 +78,12 @@ for (const f of JSON_EXAMPLES) {
     // which PLATO's smaller examples, a candidate set of two candidates among them, do not have.)
     for (const [k, v] of Object.entries(doc)) if (v && typeof v === 'object' && k !== '@context') assert.ok(all.some((p) => p[0] === k && p.length >= 2), `nothing swept under ${k}`);
     assert.ok(all.length > 25, `only ${all.length} positions`);
+    const swept = amount(t, 'null-sweeps', ofEachKind(all), all);
+    t.diagnostic(`${swept.length} of ${all.length} positions`);
+    assert.ok(swept.length >= new Set(all.map((p) => p.at(-1)).filter((k) => !/^\d+$/.test(k))).size, 'every key there is, at least once');
     let compared = 0;
     const silent = [], differ = [];
-    for (const path of all) {
+    for (const path of swept) {
       const d = withNull(doc, path);
       const { nt, issues } = convert(d);   // must not throw
       if (!issues.length) silent.push(path.join('.'));
@@ -93,7 +99,7 @@ for (const f of JSON_EXAMPLES) {
     }
     assert.deepEqual(silent, [], 'a null that neither the converter nor the schema reports');
     assert.deepEqual(differ, [], 'a null where the graph differs from jsonld.js');
-    assert.ok(compared > all.length / 2, `only ${compared} of ${all.length} compared with jsonld.js`);
+    assert.ok(compared > swept.length / 2, `only ${compared} of ${swept.length} compared with jsonld.js`);
   });
 }
 
