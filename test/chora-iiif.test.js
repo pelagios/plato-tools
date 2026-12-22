@@ -52,6 +52,14 @@ test('the renderer draws with the transformation library the georeference module
   assert.ok(lockVersions('@allmaps/maplibre').length === 1);
 });
 
+test("the style specification an open map is drawn with is MapLibre's own, the one copy of it", () => {
+  // src/engine/chora/export/vector.js evaluates the basemap's style with it, so that the file's colours and widths
+  // are the screen's: with two copies (MapLibre moved to a new one alone, December 2026) they could differ.
+  const name = '@maplibre/maplibre-gl-style-spec';
+  assert.ok(lock.packages['node_modules/maplibre-gl'].dependencies[name], 'MapLibre no longer brings it');
+  assert.deepEqual(lockVersions(name), [pkg.dependencies[name]]);
+});
+
 test('every @allmaps package is pinned to an exact version', () => {
   const allmaps = Object.entries(pkg.dependencies).filter(([k]) => k.startsWith('@allmaps/'));
   assert.ok(allmaps.some(([k]) => k === '@allmaps/maplibre'));
