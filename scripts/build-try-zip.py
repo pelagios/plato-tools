@@ -10,7 +10,7 @@ import io, os, sys, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, '..', 'examples', 'try-files')
 OUT = os.path.join(HERE, '..', 'public', 'try', 'plato-tools-try-files.zip')
-STAMP = (2026, 11, 13, 0, 0, 0)
+STAMP = (2026, 12, 22, 0, 0, 0)
 
 def build():
     buf = io.BytesIO()

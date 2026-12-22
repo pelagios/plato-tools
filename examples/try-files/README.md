@@ -3,8 +3,11 @@
 Drop these into the tools at <https://plato.pelagios.org/tools/> (Check, Convert, Compare,
 Publish, Match; Chora, the map, is "Show on the map" on the same page, at
 <https://plato.pelagios.org/tools/#chora>). Each result below was
-checked with the command-line version of the same tools (`plato-tools`) on 13 November 2026
-(the problems in `2-problems`, again after the streaming spreadsheet reader landed).
+checked with the command-line version of the same tools (`plato-tools`) on 22 December 2026, and is
+checked again by the tools' own tests whenever they change.
+
+To follow a whole piece of work from start to finish, rather than try one tool, begin at
+[9-workflows](#9-workflows).
 
 The examples come from PLATO (place-attestation-ontology) and the plato-tools test fixtures; the
 files made for this set are said to be made. Nothing here is real data unless it says where it is from.
@@ -67,18 +70,18 @@ also **w3id maintainers**: a GitHub user name (yours).
 |---|---|---|
 | `king-john-published.jsonl` | same as `earlier.jsonl`: published, with addresses | Report: nothing stops publication, 18 of 18 FAIR checks; 2 warnings (author given by ORCID only; no publisher). Site: 19 places, 3 sources. w3id: rules for `https://w3id.org/plato-test/king-john/`, 99 addresses to test. Without a repository, site warns and w3id refuses; without a maintainer, w3id refuses |
 | `king-john-draft.json` | the same, as a draft with no version and no addresses | Report: 17 of 18 FAIR checks; adds "no version". Mint: gives 47 attestations addresses. Site: made, marked as a draft, with a warning that 47 attestations have no address. w3id: refused (not published) |
-| `customs-tables-w3id.zip` | the customs tables, `base_uri` `https://w3id.org/plato-test/customs/`, published, version 1, no addresses | Report: 18 of 18 FAIR checks, the same 2 warnings. Site: refused until minted (4 attestations without addresses). w3id: rules made, 73 addresses to test |
+| `customs-tables-w3id.zip` | the customs tables, `base_uri` `https://w3id.org/plato-test/customs/`, published, version 1, no addresses | Mint first: gives 4 attestations addresses, in a new file to use for the other parts. Report and site: refused until then ("Attestations have no address of their own"), though 18 of 18 FAIR checks pass. w3id: rules made, 73 addresses to test |
 
 ## 5-readers (Hermes)
 
-Drop any of them and **Check** or **Convert**. All read with no problems; the warnings and
-"would not be carried over" lists are the point.
+Drop any of them and **Check** or **Convert**. All but the last (`iiif/`) are read with no problems;
+the warnings and "would not be carried over" lists are the point.
 
-- `tei/`: five TEI editions (one real, from I.Sicily; four constructed), 2 to 8 attestations each.
+- `tei/`: five TEI editions (one real, from I.Sicily; four constructed), 1 to 9 attestations each.
 - `tables-of-places/`: CSV and plain GeoJSON. The tools say which column they read as what.
   `with-ids.csv` (5 places; a row without id, a date "c. 75" and a language in words are reported),
   `no-ids.csv` (2 places; "no column is matched as the places' id"), `odd-headers.csv` (6 places;
-  odd column names guessed; bad coordinates reported), `pleiades-places-subset.csv` (5 places;
+  odd column names guessed; 3 of its 8 locations cannot be read, and each is reported), `pleiades-places-subset.csv` (5 places;
   most columns kept as notes), `plain.geojson` (4 places; a GeometryCollection not carried),
   `feature-ids.geojson` (3 places, ids from the features).
 - `recogito/`: six Recogito exports (W3C Web Annotations), 2 to 51 places each.
@@ -112,3 +115,45 @@ page's file box, they are refused, because they are maps, not datasets of places
 
 `scale-5000.jsonl.gz`: 5,000 made-up places at random points in a box around Britain (210 KB gzipped), for trying size. Check:
 no problems; 5,000 places, 5,000 attestations (about a second on the command line).
+
+## 9-workflows
+
+A **workflow** leads you through the tools step by step. Start **Map your data** with the button at the
+top of the page; for the others, press **Answer two questions**. Each can be tried with these files:
+
+| Workflow | Begin with | What to know |
+|---|---|---|
+| Map your data | `9-workflows/map-places-and-counties.csv` | 12 places (made for this set), with the county and the country of each |
+| Match two datasets | `9-workflows/match-my-places.csv`, then `9-workflows/match-other-places.json` when the other dataset is asked for | 5 places and 5 (made). Give `https://example.org/mine/` as the web address for your places |
+| Places from an edition (TEI) | `5-readers/tei/prose-constructed.xml` | 6 place names, 5 of them read; the sixth points to no place |
+| Places from Recogito | `5-readers/recogito/recogito-v1-paulinus-csv.jsonld` | 25 places |
+| Trace a historical map | `7-chora/for-tracing/` | the map's georeference and its manifest, given to the map (Chora) at its first step |
+| Make an open map | `9-workflows/map-places-and-counties.csv` | the same places, made into a map for Wikipedia or Commons |
+| Publish a dataset | `4-publish/king-john-draft.json` | nothing is uploaded: the files are made for you to look at |
+| Release a new version | `3-compare-versions/later-removed.jsonl`, then `earlier.jsonl` as the previous release | name the release `2`; the attestation deleted from Corfe is put back, and withdrawn |
+| Place a map image on the world map | an image of a map of your own | there is no image in this set |
+
+Those that look places up in the World Historical Gazetteer (WHG) need a free account there; which
+suggestions it gives depends on what it holds on the day, so they are not listed here.
+
+**`map-places-and-counties.csv`** Check: no problems; 12 places. `county` and `country` are read as
+the regions each place lies in, `date` as a date, and `remarks` is kept as a note. Two of the places are
+called Newport, in different counties. "Nowhereton" is made up, so answer that none of its suggestions is
+right.
+
+**`match-my-places.csv` with `match-other-places.json`** Expect 4 suggestions for 3 places. Newton is
+suggested for Newton (score 1) and for Neuton (0.91), so one of the two is a trap. Windermere is
+suggested twice, a town and a lake: only one is of the same kind as yours. Kingsbury is not suggested, because the other
+dataset already links it to yours; Zanzibar has nothing like it.
+
+**`figures-census.csv` with `figures-census.columns.json`** A table of figures from a census (invented). There is no
+page or workflow for these yet, and dropped on the page it is a problem ("Not one row became a place"): the
+second file says what each column holds, and only the command line reads it:
+
+```bash
+npx github:pelagios/plato-tools convert --to ntriples --cube --base https://example.org/census/ --columns figures-census.columns.json figures-census.csv
+npx github:pelagios/plato-tools datacube --codes figures-census.codes.nt figures-census.nt
+```
+
+The first: 5 cells of figures, 4 of them figures and 1 a printed dash; a warning that one total is not in the
+table. The second: every check passes.

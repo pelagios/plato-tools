@@ -11,28 +11,45 @@
 
 <a id="status"></a>**Status: Experimental, under development; one workflow, Map your data, is in beta testing.**
 
-Tools for data about places in the formats of PLATO, the Place Attestation Ontology: check it,
-convert it, compare two versions of it, publish it. They run in your browser at
-**https://plato.pelagios.org/tools/**, and [from the command line](#from-the-command-line) for many
-files at a time.
+Tools for data about places. Put a list of places on a map, each matched to a gazetteer's record; and
+check, convert, compare and publish data in the formats of PLATO, the Place Attestation Ontology. They
+run in your browser at **https://plato.pelagios.org/tools/**, and
+[from the command line](#from-the-command-line) for many files at a time.
 
-Your files stay on your computer, and nothing is sent to any other site unless you allow it, in the
-**Permissions** panel at the top of each page, which also shows what this browser remembers for the
-tools and lets you forget it.
-Everything happens in the browser tab, with the working data on disk, in the browser's private file
-storage. A dataset of a million places has been checked and converted in the page;
-[how large a dataset your browser can take](https://plato.pelagios.org/guide/tools.html#large-datasets),
-and what changes [on the command line](#from-the-command-line), which also takes many files at once,
-is in the guide.
+## Quick start
+
+**In your browser**, open **https://plato.pelagios.org/tools/**. There is nothing to install.
+
+- **You have a list of places.** Press **Start with a spreadsheet** (`.xlsx` or CSV) or **Paste a list of
+  names**. This is *Map your data*: it looks each name up in the World Historical Gazetteer (WHG), you
+  choose the right match, and you get your table back with a link and a location for each. WHG asks for a
+  free account ([what you need](https://plato.pelagios.org/guide/tools.html#methodos-map-your-data)).
+- **You have a file to check or convert.** Drop it under **Choose your data**, then press **Check**, or
+  choose a format and press **Convert**. [Many formats are read](https://plato.pelagios.org/guide/tools.html#what-it-reads-and-writes):
+  spreadsheets, PLATO's own, RDF, Linked Places Format, TEI editions, Recogito's annotations, GeoJSON.
+- **You are not sure.** Press **Answer two questions**, and a workflow is chosen for you.
+- **You have nothing to hand.** [Download the example files](https://plato.pelagios.org/tools/try/plato-tools-try-files.zip)
+  (zip, 349 KB): a README in it says which file suits each tool and workflow, and what each should
+  show. The zip is also in this repository, in [`public/try/`](public/try/).
+
+**In a terminal**, with Node.js 24 or later:
+
+```bash
+npx github:pelagios/plato-tools check my-places.csv
+```
+
+**Your files stay on your computer**, and nothing is sent to any other site unless you allow it, in the
+**Permissions** panel at the top of the page. The guide lists
+[what leaves your computer, to whom and when](https://plato.pelagios.org/guide/tools.html#what-leaves-your-computer).
+The working data is kept on your own disk, in the browser's private file storage, so a dataset of a
+million places has been checked and converted in the page
+([how large a dataset your browser can take](https://plato.pelagios.org/guide/tools.html#large-datasets)).
 
 **How to use them is in the PLATO guide**:
-[Checking, converting and comparing](https://plato.pelagios.org/guide/tools.html) says what each check looks at, what each format keeps
-when converting, and what the version check reports. The rest of the [guide](https://plato.pelagios.org/guide/) explains PLATO
-itself. How the tools work, and how they are tested, is in [DEVELOPERS.md](DEVELOPERS.md).
-
-No data to hand? [Download example files](https://plato.pelagios.org/tools/try/plato-tools-try-files.zip)
-(zip, 337 KB) to try each tool with, and a README in it saying what each should show. The zip is
-also in this repository, in [`public/try/`](public/try/).
+[Checking, converting and comparing](https://plato.pelagios.org/guide/tools.html) says what each check
+looks at, what each format keeps when converting, and what the version check reports. The rest of the
+[guide](https://plato.pelagios.org/guide/) explains PLATO itself. How the tools work, and how they are
+tested, is in [DEVELOPERS.md](DEVELOPERS.md).
 
 **Browsers.** Tested: current Chrome (Chromium) and Firefox, in an ordinary window. Not supported: a
 private or incognito window in Firefox, where the browser gives pages no private file storage and
@@ -42,16 +59,16 @@ Check and Convert fail. <!-- SAFARI-LINE --> Safari: not yet checked. <!-- /SAFA
 
 <table>
 <tr><th width="290">Tool</th><th>What it does</th><th>How to use it</th></tr>
-<tr><td nowrap><img src="public/icons/route.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Methodos</b>: workflows</td><td>Two questions choose a workflow, and a tracker beside the steps follows it through the tools step by step, choosing each step's tool and handing each step's file to the next. <i>Map your data</i> takes your spreadsheet or list of place names, looks each name up in the World Historical Gazetteer, lets you choose the right match, and gives you your table back with a link and a map location for each; it starts from the top of the page, with no questions. <i>Publish a dataset</i> takes a PLATO dataset through Agora. The other six: <i>Places from an edition (TEI)</i> and <i>Places from Recogito</i> read the file into a PLATO dataset (Hermes) and then take Map your data's steps from the lookup on; <i>Match two datasets</i> finds the places of yours that may be the same as another dataset's, for review, and records the decisions in your dataset (compared with it) or in a file of their own; <i>Trace a historical map</i> begins in Chora, tracing places from a georeferenced map into a new dataset, looked up within the map's outline; <i>Make an open map</i> identifies and locates the places of a list or a dataset and makes a map of them in Chora for Wikipedia or Commons; <i>Release a new version</i> revises a new version against its published release (Mneme) so that nothing published is deleted or changed. Each but Make an open map can end with Agora's parts, if you say you will publish. Where addresses are minted, the interview asks for the base address, the same one as in Options. A workflow's project can also be kept in your World Historical Gazetteer workbench (when you allow it and give your token), opened from there, shared as a read-only link, and its history of saves listed, with any earlier version restored as a new save. Your place is kept in this browser (IndexedDB, and your file and the steps' files in its private storage, until you leave the workflow) and taken up again after a reload or a visit to Chora, with the file chosen again, or only for the tab when "keep working data" is off in Permissions; a step the tools cannot do yet is shown, skipped, and said why. First on the page, under "Guided workflows", and from "Answer two questions" beside the steps</td><td><a href="https://plato.pelagios.org/guide/tools.html#methodos">Following a workflow</a></td></tr>
+<tr><td nowrap><img src="public/icons/route.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Methodos</b>: workflows</td><td>Leads you through the tools step by step, handing each step's file to the next. A workflow is kept in your browser, and can be saved as a project file or, if you choose, in your World Historical Gazetteer workbench. There are nine: <i>Map your data</i>, <i>Match two datasets</i>, <i>Places from an edition (TEI)</i>, <i>Places from Recogito</i>, <i>Trace a historical map</i>, <i>Make an open map</i>, <i>Publish a dataset</i>, <i>Release a new version</i> and <i>Place a map image on the world map</i></td><td><a href="https://plato.pelagios.org/guide/tools.html#methodos">Following a workflow</a></td></tr>
 <tr><td nowrap><img src="public/icons/search-check.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Elenchos</b>: check</td><td>Finds every problem in a file, names it and says where it is</td><td><a href="https://plato.pelagios.org/guide/tools.html#checking">Checking</a></td></tr>
 <tr><td nowrap><img src="public/icons/arrow-right-left.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Metaphrasis</b>: convert</td><td>Writes a file in another format, and reports what that format cannot hold</td><td><a href="https://plato.pelagios.org/guide/tools.html#converting">Converting</a></td></tr>
 <tr><td nowrap><img src="public/icons/chart-column.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Arithmos</b>: statistical figures</td><td>Converts the figures a PLATO dataset holds to RDF Data Cube, and checks the result: Data Cube's integrity constraints, and the figures themselves (their universes, coordinates and values, and whether parts add up to their total). Figures can be read out of a census table with a description of its columns (Hermes)</td><td><a href="https://plato.pelagios.org/guide/statistics.html">Statistical tables</a></td></tr>
 <tr><td nowrap><img src="public/icons/history.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Mneme</b>: version check</td><td>Shows that a new version of a published dataset deleted and changed nothing</td><td><a href="https://plato.pelagios.org/guide/tools.html#comparing-two-versions">Comparing two versions</a></td></tr>
-<tr><td nowrap><img src="public/icons/scale.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Krisis</b>: match review</td><td>Suggests the places two datasets share, for you to accept or reject, and records each judgement as a PLATO attestation. It matches two files of your own, or looks places up in the World Historical Gazetteer and other reconciliation services, if you allow it in Permissions</td><td><a href="DEVELOPERS.md#match-review">Match review</a></td></tr>
-<tr><td nowrap><img src="public/icons/file-input.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Hermes</b>: readers</td><td>Brings other formats into PLATO: Recogito's annotations (with the regions marked on a georeferenced map placed as points, when the map's georeference is given), TEI editions, and any CSV or GeoJSON, its columns matched to PLATO; on the command line, a table of figures (a census, a return) described by its columns and read as Data Cube observations ([below](#tables-of-figures-a-census-a-return))</td><td><a href="https://plato.pelagios.org/guide/annotations.html">Annotations from Recogito</a></td></tr>
+<tr><td nowrap><img src="public/icons/scale.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Krisis</b>: match review</td><td>Suggests the places two datasets share, for you to accept or reject, and records each judgement as a PLATO attestation. It matches two files of your own, or looks places up in the World Historical Gazetteer and other reconciliation services, if you allow it in Permissions</td><td><a href="https://plato.pelagios.org/guide/tools.html#match-review">Reviewing matches</a></td></tr>
+<tr><td nowrap><img src="public/icons/file-input.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Hermes</b>: readers</td><td>Brings other formats into PLATO: Recogito's annotations (with the regions marked on a georeferenced map placed as points, when the map's georeference is given), TEI editions, and any CSV or GeoJSON, its columns matched to PLATO; on the command line, a table of figures (a census, a return) described by its columns and read as Data Cube observations ([below](#tables-of-figures-a-census-a-return))</td><td><a href="https://plato.pelagios.org/guide/tables-of-places.html">Tables of places</a>, <a href="https://plato.pelagios.org/guide/tei.html">TEI editions</a>, <a href="https://plato.pelagios.org/guide/annotations.html">Recogito</a></td></tr>
 <tr><td nowrap><img src="public/icons/landmark.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Agora</b>: publish</td><td>Reports what a dataset still needs to be FAIR and writes its deposit files, gives every attestation a permanent address, and makes a website and w3id redirects for it</td><td><a href="https://plato.pelagios.org/guide/tools.html#publishing-your-dataset">Publishing your dataset</a></td></tr>
 <tr><td nowrap><img src="public/icons/map-pinned.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Chora</b>: place on the map</td><td>Shows a dataset's places on a map, and adds a point, line or area drawn there, or traced from a georeferenced historical map (IIIF, Allmaps), by hand or with assistance from its ink, citing the map. A map for Wikipedia or Commons can be made from its view (SVG and PNG, with the shaded relief where the site has it); Natural Earth's own modern names on it, if you ask for them, are in English only</td><td><a href="https://plato.pelagios.org/guide/tools.html#chora">Placing on the map</a></td></tr>
-<tr><td nowrap><img src="public/icons/locate-fixed.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Georeference a map</b></td><td>Places a scan or photograph of a map (a PNG, JPEG, WebP or TIFF image on your computer, or a map named on Wikimedia Commons, which is fetched from there once you allow it and choose to; up to about 100 megapixels; a TIFF is read by the tool itself, if it has no compression or LZW compression and 8 bits a colour, and one from Commons is offered beside its lower-resolution copy) on the world map, from control points clicked on both, or placed by a place's name found in the World Historical Gazetteer within a Scope (optional; you choose among the candidates), or chosen from the places the gazetteer holds near where the fit so far puts a click (optional, asked once; each click spends one request and sends that position): a Helmert fit (turn, scale and move) from two points, an affine one from three, or a thin plate spline (which bends the image through every point; a control point that makes it fold the map over on itself, or bend it too sharply to be drawn, is left out of the fit, marked as left out and kept in every file, and is used again once it is put right; where leaving a few points out does not cure it, that is said and marked, and no web map tiles are made from it). Each point is listed with how far the fit misses it, in metres, and how far the others miss it when it is left out, and the point to doubt is named; the image is drawn on the map where the fit puts it. Saved as text: the control points (CSV, read back), a georeference record (JSON), a world file with its projection, and the four corners (for the two straight fits); for GDAL, a sidecar (`.aux.xml`, straight fits) and a `.vrt` of the control points (any fit, the spline too, warped by GDAL's own spline on request). Saved as an image: a GeoTIFF of a baseline JPEG's own bytes, not resampled (straight fits; under 4 GiB); or a GeoTIFF written again from the pixels, tiled and compressed without loss, either the image as it is (a PNG, a WebP or any JPEG; straight fits) or a north-up raster in Web Mercator at one zoom, see-through outside the map (any fit, the thin plate spline too, the way to take a bent map into a GIS); read by GDAL, not yet tried in QGIS or ArcGIS. Saved as a web map: the image drawn where the fit puts it, as PNG or WebP tiles in one PMTiles file, made in the browser and every tile read back before it is offered (tested in Chromium and Firefox; Safari is untested). The image and the world map are shown side by side, or one at a time (on a phone, one). The image is read in the browser and sent nowhere; it is kept there with its points until you forget it. Experimental: a first slice</td><td>Its card, under “Identify and locate”; or the workflow “Place a map image on the world map”</td></tr>
+<tr><td nowrap><img src="public/icons/locate-fixed.svg" alt="" width="26" height="26" align="absmiddle">&nbsp;<b>Georeference a map</b></td><td>Places a scan or photograph of a map (your own, or one on Wikimedia Commons) on the world map, from control points you click on both or find by name in the World Historical Gazetteer. Shows how far each point is missed, and saves the georeference as text (control points, JSON, a world file, GDAL's files), as a GeoTIFF, as web map tiles, or as a PLATO dataset of its points. Your image is sent nowhere. Experimental</td><td><a href="https://plato.pelagios.org/guide/tools.html#georeference-a-map">Georeferencing a map</a></td></tr>
 </table>
 
 Still to come, with the plan as a whole in [#34](https://github.com/pelagios/plato-tools/issues/34),
@@ -63,7 +80,8 @@ and the issue for each where it has one:
 </table>
 
 They read and write PLATO's spreadsheet tables, PLATO JSON and JSON Lines, RDF (N-Triples, N-Quads
-and Turtle, written as N-Triples) and Linked Places Format v1, and read the W3C Web Annotations that
+and Turtle, written as N-Triples) and Linked Places Format v1. They also write Linked Places Format v2, as
+WHG reads it, and one flat table for a spreadsheet, and read the W3C Web Annotations that
 Recogito exports, TEI editions (P5; P4, such as Perseus's, its Beta Code Greek reported and not
 converted; and TEI with no namespace), and any other CSV or GeoJSON of places: [the formats in full](https://plato.pelagios.org/guide/tools.html#what-it-reads-and-writes).
 
@@ -128,6 +146,9 @@ node bin/plato-tools.mjs preview --limit 5 my-places.csv                 # the f
   not begin as that sheet's does (a `places.csv` of one's own). A zip of the CSV files is one set, and so
   is a workbook (`.xlsx`, `.ods`) whose sheets are named after the tables' (two or more, or one that
   begins as that sheet does).
+- **Headings under a title.** A title or a blank row above a table's headings is passed over, and the
+  report says so; `--heading-row N` says which row the headings are in where that guess is wrong. German,
+  French, Spanish and Italian headings are read, and coordinates with a decimal comma.
 - **A workbook of your own** (any other `.xlsx` or `.ods`) is a table of places, read as a CSV file
   is, one sheet at a time: the first sheet that is not hidden and looks like a table of places, unless `--sheet NAME` (or, on the
   page, the sheet chosen above the columns table) names another. The report names the sheets not
@@ -199,7 +220,8 @@ node bin/plato-tools.mjs preview --limit 5 my-places.csv                 # the f
 LibreOffice or any spreadsheet: one row for each place, with what your own table said of it and
 what became of it. The ten spreadsheet tables (`--to tables`) are the dataset itself, a place's
 names, locations and matches each in a sheet of their own; the flat table is a summary of it to
-read, sort and filter, and cannot be read back.
+read, sort and filter, and cannot be read back as the dataset. (At the end of *Map your data*, on the page,
+the spreadsheet you download has your own columns first, as they were, with the match and its location after them.)
 
 ```sh
 node bin/plato-tools.mjs convert --to table-flat --out . my-places.json   # my-places.flat.csv
@@ -385,22 +407,21 @@ node bin/plato-tools.mjs publish w3id --repo owner/name --maintainer you --out .
   its `STEPS.md` says how to test the rules and open the pull request.
 - `--overwrite` replaces a whole output folder (such as `<stem>-site`), not single files in it.
 
-`plato-tools --help` lists everything, and `plato-tools --version` names the PLATO commit the
-checks follow.
+`plato-tools --help` lists everything, and `plato-tools --version` names the tools' own commit and the
+PLATO commit the checks follow.
 
 **Results that must be citable.** `npx github:pelagios/plato-tools` runs whatever the branch holds
 when it is fetched (npx may also reuse a copy it has cached), and npm does not use a git
 dependency's lockfile: the packages the tools name are those they were tested with (`package.json`
 gives each at one version), but the packages those need in turn can be newer. For a
 result someone must be able to reproduce, run a named ref from a clone, with that ref's own
-lockfile, and record the two commits:
+lockfile, and record the two commits `--version` gives:
 
 ```bash
 REF=main                                   # a branch or tag; a clone of a ref that does not exist fails
 git clone --depth 1 --branch "$REF" https://github.com/pelagios/plato-tools "plato-tools-$REF"
 cd "plato-tools-$REF" && npm ci            # exactly the dependencies in the ref's package-lock.json
-git rev-parse HEAD                         # the tools' commit
-node bin/plato-tools.mjs --version         # and the PLATO commit they check against
+node bin/plato-tools.mjs --version         # the tools' commit, and the PLATO commit they check against
 node bin/plato-tools.mjs check my-data.json
 ```
 
