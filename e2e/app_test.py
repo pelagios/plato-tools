@@ -16154,7 +16154,8 @@ def georef_ux_checks(pw, url, tmp):
     page = ctx.pages[0] if ctx.pages else ctx.new_page()
     errors = []; dialogs = []
     page.on('pageerror', lambda e: errors.append(str(e)[:200]))
-    page.on('dialog', lambda d: (dialogs.append(d.type), d.dismiss()))
+    # The browser's own question before leaving points or files not saved is answered yes: these pages are loaded again between cases.
+    page.on('dialog', lambda d: d.accept() if d.type == 'beforeunload' else (dialogs.append(d.type), d.dismiss()))
     gs = lambda: page.evaluate(GEOREF_STATE) or {}
     st = {}
     RECT = '(e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }'
@@ -16558,7 +16559,7 @@ def georef_safety_checks(pw, url, tmp):
     LEAVE = "() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; }"
     # What a user can see of the warning (its box inside the window, whatever pane is shown), and whether leaving the page is asked about.
     LOOK = """() => { const g = window.__georef, b = document.getElementById('georef-kept-warning'), r = b.getBoundingClientRect(), go = document.getElementById('georef-unkept-go');
-      return { warned: !b.hidden && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight, words: document.getElementById('georef-unkept-words').textContent, go: go.hidden ? null : go.textContent, points: g.points.length, image: g.image && g.image.name,
+      return { warned: !b.hidden && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight, words: document.getElementById('georef-unkept-words').textContent, quiet: b.classList.contains('georef-quiet'), csv: !document.getElementById('georef-unkept-csv').hidden, go: go.hidden ? null : go.textContent, points: g.points.length, image: g.image && g.image.name,
         why: g.unkept ? g.unkept.why : null, licence: g.licence, focus: document.activeElement.id, dialog: g.dialog ?? null, said: document.getElementById('georef-status').textContent }; }"""
     def look(x): return {**x.evaluate(LOOK), 'asks': x.evaluate(LEAVE)}
     def opened(x):
@@ -16590,9 +16591,9 @@ def georef_safety_checks(pw, url, tmp):
         # The image this tab read back from the storage went with it: pressing the button says so, and does not take the other map away for nothing.
         page.click('#georef-unkept-go'); until(page, '() => window.__georef.unkept?.why !== "elsewhere"', 20); lost = look(page)
         two.reload(); until(two, '() => window.__georef?.phase === "ready" && window.__georef.points.length === 3', 90); after = look(two)
-        return (first['warned'] and 'grid.png, with 4 control points' in first['words'] and first['go'] == 'Keep this map instead' and not first['asks']
+        return (first['warned'] and 'grid.png, with 4 control points' in first['words'] and first['go'] == 'Keep this map instead' and not first['asks'] and first['quiet'] and not first['csv'] and not unkept['quiet'] and unkept['csv']
                 and unkept['warned'] and unkept['asks'] and not safe['warned'] and not safe['asks'] and back['points'] == 4 and not back['warned']
-                and not now['warned'] and not now['asks'] and told['warned'] and 'other.png, with 3 control points' in told['words'] and told['asks'] and len(rows) == 5 and saved['warned'] and not saved['asks']
+                and not now['warned'] and not now['asks'] and told['warned'] and 'other.png, with 3 control points' in told['words'] and told['asks'] and len(rows) == 5 and not told['quiet'] and saved['warned'] and saved['quiet'] and 'Its control points are in the CSV file you saved' in saved['words'] and not saved['asks']
                 and lost['why'] == 'lost' and lost['warned'] and lost['go'] is None and lost['points'] == 4 and after['image'] == 'other.png' and after['points'] == 3), {'first': first, 'unkept': unkept, 'safe': safe, 'back': back, 'now': now, 'told': told, 'saved': saved, 'lost': lost, 'after': after}
     attempt('Georeference, two tabs: a map chosen in one never takes the place of the control points kept from the other unasked; whichever map is not kept is said at the top of its own tab, which asks before it is left until the points are saved to disk', two_tabs)
 
@@ -16666,9 +16667,63 @@ def georef_safety_checks(pw, url, tmp):
         page.reload(); until(page, '() => window.__georef?.unkept?.why === "unread"', 60)
         s = look(page); still = held(); rows = download(page, '#georef-unkept-csv').read_text().strip().split('\n')
         take(page, files / 'other.png'); then = look(page); after = held()
+        # The earlier map's points can still be saved while the other image is in hand.
+        earlier = download(page, '#georef-unkept-earlier').read_text().strip().split('\n')
         page.click('#georef-forget'); until(page, '() => window.__georef.phase === "empty"', 20)
-        return (s['warned'] and 'grid.png' in s['words'] and '4 control points are still here' in s['words'] and s['image'] is None and still == 4 and len(rows) == 5 and then['why'] == 'elsewhere' and after == 4 and held() == 4), {'state': s, 'still': still, 'rows': len(rows), 'then': then, 'after': after}
+        return (s['warned'] and 'grid.png' in s['words'] and '4 control points are still here' in s['words'] and s['image'] is None and still == 4 and len(rows) == 5 and then['why'] == 'elsewhere' and after == 4 and held() == 4 and earlier == rows), {'state': s, 'still': still, 'rows': len(rows), 'then': then, 'after': after, 'earlier': len(earlier)}
     attempt('Georeference: a kept map that cannot be opened again is not thrown away: it is said, its control points are offered to be saved, and another image does not take its place unasked', not_opened)
+
+    KEPT = "async () => { try { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'), out = {}; for await (const [n, h] of d.entries()) out[n] = (await h.getFile()).size; return out; } catch { return {}; } }"
+    def afresh():
+        """The tool with no map, whatever the check before left: the storage is emptied with the tool closed, then it is opened."""
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base)
+        page.evaluate("async () => { try { await (await navigator.storage.getDirectory()).removeEntry('georef-map', { recursive: true }); } catch (e) { if (e.name !== 'NotFoundError') throw e; } }")
+        opened(page)
+    def damaged():
+        # The image cut short in the storage: its points are still offered, and the same image chosen again takes them up.
+        afresh()
+        take(page, png); points(page, four, 4); until(page, kept, 15)
+        page.evaluate("async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'), w = await (await d.getFileHandle('image')).createWritable(); await w.write('cut'); await w.close(); }")
+        page.reload(); until(page, '() => window.__georef?.unkept?.why === "unread"', 60); s = look(page)
+        take(page, png); until(page, '() => window.__georef.points.length === 4 && !!window.__georef.result', 20); back = look(page)
+        page.reload(); until(page, '() => window.__georef?.phase === "ready" && window.__georef.points.length === 4', 60); again = look(page)
+        # "Delete these points" in a tab that could not open them, when another tab has put its own map there since: that map stays.
+        page.evaluate("async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'), w = await (await d.getFileHandle('image')).createWritable(); await w.write('cut'); await w.close(); }")
+        page.reload(); until(page, '() => window.__georef?.unkept?.why === "unread"', 60)
+        other = ctx.new_page(); other.on('dialog', lambda d: d.accept()); opened(other); take(other, files / 'other.png'); points(other, small, 3); other.click('#georef-unkept-go'); until(other, '() => !window.__georef.unkept && window.__georef.workKept === true', 20)
+        page.click('#georef-unkept-go'); until(page, '() => !window.__georef.unkept', 15); said = look(page)['said']
+        other.reload(); until(other, '() => window.__georef?.phase === "ready" && window.__georef.points.length === 3', 60); theirs = look(other); other.close()
+        return (s['warned'] and '4 control points are still here' in s['words'] and back['points'] == 4 and not back['warned'] and again['points'] == 4 and 'Nothing was deleted' in said and theirs['image'] == 'other.png' and theirs['points'] == 3), {'state': s, 'back': back, 'again': again, 'said': said, 'theirs': theirs}
+    attempt('Georeference: a kept map whose image is damaged keeps its control points: the same image chosen again takes them up; "Delete these points" does not take a map that another tab has kept since', damaged)
+
+    def held_open():
+        # A file in the folder held open (as while tiles are made in another tab): the browser then refuses to remove the folder, and the map must go all the same.
+        afresh(); take(page, png); points(page, four, 4); until(page, kept, 15); hold = ctx.new_page(); hold.goto(base)
+        hold.evaluate("async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('georef-map'); window.__held = await (await d.getFileHandle('held.spool', { create: true })).createWritable(); }")
+        refused = hold.evaluate("async () => { try { await (await navigator.storage.getDirectory()).removeEntry('georef-map', { recursive: true }); return null; } catch (e) { return e.name; } }")
+        page.evaluate("() => document.getElementById('georef-forget').click()"); page.click('#georef-forget-go'); until(page, '() => window.__georef.phase === "empty"', 20); said = look(page)['said']; left = page.evaluate(KEPT)
+        page.reload(); until(page, '() => window.__georef?.phase === "empty"', 60); time.sleep(1); back = look(page)
+        take(page, png); points(page, four, 4); until(page, kept, 15); ok = look(page)
+        # A lock that a tab never lets go: after ten seconds the change is said not to be saved; let go, "Try again" saves it.
+        hold.evaluate("() => { navigator.locks.request('plato-tools.georef.map', () => new Promise((r) => { window.__free = r; })); }"); time.sleep(0.5)
+        page.click('#georef-points li[data-point="4"] button[data-act="remove"]'); until(page, '() => window.__georef.unkept?.why === "write"', 20); stuck = look(page)
+        hold.evaluate('() => window.__free()'); page.click('#georef-unkept-go'); until(page, '() => !window.__georef.unkept && window.__georef.workKept === true', 15); freed = look(page)
+        hold.close()
+        return (refused == 'NoModificationAllowedError' and 'are forgotten' in said and not ({'image', 'about.json', 'work.json'} & {k for k, v in left.items() if v}) and back['image'] is None and back['why'] is None and not ok['warned']
+                and stuck['warned'] and stuck['asks'] and not freed['warned'] and freed['points'] == 3), {'the folder': refused, 'said': said, 'left': left, 'back': back, 'ok': ok, 'stuck': stuck, 'freed': freed}
+    attempt('Georeference: "Forget this map" removes the map although a file in its folder is held open, and it does not come back; a lock another tab never lets go is given up, and the change is said not to be saved', held_open)
+
+    def tiles_stay():
+        afresh(); take(page, png); points(page, four, 4); until(page, '() => window.__georef.workKept === true && !!window.__georef.tiles.estimate', 30)
+        gshow(page, '#georef-tiles-start'); low = page.evaluate('() => String(Math.min(...window.__georef.tiles.choice.choices))'); page.select_option('#georef-tiles-zoom', low); page.click('#georef-tiles-start')
+        until(page, '() => !document.getElementById("georef-licence-form").hidden', 20); page.click('#georef-licence-pd'); until(page, '() => window.__georef.tiles.phase === "done"', 120); gshut(page)
+        other = ctx.new_page(); other.on('dialog', lambda d: d.accept()); opened(other); other.evaluate("() => document.getElementById('georef-file').scrollIntoView()")
+        other.set_input_files('#georef-file', str(files / 'other.png')); until(other, '() => !!window.__georef.replace', 20); other.click('#georef-replace-go'); until(other, '() => window.__georef.image.name === "other.png" && window.__georef.phase === "ready"', 20)
+        until(page, '() => window.__georef.unkept?.why === "elsewhere"', 20); page.click('#georef-unkept-go'); until(page, '() => !window.__georef.unkept && window.__georef.workKept === true', 20)
+        asks = page.evaluate(LEAVE); gshow(page, '#georef-tiles-save'); data = download(page, '#georef-tiles-save').read_bytes(); gshut(page); other.close()
+        end = look(page); page.evaluate("() => document.getElementById('georef-forget').click()"); page.click('#georef-forget-go'); until(page, '() => window.__georef.phase === "empty"', 20)
+        return asks and data[:7] == b'PMTiles' and end['points'] == 4, {'asks': asks, 'bytes': len(data), 'page': end}
+    attempt('Georeference: tiles made and not yet saved are still there to save after another tab took the map\'s place and "Keep this map instead" put it back', tiles_stay)
 
     def far_note():
         import io as _io, struct
@@ -17192,7 +17247,8 @@ def georef_layout_checks(pw, url, tmp):
     errors = []; dialogs = []; asked = []
     ctx.on('request', lambda r: asked.append(r.url))
     page.on('pageerror', lambda e: errors.append(str(e)[:200]))
-    page.on('dialog', lambda d: (dialogs.append(d.type), d.dismiss()))
+    # The browser's own question before leaving points or files not saved is answered yes: these pages are loaded again between cases.
+    page.on('dialog', lambda d: d.accept() if d.type == 'beforeunload' else (dialogs.append(d.type), d.dismiss()))
     gs = lambda: page.evaluate(GEOREF_STATE) or {}
     RECT = '(e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }'
     rect = lambda sel: page.eval_on_selector(sel, RECT)

@@ -67,7 +67,7 @@ import { version as toolsVersion } from '../../package.json';
 import { ACCEPT, typeOf, sizeRefusal, previewSize, sha256Hex, outputNames, licenceFromForm, fitView, zoomAt, panBy, toImage, toView, onImage, orientationWords } from './image.js';
 import { decodeStored, kindOf } from './orientation.js';
 import { tiffInWorker, cancelTiff } from './tiff-page.js';
-import { georefStore, georefPrefs, georefUi, uiOf, DRAW_MODES, PREFS } from './store.js';
+import { georefStore, LOCK_WAIT, georefPrefs, georefUi, uiOf, DRAW_MODES, PREFS } from './store.js';
 import { licenceOffered, licenceConfirmed } from '../engine/georef/commons.js';   // an image from Wikimedia Commons: what it gave, to confirm (the form is ./commons-ui.js, loaded at mount)
 import { forwardMesh, previewPlan, drawMesh, beyondWorld } from '../engine/georef/warp.js';
 import { soundFit } from '../engine/georef/omit.js';
@@ -154,7 +154,7 @@ const html = () => `
   <p id="georef-status" class="georef-status" role="status" aria-live="polite"></p>
   <p id="georef-error" class="warn" role="alert" hidden></p>
   <div id="georef-kept-warning" class="warn georef-unkept" hidden><p id="georef-unkept-words" role="alert"></p>
-    <p class="georef-replace-acts"><button type="button" id="georef-unkept-csv" class="primary">${esc(W.unkept.csv)}</button> <button type="button" id="georef-unkept-go"></button></p></div>
+    <p class="georef-replace-acts"><button type="button" id="georef-unkept-csv" class="primary">${esc(W.unkept.csv)}</button> <button type="button" id="georef-unkept-earlier" hidden></button> <button type="button" id="georef-unkept-go"></button></p></div>
   <div id="georef-shell" class="georef-shell">
   <div class="georef-mainpane">
     <div id="georef-tabs" class="georef-tabs" role="tablist" aria-label="${esc(F.tabs.label)}">
@@ -432,10 +432,10 @@ function publish() {
 let keeping = 0;
 const keep = ({ over = false } = {}) => {
   if (!image) return;
-  const mine = ++keeping, img = image; state.workKept = false; writing = true;
+  const mine = ++keeping, img = image; state.workKept = false; writing = true; asked ||= Date.now();
   return store.keepWork(image.about.sha256, work, { over }).catch(() => 'failed').then((how) => {
     if (mine !== keeping) return;
-    writing = false;
+    writing = false; asked = 0;
     if (image === img) { state.workKept = how === 'kept'; return keptAs(how, true); }
   });
 };
@@ -443,15 +443,19 @@ const keep = ({ over = false } = {}) => {
 // Whenever the map in hand is not in this browser's storage as it is on the page, that is said at the top of the tool, whatever pane is shown,
 // with a button that saves the control points to disk and one that keeps the map after all (drawKept); and the page asks before it is left
 // (unsaved(), which src/app.js asks). `unkept`: { why (a key of W.unkept), lost: whether something of this page's is nowhere else, other: the map
-// that has this one's place }, or null. `unread`: a map kept that could not be opened, its points still there: { name, points }.
+// that has this one's place }, or null. `unread`: a map kept that could not be opened, its points still there: { name (null: not known), points,
+// sha, rev }. The same image chosen takes them up (take()); while another is in hand they can still be saved.
 let unkept = null, unread = null, writing = false, channel = null;
+let asked = 0;   // when the oldest write not yet ended was asked for
+/** A write that has not ended in two seconds: the browser, or another tab, is holding it up. */
+const slow = () => writing && Date.now() - asked > 2000;
 let csvOf = null;   // the control points as last saved to disk: while they are these, leaving the page loses none
 const pointsNow = () => JSON.stringify(work.points);
 /** What the store said of the map in hand, taken up: `how` is keepWork's or check's answer; `own`: a write of this page's was refused (else another tab changed something). */
 async function keptAs(how, own) {
   const img = image;
   if (!img) return;
-  if (how === 'kept') { if (own) { unkept = null; drawKept(); } return; }
+  if (how === 'kept') { if (own && state.kept === 'kept') { unkept = null; drawKept(); } return; }
   // The image itself was never kept, and that is said already.
   if (how === 'gone' && ['short', 'failed', 'lost'].includes(unkept?.why)) return;
   const other = how === 'elsewhere' ? await store.other().catch(() => null) : null;
@@ -464,16 +468,28 @@ async function keptAs(how, own) {
 function drawKept() {
   const off = !unkept && !!image && work.points.length > 0 && !permissions.keepWorkingData();
   const why = image ? unkept?.why ?? (off ? 'off' : null) : unread ? 'unread' : null, box = $('kept-warning'), line = $('unkept-words');
-  const words = !why ? '' : why === 'unread' ? W.unkept.unread({ name: unread.name, points: unread.points.length }) : W.unkept[why]({ name: image.about.name, other: unkept?.other ?? null });
-  box.hidden = !why;
+  // Nothing to lose here: no control points, or they are in the CSV last saved. It is still said that the map is not kept, but not as a warning.
+  const quiet = why !== 'unread' && !!why && (!work.points.length || csvOf === pointsNow()), earlier = !!image && !!unread && why === 'elsewhere';
+  if (quiet && why === 'off') { box.hidden = true; line.textContent = ''; state.unkept = null; return; }
+  const words = !why ? '' : quiet && why !== 'newer' ? W.unkept.quiet({ name: image.about.name, why, points: work.points.length, other: unkept?.other ?? null }) : why === 'unread' ? W.unkept.unread({ name: unread.name, points: unread.points.length }) : W.unkept[why]({ name: image.about.name, other: unkept?.other ?? null });
+  box.hidden = !why; box.classList.toggle('warn', !quiet); box.classList.toggle('georef-quiet', quiet);
   if (line.textContent !== words) line.textContent = words;   // (an alert is read out each time it is written)
-  $('unkept-csv').hidden = why !== 'unread' && !work.points.length;
+  $('unkept-csv').hidden = quiet;
+  $('unkept-earlier').hidden = !earlier; $('unkept-earlier').textContent = earlier ? W.unkept.earlier(unread) : '';
   $('unkept-go').hidden = !W.unkept.go[why]; $('unkept-go').textContent = W.unkept.go[why] ?? '';
-  state.unkept = why ? { why, lost: why === 'off' || !!unkept?.lost, words } : null;
+  state.unkept = why ? { why, lost: why === 'off' || !!unkept?.lost, quiet, words } : null;
 }
 /** Keep the map in hand after all, as the button says: over another tab's when that is what has its place. */
 async function keepHere() {
-  if (!image) { if (unread) { unread = null; drawKept(); await store.forget(); $('file').focus({ preventScroll: true }); } return; }
+  if (!image) {
+    if (!unread) return;
+    // Only the points this tab was given: not a map that another tab has put there, or taken them up in, since.
+    const was = unread, how = await store.forget(was.sha, { rev: was.rev }).catch(() => 'failed');
+    if (image || unread !== was) return;
+    if (how === 'failed') { refuse(W.unkept.notDeleted); return; }
+    unread = null; refuse(''); drawKept(); say(how === 'elsewhere' ? W.unkept.deleteElsewhere : W.unkept.deleted); $('file').focus({ preventScroll: true });
+    return;
+  }
   const img = image, why = unkept?.why;
   if (why !== 'write' && why !== 'newer') {
     const how = await store.keepImage(img.file, img.about, { now: new Date(img.about.chosen), over: true }).catch(() => 'failed');
@@ -481,12 +497,14 @@ async function keepHere() {
     state.kept = how;
     if (how !== 'kept') { unkept = { why: how, lost: true, other: null }; drawKept(); return; }
   }
+  unread = null;   // (the points kept from before went, as the button says)
   await keep({ over: true });
   if (image === img && !unkept) { say(W.unkept.done(img.about.name)); $('next').focus({ preventScroll: true }); }
 }
-async function saveUnkept() {
-  if (image) { await output('csv'); return; }
-  const name = unread && outputNames(unread.name).csv;
+/** The control points saved to disk: those in hand, or (`earlier`, or with no map in hand) those of the map that could not be opened. */
+async function saveUnkept(earlier = false) {
+  if (image && !earlier) { await output('csv'); return; }
+  const name = unread && outputNames(unread.name ?? '').csv;
   if (name && await saveText(pointsCsv(unread.points), name, 'text/csv')) say(W.saved(name));
 }
 /** What leaving the page now would lose: 'points', 'tiles', 'geotiff', or null. */
@@ -550,23 +568,26 @@ async function take(file, restored = null, source = null) {
   if (seq !== taking) return;
   // What the store gave back is the image it described, or it is not used.
   if (restored && (restored.about.sha256 !== sha256 || restored.about.width !== width || restored.about.height !== height)) { phase = 'empty'; say(''); publish(); return false; }   // (what is kept stays, and mountGeoref says so)
-  let kept = 'kept';
-  if (!restored) kept = await store.keepImage(file, { type, sha256, width, height, source });
+  // The image of the control points kept without it, chosen again: they are taken up as they were.
+  const resumed = !restored && unread?.sha === sha256 ? await store.resume(file, { type, sha256, width, height, source }).catch(() => null) : null;
+  let kept = resumed?.how ?? 'kept';
+  if (!restored && !resumed) kept = await store.keepImage(file, { type, sha256, width, height, source });
   const other = kept === 'elsewhere' ? await store.other().catch(() => null) : null;
   if (seq !== taking) return;
   if (image) URL.revokeObjectURL(image.url);
-  const about = restored ? restored.about : { name: file.name, size: file.size, type, sha256, width, height, chosen: new Date().toISOString(), ...(source ? { source } : {}) };
+  const about = restored ? restored.about : resumed ? resumed.about : { name: file.name, size: file.size, type, sha256, width, height, chosen: new Date().toISOString(), ...(source ? { source } : {}) };
   image = { file, about, url: URL.createObjectURL(copy), pw: size.width, ph: size.height, orientation: turned ? orientation : null, wrap: type === 'image/jpeg' ? 'checking' : null, bands: undefined };   // bands: undefined until probeFile has looked
   probeFile(image, type);
-  work = restored ? restored.work : { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
+  work = restored ? restored.work : resumed ? resumed.work : { fit: 'helmert', points: [], licence: null, opacity: 0.7 };
   pending = { pixel: null, geo: null }; redo = null; putBack = null; fitted = null; problem = null; viewFitted = false; overlayUrl = null; mesh = null; fold = null; gaveUp = null; warped = null; warpSeq++; warping = null;
   clearNear(); showing.visit = null; wholeWaits = false; answerForget(false, { quiet: true });
   state.kept = kept; state.workKept = null; answerImport(false, { quiet: true });
-  unread = null; csvOf = null; unkept = kept === 'kept' ? null : { why: kept, lost: true, other };
+  if (kept !== 'elsewhere') unread = null;
+  csvOf = null; unkept = kept === 'kept' ? null : { why: kept, lost: true, other };
   reader?.reset();
   phase = 'ready';
   showWork();
-  say(restored ? W.back(about.name, work.points.length) : W.read(about.name));
+  say(restored || resumed ? W.back(about.name, work.points.length) : W.read(about.name));
   await refit({ show: true });
   return true;
 }
@@ -2017,7 +2038,7 @@ async function output(kind) {
   } else return;
   const points = pointsNow();
   if (await saveText(text, names[kind], type)) {
-    if (kind === 'csv') csvOf = points;
+    if (kind === 'csv') { csvOf = points; drawKept(); }
     say(W.saved(names[kind])); sayBy('out-said', W.saved(names[kind])); state.lastOutput = { kind, name: names[kind] }; outputsSaved.add(kind);
     // In a workflow at its step for these files, the save does the step (src/methodos/page.js, georefSaved): what it says is said here too.
     const told = await Promise.resolve(host.saved?.(kind, names[kind])).catch(() => null);
@@ -2207,7 +2228,12 @@ async function forget() {
   answerForget(false, { quiet: true });
   answerReplace(false, { quiet: true });   // a question still open about another image goes with the map
   await tiles.reset(); await gtiff.reset();   // a run in hand is stopped first: its files are in the folder about to be removed
-  await store.forget(image?.about.sha256 ?? null);
+  // The browser would not let it go: it is still kept, so it stays on the page too, and that is said.
+  if (await store.forget(image?.about.sha256 ?? null).catch(() => 'failed') === 'failed') {
+    refuse(W.notForgotten); say(''); publish(); $('forget').focus({ preventScroll: true });
+    if (image) keptAs(await store.check(image.about.sha256).catch(() => 'failed'), false);
+    return;
+  }
   unkept = null; csvOf = null; answerImport(false, { quiet: true });
   if (image) URL.revokeObjectURL(image.url);
   image = null; fitted = null; problem = null; pending = { pixel: null, geo: null }; redo = null; putBack = null; mesh = null; fold = null; gaveUp = null; warped = null; warpSeq++; warping = null;
@@ -2301,7 +2327,7 @@ function listen() {
   $('forget-keep').onclick = () => answerForget(false);
   $('forget-go').onclick = () => answerForget(true);
   $('cancel').onclick = cancelPending;
-  $('unkept-csv').onclick = saveUnkept; $('unkept-go').onclick = keepHere;
+  $('unkept-csv').onclick = () => saveUnkept(); $('unkept-earlier').onclick = () => saveUnkept(true); $('unkept-go').onclick = keepHere;
   $('import-csv').onclick = async () => { const before = state.lastOutput; await output('csv'); if (importing && state.lastOutput && state.lastOutput !== before) $('import-said').textContent = W.saved(state.lastOutput.name); };
   $('import-keep').onclick = () => answerImport(false);
   $('import-go').onclick = () => answerImport(true);
@@ -2532,10 +2558,11 @@ export function mountGeoref(rootEl, given = {}) {
   // A reload for a permission keeps the map and its points (they are kept already); a point half placed is said to be lost.
   permissions.onBeforeReload(async () => {
     if (!image) return;
-    await store.settled();
+    // A write that hangs (the store gives up on another tab's lock after LOCK_WAIT) does not hold the reload for ever.
+    await Promise.race([store.settled(), new Promise((r) => { setTimeout(r, LOCK_WAIT + 1000); })]);
     try { sessionStorage.setItem(RELOADING, '1'); } catch { /* storage refused: kept only if working data is */ }
   }, { loses: () => (shown && naming.open && naming.answer?.kind === 'found' ? W.name.reloadLoses : shown && (pending.pixel || pending.geo) ? W.reloadLoses : null) });
-  permissions.onBeforeReload(() => {}, { loses: () => (image && work.points.length && unkept?.lost && csvOf !== pointsNow() ? W.unkept.loses(work.points.length) : null) });
+  permissions.onBeforeReload(() => {}, { loses: () => (image && work.points.length && (unkept?.lost || slow()) && csvOf !== pointsNow() ? W.unkept.loses(work.points.length) : null) });
   permissions.onBeforeReload(() => {}, { loses: () => (tiles.unsaved() ? W.fileLoses('tiles', tiles.unsaved()) : null) });
   permissions.onBeforeReload(() => {}, { loses: () => (gtiff.unsaved() ? W.fileLoses('geotiff', gtiff.unsaved()) : null) });
   permissions.onChange?.(() => { if (!permissions.keepWorkingData() && !image) { unread = null; store.forget(); } drawKept(); nearNowReady(); basemapPermissionChanged(); });
@@ -2546,13 +2573,13 @@ export function mountGeoref(rootEl, given = {}) {
     await Promise.resolve(host.forgotten).catch(() => {});
     // The user keeps no working data between visits: what was kept goes, unless this load is the reload a permission asked for.
     if (!permissions.keepWorkingData() && !reloaded) { await store.forget(); return; }
-    const kept = await store.read().catch(() => null);
-    if (!kept || image || phase === 'reading' || await take(kept.file, kept) === true || image) return;
+    const kept = await store.read().catch(() => { refuse(W.unkept.notRead); return null; });
+    if (!kept || image || phase === 'reading' || (kept.file && await take(kept.file, kept) === true) || image) return;
     // What was kept could not be taken up again (its image is not read now, or at another size): its control points are not thrown away for that. They
     // stay where they are, and are offered to be saved; an image chosen now does not take their place unasked (store.js, keepImage).
     store.leave(); refuse('');
-    if (kept.work.points.length) unread = { name: kept.about.name, points: kept.work.points };
-    else { await store.forget(); say(W.unkept.unreadNone(kept.about.name)); }
+    if (kept.work.points.length) unread = { name: kept.about?.name ?? null, points: kept.work.points, sha: kept.sha, rev: kept.rev };
+    else { await store.forget(kept.sha, { rev: kept.rev }); say(W.unkept.unreadNone(kept.about.name)); }
     drawKept();
   })().catch(() => {}).then(() => { loaded = true; publish(); });
   return {

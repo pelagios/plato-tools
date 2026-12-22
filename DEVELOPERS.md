@@ -3125,8 +3125,15 @@ the page loads as it starts.
   (`'kept'`), else says why not: `'newer'` (the same image, written since by another tab), `'elsewhere'`
   (another map), `'gone'`, `'failed'`. `keepImage` answers `'elsewhere'`, and touches nothing, when the
   folder holds control points that are not this tab's, unless told `over` (the user pressed "Keep this map
-  instead"). Each step holds the Web Lock `plato-tools.georef.map`; a tab that changed something says so on
+  instead"). Each step holds the Web Lock `plato-tools.georef.map`, and gives up after `LOCK_WAIT` (10 s), as
+  `'failed'`, when another tab does not let it go; a tab that changed something says so on
   the BroadcastChannel of the same name (`CHANNEL`), and the others `check()`.
+- **Letting the map go** (`clearMap`, `src/lib/georef-kept.js`). Chromium will not remove a folder while any file
+  in it is held open (tiles being made, in any tab), and then removes nothing of it. So the map's three files are
+  removed by name, `work.json` first, and one that cannot be removed is written empty; only then is the folder
+  tried. When a file can be neither, the answer is `'failed'` and the page says that the map is still kept.
+  `keepImage` removes only those three: tiles and GeoTIFFs in the folder may not be saved to disk yet, and each tab
+  removes its own.
 - **What is not kept is said, and asked about.** `drawKept` (`src/georef/app.js`) shows
   `#georef-kept-warning` above the panes, whatever pane is shown, whenever the map in hand is not in the
   browser's storage as it is on the page (`W.unkept`, by why; also when "Keep my working data" is off), with
@@ -3134,8 +3141,12 @@ the page loads as it starts.
   page's `beforeunload` guard asks (`leaveLoses` in `src/app.js`): `'points'` (not kept, and not the points
   last saved as CSV), or `'tiles'` or `'geotiff'` (being made, or made and not yet saved). A reload for a
   permission lists the same in the panel. A kept map that cannot be opened again is not removed: its points
-  are offered as CSV (`unread`), and it is no longer this tab's to write over (`store.leave`).
-  `window.__georef.unkept` is `{ why, lost, words }` or null.
+  are offered as CSV (`unread`), also while another image is in hand, and it is no longer this tab's to write over
+  (`store.leave`). The same for one whose image is cut short or whose description cannot be read (`read()` gives its
+  points with `file` null). The same image chosen again (SHA-256, and size in pixels where known) takes the points
+  up (`store.resume`). "Delete these points" deletes only what this tab read (`forget(sha, { rev })`). With no points
+  in hand, or all of them in the CSV last saved, the box is quiet (`.georef-quiet`): nothing is there to be lost.
+  `window.__georef.unkept` is `{ why, lost, quiet, words }` or null.
 - **The world map** is Chora's `createMap`. For Helmert and affine the image is drawn as a MapLibre
   `image` source at the four corners `cornersOf()` gives, which is exact for them (both are affine in
   Web Mercator). For a thin plate spline it is NOT (four corners are two triangles): see "The thin plate

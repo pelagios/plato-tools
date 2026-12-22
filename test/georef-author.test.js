@@ -317,10 +317,10 @@ test('nothing is written from a fit that is not the fit of the points given: a p
 });
 
 test('a name that a spreadsheet would run as a formula is written to the CSV with an apostrophe before it, and is read back as it was', () => {
-  const names = ['=1+1', '+cmd', '-x', '@SUM(A1)', "'=quoted", "'tis Ware", '-5', '−', 'Ware'];
+  const names = ['=1+1', '+cmd', '-x', '@SUM(A1)', "'=quoted", "'tis Ware", '-5', '−', 'Ware', "-1+cmd|' /C calc'!A0", '+1+1', '-1.5e3', '+.5', '-1.2.3', "'-1+1", "'-5"];
   const pts = names.map((label, i) => controlPoint({ pixel: [i, i], geo: [-i - 0.5, -i], label }));
   const rows = pointsCsv(pts).trim().split('\n').slice(1).map((r) => r.split(','));
-  assert.deepEqual(rows.map((r) => r[4]), ["'=1+1", "'+cmd", "'-x", "'@SUM(A1)", "''=quoted", "'tis Ware", '-5', '−', 'Ware']);
+  assert.deepEqual(rows.map((r) => r[4]), ["'=1+1", "'+cmd", "'-x", "'@SUM(A1)", "''=quoted", "'tis Ware", '-5', '−', 'Ware', "'-1+cmd|' /C calc'!A0", "'+1+1", '-1.5e3', '+.5', "'-1.2.3", "''-1+1", "'-5"]);
   assert.equal(rows[0][2], '-0.5', 'a number is not touched');
   assert.deepEqual(readPointsCsv(pointsCsv(pts)).map((p) => p.label), names);
 });

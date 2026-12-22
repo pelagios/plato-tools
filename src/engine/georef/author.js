@@ -381,9 +381,11 @@ export function cornerSnippet(f, url = 'MAP-IMAGE-ADDRESS') {
 
 const CSV_HEAD = ['pixel_x', 'pixel_y', 'longitude', 'latitude', 'label', 'name', 'identifier', 'source', 'origin', 'note'];
 // Text a spreadsheet would run as a formula is given a leading apostrophe, as in the flat table (src/formats/flat.js); and text that already
-// begins with apostrophes before such a start is given one more, so that readPointsCsv takes off exactly what was put on.
-const csvText = (v) => (typeof v === 'string' && /^'*(?:[=@\t\r]|[+-](?![\d.]))/.test(v) ? `'${v}` : v);
-const csvUntext = (v) => (/^'+(?:[=@\t\r]|[+-](?![\d.]))/.test(v) ? v.slice(1) : v);
+// begins with apostrophes before such a start is given one more, so that readPointsCsv takes off exactly what was put on. A + or - is let be only
+// where the whole cell is a plain number: "-1+cmd" begins as one, and is run as a formula.
+const RUN = /^'*(?:[=@\t\r]|[+-](?!(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$))/;
+const csvText = (v) => (typeof v === 'string' && RUN.test(v) ? `'${v}` : v);
+const csvUntext = (v) => (v.startsWith("'") && RUN.test(v) ? v.slice(1) : v);
 const csvCell = (v) => { const s = v === undefined || v === null ? '' : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 /**
  * The control points as CSV (a header, then one row each), the form this tool reads back. EVERY point is written,

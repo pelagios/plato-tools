@@ -176,6 +176,79 @@ test('what was read and could not be used is left where it is, and an image chos
   assert.equal((await tabs(1, fs)[1].read()).work.points.length, 2);
 });
 
+test('a map is let go although something in its folder is held open (a browser then removes nothing of the folder), and when it cannot be let go that is said', async () => {
+  // Tiles being made: their file is held, so the folder cannot be removed. The map goes all the same.
+  let [fs, a, b] = tabs(2);
+  await a.keepImage(image(), ABOUT); await a.keepWork(ABOUT.sha256, WORK);
+  fs.dirs.get(FOLDER).set('tiles-0123456789abcdef.spool', BYTES); fs.dirs.get(FOLDER).set('tiles-fedcba9876543210.spool', BYTES); fs.locked.add('tiles-0123456789abcdef.spool');
+  assert.equal(await a.forget(ABOUT.sha256), 'gone');
+  assert.deepEqual([...fs.dirs.get(FOLDER).keys()], ['tiles-0123456789abcdef.spool'], 'what is held stays; all else goes');
+  assert.equal(await tabs(1, fs)[1].read(), null, 'and the map does not come back');
+  assert.equal(await b.keepImage(other(), OTHER), 'kept'); assert.equal(await b.keepWork(OTHER.sha256, WORK), 'kept');
+  // Another tab still writing the map's own file: it cannot be removed, but is written empty.
+  [fs, a] = tabs(1);
+  await a.keepImage(image(), ABOUT); await a.keepWork(ABOUT.sha256, WORK); fs.held.add('work.json');
+  assert.equal(await a.forget(ABOUT.sha256), 'gone'); assert.equal(await tabs(1, fs)[1].read(), null);
+  // Neither: it is said, and the map is still there, points and all.
+  [fs, a] = tabs(1);
+  await a.keepImage(image(), ABOUT); await a.keepWork(ABOUT.sha256, WORK); fs.locked.add('work.json');
+  assert.equal(await a.forget(ABOUT.sha256), 'failed'); assert.equal(await a.keepImage(other(), OTHER), 'failed');
+  assert.equal((await tabs(1, fs)[1].read()).work.points.length, 2);
+  // The page's own removal, as it starts, does the same.
+  assert.equal(await forgetUnlessKept({ keeping: false, root: fs.root }), false);
+  fs.locked.clear(); fs.dirs.get(FOLDER).set('x.spool', BYTES); fs.locked.add('x.spool');
+  assert.equal(await forgetUnlessKept({ keeping: false, root: fs.root }), true); assert.equal(await tabs(1, fs)[1].read(), null);
+});
+
+test('a map kept in place of another tab\'s leaves the tiles and GeoTIFFs in the folder, which may not be saved to disk yet', async () => {
+  const [fs, a, b] = tabs(2);
+  await a.keepImage(image(), ABOUT); await a.keepWork(ABOUT.sha256, WORK); await b.keepImage(other(), OTHER, { over: true });
+  fs.dirs.get(FOLDER).set('tiles-0123456789abcdef.pmtiles', BYTES);
+  assert.equal(await a.keepImage(image(), ABOUT, { over: true }), 'kept');
+  assert.deepEqual([...fs.dirs.get(FOLDER).keys()].sort(), ['about.json', 'image', 'tiles-0123456789abcdef.pmtiles']);
+});
+
+test('control points whose image or description is damaged are kept and given back, not removed; the same image chosen again takes them up, another does not', async () => {
+  const cut = (fs) => fs.dirs.get(FOLDER).set('image', BYTES.slice(0, 100)), garble = (fs) => fs.dirs.get(FOLDER).set('about.json', new TextEncoder().encode('{"kept":'));
+  for (const [what, damage, name] of [['the image cut short', cut, 'sheet.png'], ['the image gone', (fs) => fs.dirs.get(FOLDER).delete('image'), 'sheet.png'], ['the description unreadable', garble, null]]) {
+    const [fs, a] = tabs(1);
+    await a.keepImage(image(), ABOUT); await a.keepWork(ABOUT.sha256, WORK); damage(fs);
+    const [, b, c] = tabs(2, fs), got = await b.read();
+    assert.equal(got.file, null, what); assert.deepEqual(got.work.points, POINTS, what); assert.equal(got.about?.name ?? null, name, what); assert.equal(got.sha, ABOUT.sha256);
+    assert.equal(await c.keepImage(other(), OTHER), 'elsewhere', what); assert.deepEqual(await c.other(), { name, points: 2 });
+    assert.equal(await b.resume(other(), OTHER), null, 'another image does not take them');
+    const back = await b.resume(image(), ABOUT);
+    assert.equal(back.how, 'kept', what); assert.deepEqual(back.work, WORK, what);
+    assert.equal(await b.keepWork(ABOUT.sha256, { ...WORK, points: [POINTS[0]] }), 'kept', what);
+    assert.equal((await tabs(1, fs)[1].read()).work.points.length, 1, what);
+  }
+  // The same bytes read at another size: the points were placed on another grid.
+  const [fs, a] = tabs(1); await a.keepImage(image(), ABOUT); await a.keepWork(ABOUT.sha256, WORK);
+  assert.equal(await tabs(1, fs)[1].resume(image(), { ...ABOUT, width: 1500, height: 2000 }), null);
+});
+
+test('the points of a map that could not be opened are deleted only while they are what is there', async () => {
+  const [fs, a, b, c] = tabs(3);
+  await a.keepImage(image(), ABOUT); await a.keepWork(ABOUT.sha256, WORK);
+  const old = await b.read(); b.leave();
+  await c.read(); await c.keepWork(ABOUT.sha256, { ...WORK, points: [POINTS[0]] });
+  assert.equal(await b.forget(old.sha, { rev: old.rev }), 'elsewhere', 'the same map, changed in another tab since');
+  await c.keepImage(other(), OTHER); await c.keepWork(OTHER.sha256, WORK);
+  assert.equal(await b.forget(old.sha, { rev: old.rev }), 'elsewhere', 'another map');
+  const now = await b.read(); assert.equal(now.work.points.length, 2); b.leave();
+  assert.equal(await b.forget(now.sha, { rev: now.rev }), 'gone', 'the control: what was read, still there, goes');
+});
+
+test('a lock another tab never lets go is given up, and the answer is that the map is not kept', async () => {
+  const fs = fakeOpfs(), stuck = { request: (name, { signal }, fn) => new Promise((ok, no) => { if (!stuck.on) { ok(fn()); return; } signal.addEventListener('abort', () => no(signal.reason)); }) };
+  const s = georefStore({ root: fs.root, estimate: async () => null, locks: stuck, wait: 20 });
+  assert.equal(await s.keepImage(image(), ABOUT), 'kept'); stuck.on = true;
+  assert.equal(await s.keepWork(ABOUT.sha256, WORK), 'failed'); assert.equal(await s.keepImage(image(), ABOUT), 'failed'); assert.equal(await s.forget(ABOUT.sha256), 'failed');
+  await assert.rejects(s.read()); await s.settled(); stuck.on = false;
+  assert.match(readFileSync(new URL('../src/georef/app.js', import.meta.url), 'utf8'), /await Promise\.race\(\[store\.settled\(\), new Promise\(\(r\) => \{ setTimeout\(r, LOCK_WAIT/, 'a reload for a permission does not wait for ever either');
+  assert.equal(await s.keepWork(ABOUT.sha256, WORK), 'kept', 'and once it is let go, the next write is made');
+});
+
 test('an image the browser has not room for is not kept, and says so; one it has room for is', async () => {
   const fs = fakeOpfs();
   assert.equal(await georefStore({ root: fs.root, estimate: async () => ({ quota: 1e6, usage: 999000 }) }).keepImage(image(), ABOUT), 'short');
