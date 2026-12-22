@@ -6141,6 +6141,57 @@ def myd_flow_checks(pw, url, tmp):
         return (text.startswith('Your places lie in 2 regions at 1 level (county). Find the counties first, then your places inside them.') and shown == {'#lookup-places': False, '#lookup-preview': False, '#lookup-send': False, '#regions-start': True}
                 and one(b, 'regions-start') and all(len(x['blue']) == 1 and x['blue'][0].startswith('Look up') for x in b2.values())), {'offer': text, 'shown': shown, 'blue': b, 'begun': b2}
     flow('the regions step offers the regions alone (which places, the preview and Send are not there), in the order they are found, with one button', regions)
+
+    def drawn_once():
+        # "Number the rows" is one button from the moment it is shown: a press begun on it is not lost to a drawing of the step that puts another in its place.
+        f = Flow()
+        try:
+            p = f.page; f.begin(None)
+            p.evaluate("() => { window.__buttons = new Set(); new MutationObserver(() => { const b = document.getElementById('columns-number'); if (b) window.__buttons.add(b); }).observe(document.body, { childList: true, subtree: true }); }")
+            names = out / 'no-ids.csv'; names.write_text('Place,Folio\nWhalley,12r\nClitheroe,14v\n')
+            f.choose(names); f.begun(); until(p, "() => !!document.getElementById('columns-number') && !document.getElementById('methodos-done').hidden", 30); p.wait_for_timeout(1500)
+            n, words = p.evaluate("() => [window.__buttons.size, document.getElementById('columns-number').textContent]")
+            p.click('#columns-number'); f.at('lookup')
+            return n == 1 and words == 'Number the rows and continue', {'buttons made': n, 'words': words}
+        finally: f.ctx.close()
+    attempt('Map your data (flow): the button that numbers the rows is drawn once, not again as the workflow begins, so that a press on it is never lost', drawn_once)
+
+    def lost_locations():
+        # Latitudes that are metres: the check is done and says so, and the workflow waits there (nothing prepared by
+        # itself), with the way back to the columns; the one blue button goes on as it is, to the lookup.
+        metres = out / 'metres.csv'; metres.write_text('id,name,latitude,longitude\na,Bath,164500,375000\nb,Wells,145000,354000\n')
+        f = Flow()
+        try:
+            p = f.page; f.begin(metres); p.click('#methodos-done'); f.at('dataset')
+            p.wait_for_timeout(1500)   # (long enough for the next step to have run, had it been let)
+            stopped, said, seen = f.steps(), f.said(), p.is_visible('#methodos-track .track-columns')
+            blue = p.evaluate("() => [...document.querySelectorAll('button.primary, a.button.primary')].filter((b) => b.checkVisibility()).map((b) => b.id)")
+            if len(blue) != 1: return False, {'blue': blue, 'steps': stopped, 'said': said}
+            p.click('#' + blue[0]); f.at('lookup')
+            return (stopped.get('check') == 'done' and stopped.get('dataset') == 'current' and 'could not be read as degrees' in said and 'press “Change the columns” in the list of steps. Or go on as it is.' in said and seen
+                    and f.steps().get('dataset') == 'done'), {'steps': stopped, 'said': said, 'blue': blue, 'then': f.steps()}
+        finally: f.ctx.close()
+    attempt('Map your data (flow): coordinates that could not be read stop the workflow after the check, which says so and how to put it right, with nothing prepared by itself; one press goes on as it is', lost_locations)
+
+    def headings_of_its_own():
+        # The first table read from row 2, as the user said; another in its place is read from its own first row, with the choice made for a heading both have.
+        first = out / 'survey.csv'; first.write_text('Survey of 1850,,\nid,Dorf,Blatt\n1,Whalley,x\n2,Clitheroe,y\n')
+        second = out / 'second.csv'; second.write_text('id,Dorf,Blatt\n1,Alton,z\n2,Bere,w\n')
+        COLUMNS = '() => ({ headers: window.__plato?.columns?.headers, mapping: { ...window.__plato?.columns?.mapping } })'
+        f = Flow()
+        try:
+            p = f.page; f.begin(first)
+            p.click('#columns-expert > summary'); p.fill('#columns-heading-row', '2'); p.press('#columns-heading-row', 'Enter')
+            until(p, "() => window.__plato?.columns?.headers?.includes('Dorf')", 15)
+            p.locator('#columns tbody tr:has(th code:text-is("Blatt")) select[data-column]').select_option(value='alternativeNames')
+            p.click('#methodos-done'); f.at('lookup')
+            f.choose(second); until(p, "() => !!document.querySelector('#methodos-asked [data-act=\"yes\"]')", 15)
+            p.click('#methodos-asked [data-act="yes"]'); f.at('columns')
+            soon(p, "() => window.__plato?.columns?.mapping?.Blatt === 'alternativeNames'", 10)
+            got = p.evaluate(COLUMNS)
+            return got['headers'] == ['id', 'Dorf', 'Blatt'] and got['mapping'].get('Blatt') == 'alternativeNames', got
+        finally: f.ctx.close()
+    attempt('Map your data (flow): another table begun again with is read from its own headings, not the row the first one\'s were in, and keeps the choices made for the headings both have', headings_of_its_own)
     try: browser.close()
     except Exception: pass
 
@@ -8161,43 +8212,6 @@ def quality_checks(pw, url, tmp):
         return (out['stopped'] == 'quota' and "WHG's daily limit for this token is reached; it resets at 01:00 BST on 13 October 2026" in out['said']
                 and out['sent'] == 1 and out['token state'] == 'Token kept for this tab only' and out['session'] is True and out['focus'] != 'whg-token' and out['kept'] == 7), out
     attempt("lookup quality: WHG's daily cap (a 429 with code daily_limit_exceeded) stops the lookup at once, saying when it resets in the reader's own time; what was answered is kept, and the token is kept, not asked for again", daily)
-
-    def lost_locations():
-        # Latitudes that are metres: the check is done and says so, and the workflow waits there (nothing prepared by
-        # itself), with the way back to the columns; the one blue button goes on as it is, to the lookup.
-        metres = out / 'metres.csv'; metres.write_text('id,name,latitude,longitude\na,Bath,164500,375000\nb,Wells,145000,354000\n')
-        f = Flow()
-        try:
-            p = f.page; f.begin(metres); p.click('#methodos-done'); f.at('dataset')
-            p.wait_for_timeout(1500)   # (long enough for the next step to have run, had it been let)
-            stopped, said, seen = f.steps(), f.said(), p.is_visible('#methodos-track .track-columns')
-            blue = p.evaluate("() => [...document.querySelectorAll('button.primary, a.button.primary')].filter((b) => b.checkVisibility()).map((b) => b.id)")
-            if len(blue) != 1: return False, {'blue': blue, 'steps': stopped, 'said': said}
-            p.click('#' + blue[0]); f.at('lookup')
-            return (stopped.get('check') == 'done' and stopped.get('dataset') == 'current' and 'could not be read as degrees' in said and 'press “Change the columns” in the list of steps. Or go on as it is.' in said and seen
-                    and f.steps().get('dataset') == 'done'), {'steps': stopped, 'said': said, 'blue': blue, 'then': f.steps()}
-        finally: f.ctx.close()
-    attempt('Map your data (flow): coordinates that could not be read stop the workflow after the check, which says so and how to put it right, with nothing prepared by itself; one press goes on as it is', lost_locations)
-
-    def headings_of_its_own():
-        # The first table read from row 2, as the user said; another in its place is read from its own first row, with the choice made for a heading both have.
-        first = out / 'survey.csv'; first.write_text('Survey of 1850,,\nid,Dorf,Blatt\n1,Whalley,x\n2,Clitheroe,y\n')
-        second = out / 'second.csv'; second.write_text('id,Dorf,Blatt\n1,Alton,z\n2,Bere,w\n')
-        COLUMNS = '() => ({ headers: window.__plato?.columns?.headers, mapping: { ...window.__plato?.columns?.mapping } })'
-        f = Flow()
-        try:
-            p = f.page; f.begin(first)
-            p.click('#columns-expert > summary'); p.fill('#columns-heading-row', '2'); p.press('#columns-heading-row', 'Enter')
-            until(p, "() => window.__plato?.columns?.headers?.includes('Dorf')", 15)
-            p.locator('#columns tbody tr:has(th code:text-is("Blatt")) select[data-column]').select_option(value='alternativeNames')
-            p.click('#methodos-done'); f.at('lookup')
-            f.choose(second); until(p, "() => !!document.querySelector('#methodos-asked [data-act=\"yes\"]')", 15)
-            p.click('#methodos-asked [data-act="yes"]'); f.at('columns')
-            soon(p, "() => window.__plato?.columns?.mapping?.Blatt === 'alternativeNames'", 10)
-            got = p.evaluate(COLUMNS)
-            return got['headers'] == ['id', 'Dorf', 'Blatt'] and got['mapping'].get('Blatt') == 'alternativeNames', got
-        finally: f.ctx.close()
-    attempt('Map your data (flow): another table begun again with is read from its own headings, not the row the first one\'s were in, and keeps the choices made for the headings both have', headings_of_its_own)
     browser.close()
 
 def scope_checks(pw, url, tmp):

@@ -883,11 +883,20 @@ function renderColumnWarnings() {
   const W = COLUMN_WORDS, plain = isPlain(), P = PLAIN_COLUMNS;
   if (state.columns) state.columns.warnings = warnings;
   else state.columns = { warnings };
-  $('columns-warnings').innerHTML = warnings.map((w) => (w === W.noIds && !columns.headers.includes(ROW_NUMBER)
-    ? plain ? `<p class="warn" id="columns-no-ids">${escapeHtml(P.noIds)}<br><button type="button" id="columns-number"${canGoOn() ? ' data-go-on' : ''}>${escapeHtml(canGoOn() ? P.numberAndGo : P.number)}</button></p>`
+  const html = warnings.map((w) => (w === W.noIds && !columns.headers.includes(ROW_NUMBER)
+    ? plain ? `<p class="warn" id="columns-no-ids">${escapeHtml(P.noIds)}<br><button type="button" id="columns-number"></button></p>`
       : `<p class="warn" id="columns-no-ids">${escapeHtml(W.noIdsOffer)} <button type="button" id="columns-number" data-tip="${escapeHtml(W.numberRowsTip)}">${escapeHtml(W.numberRows)}</button> <small>${escapeHtml(W.numberRowsNote)}</small></p>`
     : `<p class="warn">${escapeHtml(plain ? plainWarning(w) : w)}</p>`)).join('');
-  if ($('columns-number')) $('columns-number').disabled = !!state.columnsLocked;
+  // Drawn again only when it says something else, and the button's words changed on the button there: this is called at every
+  // drawing of the step, and a press begun on one button and ended on another put in its place is no press.
+  const box = $('columns-warnings'), number = () => $('columns-number');
+  if (box.dataset.drawn !== html) { box.innerHTML = html; box.dataset.drawn = html; }
+  if (number() && plain) {
+    const go = canGoOn(), words = go ? P.numberAndGo : P.number;
+    if (number().textContent !== words) number().textContent = words;
+    number().toggleAttribute('data-go-on', go);
+  }
+  if (number()) number().disabled = !!state.columnsLocked;
   renderColumnOffers();
   state.columns = { headers: [...columns.headers], mapping: Object.assign(Object.create(null), columns.mapping), reasons: Object.assign(Object.create(null), columns.reasons), examples: columns.examples, warnings, messages: [...columns.messages],
     patterns: Object.assign(Object.create(null), columns.patterns), suggested: Object.assign(Object.create(null), columns.suggested),
