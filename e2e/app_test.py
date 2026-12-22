@@ -6331,10 +6331,13 @@ def myd_review_checks(pw, url, tmp):
         page.evaluate("() => document.activeElement.blur()"); page.wait_for_timeout(900)
         r1 = seen(page)['row']; key('1', repeat=True); held_down = made()
         key('1'); key('1'); quick = made(); r2 = seen(page)['row']            # two quick presses: one decision, and the second Newton waits
+        if held_down or len(quick) != 1: return False, {'at': r1, 'held down': held_down, 'two quick presses': quick, 'then at': r2}
         page.wait_for_timeout(900)
         page.click('#review-prev') if not page.is_disabled('#review-prev') else None
         page.select_option('#review-filter', 'all'); page.click('#review-prev'); page.evaluate("() => document.activeElement.blur()")
-        back = seen(page)['row']; key('2'); key('n'); key('a'); settled = made()                                        # a place with its answer: the keys leave it
+        back = seen(page)['row']; key('2'); key('n'); key('a'); settled = made()
+        if len(settled) != 1: return False, {'keys on a place with its answer': [back, settled]}
+                                              # a place with its answer: the keys leave it
         page.select_option('#review-filter', 'undecided'); page.locator('#review-place li.candidate.decided button[data-act="undo"]').click(); page.wait_for_timeout(100)
         key('1'); again = made(); page.wait_for_timeout(900); key('1'); two = made()                                     # the presence: waited for, a key decides
         for _ in range(2): page.locator('#review-place button[data-act="undo-last"]').click() if page.locator('#review-place button[data-act="undo-last"]').count() else None
@@ -6407,11 +6410,15 @@ def myd_review_checks(pw, url, tmp):
     attempt('Map your data (review): with nothing found for any place, the review says so and offers to search again with other forms of the names, to go on without matches, and to look at the places one by one; going on does the step', none_at_all)
 
     def pressed_twice():
-        ctx, page = fresh({})
+        ctx, page = fresh(MYD_REVIEW_ANSWERS)
         try:
-            to_review(page); page.dblclick('.review-zero button[data-again="without"]')
-            step_is(page, 'review', 'done', 30); page.wait_for_timeout(1500); s = wait_state(page, lambda s: True, 5)
-            return s.get('phase') != 'error' and s.get('action') != 'apply', {'phase': s.get('phase'), 'action': s.get('action'), 'steps': page.evaluate(JOIN_STATE)['steps']}
+            to_review(page); page.evaluate("() => { window.__ran = []; const seen = () => { const a = window.__plato.action; if (window.__plato.phase === 'running') window.__ran.push(a || 'run'); requestAnimationFrame(seen); }; seen(); }")
+            words = page.inner_text('#finish')
+            # The second press comes when the same button has become the next step's: what a double click does where the page is quick.
+            page.evaluate("() => { const b = document.getElementById('finish'), li = document.querySelector('#methodos-track li[data-step=\"review\"]'), t = setInterval(() => { if (document.querySelector('#methodos-track li[data-step=\"review\"]')?.dataset.state === 'done') { clearInterval(t); window.__second = b.textContent; b.click(); } }, 5); b.click(); }")
+            step_is(page, 'review', 'done', 30); page.wait_for_timeout(2000)
+            got = page.evaluate("() => ({ second: window.__second, ran: [...new Set(window.__ran)], summary: document.getElementById('summary')?.textContent || '', steps: Object.fromEntries([...document.querySelectorAll('#methodos-track li')].map((l) => [l.dataset.step, l.dataset.state])) })")
+            return words == 'Go on without matches' and bool(got['second']) and got['ran'] == [] and got['steps'].get('apply') != 'done', {'first': words, **got}
         finally: ctx.close()
     attempt('Map your data (review): "Go on without matches" pressed twice goes on once, and does not press the next step\'s button', pressed_twice)
 
