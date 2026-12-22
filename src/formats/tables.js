@@ -375,7 +375,6 @@ export const TABLE_KEEPS = {
 /** Report what the sources sheet cannot hold of a source: called once, when the source gets its row. */
 export function sourceLosses(s, loss) {
   if (!s || typeof s !== 'object') return;
-  formulaCells({ title: s.title, citation: s.citation, date: s.timespan?.sourceLabel || s.timespan?.label }, loss);
   dropKeys(s, 'source', TABLE_KEEPS.source, loss);
   if (s.authorityType && s.authorityType !== 'source') dropKey('source', 'authorityType', loss);
   const ts = s.timespan;
@@ -436,11 +435,8 @@ export function settleRelatedPlaces(relations, placeIdOf) {
   }
 }
 
-// The cells of `row` a spreadsheet would run as a formula. They are written as they stand, since the
-// tables are read back as the dataset, and an apostrophe before them would be read as part of the value.
-const formulaCells = (row, loss) => { for (const [k, v] of Object.entries(row)) if (runsAsFormula(v)) loss({ kind: 'tables-formula', value: `${k}: ${v.slice(0, 60)}` }); };
 /** The date column where the source's words for the date are not recorded: the dates in words, open where they are open. */
-function dateWords(t) {
+export function dateWords(t) {
   const { startEarliest: se, startLatest: sl, endEarliest: ee, endLatest: el } = t;
   if (se && el) return `${se}-${el}`;
   if (se) return se === sl ? `from ${se}` : `${se} or later`;
@@ -612,8 +608,6 @@ export function recordToRows(rec, ids, loss = () => {}, accepts = () => true, wi
   }
   // Nested under its place, a relation may leave out its subject (PLATO eb8065a): it is the place.
   for (const ir of list(rec.identityRelations)) rows.identities.push(identityRow(ir, ids, loss, ir.subject || rec['@id']));
-  formulaCells({ label: rec.label }, loss);
-  for (const sheet of Object.values(rows)) for (const row of sheet) formulaCells(row, loss);
   return rows;
 }
 export function identityRow(ir, ids, loss = () => {}, subject = ir.subject) {

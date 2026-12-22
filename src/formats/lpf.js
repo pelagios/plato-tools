@@ -112,8 +112,16 @@ function whenToPlato(when, loss) {
   for (const t of list(when.timespans)) unread(t, 'timespan', 'when.timespans', loss);
   for (const p of list(when.periods)) unread(p, 'period', 'when.periods', loss);
   const spans = many(when.timespans, 'when.timespans', loss).map((t) => {
-    const end = t.end ?? t.start;   // "if end is omitted, the timespan is interpreted as the interval described by the start"
-    return clean({ startEarliest: bound(t.start, 'earliest'), startLatest: bound(t.start, 'latest'), endEarliest: bound(end, 'earliest'), endLatest: bound(end, 'latest') });
+    // "If end is omitted, the timespan is interpreted as the interval described by the start": a start in one
+    // year is that year. A start that is only no earlier than a date says nothing of the end.
+    const exact = typeof t.start === 'string' || typeof t.start === 'number' || (t.start?.in !== undefined && t.start?.in !== null);
+    const end = t.end ?? (exact ? t.start : undefined);
+    const d = clean({ startEarliest: bound(t.start, 'earliest'), startLatest: bound(t.start, 'latest'), endEarliest: bound(end, 'earliest'), endLatest: bound(end, 'latest') });
+    // What only follows from the other dates (a start no later than the end's latest, an end no earlier than
+    // the start's earliest), as timespanToLpf writes it where the data has no such date, is not a date given.
+    if (d.startEarliest === undefined && d.startLatest === d.endLatest) delete d.startLatest;
+    if (d.endLatest === undefined && d.endEarliest === d.startEarliest) delete d.endEarliest;
+    return d;
   });
   for (const p of many(when.periods, 'when.periods', loss)) spans.push(clean({ label: p.name, periodoUri: expand(p.uri || p['@id'], loss) }));
   // A when that is a label alone ("Roman period") is a date in words: a timespan with that label.
@@ -253,7 +261,7 @@ export function timespanToLpf(t) {
   if (!start && !end) return null;
   if (!start) return el === undefined ? 'open' : { start: { latest: el }, end };
   if (!end) return se === undefined ? 'open' : sl === undefined ? { start } : { start, end: { earliest: se } };
-  return JSON.stringify(start) === JSON.stringify(end) ? { start } : { start, end };
+  return start.in !== undefined && start.in === end.in ? { start } : { start, end };
 }
 /** PLATO timespans -> an LPF when; `loss` receives what the when cannot hold. */
 function platoToWhen(spans, note, loss = () => {}) {
@@ -261,11 +269,12 @@ function platoToWhen(spans, note, loss = () => {}) {
   for (const t of list(spans)) {
     dropKeys(t, 'timespan', KEEPS.timespan, loss);
     const span = timespanToLpf(t), open = span === 'open', dated = !!span && !open;
-    if (open) loss({ kind: 'lpf-date-open', value: t.startLatest !== undefined && t.startLatest !== null ? `start no later than ${t.startLatest}` : `end no earlier than ${t.endEarliest}` });
+    const words = t.sourceLabel || t.label;
+    if (open) loss({ kind: 'lpf-date-open', value: `${words && !t.periodoUri ? `${words}: ` : ''}${t.startLatest !== undefined && t.startLatest !== null ? `start no later than ${t.startLatest}` : `end no earlier than ${t.endEarliest}`}` });
     if (dated) ts.push(span);
     // A PeriodO period is one of the when's periods, dated or not.
     if (t.periodoUri) periods.push(clean({ name: t.label, uri: t.periodoUri }));
-    else if (!dated) { if (t.sourceLabel || t.label || t.qualification?.certaintyLevel) loss({ kind: 'lpf-undated', value: t.sourceLabel || t.label || t.qualification.certaintyLevel }); continue; }
+    else if (!dated) { if (!open && (words || t.qualification?.certaintyLevel)) loss({ kind: 'lpf-undated', value: words || t.qualification.certaintyLevel }); continue; }
     // The when has one label: the date as the source wrote it, and any period's name, joined.
     for (const l of [t.sourceLabel, t.periodoUri ? undefined : t.label]) if (l && !labels.includes(l)) labels.push(l);
     levels.add(t.qualification?.certaintyLevel ?? undefined);
@@ -625,8 +634,11 @@ export function recordToFeature(rec, idrs = [], loss = () => {}, withdrawn = nul
     // and said so in its own words, since it changes what the output claims.
     if (a.meta) loss(isAlternative(a.meta) ? { kind: 'alternative-readings', value: a['@id'] } : { kind: 'meta-attestation' });
     for (const t of list(a.timespans)) qualificationLosses(t.qualification, ['certaintyLevel'], loss);
-    // What has neither a when nor citations in LPF loses the date and the sources its attestation gives it.
+    // What has neither a when nor citations in LPF loses the date and the sources its attestation gives it,
+    // unless a name, type, location or relation of the same attestation carries them.
+    const carried = !!(a.names?.length || a.geometries?.length || list(a.types).some((t) => !t.identifier?.startsWith(GN_CLASS)) || list(a.relations).some((r) => typeof r?.relatesTo === 'string' && r.relatesTo));
     const undatedPart = (part, kept = 0) => {
+      if (carried) return;
       if (when) loss({ kind: 'lpf-part-date', value: `${rec['@id'] ?? rec.label}: ${part}` });
       if (cits.length > kept) loss({ kind: 'lpf-part-source', value: `${rec['@id'] ?? rec.label}: ${part}` });
     };

@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Ajv from 'ajv';
+import Papa from 'papaparse';
 import { readFileSync } from 'node:fs';
 import { go, textFile, outText } from './engine.js';
 import { featureToRecord, recordToFeature } from '../src/formats/lpf.js';
@@ -37,6 +38,8 @@ test('every combination of the four dates goes to LPF and back meaning the same,
     assert.ok(f.when.timespans[0].start, `LPF requires a start: ${said}`);
     assert.ok(whgTakes(f.when), `${said}: ${JSON.stringify(whgTakes.errors)}`);
     assert.deepEqual(meaning(read(f.when)), meaning(t), said);
+    // Read back, it has no date the data did not give, unless the single year of from and to.
+    if (new Set(Object.values(t)).size > 1 || mask === 1 || mask === 8) assert.deepEqual(Object.keys(read(f.when)).filter((k) => !(k in t)), [], said);
   }
   assert.deepEqual([written, left], [52, 8]);
 });
@@ -50,6 +53,32 @@ test('open dates are written open, and a single year as a single year', () => {
   assert.deepEqual(when({ startEarliest: '1086', endLatest: '1086' }), { start: { in: '1086' } });
   // Dates that contradict each other are written as they are.
   assert.deepEqual(when({ startEarliest: '1086', startLatest: '1090', endLatest: '1086' }), { start: { earliest: '1086', latest: '1090' }, end: { latest: '1086' } });
+});
+
+test('an open date with the source\'s words is reported once, with them', () => {
+  const { f, losses } = write([{ timespans: [{ startLatest: '1250', sourceLabel: 'by 1250' }] }]);
+  assert.equal(f.when, undefined);
+  assert.deepEqual(losses.filter((l) => /^lpf-(date-open|undated)$/.test(l.kind)), [{ kind: 'lpf-date-open', value: 'by 1250: start no later than 1250' }]);
+  assert.deepEqual(write([{ timespans: [{ sourceLabel: 'long ago' }] }]).of('lpf-undated').map((l) => l.value), ['long ago']);
+});
+
+test('only one same year is written as a start alone; two equal ranges are both written', () => {
+  const when = (t) => write([{ timespans: [t] }]).f.when.timespans[0];
+  const range = { earliest: '1200', latest: '1250' };
+  assert.deepEqual(when({ startEarliest: '1200', startLatest: '1250', endEarliest: '1200', endLatest: '1250' }), { start: range, end: range });
+  assert.deepEqual(when({ startEarliest: '1200', startLatest: '1200', endEarliest: '1200', endLatest: '1200' }), { start: { in: '1200' } });
+});
+
+test('a table with an open date goes through LPF to the tables and the flat table still open, and nothing is said of dates it never gave', async () => {
+  const csv = 'id,name,type,start,end,lat,lon\n1,Dover,town,1300,,51.1,1.3\n2,Hythe,town,,1200,51.0,1.1\n';
+  const lpf = await go([textFile(csv, 'towns.csv')], 'convert', 'lpf');
+  const text = outText(lpf.e, Object.keys(lpf.e.outs)[0]);
+  const { e, report } = await go([textFile(text, 'towns.geojson')], 'convert', 'table-flat');
+  const rows = Papa.parse(outText(e, Object.keys(e.outs)[0]).replace(/^\uFEFF/, ''), { header: true, skipEmptyLines: true }).data;
+  assert.deepEqual(rows.map((r) => [r.label, r.start, r.end]), [['Dover', '1300', ''], ['Hythe', '', '1200']]);
+  const tables = await go([textFile(text, 'towns.geojson')], 'convert', 'tables');
+  assert.ok(tables.report.items.length, 'a control: the tables report something');
+  for (const r of [report, tables.report]) assert.deepEqual(r.items.map((i) => i.kind).filter((k) => /four-date|date-open|date-exact/.test(k)), []);
 });
 
 test('a table with only a start, or only an end, keeps both open in every LPF output', async () => {
@@ -106,6 +135,15 @@ test('the dates and sources of descriptions, depictions, links and feature class
   const plain = write([{ properties: [{ property: 'http://purl.org/dc/terms/description', value: 'A port' }], sources: [{ '@id': 'https://example.org/s1', title: 'https://example.org/s1' }] }]);
   assert.deepEqual(plain.f.descriptions, [{ value: 'A port', source: 'https://example.org/s1' }]);
   for (const w of [name, plain]) assert.deepEqual([...w.of('lpf-part-date'), ...w.of('lpf-part-source')], []);
+  // Beside a name of the same attestation, which carries the date and the sources, nothing is lost.
+  for (const a of Object.values(parts)) {
+    const w = write([{ ...a, names: [{ toponym: 'Dover' }] }]);
+    assert.equal(w.f.names[0].citations.length, 2);
+    assert.ok(w.f.names[0].when);
+    assert.deepEqual([...w.of('lpf-part-date'), ...w.of('lpf-part-source')], []);
+  }
+  // A type that is only a feature class carries neither.
+  assert.equal(write([{ ...parts.descriptions, types: parts.fclasses.types }]).of('lpf-part-date').length, 2);
   // The sources of a date of the place itself.
   assert.deepEqual(write([{ ...more }]).of('lpf-part-source').map((l) => l.value), [`${ID}: when`]);
   for (const k of ['lpf-date-open', 'lpf-when-certainty', 'lpf-part-date', 'lpf-part-source']) assert.ok(LOSS_TEXT[k], k);

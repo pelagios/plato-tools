@@ -161,7 +161,8 @@ they are tested, and the conventions to keep. For what the tools are and how to 
   start, and it requires a start, so a start not known is written as no later than the end. A start
   with only its latest date, or an end with only its earliest, and nothing else, has no true LPF form
   and is reported (`lpf-date-open`). `test/lpf-dates.test.js` sends every combination of the four
-  through LPF and back. A feature's one `when` has a certainty only where all its dates agree on it
+  through LPF and back. The reader takes a start with no end as the end too only where it is `in`, and
+  does not store a date that only follows from the others. A feature's one `when` has a certainty only where all its dates agree on it
   (`lpf-when-certainty`). The flat table leaves such a half-known start or end empty
   (`flat-date-open`); the ten tables report a bound whose exactness `from` and `to` cannot say
   (`tables-date-exact`). `undated` alone in a table's `date` column is the tables' word for no date,

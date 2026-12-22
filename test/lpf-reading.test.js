@@ -65,6 +65,7 @@ test('the conversion says so in its report', async () => {
     const i = report.items.find((x) => x.kind === kind);
     assert.deepEqual(i?.examples, [example]);
     assert.notEqual(i.message, kind);
+    assert.equal(i.severity, kind === 'lpf-prefix-unknown' ? 'warning' : 'loss');
   }
   assert.match(outText(e, Object.keys(e.outs)[0]), /"Dover"/);
 });

@@ -6,7 +6,7 @@ import { unzipSync, strFromU8 } from 'fflate';
 import Papa from 'papaparse';
 import { go, textFile } from './engine.js';
 import { FlatTable } from '../src/formats/flat.js';
-import { recordToRows, rowToAttestation, tableIds, sourceLosses } from '../src/formats/tables.js';
+import { recordToRows, rowToAttestation, tableIds, runsAsFormula } from '../src/formats/tables.js';
 import { LOSS_TEXT } from '../src/engine/report.js';
 
 const ID = 'https://example.org/place/dover';
@@ -53,6 +53,15 @@ test('the date column says an open date is open', () => {
     ['1300 or later', '1200 or earlier', 'start no later than 1250', '1200-1300', 'c. 1300', 'undated']);
 });
 
+test('a source\'s date column says an open date is open too', async () => {
+  const S = (id, timespan) => ({ names: [{ toponym: 'Dover' }], sources: [{ '@id': `https://example.org/${id}`, title: id, timespan }] });
+  const doc = { $schema: 'https://w3id.org/plato/schemas/place-centric.schema.json', profile: 'place-centric', gazetteer: { title: 'T' },
+    spatialEntities: [rec(S('a', { startEarliest: '1300' }), S('b', { endLatest: '1200' }), S('c', { startEarliest: '1200', endLatest: '1300' }), S('d'))] };
+  const { e } = await go([textFile(JSON.stringify(doc), 'a.json')], 'convert', 'tables');
+  const rows = Papa.parse(strFromU8(unzipSync(Object.values(e.outs)[0][0])['sources.csv']), { header: true, skipEmptyLines: true }).data;
+  assert.deepEqual(rows.map((r) => [r.title, r.date]), [['a', '1300 or later'], ['b', '1200 or earlier'], ['c', '1200-1300'], ['d', 'undated']]);
+});
+
 test('"undated" in the tables is no date, for a source and for a row; beside a year it is kept', () => {
   const src = { d: { source_id: 'd', title: 'Deed', date: 'undated' }, r: { source_id: 'r', title: 'Roll', date: 'undated', from: '1200' }, c: { source_id: 'c', title: 'Chart', date: 'c. 1600' } };
   const ids = tableIds('https://example.org/', (id) => src[id]);
@@ -72,7 +81,9 @@ test('a cell of the tables that a spreadsheet would run is written as it stands,
   const parts = Object.values(e.outs)[0], zip = unzipSync(parts[0]);
   assert.equal(Papa.parse(strFromU8(zip['names.csv']), { header: true }).data[0].name, '=HYPERLINK("https://example.org")');
   const i = report.items.find((x) => x.kind === 'tables-formula');
-  assert.deepEqual(i.examples.sort(), ['name: =HYPERLINK("https://example.org")', 'title: @SUM(A1)']);
+  assert.deepEqual(i.examples.sort(), ['names.csv, name: =HYPERLINK("https://example.org")', 'sources.csv, title: @SUM(A1)']);
+  // Once for each such cell of the files, and a warning: the value is there.
+  const cells = Object.values(zip).flatMap((b) => Papa.parse(strFromU8(b)).data.flat()).filter(runsAsFormula);
+  assert.deepEqual([i.count, i.severity], [cells.length, 'warning']);
   assert.equal(i.message, LOSS_TEXT['tables-formula']);
-  const none = []; sourceLosses({ title: 'Domesday' }, (l) => none.push(l)); assert.deepEqual(none, []);
 });
