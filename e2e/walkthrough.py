@@ -459,11 +459,9 @@ def regions_walk(w):
                 w.state(lambda s: s.get('phase') == 'detected' and s.get('format') == 'plato-json', 60, 'the prepared places in place')
                 w.page.fill('#whg-token', A.LOOKUP_TOKEN); w.page.press('#whg-token', 'Tab')
                 w.page.wait_for_function("() => !document.getElementById('regions-offer').hidden", timeout=T(60) * 1000)
-                w.click('#regions-start')
-                w.state(lambda s: len(((s.get('work') or {}).get('regions') or {})) == 6, 60, 'regions')
-            w.click(f'#regions-nav button[data-rlevel="{n}"]')
             sent = len(w.posts)
-            w.click('#regions-level button[data-rgo="level"]')
+            w.click('#regions-start' if n == 1 else '#regions-go')
+            w.state(lambda s: len(((s.get('work') or {}).get('regions') or {})) == 6, 60, 'regions')
             w.state(lambda s: (s.get('lookup') or {}).get('running') is False and len(w.posts) > sent, 60, f'level {n}')
             w.show('#regions', 'start'); w.pause(1.2)
             keys = [k for k, g in (W().get('regions') or {}).items() if g['level'] == n]
@@ -483,10 +481,9 @@ def regions_walk(w):
 
     def places():
         w.click('#methodos-done'); w.step_is('regions', 'done', 15)
-        w.click('#regions-nav button[data-rlevel="places"]')
         n = len(w.posts)
-        w.show('#regions', 'start'); w.pause(1.0)
-        w.click('#regions-level button[data-rgo="places"]')
+        w.show('#workflow-head', 'start'); w.pause(1.0)
+        w.click('#regions-go')
         w.step_is('lookup', 'done', 90)
         within = {q['query']: q.get('contained_in') for q in w.posts[n]['queries'].values()} if len(w.posts) > n else {}
         return len(within) == 10 and within.get('Mill Farm') == ['gn:2641434'] and within.get('Wood Lane') == ['gn:2657441'], {'within': within}
@@ -513,13 +510,8 @@ def regions_walk(w):
     def record():
         # Wood Lane is still open: asked about, and left without a match.
         w.click('#finish'); w.until("() => document.getElementById('methodos-asked').dataset.kind === 'still-open'", 10)
-        w.click('#methodos-asked [data-act="yes"]'); w.step_is('review', 'done', 15); w.page.wait_for_timeout(900)
-        w.page.check('input[name="review-output"][value="dataset"]')
-        w.click('#export-candidates')
-        w.until("() => !!window.__plato.candidates && !!window.__plato.candidates.setIri", 15)
-        s = w.run('#finish'); w.step_is('relate', 'done', 30)
-        name = next(o['name'] for o in (s.get('outputs') or []) if o['name'].endswith('.krisis-dataset.json'))
-        e = A.mydata_ends(json.loads(w.download(name).read_text()))
+        w.click('#methodos-asked [data-act="yes"]'); w.step_is('review', 'done', 15); w.step_is('relate', 'done', 90)   # saved by the same press
+        e = A.mydata_ends(json.loads(A.kept_of(w.page, 'relate', w.tmp).read_text()))
         w.step_is('locate', 'current', 15)
         w.show('#methodos-tracker', 'start')
         return e['places'] == 10 and e['regions'] == 6 and e['contained'] == 10 and e['region identities'] == 6 and e['geometries from the stub'] == [], e

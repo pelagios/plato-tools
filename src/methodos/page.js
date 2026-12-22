@@ -717,7 +717,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   /** A step that ran by itself, in one line for its row: what was checked, and whether there is anything in its report to look at. */
   function saidOf(op, report) {
     const look = (report?.items || []).filter((i) => ['warning', 'loss'].includes(i.severity)).length, more = look ? FLOW.toLookAt(look) : '';
-    if (op === 'apply') return [decisionsSummary(report)?.counted.split(/(?<=\.) /)[0], more].filter(Boolean).join(' ');
+    if (RECORDS.has(op)) return [decisionsSummary(report)?.counted.split(/(?<=\.) /)[0], more].filter(Boolean).join(' ');
     if (op !== 'check') return '';   // (what a conversion or a comparison has to say is in its result, behind its button)
     return look ? `${FLOW.checked(report.counts?.places || 0).replace(/, nothing lost|: nothing lost/, '')} ${more}` : FLOW.checked(report?.counts?.places || 0);
   }
@@ -772,7 +772,6 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     const s = atStep();
     if (!plainWf() || !s || active || changed || viewing) return;
     say(null);
-    if (RECORDS.has(s.op) && s.op !== 'apply') { await runStep(s); return; }
     going = s.id; await carryOn();
   }));
 
@@ -1464,7 +1463,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   const onMapNow = () => document.body.dataset.chora !== undefined;   // the map is open (its link is then not shown: styles.css)
   function onePrimary() {
     if (!centred) return;
-    const lead = [questEl.querySelector('button.primary'), pickB, useB, compareB, runB, onB, reviewB, downloadB, locGoB, locSkipB, ...['columns-number', 'lookup-allow', 'regions-start', 'lookup-resume', 'lookup-send', 'convert', 'publish'].map((id) => document.getElementById(id)).filter((b) => own?.contains(b)), choraB, doneB, reopenB, restartB].filter(Boolean);
+    const lead = [questEl.querySelector('button.primary'), pickB, useB, compareB, runB, onB, reviewB, downloadB, locGoB, locSkipB, ...['columns-number', 'lookup-allow', 'regions-start', 'regions-go', 'lookup-resume', 'lookup-send', 'convert', 'publish'].map((id) => document.getElementById(id)).filter((b) => own?.contains(b)), choraB, doneB, reopenB, restartB].filter(Boolean);
     const shown = (b) => !b.hidden && !b.closest('[hidden]') && !(b === choraB && onMapNow());
     // Where the step's own button is in a panel below the title (the regions being settled), none of these is marked.
     const first = page.panelLeads?.() ? null : lead.find(shown);
@@ -2019,14 +2018,14 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (made?.id === s.id || quest) return '';
     if (run && s.state !== 'waiting') return s.state === 'running' || (WHG_STEPS.has(s.op) && page.lookupSaid?.()) ? '' : run;
     if (s.op === 'read.columns') return page.table?.() === 'table' ? `Check what each column of your table holds, below.${page.needsIds?.() ? '' : ` Then press “${doneWords(s.op)}”.`}` : '';
-    if (s.op === 'lookup.levels') return page.regionsSettled?.() ? 'Every region is settled: say this step is done.' : page.reviewShown?.() ? 'Decide on each region below, the widest first.' : '';
+    if (s.op === 'lookup.levels') return page.regionsSettled?.() ? 'Every region is decided. Next, your places are looked for inside them.' : '';   // (which are still to decide is said there by the page, by name: src/app.js, regionsLead)
     if (s.op === 'review') {
       const t = page.reviewTally?.();
       if (!t) return 'Your suggestions are ready to decide on.';
       return t.none.length === t.total && !t.decided ? '' : t.open && !t.toSave ? PLAIN_REVIEW_FIRST : PLAIN_REVIEW_NEXT;   // (nothing found for any: the review says so, with the ways on)
     }
     if (s.op === 'lookup' && !onB.hidden) return FLOW.stillThere;
-    if (s.op === 'lookup') return page.regionsBegun?.() ? 'Look your places up inside the regions you settled, below.' : '';
+    if (s.op === 'lookup') return page.regionsBegun?.() ? 'Each place is looked for inside its own region.' : '';
     if (s.op === VIEW) { const went = currentInput(wf, s); return lookAtMap(went ? locationsOf(went) : null); }
     if (runsItself(wf.recipe.key, s.id) || (s.op === 'convert' && writesResult(s))) return '';
     return next;

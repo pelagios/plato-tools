@@ -12,7 +12,7 @@ const EXPERT = /attestation|candidate|promotedFrom|@id|\bIRI|SHA-256|--[a-z]|que
 
 test('a step runs by itself only where nobody has anything to decide, and each of them is a step of the recipe', () => {
   const auto = recipe.steps.filter((s) => runsItself(recipe.key, s.id));
-  assert.deepEqual(auto.map((s) => s.id), ['check', 'dataset', 'apply', 'again', 'compare']);
+  assert.deepEqual(auto.map((s) => s.id), ['check', 'dataset', 'apply', 'relate', 'again', 'compare']);
   // None of them is a step that waits for somebody, and none is the last, whose format is chosen.
   assert.ok(auto.every((s) => OPERATIONS[s.op].kind === 'automatic' && s.options?.target !== '$target'));
   assert.equal(runsItself('publish-a-dataset', 'check'), false, 'no other recipe has any');
@@ -38,7 +38,7 @@ test('each step shows its own parts, and the column table is at the columns alon
 
 test('the regions are offered in the order they are found, by the names the table gives them', () => {
   assert.equal(regionOffer(6, ['county', 'parish']), 'Your places lie in 6 regions at 2 levels (county, then parish). Find the counties first, then the parishes inside them, then your places inside their parishes.');
-  assert.equal(regionOffer(1, ['County']), 'Your places lie in 1 region at 1 level (county). Find the counties first, then your places inside them.');
+  assert.equal(regionOffer(1, ['County']), 'Your table names 1 region. Find it first, then your places inside it.');
   assert.equal(regionOffer(4, ['Level 1', 'Level 2']), 'Your places lie in 4 regions at 2 levels. Find the widest first, then those inside them, then your places inside theirs.');
 });
 

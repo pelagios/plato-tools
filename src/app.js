@@ -19,7 +19,7 @@ import { readable } from './engine/input.js';
 import { readWork, serialiseWork, decide, decisionOf, decideAgain, reviewPlaces, candidatesOf, isReviewed, reviewProgress, filesDiffer, checkReviewer, checkMatchOptions, flag, noteOn, setRowState, kindOfCandidate, acceptedFor } from './engine/krisis/work.js';
 import { QUALIFIER_LISTS } from './engine/krisis/qualifiers.js';
 import { exportCandidates, readCandidateSet, serialiseCandidateSet } from './engine/krisis/candidates.js';
-import { datasetAddress, baseDiffers } from './engine/methodos/containment.js';
+import { datasetAddress, baseDiffers, unexported } from './engine/methodos/containment.js';
 import { STAND_IN_BASE } from './engine/agora/address.js';
 import { acceptGuarded, undoBatch, guardOf, guardsFirst, planGuarded } from './engine/krisis/guards.js';
 import { KRISIS_CANDIDATES, KRISIS_WITHDRAW, variantWords as VW } from './engine/words.js';
@@ -40,12 +40,12 @@ import { mountWikidata } from './krisis/wikidata-panel.js';
 import { candidateSource } from './engine/krisis/identity.js';
 // Krisis: region review (Methodos #28, stages 3 and 4), run on this thread as the lookup is, through the same shared WHG lookup.
 import { runLevel, runPlaces, countryCheck } from './engine/krisis/lookup.js';
-import { seedRegions, decideRegion, settleRegion, undo as undoRegion, selectLevel, matchesOf, lastQueryOf } from './engine/krisis/regions.js';
+import { seedRegions, levelsOf, regionNodes, decideRegion, settleRegion, undo as undoRegion, selectLevel, matchesOf, lastQueryOf } from './engine/krisis/regions.js';
 import { REGION_WORDS } from './engine/words.js';
 // The panels' words in a scholar-facing workflow (plain-panels.js): the tools' own outside one.
-import { REGION_SAID as RP, PAGE_REPORT, PLAIN_SUGGESTIONS, PLAIN_SUGGESTIONS_REPORT, plainExported } from './engine/plain-panels.js';
-import { shows, regionOffer, FIND_REGIONS, reviewTally, runsItself } from './engine/plain-flow.js';
-import { levelNames, levelLabel, navigator as levelNavigator, firstOpen, chainOf, placeChain, constraintLine, notesOf, relaxOptions, costOf, levelRegions, unsettledOf, placesToLook, lockedPlaces, wouldClear, priorOf, restorePrior, nameOf, regionDomId, certaintyChoices, CERTAINTY_DEFAULT, regionMatchOptions } from './krisis/region-page.js';
+import { REGION_SAID as RP, ONE_LEVEL, USE_BOTH, PAGE_REPORT, PLAIN_SUGGESTIONS, PLAIN_SUGGESTIONS_REPORT, plainExported } from './engine/plain-panels.js';
+import { shows, regionOffer, lookUpRegions, regionsOpen, regionsLooked, regionsDecided, reviewTally, runsItself } from './engine/plain-flow.js';
+import { levelNames, levelLabel, navigator as levelNavigator, firstOpen, chainOf, placeChain, constraintLine, shownConstraint, notesOf, relaxOptions, costOf, levelRegions, unsettledOf, placesToLook, lockedPlaces, wouldClear, priorOf, restorePrior, nameOf, regionDomId, certaintyChoices, CERTAINTY_DEFAULT, regionMatchOptions, chooseRegion } from './krisis/region-page.js';
 import { tallyOf } from './engine/krisis/tally.js';
 import { namedApart } from './krisis/map-fit.js';
 import { mountMethodos } from './methodos/page.js';
@@ -59,7 +59,7 @@ import { workbench, sharedToken, isId } from './engine/workbench.js';
 import { chosenWords, wentOn, resultLabel } from './methodos/layout.js';
 import { outcome, targetList, PLAIN_TOOLS, PLAIN_REPORT, decisionsSummary, DECISION_HINT, COUNTRY_HINT, TYPE_CODE, EXPERT_SUMMARY, EXPERT_NOTE,
   PLAIN_FINISH, PLAIN_PARTS, FINISH_EXPERT_SUMMARY, FINISH_EXPERT_NOTE, LOOKUP_EXPERT_SUMMARY, LOOKUP_EXPERT_NOTE, LOOKUP_SENT, ALLOW_WHG, plainCites, PLAIN_RECORDED } from './engine/plain.js';
-import { lookupSends, lookUpButton, PLAIN_WHICH, PLAIN_PANEL, tokenKept } from './engine/plain-steps.js';
+import { lookupSends, lookUpButton, doneWords, PLAIN_WHICH, PLAIN_PANEL, tokenKept } from './engine/plain-steps.js';
 import { isCountryHeading } from './engine/hermes/columns.js';
 const $ = (id) => document.getElementById(id);
 const state = (window.__plato = { phase: 'loading' });
@@ -1384,12 +1384,11 @@ function put(node, into = null) {
 // The parts of the box of step 2 that are one step's own in a scholar-facing workflow, by the keys of plain-flow.js (SHOWS): hidden at every other step.
 const STEP_PARTS = { columns: ['#columns'], reading: ['#reading'], spellings: ['#spellings'], preview: ['#action > .previewing', '#preview-result'] };
 const stepNodes = Object.entries(STEP_PARTS).map(([k, sels]) => [k, sels.map((x) => document.querySelector(x))]);
-const LOOKUP_GO = ['lookup-allow-card', 'regions-offer', 'lookup-permission', 'lookup-go', 'lookup-progress'];   // what a lookup is run with, put under the step's title
+const LOOKUP_GO = ['lookup-allow-card', 'regions-offer', 'regions-go', 'regions-open', 'lookup-permission', 'lookup-go', 'lookup-progress'];   // what a lookup is run with, put under the step's title
 // The folds within a step's own panel, in a scholar-facing workflow: in the lookup, the service, the other names and spellings, the language, the
 // filters and the queries exactly as sent (which places, and the button, are the choices left); at the review's end, the two ways of treating a
-// changed decision and the candidate set (but not at the step that records the decisions with the region each place is in, which asks for the
-// suggestions to be exported first: there the candidate set is the step's own, and stays in sight). Each part is put into its fold, closed, and
-// put back where it was when the workflow is left.
+// changed decision and the candidate set (which the save makes for itself where the workflow needs it: finishReview). Each part is put into its
+// fold, closed, and put back where it was when the workflow is left.
 const INNER_FOLDS = [
   { box: 'lookup-expert', body: 'lookup-expert-body', summary: LOOKUP_EXPERT_SUMMARY, note: LOOKUP_EXPERT_NOTE, parts: ['#lookup .lookup-service', '#lookup-advanced', '#lookup-which'] },
   { box: 'finish-expert', body: 'finish-expert-body', summary: FINISH_EXPERT_SUMMARY, note: FINISH_EXPERT_NOTE, parts: ['#save-review', '#save-review-note', '.review-end .draft-answers', '.review-end .candidate-export'] },
@@ -1401,7 +1400,7 @@ const OWN_WORDS = new Map([...document.querySelectorAll('[data-plain-words]')].m
 const OWN_PARTS = new Map([...document.querySelectorAll('#part option')].map((o) => [o, o.textContent]));
 let plainShown = false;
 /** Whether a part of a fold is folded now: which places are looked up is a choice only once some have been. */
-const foldsNow = (node) => !(node.classList.contains('candidate-export') && workflowStep?.op === 'relate.containment') && !(node.id === 'lookup-which' && reviewWork()?.lookups?.length);
+const foldsNow = (node) => !(node.id === 'lookup-which' && reviewWork()?.lookups?.length && !hasRegions());
 function foldParts(plain) {
   for (const f of INNER_FOLDS) {
     const box = $(f.box), body = $(f.body);
@@ -1868,8 +1867,8 @@ methodos = mountMethodos({
     regionsBegun: () => hasRegions() && !$('review').hidden,
     regionsSettled: () => hasRegions() && !$('review').hidden && Object.values(work.regions).every((r) => r.outcome !== null),
     needsIds: () => !!idsBox.parentElement,
-    // The step's own button is in the regions' panel, below: a level is still to be looked up or decided on, or its places are.
-    panelLeads: () => hasRegions() && !$('review').hidden && (workflowStep?.op === 'lookup' || (workflowStep?.op === 'lookup.levels' && firstOpen(work) !== 'places')),
+    // Nothing is to be pressed under the title: regions are to be decided on, in their panel below.
+    panelLeads: () => hasRegions() && !$('review').hidden && workflowStep?.op === 'lookup.levels' && firstOpen(work) !== 'places' && $('regions-go').hidden,
     // The project file (src/engine/methodos/project.js): where it is saved, asked at the click; what it must never hold; a review read from it.
     saveTarget: projectTarget,
     secrets: projectSecrets,
@@ -1934,7 +1933,7 @@ methodos = mountMethodos({
     // lookup's panel is closed, "Match with another dataset" and "Resume a review" are put away (src/styles.css,
     // body[data-review-step]), and the review, where it is open, is brought to the top with the focus in it.
     // What the regions' panel offers follows the step (the places are looked up at the lookup, not while the regions are settled).
-    if (isPlain() && hasRegions() && workflowStep?.op !== was?.op && !$('review').hidden) drawRegions();
+    if (isPlain() && hasRegions() && workflowStep?.op !== was?.op && !$('review').hidden) { regionLevel = null; drawRegions(); if (workflowStep?.op === 'lookup') refreshPreview(); }
     const reviewing = workflowStep?.op === 'review';
     if (reviewing) document.body.dataset.reviewStep = ''; else delete document.body.dataset.reviewStep;
     if (reviewing && (workflowStep.id !== was?.id || !was.op)) {
@@ -2584,8 +2583,8 @@ function plainPlaceHtml(iri, place, cands) {
 /** The one button at the review's end: at the review step it saves and goes on, and says how many; at the step that saves, it is that step's. */
 function goOnLabel() {
   const n = work ? work.candidates.filter((c) => c.decision?.kind === 'match' && Object.hasOwn(work.places, c.candidate_source)).length : 0;
-  // Where another step of the reader's own comes before the decisions are saved (Wikidata, the regions), the button only goes on to it.
-  if (workflowStep?.next !== 'apply') return CARD.goOn;
+  // Where another step of the reader's own comes before the decisions are saved (Wikidata), the button only goes on to it.
+  if (!['apply', 'relate.containment'].includes(workflowStep?.next)) return CARD.goOn;
   return n ? CARD.save(n) : work && savesSomething() ? CARD.saveDecisions : CARD.without;
 }
 /** Whether there is anything for "Save your decisions" to write: a match, a difference recorded, a place left out, or an earlier save to change. */
@@ -2834,6 +2833,9 @@ function finishReview() {
   work.cursor = cursor; work.reviewer = reviewer();
   // Said, not acted on: the review's saved address is what Finish writes for.
   showWarning(baseDiffers(work, $('base').value) || '');
+  // With the regions, each answer must say which suggestion it answers: in a scholar-facing workflow the list of them is made
+  // here, without a word or a file to keep (it can be saved from the fold at the review's end), and the step is one press.
+  if (isPlain() && workflowStep?.op === 'relate.containment' && unexported(work)) { const why = exportSuggestions({ quietly: true }); if (why) return showWarning(why); }
   start('apply', document.querySelector('input[name="review-output"]:checked').value);
 }
 // Krisis: the suggestions exported as a candidate set (engine/krisis/candidates.js), made here on the
@@ -2849,8 +2851,9 @@ $('earlier-candidates-file').onchange = async (e) => {
   catch (err) { earlierSets = []; candidatesStatus(err.message, true); }
   state.earlierCandidateSets = earlierSets.map((s) => s.candidateSet['@id']);
 };
-$('export-candidates').onclick = () => {
-  if (!work || busy) return;
+$('export-candidates').onclick = () => { if (work && !busy) exportSuggestions(); };
+/** The export: a file saved and said, or `quietly`, only the addresses it gives the review's suggestions. Returns why it could not be made, or null. */
+function exportSuggestions({ quietly = false } = {}) {
   let x;
   // A table converted under a base address is that dataset (as Agora takes it): with no address of its
   // own, its candidates are exported for the base address given in Options, and the review keeps it.
@@ -2858,16 +2861,20 @@ $('export-candidates').onclick = () => {
   const typed = datasetAddress($('base').value);
   const forBase = !work.subjects.uri && (typed || (Object.keys(work.regions || {}).length > 0 && STAND_IN_BASE));
   if (forBase) Object.assign(work.subjects, { uri: forBase, uriFrom: typed ? 'base' : 'stand-in' });
-  try { x = exportCandidates(work, { previousSets: earlierSets }); }
-  catch (err) { if (forBase) { delete work.subjects.uri; delete work.subjects.uriFrom; } if (err?.name !== 'DataError') throw err; candidatesStatus(err.message, true); return; }
+  // Every suggestion in the list last made: that list again, as it was (its date and its address), not another of the same.
+  const last = work.candidate_sets?.at(-1), again = last && work.candidates.every((c) => c.iri?.startsWith(`${last['@id']}#`)) ? { setIri: last['@id'], issued: last.issued } : {};
+  try { x = exportCandidates(work, { previousSets: earlierSets, ...again }); }
+  catch (err) { if (forBase) { delete work.subjects.uri; delete work.subjects.uriFrom; } if (err?.name !== 'DataError') throw err; candidatesStatus(err.message, true); return err.message; }
   work = x.work; exportedSet = x.set;
+  if (quietly) return null;
   const { problems, counted } = summary(x.report, 'candidates');
   candidatesStatus(isPlain() ? plainExported(x.report.counts) : `${problems} ${counted} ${KRISIS_CANDIDATES.saveReviewToo}`);
   const name = workName.replace(/\.krisis\.json$/i, '').replace(/\.json$/i, '') + '.candidates.json';
   if (x.set) saveBlob(new Blob([serialiseCandidateSet(x.set)], { type: 'application/json' }), name);
   Object.assign(state, { candidates: { setIri: x.setIri, leftOut: x.leftOut, set: x.set, name: x.set ? name : null } });
   render();
-};
+  return null;
+}
 // ---- Krisis × Methodos (#28): WHG's guards, the bulk accept, flags, notes and row states ------------------
 // Nothing is accepted for the reviewer: the bulk accept runs only when its button is pressed, takes the
 // identity type chosen beside it (closeMatch by default), and can be undone at once (undoBatch, which
@@ -3283,7 +3290,7 @@ async function refreshPreview() {
   // In a scholar-facing workflow: what leaves the computer said whole and once, beside the button; the rest folded (plain-steps.js, lookupSends).
   if (folded && p.queries) {
     const keys = [...new Set(planned.queries.flatMap((q) => Object.keys(q.params || {})))];
-    const w = lookupSends(p, { keys, whg: !!svc.whg, name: shortName(svc.service), perDay: svc.whg ? WHG_REQUESTS_A_DAY : null }), para = (t) => (t ? `<p>${escapeHtml(t)}</p>` : '');
+    const w = lookupSends(p, { keys, whg: !!svc.whg, name: shortName(svc.service), perDay: svc.whg ? WHG_REQUESTS_A_DAY : null, within: hasRegions() && workflowStep?.op === 'lookup' }), para = (t) => (t ? `<p>${escapeHtml(t)}</p>` : '');
     box.innerHTML = `<p class="lookup-sends">${escapeHtml(w.sent)}</p>${para([w.wait, w.cost].filter(Boolean).join(' '))}${para([...w.notes, noIds ? LOOKUP_WORDS.someNoIds(noIds) : ''].filter(Boolean).join(' '))}`
       + `<details class="lookup-more"><summary>Details</summary><ul>${w.details.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul></details>`;
     send.textContent = lookUpButton(p.places, shortName(svc.service));
@@ -3633,7 +3640,8 @@ function showRegionOffer(g) {
   const levels = new Set(g.regions.map((r) => r.level)).size;
   const names = regionNames();
   $('regions-offer-text').textContent = isPlain() ? regionOffer(n, [...new Set(g.regions.map((r) => r.level))].sort((a, b) => a - b).map((l) => levelLabel(l, names))) : RP.offer(n, levels);
-  $('regions-start').textContent = isPlain() ? FIND_REGIONS : RP.start;
+  const byLevel = [...new Set(g.regions.map((r) => r.level))].sort((a, b) => a - b);
+  $('regions-start').textContent = isPlain() ? lookUpRegions(g.regions.filter((r) => r.level === byLevel[0]).length, levels > 1 ? levelLabel(byLevel[0], names) : '') : RP.start;
   $('regions-start').hidden = !$('lookup-allow-card').hidden;
   // At a workflow's regions step this is the one thing to press: the primary button, brought into view once as the step is come to.
   const here = workflowStep?.op === 'lookup.levels' ? workflowStep.id : null;
@@ -3666,12 +3674,17 @@ function drawRegions() {
   const box = $('regions');
   if (!hasRegions()) { box.hidden = true; state.regions = null; return; }
   box.hidden = false;
-  $('regions-h').textContent = RP.heading; $('regions-how').textContent = RP.how;
+  const plain = isPlain(), levels = levelsOf(work), several = levels.length > 1;
+  // (In a scholar-facing workflow the regions are drawn at their own step alone: the places' lookup and their review need no panel of them.)
+  box.classList.toggle('off-step', plain && workflowStep?.op !== 'lookup.levels');
+  $('regions-h').textContent = RP.heading; $('regions-how').textContent = plain && !several ? ONE_LEVEL : RP.how;
   $('region-identity-label').textContent = RP.identityLabel;
   $('region-certainty-label').textContent = RP.certaintyLabel;
-  const names = regionNames(), nav = levelNavigator(work, names);
+  const names = regionNames(), nav = levelNavigator(work, names).filter((n) => !plain || n.level !== 'places');
   if (regionLevel === null || !nav.some((n) => n.level === regionLevel)) regionLevel = firstOpen(work);
+  if (plain && regionLevel === 'places') regionLevel = levels.at(-1);
   const navBox = $('regions-nav');
+  navBox.hidden = plain && !several;
   navBox.setAttribute('aria-label', RP.nav.label);
   navBox.innerHTML = nav.map((n) => `<button type="button" class="region-level" data-rlevel="${n.level}" aria-pressed="${n.level === regionLevel}">${escapeHtml(n.text)}</button>`).join('<span class="sep" aria-hidden="true">·</span>');
   const svc = whgService(), may = mayLookUp(svc);
@@ -3684,8 +3697,40 @@ function drawRegions() {
   st.innerHTML = regionStatus ? `<span${regionStatus.warn ? ' class="warn"' : ''}>${escapeHtml(regionStatus.text)}</span>` + (regionCleared ? ` <button type="button" data-rundo="1">${escapeHtml(RP.undo)}</button>` : '') : '';
   $('regions-stop').textContent = RP.stop; $('regions-stop').hidden = !looking;
   $('regions-level').innerHTML = regionLevel === 'places' ? placesLevelHtml(may) : levelHtml(regionLevel, names, may);
+  regionsLead(names, may);
   state.regions = { level: regionLevel, nav: nav.map((n) => n.text), confirm: regionChange ? cf.querySelector('p').textContent : null, status: regionStatus?.text ?? null, undo: !!regionCleared };
 }
+/**
+ * In a scholar-facing workflow, under the step's title: the one button (this level's regions looked up, or the places inside
+ * them), and while regions are open, how many, by name, and what to do; and at the foot of a level that is done, kept in the
+ * window while the list is, that it is done and the way on.
+ */
+function regionsLead(names, may) {
+  const go = $('regions-go'), open = $('regions-open'), foot = $('regions-foot'), op = workflowStep?.op, here = isPlain() && !!LOOKUP_STEPS[op] && !$('review').hidden;
+  const levels = levelsOf(work), at = firstOpen(work), called = (l) => (levels.length > 1 ? levelLabel(l, names) : '');
+  const ready = !here || !may || looking ? [] : op === 'lookup' ? placesToLook(work, { places: freshPlaces() }) : at === 'places' ? [] : selectLevel(work, at).map((n) => n.key);
+  go.hidden = !ready.length; go.disabled = !!busy;
+  go.textContent = !ready.length ? '' : op === 'lookup' ? lookUpButton(ready.length, LW.whg) : lookUpRegions(ready.length, called(at));
+  const left = here && op === 'lookup.levels' && !looking ? regionNodes(work).filter((n) => n.state === 'review') : [];
+  open.hidden = !left.length;
+  if (left.length) {
+    const w = regionsOpen(left.length, left[0].level === levels[0] ? 1 : 2);
+    open.innerHTML = `${escapeHtml(w.head)} ${left.slice(0, 6).map((n) => `<button type="button" class="link" data-ropen="${escapeHtml(n.key)}">${escapeHtml(n.names[0])}</button>`).join(', ')}${left.length > 6 ? ` ${escapeHtml(CARD.andMore(left.length - 6))}` : ''}. ${escapeHtml(w.tail)}`;
+  } else open.replaceChildren();
+  // The level just finished: the last, or the one above the level still to be looked up.
+  const done = !here || op !== 'lookup.levels' || left.length ? null : at === 'places' ? levels.at(-1) : levels[levels.indexOf(at) - 1] ?? null;
+  foot.hidden = done === null;
+  foot.innerHTML = done === null ? '' : `<p role="status">${escapeHtml(regionsDecided(at === 'places' ? Object.keys(work.regions).length : levelRegions(work, done).length, at === 'places' ? '' : called(done)))}</p><button type="button" data-rfoot="1"${off()}>${escapeHtml(at === 'places' ? doneWords(op) : go.textContent)}</button>`;
+  methodos?.onePrimary?.();
+}
+const regionsLeadOn = () => {
+  if (busy || looking || !work) return;
+  if (workflowStep?.op === 'lookup') return regionRun('places');
+  const at = firstOpen(work);
+  if (at === 'places') return $('methodos-done').click();
+  regionLevel = at;
+  return regionRun('level', { level: at });
+};
 const off = () => (busy || looking ? ' disabled' : '');
 const costed = (text, keys, opts = {}) => { const c = costOf(work, keys, { batchSize: batchSize(), ...opts }); return RP.cost(text, c, c.fetches); };
 function relaxButtons(keys, scope) {
@@ -3693,9 +3738,10 @@ function relaxButtons(keys, scope) {
 }
 function levelHtml(level, names, may) {
   const name = levelLabel(level, names), nodes = levelRegions(work, level), ready = selectLevel(work, level).map((n) => n.key), unsettled = unsettledOf(work, level);
-  let out = `<h4 class="region-level-name">${escapeHtml(name)}</h4>`;
+  const plain = isPlain();
+  let out = plain && levelsOf(work).length < 2 ? '' : `<h4 class="region-level-name">${escapeHtml(name)}</h4>`;
   if (may) {
-    out += ready.length ? `<p><button type="button" class="primary" data-rgo="level"${off()}>${escapeHtml(costed(RP.lookLevel(name, ready.length), ready))}</button></p>` : `<p class="note">${escapeHtml(RP.noneReady(name))}</p>`;
+    out += plain ? '' : ready.length ? `<p><button type="button" class="primary" data-rgo="level"${off()}>${escapeHtml(costed(RP.lookLevel(name, ready.length), ready))}</button></p>` : `<p class="note">${escapeHtml(RP.noneReady(name))}</p>`;
     const relax = unsettled.length ? relaxButtons(unsettled, 'level') : '';
     if (relax) out += `<div class="region-relax"><p>${escapeHtml(RP.relaxLevel(name, unsettled.length))}</p>${relax}</div>`;
   }
@@ -3704,27 +3750,40 @@ function levelHtml(level, names, may) {
   if (nodes.length > shown) out += `<p><button type="button" data-rmore="1">${escapeHtml(RP.more(Math.min(REGION_PAGE_SIZE, nodes.length - shown)))}</button></p>`;
   return out;
 }
+/** Whether a region is of the widest level and was looked for as such, with nothing to keep it to. */
+const topAsIs = (key) => { const { c } = shownConstraint(work, key); return !chainOf(work, key) && !(c.kinds || []).length && !c.relaxed; };
+/** The answers for one suggestion of a region; where another is chosen already, a scholar-facing workflow offers to use both. */
+function regionActs(c, d, cands) {
+  const id = escapeHtml(c.id), btn = (act, text) => `<button type="button" data-ract="${act}" data-rcand="${id}" aria-pressed="${d?.kind === act}"${off()}>${escapeHtml(text)}</button>`;
+  return `<div class="acts">${btn('match', RP.buttons.match)}${isPlain() && !d && cands.some((x) => x.decision?.kind === 'match') ? `<button type="button" class="link" data-ract="both" data-rcand="${id}"${off()}>${escapeHtml(USE_BOTH)}</button>` : ''}${btn('not-this', RP.buttons.notThis)}${d ? `<button type="button" data-ract="undo" data-rcand="${id}"${off()}>${escapeHtml(RP.buttons.undo)}</button>` : ''}</div>`;
+}
 function regionHtml(n, may) {
-  const key = n.key, k = escapeHtml(key), cands = candidatesOf(work, key), st = n.state, settled = st === 'settled';
+  const key = n.key, k = escapeHtml(key), cands = candidatesOf(work, key), st = n.state, settled = st === 'settled', plain = isPlain();
   const hid = regionDomId(key);
   let out = `<article class="region region-${st}" data-rkey="${k}" tabindex="-1" aria-labelledby="${hid}"><h5 id="${hid}">${escapeHtml(n.names[0])}</h5>`
-    + `<p class="region-where">${escapeHtml(chainOf(work, key))} · ${escapeHtml(RP.places(n.count))} · <span class="region-state">${escapeHtml(RP.states[st])}</span></p>`;
+    + (plain ? `<p class="region-where">${escapeHtml([chainOf(work, key), RP.places(n.count), st === 'locked' || st === 'ready' ? RP.states[st] : ''].filter(Boolean).join(' · '))}</p>`
+      : `<p class="region-where">${escapeHtml(chainOf(work, key))} · ${escapeHtml(RP.places(n.count))} · <span class="region-state">${escapeHtml(RP.states[st])}</span></p>`);
   if (st === 'locked') return out + '</article>';
-  out += `<p class="region-constraint">${escapeHtml(constraintLine(work, key))}</p>`;
+  // (A region of the widest level is looked for everywhere, as anybody expects: not said in plain words, unless it was asked more widely.)
+  if (!plain || !topAsIs(key)) out += `<p class="region-constraint">${escapeHtml(constraintLine(work, key))}</p>`;
   out += notesOf(work, key).map((x) => `<p class="region-note${x.kind === 'union' ? '' : ' warn'}" data-note="${x.kind}">${escapeHtml(x.text)}</p>`).join('');
   if (settled && work.regions[key].outcome === 'no-match') out += `<p class="region-none">${escapeHtml(RP.settledNone)}</p><button type="button" data-ract="reopen"${off()}>${escapeHtml(RP.buttons.reopen)}</button>`;
   if (cands.length) {
     out += `<p>${escapeHtml(RP.candidates(cands.length))}</p><ol class="candidates">` + cands.map((c) => {
       const o = c.other || {}, d = c.decision, id = escapeHtml(c.id);
-      const btn = (act, text) => `<button type="button" data-ract="${act}" data-rcand="${id}" aria-pressed="${d?.kind === act}"${off()}>${escapeHtml(text)}</button>`;
+      if (plain) {
+        return `<li class="candidate${d ? ' decided' : ''}" data-id="${id}"><h6>${escapeHtml(o.label || c.candidate_candidate)}</h6>${factsOf(c) ? `<p class="facts">${escapeHtml(factsOf(c))}</p>` : ''}`
+          + (c.far ? `<p class="far">${escapeHtml(LW.far(lookupOf(c.lookup)?.parameters?.maxDistanceKm ?? 50))}</p>` : '') + (d ? `<p class="decision">${escapeHtml(RP.decided[d.kind] || W.decision(d))}</p>` : '') + regionActs(c, d, cands)
+          + foldHtml(`region:${c.id}`, CARD.details, (W.names(o.label, o.names) ? `<p>${escapeHtml(W.names(o.label, o.names))}</p>` : '') + (c.lookup ? gazetteerHtml(c, { far: false }) : '') + `<p class="iri">${escapeHtml(c.candidate_candidate)}</p>`) + '</li>';
+      }
       return `<li class="candidate${d ? ' decided' : ''}" data-id="${id}"><h6>${escapeHtml(o.label || c.candidate_candidate)}</h6>`
         + (W.names(o.label, o.names) ? `<p>${escapeHtml(W.names(o.label, o.names))}</p>` : '')
         + (c.lookup ? gazetteerHtml(c) : '') + `<p class="iri">${escapeHtml(c.candidate_candidate)}</p>`
         + `<p class="decision">${escapeHtml(d ? RP.decided[d.kind] || W.decision(d) : W.decision(d))}</p>`
-        + `<div class="acts">${btn('match', RP.buttons.match)}${btn('not-this', RP.buttons.notThis)}${d ? `<button type="button" data-ract="undo" data-rcand="${id}"${off()}>${escapeHtml(RP.buttons.undo)}</button>` : ''}</div></li>`;
+        + regionActs(c, d, cands) + '</li>';
     }).join('') + '</ol>';
   } else if (lastQueryOf(work, key)?.state === 'answered' && !lastQueryOf(work, key).stale) out += `<p>${escapeHtml(RP.candidates(0))}</p>`;
-  if (!settled) out += `<div class="acts"><button type="button" data-ract="none"${off()}>${escapeHtml(RP.buttons.none)}</button> <button type="button" data-ract="skip">${escapeHtml(RP.buttons.skip)}</button></div>`;
+  if (!settled) out += `<div class="acts"><button type="button" data-ract="none"${off()}>${escapeHtml(RP.buttons.none)}</button>${plain ? '' : ` <button type="button" data-ract="skip">${escapeHtml(RP.buttons.skip)}</button>`}</div>`;
   if (may && (st === 'ready' || st === 'review')) {
     if (st === 'ready') out += `<p><button type="button" data-rgo="one"${off()}>${escapeHtml(costed(RP.lookOne, [key]))}</button></p>`;
     const relax = relaxButtons([key], 'one');
@@ -3733,8 +3792,6 @@ function regionHtml(n, may) {
   return out + '</article>';
 }
 function placesLevelHtml(may) {
-  // Every region settled, at the regions' own step of a scholar-facing workflow: the places are looked up at the next.
-  if (isPlain() && workflowStep?.op === 'lookup.levels') return `<h4 class="region-level-name">${escapeHtml(RP.placesHeading)}</h4><p class="note">Your places are looked up inside their regions at the next step.</p>`;
   const places = freshPlaces(), ready = placesToLook(work, { places }), locked = lockedPlaces(work), names = regionNames();
   let out = `<h4 class="region-level-name">${escapeHtml(RP.placesHeading)}</h4><p class="note">${escapeHtml(RP.placesHow)}</p>`;
   if (may) out += ready.length ? `<p><button type="button" class="primary" data-rgo="places"${off()}>${escapeHtml(costed(RP.lookPlaces(ready.length), ready, { places }))}</button></p>` : `<p class="note">${escapeHtml(RP.noPlacesReady)}</p>`;
@@ -3752,6 +3809,12 @@ function placeRegionHtml(iri, place) {
   if (!hasRegions() || typeof place.within !== 'string') return '';
   return `<p class="region-where">${escapeHtml(RP.placeWithin(placeChain(work, iri)))}</p>`
     + (lastQueryOf(work, iri) ? `<p class="region-constraint">${escapeHtml(constraintLine(work, iri))}</p>` + notesOf(work, iri).map((x) => `<p class="region-note warn" data-note="${x.kind}">${escapeHtml(x.text)}</p>`).join('') : '');
+}
+/** A region's card brought into the list (however long it is) and into view. */
+function showRegion(key) {
+  const i = levelRegions(work, work.regions[key].level).findIndex((n) => n.key === key), shown = regionShown.get(regionLevel) || REGION_PAGE_SIZE;
+  if (i >= shown) { regionShown.set(regionLevel, Math.ceil((i + 1) / REGION_PAGE_SIZE) * REGION_PAGE_SIZE); drawRegions(); }
+  focusRegion(key);
 }
 function focusRegion(key) { $('regions-level').querySelector(`[data-rkey="${CSS.escape(key)}"]`)?.focus({ preventScroll: false }); }
 
@@ -3813,7 +3876,7 @@ async function regionRun(kind, { level, relax, only, unconstrained = false } = {
   lookupState({ running: true, done: 0, total: null, stopped: null, summary: null, single: false, regions: kind === 'places' ? 'places' : level });
   drawRegions();
   const how = { lookup: whgLookup(), relax, only, options: { service: svc.service, maxDistanceKm: matchOptions().maxDistanceKm, lang: lookupLang(), scope: scopeUi?.current() ?? null }, reviewer: reviewer(), signal: looking.signal,
-    onBatch: ({ done, total }) => { regionSay(LW.progress({ done, total }, service)); lookupState({ done, total }); if (work === w) render(false); } };
+    onBatch: ({ done, total }) => { regionSay(LW.progress({ done, total }, service)); if (isPlain()) lookupSay(LW.progress({ done, total }, service)); lookupState({ done, total }); if (work === w) render(false); } };
   let result = null, fault = false;
   try { result = kind === 'places' ? await runPlaces(w, { ...how, places: g?.places ?? null, unconstrained }) : await runLevel(w, level, how); }
   catch (e) { fault = true; console.error('Krisis region lookup:', scrub(e?.stack || e?.message || e)); }
@@ -3822,7 +3885,7 @@ async function regionRun(kind, { level, relax, only, unconstrained = false } = {
   const stopped = fault ? { kind: 'fault', message: null } : result.stopped;
   const said = [];
   if (result && !result.record) said.push(REGION_WORDS.nothingReady);
-  else if (result) { const sum = LOOKUP_WORDS.summary(result.record.counts, svc.service.title); said.push(REGION_WORDS.ran(kind === 'places' ? 'places' : level, result.looked.length, result.record.counts.failedClosed || 0), sum.problems); }
+  else if (result) { const sum = LOOKUP_WORDS.summary(result.record.counts, svc.service.title); if (isPlain() && kind === 'level') said.push(regionsLooked(result.looked.length)); else said.push(REGION_WORDS.ran(kind === 'places' ? 'places' : level, result.looked.length, result.record.counts.failedClosed || 0), sum.problems); }
   const failed = stopped && isPlain() ? LOOKUP_WORDS.failure(stopped, result?.record?.counts, service) : null;
   if (failed) said.splice(0, said.length, failed.head, failed.rest);
   else if (stopped) said.push(LOOKUP_WORDS.stopped(stopped), LW.kept);
@@ -3839,15 +3902,20 @@ async function regionRun(kind, { level, relax, only, unconstrained = false } = {
   if (work === w) { reorder(); render(false); }
   if (stopped?.kind === 'auth') focusToken();
   else if (only?.length === 1 && kind !== 'places') focusRegion(only[0]);
+  else if (isPlain() && kind === 'level' && !stopped) { const first = $('regions-level').querySelector('.region-review'); (first || $('regions-h')).focus({ preventScroll: !first }); }
 }
 
-$('regions-start').onclick = () => startRegions();
+// In a scholar-facing workflow the one press begins them and looks the widest up.
+$('regions-start').onclick = async () => { await startRegions(); if (isPlain() && workflowStep?.op === 'lookup.levels' && hasRegions() && firstOpen(work) !== 'places') regionsLeadOn(); };
+$('regions-go').onclick = regionsLeadOn;
+$('regions-open').addEventListener('click', (e) => { const k = e.target.closest('[data-ropen]')?.dataset.ropen; if (!k || !work?.regions[k]) return; if (work.regions[k].level !== regionLevel) { regionLevel = work.regions[k].level; drawRegions(); } showRegion(k); });
 $('regions-stop').onclick = () => looking?.abort();
 $('regions').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.rlevel !== undefined) { regionLevel = d.rlevel === 'places' ? 'places' : Number(d.rlevel); regionChange = null; drawRegions(); $('regions-level').querySelector('[data-rkey], button')?.focus(); return; }
   if (d.rconfirm) { const ch = regionChange; regionChange = null; if (!ch) return; if (d.rconfirm === 'yes') commitRegion(ch.key, ch.act); else { drawRegions(); focusRegion(ch.key); } return; }
+  if (d.rfoot) { $('workflow-title').focus({ preventScroll: true }); return regionsLeadOn(); }   // (from the step's title, so that the next step is shown from its own)
   if (d.rundo) return undoRegionChange();
   if (d.rmore) { regionShown.set(regionLevel, (regionShown.get(regionLevel) || REGION_PAGE_SIZE) + REGION_PAGE_SIZE); return drawRegions(); }
   if (busy || looking || !work) return;
@@ -3863,6 +3931,10 @@ $('regions').addEventListener('click', (e) => {
     (arts[arts.indexOf(art) + 1] || arts[0])?.focus();
     return;
   }
+  if (d.rcand && isPlain() && ['match', 'both'].includes(d.ract)) {
+    const how = regionMatchOptions({ identityType: $('region-identity').value, certainty: $('region-certainty').value });
+    return changeRegion(key, (w) => chooseRegion(w, d.rcand, how, { both: d.ract === 'both' }));
+  }
   if (d.rcand) {
     const kind = d.ract === 'undo' ? null : d.ract, how = regionMatchOptions({ identityType: $('region-identity').value, certainty: $('region-certainty').value });
     return changeRegion(key, (w) => decideRegion(w, d.rcand, kind, kind === 'match' ? how : {}).snapshot);
@@ -3873,6 +3945,7 @@ $('regions').addEventListener('click', (e) => {
   }
   if (d.ract === 'reopen') return changeRegion(key, (w) => settleRegion(w, key, null));
 });
+$('regions').addEventListener('toggle', (e) => { const k = e.target.dataset?.fold; if (k) openFolds[e.target.open ? 'add' : 'delete'](k); }, true);
 $('regions').addEventListener('keydown', (e) => { if (e.key === 'Escape' && regionChange) { const k = regionChange.key; regionChange = null; drawRegions(); focusRegion(k); } });
 /** The list beside "This one means", in the words of the page as it now is (the tools' own, or plain ones), what is chosen kept. */
 function regionIdentityWords() { const sel = $('region-identity'), was = sel.value; sel.innerHTML = ['closeMatch', 'exactMatch'].map((t) => `<option value="${t}">${escapeHtml(RP.identity[t])}</option>`).join(''); if (was) sel.value = was; }

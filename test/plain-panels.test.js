@@ -36,11 +36,11 @@ test('the words of a panel follow the page: the tools\' own outside a scholar-fa
   setPlain(false);
   assert.equal(plainOn(), false);
   assert.equal(REGION_SAID.relax.all, 'With no constraint');
-  assert.equal(REGION_SAID.heading, REGION_PAGE.heading);
+  assert.equal(REGION_SAID.placesHeading, REGION_PAGE.placesHeading);
   setPlain(true);
   assert.equal(REGION_SAID.relax.all, 'Everywhere');
   assert.equal(REGION_SAID.relax.countries, REGION_PAGE.relax.countries, 'a group is laid over key by key');
-  assert.equal(REGION_SAID.heading, REGION_PAGE.heading);
+  assert.equal(REGION_SAID.placesHeading, REGION_PAGE.placesHeading);
   assert.equal(REGION_SAID.buttons, REGION_PAGE.buttons);
   setPlain(false);
   assert.equal(REGION_SAID.relax.all, 'With no constraint');

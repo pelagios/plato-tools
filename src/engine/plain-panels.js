@@ -40,8 +40,12 @@ const NO_OUTLINE = {
   'no-geometry': 'the gazetteer gives no outline for its match', 'point-only': 'the gazetteer gives only a point for its match, not an outline',
   unavailable: 'the gazetteer could not give the record of its match',
 };
+/** The regions, where they are all of one level; and a second suggestion taken with the first. */
+export const ONE_LEVEL = 'Choose the suggestion that is your region. Its places are then looked for inside it.';
+export const USE_BOTH = 'Use both';
 /** The review of regions (words.js REGION_PAGE). */
 export const PLAIN_REGION = {
+  heading: 'Your regions',
   how: 'The regions your places are in are looked up first, the widest first. Each is looked for inside the region above it, so settle one level before the next: settling a region opens the regions and places inside it.',
   nav: { locked: (name) => `${name} waiting` },
   identity: { closeMatch: 'much the same region', exactMatch: 'the same region' },
@@ -66,6 +70,8 @@ export const PLAIN_REGION = {
   uncoded: 'This search was kept to the countries named, so a place for which WHG records no country is left out, even the right one. If it is missing, look again without the countries.',
   union: (k) => `Matched to ${many(k, 'record')}: what lies inside it is looked for in all of their areas together.`,
   relax: { all: 'Everywhere' },
+  chain: (names) => (names.length ? `in ${names.join(' › ')}` : ''),
+  settledNone: 'You chose none of these: its places are looked for in the region above it, or everywhere if there is none.',
   cost: (text, p) => `${text} (${many(p.queries, 'search', 'searches')})`,
   candidates: (k) => (k ? `${k === 1 ? 'One suggestion' : `${n(k)} suggestions`} from WHG:` : 'WHG suggested nothing.'),
   confirm: (d, c, name) => `This clears ${many(d, 'decision')} and ${many(c, 'suggestion')} below ${name}.`,

@@ -4771,13 +4771,11 @@ def map_your_data_checks(pw, url, tmp):
         need('converted')
         page.fill('#whg-token', LOOKUP_TOKEN); page.press('#whg-token', 'Tab')
         page.wait_for_function("() => !document.getElementById('regions-offer').hidden", timeout=T(60) * 1000)
-        page.click('#regions-start')
-        wait_state(page, lambda s: len(((s.get('work') or {}).get('regions') or {})) == 6, T(60), 'regions')
         early = None
-        for level in (1, 2):
-            page.click(f'#regions-nav button[data-rlevel="{level}"]')
+        for level in (1, 2):   # the step's one button, under its title: it begins them and looks the widest up, then looks up those inside them
             n = len(posts)
-            page.click('#regions-level button[data-rgo="level"]')
+            page.click('#regions-start' if level == 1 else '#regions-go')
+            wait_state(page, lambda s: len(((s.get('work') or {}).get('regions') or {})) == 6, T(60), 'regions')
             wait_state(page, lambda s: (s.get('lookup') or {}).get('running') is False and len(posts) > n, T(60), f'level {level}')
             if level == 1:   # the step is not done while a level is open: its button is not there; and pressed all the same, it says so, and still waits
                 offered = page.is_visible('#methodos-done')
@@ -4798,9 +4796,8 @@ def map_your_data_checks(pw, url, tmp):
 
     def places_and_review():
         need('regions done')
-        page.click('#regions-nav button[data-rlevel="places"]')
         n = len(posts)
-        page.click('#regions-level button[data-rgo="places"]')
+        page.click('#regions-go')
         step_is('lookup', 'done', 90)
         within = {q['query']: q.get('contained_in') for q in posts[n]['queries'].values()} if len(posts) > n else {}
         until(page, "() => !document.getElementById('bulk-accept').disabled", 30)
@@ -4812,42 +4809,37 @@ def map_your_data_checks(pw, url, tmp):
             if 'Wood Lane' in page.inner_text('#review-subject'): break
             page.click('#review-next')
         badge = page.eval_on_selector_all('#review-place .namesakes', 'els => els.map((e) => e.textContent)')
+        # The review's end, in plain words, as it stands behind the step's one button: its two choices, and in a fold the changed decision's two ways and the list of suggestions, which the save makes for itself.
+        r['fold closed'] = page.evaluate(FINISH_FOLD); page.click('#finish-expert > summary'); page.wait_for_timeout(200); r['fold open'] = page.evaluate(FINISH_FOLD); page.click('#finish-expert > summary')
         # Wood Lane is still open: asked about, and left without a match.
         page.click('#finish'); until(page, "() => document.getElementById('methodos-asked').dataset.kind === 'still-open'", 10)
-        r['asked'] = page.inner_text('#methodos-asked'); page.click('#methodos-asked [data-act="yes"]'); step_is('review', 'done', 15); page.wait_for_timeout(900)   # (the same button is the next step's now, and takes no second press for a moment)
+        r['asked'] = page.inner_text('#methodos-asked'); page.click('#methodos-asked [data-act="yes"]'); step_is('review', 'done', 15)
         r['reviewed'] = r['asked'].startswith('1 place still has')
         return (within.get('Mill Farm') == ['gn:2641434'] and within.get('Wood Lane') == ['gn:2657441'] and len(within) == 10
                 and '1 place has 2 suggestions of its name where it was looked for' in said and len(wood) == 2 and all(c.get('decision') is None for c in wood)
                 and badge == ['2 places of this name in Ashby (Lancashire): which one is yours to decide.']
-                and track()['steps'].get('relate') == 'current'), {'said': said[:300], 'badge': badge, 'at': page.inner_text('#review-subject')[:80], 'within': within, 'Wood Lane': [(c['gazetteer']['id'], c.get('decision')) for c in wood], 'steps': track()['steps']}
+                and track()['steps'].get('review') == 'done'), {'said': said[:300], 'badge': badge, 'at': page.inner_text('#review-subject')[:80], 'within': within, 'Wood Lane': [(c['gazetteer']['id'], c.get('decision')) for c in wood], 'steps': track()['steps']}
     attempt('Map your data: the places looked up within their parishes as the lookup step, the eight that pass WHG\'s guards accepted in bulk, Wood Lane (two places of its name in its parish) left to the reviewer and said so, and the review step done', places_and_review)
 
 
     def relate():
         need('reviewed')
-        # The review's end, in plain words: its two choices, the changed decision's two ways in a fold, and the list of suggestions, which this step needs, out of it.
-        fc = page.evaluate(FINISH_FOLD); page.click('#finish-expert > summary'); page.wait_for_timeout(200); fo = page.evaluate(FINISH_FOLD)
-        plain = (fc.get('shown') is True and fc.get('open') is False and fc.get('summary') == 'More about saving (for experts)' and fc.get('legend') == 'Save your decisions' and fc.get('button') == 'Save your decisions'
-                and [c[:2] for c in fc.get('choices') or []] == [['dataset', True], ['attestations', True]] and fc['choices'][0][2].startswith('Add my decisions to my places (the usual choice).')
+        # Nothing is pressed: the decisions are saved with the regions by the press that ended the review, each naming the suggestion it answers, with no list to save first.
+        fc, fo = r['fold closed'], r['fold open']
+        plain = (fc.get('shown') is True and fc.get('open') is False and fc.get('summary') == 'More about saving (for experts)' and fc.get('legend') == 'Save your decisions'
+                and [c[0] for c in fc.get('choices') or []] == ['dataset', 'attestations'] and fc['choices'][0][2].startswith('Add my decisions to my places (the usual choice).')
                 and fc['choices'][1][2] == 'Only my decisions, as a file of their own, to add to a dataset later'
-                and [d[:3] for d in fc.get('draft') or []] == [['withdraw', False, True], ['replace', False, True]] and fc.get('candidates') == [True, False]   # (this step needs the list: out of the fold)
-                and fc.get('cites', '').startswith('Each decision is saved with its source: World Historical Gazetteer') and 'attestation' not in fc.get('cites', '')
-                and fo.get('open') is True and [d[:3] for d in fo.get('draft') or []] == [['withdraw', True, True], ['replace', True, True]] and fo.get('candidates') == [True, False]
+                and [d[:3] for d in fc.get('draft') or []] == [['withdraw', False, True], ['replace', False, True]] and fc.get('candidates') == [False, True]
+                and 'attestation' not in fc.get('cites', '')
+                and fo.get('open') is True and [d[:3] for d in fo.get('draft') or []] == [['withdraw', True, True], ['replace', True, True]] and fo.get('candidates') == [True, True]
                 and fo['draft'][0][3] == 'Keep the earlier answer on record, marked as withdrawn (this keeps the history)' and fo['draft'][1][3] == 'Remove the earlier answer, and write the new one in its place')
-        page.check('input[name="review-output"][value="dataset"]')
-        n = len(consoled)
-        s = run('#finish')
-        soon(page, "() => /do not yet say which suggestion they answer: press “Save the list of suggestions”/.test(document.getElementById('methodos-message').textContent)", 10)
-        unexported = track()
-        page.click('#export-candidates')
-        until(page, "() => !!window.__plato.candidates && !!window.__plato.candidates.setIri", 15)
-        s = run('#finish'); step_is('relate', 'done', 30)
-        r['related'] = saved(s, '.krisis-dataset.json')
+        step_is('relate', 'done', 90)
+        r['related'] = kept_of(page, 'relate', out)
         e = mydata_ends(json.loads(r['related'].read_text())); r['related identities'] = e['identities']
-        return (plain and unexported['steps'].get('relate') == 'current' and 'do not yet say which suggestion they answer: press “Save the list of suggestions”, under the review, first' in unexported['message']
-                and e['contained'] == 10 and e['region identities'] == 6 and e['regions promoted'] and e['geometries from the stub'] == [] and track()['steps'].get('locate') == 'current'), \
-            {'before export': unexported['message'][:220], 'the end in plain words': plain, 'closed': fc, 'opened': fo, 'ends': e, 'steps': track()['steps']}
-    attempt('Map your data: Finish before the candidates are exported is not counted as recording the regions (said why); after, the dataset has each place ContainedIn its parish and each region\'s identity promotedFrom its candidate, no place yet located, and the workflow waits at the matched places\' locations', relate)
+        t = track()
+        return (plain and e['contained'] == 10 and e['region identities'] == 6 and e['regions promoted'] and e['geometries from the stub'] == [] and 'list of suggestions' not in t['message'] and t['steps'].get('locate') in ('current', 'done')), \
+            {'the end in plain words': plain, 'closed': fc, 'opened': fo, 'ends': e, 'message': t['message'][:200], 'steps': t['steps']}
+    attempt('Map your data: the decisions are saved with the regions by the press that ended the review: the dataset has each place ContainedIn its parish and each region\'s identity promotedFrom its candidate, no place yet located, and the workflow goes on to the matched places\' locations', relate)
 
     def adopt_in_chora():
         need('located')
@@ -6137,10 +6129,11 @@ def myd_flow_checks(pw, url, tmp):
         f.begin(MYD_REGIONS, regions=True); until(p, "() => window.__plato?.columns?.headers", 30)
         p.locator('#columns tbody tr:has(th code:text-is("place")) select[data-column]').select_option(label='Name')
         p.click('#methodos-done'); f.at('regions'); until(p, "() => !document.getElementById('regions-offer').hidden", 30)
-        text, b = p.inner_text('#regions-offer-text'), f.blue('14-regions'); shown = {k: f.seen(k) for k in ('#lookup-places', '#lookup-preview', '#lookup-send', '#regions-start')}
-        p.click('#regions-start'); until(p, "() => !document.getElementById('regions').hidden", 20); p.wait_for_timeout(300); b2 = f.blue('15-regions-begun')
-        return (text.startswith('Your places lie in 2 regions at 1 level (county). Find the counties first, then your places inside them.') and shown == {'#lookup-places': False, '#lookup-preview': False, '#lookup-send': False, '#regions-start': True}
-                and one(b, 'regions-start') and all(len(x['blue']) == 1 and x['blue'][0].startswith('Look up') for x in b2.values())), {'offer': text, 'shown': shown, 'blue': b, 'begun': b2}
+        text, b = p.inner_text('#regions-offer-text'), f.blue('14-regions'); go = p.inner_text('#regions-start'); shown = {k: f.seen(k) for k in ('#lookup-places', '#lookup-preview', '#lookup-send', '#regions-start')}
+        # Begun with no token: nothing is sent, and the one button is there to press again.
+        p.click('#regions-start'); until(p, "() => !document.getElementById('regions').hidden", 20); p.wait_for_timeout(300); b2 = f.blue('15-regions-begun'); go2 = p.inner_text('#regions-go')
+        return (text == 'Your table names 2 regions. Find them first, then your places inside them.' and shown == {'#lookup-places': False, '#lookup-preview': False, '#lookup-send': False, '#regions-start': True}
+                and one(b, 'regions-start') and one(b2, 'regions-go') and go == go2 == 'Look up 2 regions in WHG' and not f.posts), {'button': [go, go2], 'offer': text, 'shown': shown, 'blue': b, 'begun': b2}
     flow('the regions step offers the regions alone (which places, the preview and Send are not there), in the order they are found, with one button', regions)
 
     def drawn_once():
@@ -6337,7 +6330,7 @@ def myd_flow_checks(pw, url, tmp):
         p.locator('#columns tbody tr:has(th code:text-is("place")) select[data-column]').select_option(label='Name')
         p.click('#methodos-done'); f.at('regions'); until(p, "() => !document.getElementById('regions-offer').hidden", 30); got.append(f.seen('#methodos-done'))
         p.fill('#whg-token', LOOKUP_TOKEN); p.press('#whg-token', 'Enter'); p.click('#regions-start'); until(p, "() => !document.getElementById('regions').hidden", 20); got.append(f.seen('#methodos-done'))
-        p.click('#regions button[data-rgo]'); until(p, "() => !!document.querySelector('#regions button[data-ract=\"match\"], #regions button[data-ract=\"none\"]')", 30); p.wait_for_timeout(400); got.append(f.seen('#methodos-done')); f.blue('26-regions-found')
+        until(p, "() => !!document.querySelector('#regions button[data-ract=\"match\"], #regions button[data-ract=\"none\"]')", 30); p.wait_for_timeout(400); got.append(f.seen('#methodos-done')); f.blue('26-regions-found')
         for _ in range(8):
             x = p.query_selector('#regions .region-review button[data-ract="match"]') or p.query_selector('#regions .region-review button[data-ract="none"]')
             if not x: break
@@ -6345,8 +6338,8 @@ def myd_flow_checks(pw, url, tmp):
         got.append(f.seen('#methodos-done')); b = f.blue('27-regions-settled')
         # Gone back to from the lookup, the regions are still settled as they were, with nothing asked; and gone on from again.
         p.click('#methodos-done'); f.at('lookup'); p.click('#methodos-back'); f.at('regions'); until(p, "() => document.getElementById('review').checkVisibility()", 20); p.wait_for_timeout(500)
-        back = (f.seen('#methodos-asked'), f.seen('#methodos-done'), p.inner_text('#regions-nav')); p.click('#methodos-done'); f.at('lookup')
-        return got == [False, False, False, True] and one(b, 'methodos-done') and back[:2] == (False, True) and '2/2' in back[2] and f.steps().get('regions') == 'done', {'back at the regions': back, '"This step is done" at the offer, begun, found, settled': got, 'blue': b}
+        back = (f.seen('#methodos-asked'), f.seen('#methodos-done'), p.inner_text('#regions-foot')); p.click('#methodos-done'); f.at('lookup')
+        return got == [False, False, False, True] and one(b, 'methodos-done') and back[:2] == (False, True) and back[2].startswith('All 2 regions decided.') and f.steps().get('regions') == 'done', {'back at the regions': back, '"This step is done" at the offer, begun, found, settled': got, 'blue': b}
     flow('at the regions "This step is done" is offered once every region is settled, and is then the one button; gone back to, they are settled still', regions_done, answer=lambda names, k: {n: [hit(40 + i, n, [-2.5, 53.2])] for i, n in enumerate(names)})
     try: browser.close()
     except Exception: pass
@@ -6463,7 +6456,7 @@ def myd_tracker_checks(pw, url, tmp):
             step_is(page, 'regions', 'current', 120)
             until(page, f"() => JSON.stringify(({CHOSEN})()) === {json.dumps(json.dumps(['places-with-id.json']))} && !document.getElementById('regions-offer').hidden", 60)
             t = track(page); offer = page.inner_text('#regions-offer'); button = page.inner_text('#regions-start')
-            ok = (offer.startswith('Your places lie in ') and button == 'Find the regions' and not re.search(r'step \d', t['message'] + offer) and t['steps'].get('regions') == 'current' and t['use'] is None)
+            ok = (offer.startswith('Your table names ') and re.match(r'^Look up \d+ regions? in WHG$', button) and not re.search(r'step \d', t['message'] + offer) and t['steps'].get('regions') == 'current' and t['use'] is None)
             return ok, {'offer': offer, 'button': button, 'said': t['message'], 'steps': t['steps'], 'use': t['use']}
         finally: ctx.close()
     attempt('Map your data (tracker): at the regions step the dataset the step before made is chosen already, and the step offers to find the regions, with no "step 5"', regions_step)
@@ -6936,6 +6929,139 @@ def myd_review_checks(pw, url, tmp):
         finally: ff.close()
     attempt('Map your data (review): in a window without WebGL (Firefox) the review says the map cannot be shown and why, and the suggestions are decided from the list all the same', no_webgl)
 
+# ---- Map your data, as a newcomer walked it (December 2026) ----------------------------------------------------------
+# A historian's own spreadsheet, not one made for a test: a title over the headings, a column "No.", a heading with a space
+# after it, two Newports and two Whitbys, a county nobody knows ("?"), notes with a line break and an "=", and a total at the
+# foot. Followed within its regions and without them, WHG a stub (every request to whgazetteer.org is answered here).
+# NEWCOMER_SHOTS=<dir> saves a screenshot of each step at 1440 and 390 pixels wide.
+MYD_LELAND = '''Leland's places,,,,,,
+,,,,,,
+No.,Place,Other names,County ,Date,Notes,
+1,Newport,,Salop,1535,=see f. 12,check
+2,Newport,,Pembs,1538,,
+3,Whitby,Whitebi,Yorks,1540,"a line
+break in here",
+4,Whitby,,Yorks,1540,,
+5,Newcastle,Newcastle-under-Lyme,Staffs,,,
+6,Barnard Castelle,Barnard Castle,?,,,
+7,Mulgreve,,Yorks,,,
+8,Ravenser Odd,,Yorks,,,
+Total,12 places,,,,,
+'''
+def leland_hit(k, name, point, score=100, said='Country: GB', **more):
+    return {**mydata_answer(f'place:gn:61000{k:02d}', name, point), 'score': score, 'confidence': score, 'match': score == 100, 'description': said, **more}
+MYD_LELAND_ANSWERS = {
+    'Salop': [leland_hit(1, 'Shropshire', [-2.75, 52.65])], 'Pembs': [leland_hit(2, 'Pembrokeshire', [-4.9, 51.8])], 'Staffs': [leland_hit(3, 'Staffordshire', [-2.0, 52.8])],
+    'Yorks': [leland_hit(4, 'Yorkshire', [-1.5, 54.0]), leland_hit(5, 'County of York', [-1.4, 53.9], 96)], '?': [leland_hit(6, 'Qi', [118.0, 36.8], 60, 'Country: CN', ccodes=['CN'])],
+    'Newport': [leland_hit(11, 'Newport', [-2.378, 52.769], said='Newport, a market town in Shropshire'), leland_hit(12, 'Newport', [-4.833, 52.017], 98), leland_hit(13, 'Newport', [-4.833, 52.017], 97), leland_hit(14, 'Newport', None, 95)],
+    'Whitby': [leland_hit(21, 'Whitby', [-0.618, 54.486])], 'Whitebi': [leland_hit(21, 'Whitby', [-0.618, 54.486])],
+    'Newcastle': [leland_hit(31, 'Newcastle upon Tyne', [-1.613, 54.978]), leland_hit(32, 'Newcastle-under-Lyme', [-2.227, 53.011], 94)],
+    'Barnard Castelle': [leland_hit(41, 'Barnard Castle', [-1.925, 54.543])], 'Barnard Castle': [leland_hit(41, 'Barnard Castle', [-1.925, 54.543])],
+    'Mulgrave': [leland_hit(51, 'Mulgrave Castle', [-0.706, 54.499], 90)],
+}
+def myd_newcomer_checks(pw, url, tmp):
+    base = url.rstrip('/') + '/'
+    out = tmp / 'myd-newcomer'; out.mkdir(exist_ok=True)
+    shots = os.environ.get('NEWCOMER_SHOTS')
+    table = out / 'leland places v3 FINAL.csv'; table.write_text(MYD_LELAND)
+    browser = pw.chromium.launch(headless=True, args=GL)
+    cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, content-type, accept, user-agent'}
+    class Walk:
+        """A visitor's own browser: WHG allowed and answering from `answers`, the reviewer named unless `name` is None, the token given."""
+        def __init__(self, answers=MYD_LELAND_ANSWERS, name='A Newcomer', allowed=True, size=(1440, 900)):
+            self.posts, self.downloads, self.answers = [], [], answers
+            self.ctx = browser.new_context(accept_downloads=True, viewport={'width': size[0], 'height': size[1]}, reduced_motion='reduce')
+            self.ctx.add_init_script('window.__plato_forceDownload = true;')
+            self.ctx.route(re.compile(r'^https?://([^/]*\.)?whgazetteer\.org/'), self.stub)
+            self.p = p = self.ctx.new_page(); p.set_default_timeout(T(15) * 1000)
+            p.on('download', lambda d: self.downloads.append(d))
+            p.goto(NOTOOLS if PROVE else base)
+            p.evaluate("([name, allowed]) => { if (allowed) localStorage.setItem('plato-tools.permissions', JSON.stringify({ version: 1, grants: { 'gazetteer:whg': { state: 'allowed', at: '2026-12-01T10:00:00Z' } } })); if (name) localStorage.setItem('plato-tools.reviewer', JSON.stringify({ name })); }", [name, allowed])
+            p.goto(NOTOOLS if PROVE else base)
+            if wait_state(p, lambda s: s.get('phase') == 'ready', T(60), 'ready').get('phase') != 'ready': raise RuntimeError('the main page did not start')
+        def stub(self, route):
+            req = route.request
+            if req.method == 'OPTIONS': return route.fulfill(status=204, headers=cors)
+            reply = lambda body, status=200: route.fulfill(status=status, headers={**cors, 'Content-Type': 'application/json'}, body=json.dumps(body))
+            if req.method == 'GET': return reply({'detail': 'Not found'}, 404)
+            qs = json.loads(req.post_data or '{}').get('queries') or {}; self.posts.append(qs)
+            if callable(self.answers): return self.answers(reply, qs)
+            reply({'attribution': LOOKUP_ATTRIBUTION, **{k: {'result': self.answers.get(q.get('query'), [])} for k, q in qs.items()}})
+        def close(self): self.ctx.close()
+        def at(self, step, timeout=90):
+            until(self.p, f"() => document.querySelector('#methodos-track li[data-step=\"{step}\"]')?.dataset.state === 'current'", timeout)
+            until(self.p, "() => document.getElementById('progress').hidden", 60); self.p.wait_for_timeout(400)
+        def said(self, sel='#workflow-head'): return re.sub(r'\s+', ' ', self.p.evaluate("(s) => document.querySelector(s)?.innerText || ''", sel)).strip()
+        def seen(self, sel): return self.p.evaluate(FLOW_SEEN, sel)
+        def buttons(self, sel='#workflow-head'): return self.p.evaluate("(s) => [...document.querySelectorAll(s + ' :is(button, a.button)')].filter((b) => b.checkVisibility()).map((b) => b.textContent.trim())", sel)
+        def shot(self, name):
+            if not shots or PROVE: return
+            pathlib.Path(shots).mkdir(parents=True, exist_ok=True)
+            for w, h in ((1440, 900), (390, 844)):
+                self.p.set_viewport_size({'width': w, 'height': h}); self.p.wait_for_timeout(250); self.p.screenshot(path=str(pathlib.Path(shots) / f'{name}-{w}.png'))
+            self.p.set_viewport_size({'width': 1440, 'height': 900}); self.p.wait_for_timeout(150)
+        def begin(self, f=None):
+            p = self.p; p.click('#methodos-quick'); until(p, "() => document.getElementById('methodos-tracker').dataset.status === 'pending'", 10)
+            p.set_input_files('#picker', [str(f or table)]); until(p, "() => document.getElementById('methodos-tracker').dataset.status === 'idle' && !!document.querySelector('#columns table')", 30); p.wait_for_timeout(600)
+        def columns(self, regions):
+            """The columns said right: whether the county is used, asked once; the rows numbered; whatever else is asked, left as it is."""
+            p = self.p
+            p.click(f'#columns-regions [data-regions="{"yes" if regions else "no"}"]'); p.wait_for_timeout(600)
+            p.evaluate("() => (document.getElementById('columns-number') || document.getElementById('methodos-done')).click()")
+            self.at('regions' if regions else 'lookup', 180)
+        def token(self): self.p.fill('#whg-token', LOOKUP_TOKEN); self.p.press('#whg-token', 'Tab'); self.p.wait_for_timeout(300)
+        def step(self, step): return self.p.evaluate(JOIN_STATE)['steps'].get(step)
+        def region(self, name, act='match', k=0): self.p.locator('#regions-level article', has=self.p.locator(f'h5:text-is("{name}")')).locator(f'button[data-ract="{act}"]').nth(k).click(); self.p.wait_for_timeout(120)
+        def decide_regions(self):
+            for r in ('Salop', 'Pembs', 'Yorks', 'Staffs'): self.region(r)
+            self.region('?', 'none')
+    def walk(name, fn, **kw):
+        def go():
+            w = Walk(**kw)
+            try: return fn(w)
+            finally: w.close()
+        attempt(f'Map your data (a newcomer): {name}', go)
+
+    def regions_route(w):
+        p, got = w.p, {}
+        w.begin(); w.columns(True); w.token(); until(p, "() => !document.getElementById('regions-offer').hidden", 30)
+        got['offer'] = (w.said('#regions-offer-text'), w.p.inner_text('#regions-start')); w.shot('01-regions')
+        p.click('#regions-start'); until(p, "() => document.querySelectorAll('#regions-level .region-review').length === 5", 60); p.wait_for_timeout(300)
+        got['asked'] = sorted(q['query'] for b in w.posts for q in b.values()); got['skip'] = p.locator('#regions-level button', has_text='Skip').count()
+        got['cards'] = w.said('#regions'); got['nav'] = w.seen('#regions-nav'); got['open'] = w.said('#regions-open'); got['lead'] = [b for b in w.buttons() if b.startswith('Look up') or b == 'Go on to your places']; w.shot('02-regions-found')
+        for r in ('Salop', 'Pembs', 'Staffs'): w.region(r)
+        w.region('Yorks', k=0); w.region('Yorks', k=1)
+        chosen = lambda: p.evaluate("() => window.__plato.work.candidates.filter((c) => c.decision?.kind === 'match' && /York/.test(c.other.label)).map((c) => c.other.label)")
+        got['second'] = chosen(); w.region('Yorks', 'both'); got['both'] = chosen(); w.region('Yorks', 'match', 0)
+        got['one left'] = w.said('#regions-open'); p.evaluate('() => scrollTo(0, 0)'); p.click('#regions-open [data-ropen]'); p.wait_for_timeout(300)
+        got['its card'] = p.evaluate("() => { const a = document.activeElement, r = a.getBoundingClientRect(); return [a.querySelector('h5')?.textContent, r.top < innerHeight && r.bottom > 0]; }")
+        w.region('?', 'none'); p.evaluate("() => document.querySelector('#regions-level article').scrollIntoView()"); p.wait_for_timeout(300)
+        got['foot'] = p.evaluate("() => { const f = document.getElementById('regions-foot'), r = f.getBoundingClientRect(); return [f.innerText.replace(/\\s+/g, ' ').trim(), f.checkVisibility() && r.bottom <= innerHeight + 1 && r.top > 0]; }"); w.shot('03-regions-decided')
+        p.click('#regions-foot button'); w.at('lookup'); until(p, "() => !document.getElementById('regions-go').hidden", 30)
+        got['lookup'] = [b for b in w.buttons() if 'Look up' in b]; got['panel'] = w.seen('#regions'); got['in view'] = p.evaluate("() => { const r = document.getElementById('regions-go').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }")
+        got['sent'] = w.said('#lookup-preview .lookup-sends'); w.shot('04-lookup')
+        ok = (got['offer'] == ('Your table names 5 regions. Find them first, then your places inside them.', 'Look up 5 regions in WHG') and got['asked'] == ['?', 'Pembs', 'Salop', 'Staffs', 'Yorks'] and got['skip'] == 0
+              and got['open'].startswith('5 regions still to decide: ') and got['lead'] == [] and got['second'] == ['County of York'] and sorted(got['both']) == ['County of York', 'Yorkshire']
+              and got['one left'] == '1 region still to decide: ?. Choose a suggestion, or “None of these” to look for its places everywhere.' and got['its card'] == ['?', True]
+              and got['foot'] == ['All 5 regions decided. Go on to your places', True] and len(got['lookup']) == 1 and re.match(r'^Look up \d+ places in WHG$', got['lookup'][0]) and not got['panel'] and got['in view']
+              and 'and the regions they are in.' in got['sent'] and not got['nav'] and 'Shropshire' in got['cards'] and not any(x in got['cards'] for x in ('widest', 'Level 1', 'w3id.org', 'relative to the best', 'no region above')))
+        return ok, got
+    walk('one press looks the regions up; what is still to decide is said at the top by name, each a way to its card; there is no Skip; "This one" on a second suggestion takes the place of the first, "Use both" keeps the two; the last decided, the way on is at the foot of the window; and the places\' lookup has its one button at the top', regions_route)
+
+    def regions_saved(w):
+        p, got = w.p, {}
+        w.begin(); w.columns(True); w.token(); until(p, "() => !document.getElementById('regions-offer').hidden", 30)
+        p.click('#regions-start'); until(p, "() => document.querySelectorAll('#regions-level .region-review').length === 5", 60); w.decide_regions()
+        p.click('#methodos-done'); w.at('lookup'); until(p, "() => !document.getElementById('regions-go').hidden", 30); p.click('#regions-go'); w.at('review')
+        p.locator('#review-place button[data-act="match"]').first.click(); p.wait_for_timeout(900)
+        got['button'] = p.inner_text('#finish'); w.shot('05-review'); p.click('#finish'); p.click('#methodos-asked [data-act="yes"]')
+        until(p, "() => ['locate', 'see'].some((s) => document.querySelector(`#methodos-track li[data-step=\"${s}\"]`)?.dataset.state === 'current')", 120); p.wait_for_timeout(500)
+        got['relate'] = w.step('relate'); got['said'] = w.said(); got['downloads'] = [d.suggested_filename for d in w.downloads]
+        got['named'] = p.evaluate("() => window.__plato.work.candidates.filter((c) => c.decision?.kind === 'match').every((c) => /#c-/.test(c.iri || ''))"); w.shot('06-after-saving')
+        return got['button'] == 'Save my match and go on' and got['relate'] == 'done' and got['downloads'] == [] and got['named'] and 'list of suggestions' not in got['said'], got
+    walk('with regions as without, "Save my match and go on" saves the decisions by the same press, with no file to save first, and the workflow is at the locations', regions_saved)
+    browser.close()
+
 # ---- Map your data: the matched places' locations (src/engine/chora/locate.js; the tracker's step, src/methodos/page.js) ----
 # A table of three names with no location of its own, looked up in a stub of WHG (never the real one) whose three records
 # are each of another kind: Alpha Ford's source (GeoNames) states its licence and the record has a point; Beta Mill's source
@@ -7397,19 +7523,16 @@ def project_checks(pw, url, tmp):
         r['converted'] = kept_of(page, 'dataset', out)
         page.fill('#whg-token', LOOKUP_TOKEN); page.press('#whg-token', 'Tab')
         page.wait_for_function("() => !document.getElementById('regions-offer').hidden", timeout=T(60) * 1000)
-        page.click('#regions-start')
-        wait_state(page, lambda s: len(((s.get('work') or {}).get('regions') or {})) == 6, T(60), 'regions')
         for level in (1, 2):
-            page.click(f'#regions-nav button[data-rlevel="{level}"]')
             k0 = len(posts)
-            page.click('#regions-level button[data-rgo="level"]')
+            page.click('#regions-start' if level == 1 else '#regions-go')
+            wait_state(page, lambda s: len(((s.get('work') or {}).get('regions') or {})) == 6, T(60), 'regions')
             wait_state(page, lambda s: (s.get('lookup') or {}).get('running') is False and len(posts) > k0, T(60), f'level {level}')
             for k in [k for k, g in (W(page).get('regions') or {}).items() if g['level'] == level]:
                 page.click(f'#regions-level article[data-rkey="{k}"] li.candidate button[data-ract="match"]')
                 wait_state(page, lambda s: (((s.get('work') or {}).get('regions') or {}).get(k) or {}).get('outcome') == 'matched', T(10), 'settled')
         page.click('#methodos-done'); step_is(page, 'regions', 'done', 15)
-        page.click('#regions-nav button[data-rlevel="places"]')
-        page.click('#regions-level button[data-rgo="places"]')
+        page.click('#regions-go')
         step_is(page, 'lookup', 'done', 90)
         until(page, "() => !document.getElementById('bulk-accept').disabled", 30)
         page.click('#bulk-accept')
@@ -7506,15 +7629,10 @@ def project_checks(pw, url, tmp):
         need('opened')
         p2.evaluate("() => { const v = document.getElementById('reviewer'); v.value = 'Map Reviewer'; v.dispatchEvent(new Event('change')); }")
         p2.click('#finish'); until(p2, "() => document.getElementById('methodos-asked').dataset.kind === 'still-open'", 10)   # Wood Lane, still open
-        p2.click('#methodos-asked [data-act="yes"]'); step_is(p2, 'review', 'done', 15); p2.wait_for_timeout(900)   # (the button takes no second press for a moment)
-        p2.check('input[name="review-output"][value="dataset"]')
-        p2.click('#export-candidates')
-        until(p2, "() => !!window.__plato.candidates && !!window.__plato.candidates.setIri", 15)
-        s = run(p2, '#finish'); step_is(p2, 'relate', 'done', 30)
-        n = next(o['name'] for o in (s.get('outputs') or []) if o['name'].endswith('.krisis-dataset.json'))
-        e = mydata_ends(json.loads(download(p2, n, out / n).read_text()))
+        p2.click('#methodos-asked [data-act="yes"]'); step_is(p2, 'review', 'done', 15); step_is(p2, 'relate', 'done', 90)   # saved by the same press
+        e = mydata_ends(json.loads(kept_of(p2, 'relate', out).read_text()))
         r['finished'] = True
-        return (e['contained'] == 10 and e['region identities'] == 6 and e['regions promoted'] and e['places promoted'] == 8 and track(p2)['steps'].get('locate') == 'current'), \
+        return (e['contained'] == 10 and e['region identities'] == 6 and e['regions promoted'] and e['places promoted'] == 8 and track(p2)['steps'].get('locate') in ('current', 'done')), \
             {'ends': e, 'steps': track(p2)['steps']}
     attempt('Project file: carried on in the fresh browser, the review done and the decisions recorded give every place ContainedIn its parish, the six regions\' identities and the eight places accepted before saving, and the workflow goes on to the matched places\' locations', finish)
 

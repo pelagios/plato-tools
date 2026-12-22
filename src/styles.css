@@ -401,6 +401,7 @@ kbd { font: .8em var(--font-mono); border: 1px solid var(--line); border-bottom-
 .regions h3 { margin: 0 0 .25rem; font-size: 1.15rem; }
 .regions h3:focus { outline: none; }
 .regions-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .4rem; margin: .4rem 0; }
+.regions-nav[hidden] { display: none; }
 .regions-nav .sep { color: var(--muted); }
 .regions-nav button { padding: .25rem .6rem; font-variant-numeric: lining-nums tabular-nums; }
 .regions-nav button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
@@ -1057,7 +1058,11 @@ body[data-plain]:is([data-step-op="lookup"], [data-step-op="lookup.levels"]) mai
 body[data-plain] main.layout > #review :is(#bulk-accept.primary, .review-zero button.primary) { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 /* What the review shows: while the places are looked up, the regions alone; at the review, the places, and what is done with the decisions at the step after. */
 body[data-plain]:is([data-step-op="lookup"], [data-step-op="lookup.levels"]) #review > :not(#regions, #review-who) { display: none; }
-body[data-plain]:is([data-step-op="lookup"], [data-step-op="lookup.levels"]) #review:has(#regions[hidden]) { display: none; }
+body[data-plain]:is([data-step-op="lookup"], [data-step-op="lookup.levels"]) #review:has(#regions:is([hidden], .off-step)) { display: none; }
+.regions-open { margin: .6rem 0 0; max-width: 46rem; }
+/* A level of the regions done: said at its foot, which stays in the window while the list is on it. */
+.regions-foot:not([hidden]) { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin: .5rem -.75rem -.5rem; padding: .6rem .75rem calc(.6rem + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; box-shadow: 0 -2px 8px rgb(0 0 0 / .14); }
+.regions-foot p { margin: 0; font-weight: 700; }
 body[data-plain]:not([data-step-op="lookup"], [data-step-op="lookup.levels"], [data-step-op="review"], [data-step-op="wikidata.items"], [data-step-op="apply"], [data-step-op="relate.containment"]) #review { display: none; }
 .flow-asked { margin: .8rem 0 0; padding: .7rem .9rem; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--accent) 8%, var(--card)); max-width: 46rem; }
 .flow-asked h3 { margin: 0 0 .3rem; font-size: 1.1rem; }

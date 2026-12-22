@@ -341,6 +341,9 @@
       </div>
       <div id="lookup-progress" class="lookup-progress" aria-live="polite"></div>
       <div id="regions-offer" class="regions-offer" hidden><p id="regions-offer-text"></p><button id="regions-start" type="button"></button></div>
+      <!-- In a scholar-facing workflow, once the regions are begun: what is still to decide, and the step's one button (src/app.js, regionsLead). -->
+      <button id="regions-go" type="button" hidden></button>
+      <p id="regions-open" class="regions-open" role="status" hidden></p>
     </details>
     <!-- In a scholar-facing workflow (Map your data), what is not the step's own is put in here, folded (src/app.js, expertFold):
          the Data Cube, candidate sets, the version check and revision, publishing, matching with another dataset. -->
@@ -450,6 +453,7 @@
       <div id="regions-confirm" class="regions-confirm" role="group" aria-live="assertive" hidden></div>
       <p id="regions-status" class="regions-status" aria-live="polite"></p>
       <div id="regions-level"></div>
+      <div id="regions-foot" class="regions-foot" hidden></div>
     </section>
     <div class="review-bar">
       <p id="review-progress" aria-live="polite"></p>
