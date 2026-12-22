@@ -2019,7 +2019,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     // summed up in that step's row, with a way to show it again.
     const parked = page.parked?.();
     const row = parked && tList.querySelector(`li[data-step="${CSS.escape(parked.step)}"][data-state="done"]`);
-    if (row && !row.querySelector('.track-result')) row.append(el('span', { className: 'track-result' }, `${parked.words} `, el('button', { type: 'button', className: 'link track-reopen', textContent: 'Show its result' })));
+    if (row && !row.querySelector('.track-result')) row.append(el('span', { className: 'track-result' }, `${parked.words} `, el('button', { type: 'button', className: 'link track-reopen', textContent: 'Show its result' }))), foldDone();
     // Read-only: nothing of it can be done here; only copied, downloaded, or closed.
     sharedEl.hidden = !viewing;
     projectEl.hidden = !!viewing; backB.hidden = !!viewing; leaveB.hidden = !!viewing;
@@ -2102,7 +2102,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   const opened = { wf: null, stages: new Set(), of(id) { if (id !== this.wf) { this.wf = id; this.stages.clear(); } } };
   function foldDone() {
     const heads = tList.classList.contains('plain') && centred ? [...tList.querySelectorAll('.track-stage')] : [];
-    const groups = heads.map((h) => { const of = []; for (let x = h.nextElementSibling; x && !x.classList.contains('track-stage'); x = x.nextElementSibling) of.push(x); return { h, of, done: of.every((x) => x.dataset.state === 'done') }; });
+    const groups = heads.map((h) => { const of = []; for (let x = h.nextElementSibling; x && !x.classList.contains('track-stage'); x = x.nextElementSibling) of.push(x); return { h, of, done: of.every((x) => x.dataset.state === 'done' && !x.querySelector('.track-reopen')) }; });   // (a result put away while it ran keeps its row in sight)
     const fold = ({ h, of }, on) => {
       for (const x of of) x.hidden = on;
       h.classList.toggle('is-folded', on);

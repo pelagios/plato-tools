@@ -3635,7 +3635,7 @@ def page_shell_checks(pw, url, tmp):
                     step_is('check', 'done', 300); checked = 'done'
                     until(p, "() => ['done', 'failed'].includes(document.querySelector('#methodos-track li[data-step=\"dataset\"]')?.dataset.state) || window.__plato.phase === 'error'", 300)
                     p.wait_for_timeout(1500)
-                    if step_of('dataset') == 'done': p.click('#methodos-track li[data-step="dataset"] .track-see')
+                    if step_of('dataset') == 'done': p.evaluate("() => { for (let b; (b = document.querySelector('#methodos-track .track-stage.is-folded button'));) b.click(); }"); p.click('#methodos-track li[data-step="dataset"] .track-see')
                     s = state(p); run = {'phase': 'done' if step_of('dataset') == 'done' else 'error'}
                     return {'checked': checked, 'phase': run.get('phase'), 'error': (s['error'] or '')[:200] or None, 'said': s['said'], 'summary': s['summary'], 'step': step_of('dataset'), **p.evaluate(AFTER)}
                 finally: ctx and ctx.close()
@@ -4925,9 +4925,9 @@ def map_your_data_checks(pw, url, tmp):
                 'own columns first': bool(flat) and list(flat[0])[:len(mine[0])] == mine[0] and [list(x.values())[:len(mine[0])] for x in flat[:len(mine) - 1]] == mine[1:]}
         return (r['again'] == 'done' and offered[:2] == ['table-flat', 'lpf2'] and 'plato-json' in offered and name == MYDATA_CSV.stem + ', matched.csv' and ready['chosen'] == 'table-flat' and ready['download'] is False and ready['file'] == [r['drawn'].name]
                 and seen['link'] == 'See your places on the map' and seen['message'].startswith('Are they where you expect them? ')
-                and rows['rows'] == rows['places'] > 0 and rows['with a match'] == rows['matched in the dataset'] > 0 and rows['located'] == 9 and rows['own columns first'] is True
+                and rows['rows'] == rows['places'] - e['regions'] == 10 and rows['with a match'] == rows['matched in the dataset'] - e['region identities'] == 9 and rows['located'] == 9 and rows['own columns first'] is True
                 and mydata_complete(e)), {'again': r['again'], 'seen': seen, 'offered': offered, 'at the step': ready, 'the spreadsheet': rows, 'ends': e, 'steps': track()['steps']}
-    attempt('Map your data: checked again, compared with the dataset converted from the table, seen on the map (the step done by saying so), and written as the spreadsheet, chosen in the list before the file for WHG (PLATO JSON, the dataset\'s own format, offered as well), with a row for each place, a match in each row the dataset matched and nine rows located; the dataset it was written from has its ten places ContainedIn their parishes, its identities, the eight locations taken from the matches and the one adopted citing the stub, and its identities naming their candidates', to_the_end)
+    attempt('Map your data: checked again, compared with the dataset converted from the table, seen on the map (the step done by saying so), and written as the spreadsheet, chosen in the list before the file for WHG (PLATO JSON, the dataset\'s own format, offered as well), with a row for each place of the table (none for a region), a match in each row the dataset matched and nine rows located; the dataset it was written from has its ten places ContainedIn their parishes, its identities, the eight locations taken from the matches and the one adopted citing the stub, and its identities naming their candidates', to_the_end)
 
     def can_fail():
         need('final', 'doc')
@@ -5626,6 +5626,7 @@ def tracker_review_checks(pw, url, tmp):
             page.reload()
             if wait_state(page, lambda s: s.get('phase') in ('detected', 'unrecognised'), T(60), 'the dataset chosen again').get('phase') != 'detected': raise RuntimeError('the dataset was not chosen again after the reload')
             step_is(page, 'lookup', 'current', 30)
+            page.evaluate("() => { for (let b; (b = document.querySelector('#methodos-track .track-stage.is-folded button'));) b.click(); }")   # (a group of steps that is done may be folded)
             page.click('#methodos-track .track-columns'); step_is(page, 'columns', 'current', 15)
             # The matching shown after the reload: the user's, once the page has it (the guesses come first, and are replaced).
             try: until(page, f"() => JSON.stringify(({MAPPING})()) === {json.dumps(json.dumps(mine))}", 20)
@@ -6222,7 +6223,7 @@ def myd_flow_checks(pw, url, tmp):
           const all = (q) => new Promise((ok) => { q.onsuccess = () => ok(q.result); }), keys = await all(st.getAllKeys()); let n = 0, decided = null;
           for (const k of keys) { const v = await all(st.get(k)), r = typeof v === 'string' ? JSON.parse(v) : v; for (const s of r.steps || []) if (s.result) { if (s.op === 'review') decided = s.result.decided; delete s.result; n++; } await all(st.put(typeof v === 'string' ? JSON.stringify(r) : r, k)); }
           db.close(); return { n, decided }; }""")
-        again(f); f.at('see'); p.click('#methodos-track .track-columns'); p.wait_for_timeout(1500)
+        again(f); f.at('see'); f.unfold(); p.click('#methodos-track .track-columns'); p.wait_for_timeout(1500)
         asked = re.sub(r'\s+', ' ', p.inner_text('#methodos-asked')) if p.is_visible('#methodos-asked') else ''; steps = f.steps()
         return stripped['n'] > 0 and bool(re.search(r'the (\d+ )?decisions? you made', asked)) and steps.get('see') == 'current' and steps.get('review') == 'done', {'taken out': stripped, 'asked': asked, 'steps': steps}
     flow('a workflow begun under the version before, whose record counts no decisions, still asks before "Change the columns" throws them away, and says how many there are', old_record)
@@ -9362,7 +9363,9 @@ def myd_door_checks(pw, url, tmp):
         with page.expect_navigation(timeout=T(30) * 1000): page.click('#whg-ask-yes')
         after = loaded_again(page)
         choose(page, MYD_FIX / '00-baseline-with-ids.csv'); until(page, "() => window.__plato?.columns?.headers", 30)
-        page.click('#methodos-done'); step_is(page, 'lookup', 'current', 120)
+        until(page, "document.getElementById('methodos-tracker').dataset.status === 'idle'", 30); page.wait_for_timeout(400)
+        page.click('#methodos-done'); step_is(page, 'check', 'current', 15); page.click('#check'); step_is(page, 'dataset', 'current', 120)
+        page.click('#convert'); step_is(page, 'lookup', 'current', 120)
         gone = page.evaluate(WHG_ASKED)                              # the line has been read: it does not follow the work to its end
         ok = (not before['shown'] and before['origins'] == [] and before['grant'] is None and before['status'] is None
               and asked['shown'] and asked['kind'] == 'allow' and asked['heading'] == 'Allow the World Historical Gazetteer?'
@@ -12926,6 +12929,7 @@ def layout_checks(browser, url):
             page.click('#methodos-done'); until(page, "() => document.querySelector('#methodos-track li[data-step=\"regions\"]')?.dataset.state === 'current' && !document.getElementById('regions-offer').hidden", 90)
             page.wait_for_timeout(700); r['step2'] = r['parked'] = L(page)
             r['row'] = page.inner_text('#methodos-track li[data-step="check"]')
+            page.evaluate("() => { for (let b; (b = document.querySelector('#methodos-track .track-stage.is-folded button'));) b.click(); }")   # (a group of steps that is done may be folded)
             page.click('#methodos-track li[data-step="check"] .track-see'); page.wait_for_timeout(300); r['reopened'] = L(page)
         finally: ctx.close()
         # The file dropped first, then the workflow followed: step 1 folds as soon as the workflow begins.
