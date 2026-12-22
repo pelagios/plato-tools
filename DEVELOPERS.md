@@ -622,14 +622,15 @@ readers link to those headings, so keep them.
   header test they share (`isSheetHeader`): two or more sheets named after PLATO's (any case, as the
   tables reader takes them), or exactly one whose first cell (`sheetRows: 1`) is that sheet's first
   column. Otherwise it is `{ format: 'csv', container: 'workbook', sheets: [{ name, hidden }], sheet }`,
-  `sheet` the first not hidden, so `isTable`, `genericProfile`, Krisis and the page treat it as a CSV
+  `sheet` the first not hidden that looks most like a table of places (`likeliestSheet` in
+  `heading-row.js`, on the first rows of each; ties keep the first), so `isTable`, `genericProfile`, Krisis and the page treat it as a CSV
   file. SheetJS is imported lazily (`useXlsx(lib)` injects one). `generic.js`'s `openSheet` reads the
   sheet with `XLSX.read(data, { cellDates: true, UTC: true, sheets: [name], dense: true })` and
   `sheet_to_json(ws, { header: 1, raw: true, UTC: true, defval: '', blankrows: true })`, each cell made
   text by `sheetCellText` (a number by `String`, so full precision, never the displayed `0.00`; a
   date `YYYY-MM-DD` at midnight, else `YYYY-MM-DDTHH:MM:SS`; it is `sheet_to_json`'s `UTC` that keeps
-  a date from shifting by the local time zone, which the TZ test catches), the header the first row
-  that is not blank, rows numbered as the workbook numbers them. A formula saved with no cached value
+  a date from shifting by the local time zone, which the TZ test catches), the header the row
+  `headingRow` says (below), rows numbered as the workbook numbers them. A formula saved with no cached value
   is found on the dense cells and reported (`generic-sheet-formula-no-value`) in either of the two
   forms SheetJS 0.20.3 reads it as: `{ t: 'e', f }` with no `v`, as SheetJS's own writer saves it
   (`test/workbooks.js` `formulaCell`), and `{ t: 'z', f, v: 0 }`, as Excel, openpyxl and pandas save
@@ -701,6 +702,25 @@ readers link to those headings, so keep them.
   and rows have no prototype, so a column called `__proto__` is kept. A CSV streams through Papa's
   chunk parser (`csvRecords`): the columns and guess read its header and first 50 rows, and the rows
   are read again, never kept. A FeatureCollection streams too, read twice (columns, then rows).
+- **Reading the user's own table** (`heading-row.js`, `columns.js`, `generic.js`, `plain-columns.js`; audit of December
+  2026). `headingRow(rows)` finds headings that stand under a title: where the first row fills one cell and is no known
+  heading, the first later row of several different words with rows under it is taken if it has a heading these tools know,
+  and only offered (`seems`) if it has none. The caller's own answer is `options.headingRow` (from 1, the file's row), put
+  on the input by `withReading`, as the first row's being a place is; the command line has `--heading-row`. CSV rows are
+  read with their blank ones (`keepBlank`), so a row's number in the report is the spreadsheet's. German, French, Spanish
+  and Italian headings are in `HEADINGS`; "Breite" and "Länge" (breadth, length) are coordinates only as a pair
+  (`PAIRED`). A decimal comma is read as a point and reported (`generic-decimal-comma`); numbers outside the degrees of
+  the earth are not guessed as coordinates. The reader counts `locations given` and `locations lost`, and `summary()`
+  then never says "No problems found." (`warn`). `datedColumns` suggests, and never assumes, a column of years as the
+  date. `tableCounts` counts places and empty rows in a second message (`columns-count`), after the columns are shown,
+  and not for a large file.
+- **The columns step in plain words** (`plain-columns.js`, drawn by `src/app.js`, tested in `test/myd-table.test.js` and
+  `myd_columns_checks`). A region column is offered as a way to tell places apart: Yes calls `methodos.answer`, which
+  makes the plan again with `has-regions` while the workflow is still at its first step. How the table is read is kept
+  with the columns when it was not simply the first row (`{ columns, reading }`, `splitMatching`), and the adapters
+  give both to later steps. The spreadsheet a workflow ends in is given the user's table as `options.ownTable`
+  (`methodos.ownTable`, `generic.js` `ownTable`): `FlatTable.ownLayout` puts their columns first, as they were, joined by
+  the place's id; with no id column, or none of these places in it, the layout is the tools' own.
 - **Rows made one place** (`columns.js`, `generic.js`; #42). A heading that only ends in `uri`, `url` or
   `iri`, or is `link`, is weak evidence of the place's address (`weakAddress`): it is a note when the
   table has a column of ids (`link` excepted), when it names something else's address (`source_url`,

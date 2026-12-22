@@ -4,7 +4,8 @@
 // window.__plato for automated tests; nothing else reads it.
 import { fmtBytes, formatName, progressText, summary, groups, draftNote, explainedLines } from './engine/words.js';
 import { COLUMN_CHOICES, COLUMN_WORDS, columnWarnings, columnProblem, READING_WORDS, PASTE_WORDS } from './engine/words.js';
-import { mappingToSave, levelChoices, ROW_NUMBER, ROW_NUMBER_REASON, rowNumberId } from './engine/hermes/columns.js';
+import { mappingToSave, levelChoices, ROW_NUMBER, ROW_NUMBER_REASON, rowNumberId, noDegrees, commaWords } from './engine/hermes/columns.js';
+import { PLAIN_COLUMNS, PLAIN_CHOICES, choiceGroups, plainReason, plainWarning, plainFile, whgMissing, regionColumns } from './engine/plain-columns.js';
 import { pastedListFile } from './engine/hermes/pasted.js';
 // Hermes: grouping similar spellings for lookup, a panel of its own (src/hermes-spellings.js).
 import { spellingsPanel } from './hermes-spellings.js';
@@ -111,6 +112,7 @@ function onMessage({ data }) {
   else if (data.type === 'progress') onProgress(data);
   else if (data.type === 'done') onDone(data);
   else if (data.type === 'columns') onColumns(data);
+  else if (data.type === 'columns-count') onColumnsCount(data);
   else if (data.type === 'tei-keys') onTeiKeys(data);
   else if (data.type === 'places') onPlaces(data);   // Krisis: gazetteer lookup
   else if (data.type === 'located') locating?.settle(data);   // the workflow's step that takes the matched places' locations (locateRun)
@@ -144,15 +146,22 @@ function choose(list) {
   Object.assign(state, { phase: 'detecting' });
   worker.postMessage({ cmd: 'detect', files });
 }
+/** The line for the file chosen: what it is; for a table of places, how many places and columns it has, once they are counted (onColumnsCount). */
+function sayChosen() {
+  const counted = isTable(input) ? countedWords() : null, plain = isPlain() ? plainFile(input) : null;
+  $('chosen-line').querySelector('.chosen-what').textContent = isPlain() && (counted || plain) ? `${files.map((f) => f.name).join(', ')}: ${counted || plain}` : `${chosenWords(files)}: ${formatName(input)}${counted ? `: ${counted}` : ''}`;
+  const p = $('chosen').querySelector('p'), said = p?.querySelector('.table-count');
+  if (said) said.textContent = counted ? ` ${counted.charAt(0).toUpperCase()}${counted.slice(1)}.` : '';
+}
 function onDetected({ input: inp, targets: t }) {
   input = inp; targets = t;
   const p = $('chosen').querySelector('p');
   // Not recognised, or recognised and refused with a reason (a IIIF Georeference Annotation): input.js, readable().
   if (!inp.format || inp.reason !== undefined) { foldFiles(false); p.innerHTML = `<span class="warn">${escapeHtml(inp.reason)}</span>`; Object.assign(state, { phase: 'unrecognised', reason: inp.reason }); return; }
   const what = formatName(inp);
-  $('chosen-line').querySelector('.chosen-what').textContent = `${chosenWords(files)}: ${what}`;
+  sayChosen();
   // Escaped: a workbook's sheet, named in it, is the file's own text.
-  p.innerHTML = `This looks like <span class="detected">${escapeHtml(what)}</span>.`;
+  p.innerHTML = `This looks like <span class="detected">${escapeHtml(what)}</span>.<span class="table-count"></span>`;
   fillTargets();
   if (tool) chooseTool(tool);   // a tool chosen first: narrowed again for this file (Arithmos: N-Triples, now that it is offered)
   methodos.detected();   // Methodos: a step writing the file in its own format offers it to download
@@ -284,12 +293,15 @@ function start(action, earlier) {
     // A table is finished by the review's own matching of its columns, unless another has been loaded since: that is sent, and said to differ.
     ...(isTable(input) && columns && reviewMapping !== undefined && mappingText(columnOptions()) !== reviewMapping ? { columns: columnOptions() } : {}) } });
   // Elenchos: a check given candidate sets (`earlier`), one file for each, to check the files chosen with.
-  else worker.postMessage({ cmd: 'run', files, action, target, candidates: action === 'check' && earlier?.length ? earlier : undefined, options: { base, typing: $('typing').checked, cube: target === 'ntriples' && $('cube').checked, gzip: action === 'convert' && $('gzip').checked, authorityLinks: action === 'convert' && /^lpf/.test(target) && $('authority-links').checked,
+  // The spreadsheet a workflow ends in gives the user's own columns first, so it is sent the table they came from.
+  else if (target === 'table-flat' && (isPlain() || methodos.step())) methodos.ownTable().then((t) => { const m = t && splitMatching(t.kept); runNow(m ? { files: t.files, columns: m.columns, ...m.reading } : undefined); });
+  else runNow();
+  function runNow(ownTable) { worker.postMessage({ cmd: 'run', files, action, target, candidates: action === 'check' && earlier?.length ? earlier : undefined, options: { base, ...(ownTable ? { ownTable } : {}), typing: $('typing').checked, cube: target === 'ntriples' && $('cube').checked, gzip: action === 'convert' && $('gzip').checked, authorityLinks: action === 'convert' && /^lpf/.test(target) && $('authority-links').checked,
     // Hermes: the matching of columns shown, as chosen (the same JSON as the command line's --columns,
     // a pattern column in its object form), and the reading options chosen.
     ...(isTable(input) && columns ? { columns: columnOptions() } : {}), ...sheetOption(), ...readingOptions(), ...(isTable(input) ? spellings.options() : {}),
     // Map your data, the table said to give regions: with no base address they are minted under the temporary stand-in, as the places are (generic.js).
-    ...(action === 'convert' && methodos.step()?.answers?.['has-regions'] === true ? { standInRegions: true } : {}) } });
+    ...(action === 'convert' && methodos.step()?.answers?.['has-regions'] === true ? { standInRegions: true } : {}) } }); }
 }
 // Agora's options, from the Options panel: only those given are sent.
 function publishOptions() {
@@ -337,8 +349,8 @@ function onDone({ report, outputs, work: found, incomplete }) {
   if (runOp) { methodos.ended({ op: runOp, report, outputs: outputs || [], incomplete: !!incomplete }); runOp = null; }
   buttons(false);
   $('progress').hidden = true; $('result').hidden = false;
-  const { problems, counted } = (isPlain() && state.action === 'apply' && decisionsSummary(report)) || summary(report, state.action);
-  $('summary').innerHTML = `<span class="${report.errors ? 'warn' : 'good'}">${problems}</span> ` + escapeHtml(counted);
+  const { problems, counted, warn } = (isPlain() && state.action === 'apply' && decisionsSummary(report)) || summary(report, state.action);
+  $('summary').innerHTML = `<span class="${report.errors || warn ? 'warn' : 'good'}">${escapeHtml(problems)}</span> ` + escapeHtml(counted);
   const saves = $('saves'); saves.innerHTML = '';
   for (const o of outputs || []) {
     const b = document.createElement('button'); b.className = 'primary';
@@ -466,7 +478,23 @@ const isTable = (inp) => inp?.format === 'csv' || inp?.format === 'geojson';
 // A workbook read as a table of places: the sheet read (the first not hidden, until another is
 // chosen), sent with every command that reads the table.
 const isSheet = (inp) => inp?.format === 'csv' && inp.container === 'workbook';
-const sheetOption = () => (isSheet(input) && input.sheet !== undefined ? { sheet: input.sheet } : {});
+const sheetOption = () => ({ ...(isSheet(input) && input.sheet !== undefined ? { sheet: input.sheet } : {}), ...(headingFor === input && headingRow ? { headingRow } : {}) });
+// The row the headings are in, once the user has said (the engine's own reading of it otherwise: hermes/heading-row.js),
+// for the file detected and the sheet read; sent with the sheet, by every command that reads the table.
+let headingFor = null, headingRow = null;
+/** How the table is read, for a workflow to keep with its columns: only what a run could not tell for itself, or null. */
+function readingKept() {
+  if (!isTable(input)) return null;
+  const { sheet, ...rows } = sheetOption(), r = { ...(input.sheets?.length > 1 ? { sheet } : {}), ...rows, ...(input.headingDoubt === true ? firstRowOption() : {}) };
+  return Object.keys(r).length ? r : null;
+}
+/** A table read again as a workflow kept it (readingKept). */
+function applyReading(r) {
+  if (!r) return;
+  if (isSheet(input) && input.sheets.some((s) => s.name === r.sheet)) input.sheet = r.sheet;
+  if (Number.isInteger(r.headingRow)) { headingFor = input; headingRow = r.headingRow; }
+  if (typeof r.firstRowIsPlace === 'boolean') { firstRowOption(); firstRowOn = r.firstRowIsPlace; if ($('reading-firstRowIsPlace')) $('reading-firstRowIsPlace').checked = firstRowOn; }
+}
 // A table of one column that may have no heading row (input.js, headingDoubt): its first row is read as
 // a place while the Reading option says so, as it does until it is unticked. Sent with every command
 // that reads the table's columns, and with a run's options (readingOptions).
@@ -506,6 +534,8 @@ function onColumns(d) {
   columns = { headers: d.headers, examples: own(d.examples), fields: d.fields, mapping: own(d.mapping), reasons: own(d.reasons), gazetteer: d.gazetteer || [],
     // A column of a gazetteer's ids: the pattern suggested for it, and the patterns confirmed (or saved).
     patterns: own(d.patterns || {}), suggested: own(d.suggested || {}), first: own(d.mapping),
+    // The columns of values that look like dates, and the row the headings were read from.
+    dated: own(d.dated || {}), heading: d.heading || null,
     // A region's level ("within"), and a column split into levels, as the engine read them (columns.js).
     levels: own(d.levels || {}), splits: own(Object.fromEntries(Object.entries(d.splits || {}).map(([h, x]) => [h, { ...x, levels: [...x.levels] }]))) };
   // A saved matching that numbers the rows (columns.js, ROW_NUMBER): the made column is shown last, as "Number the rows" adds it.
@@ -520,10 +550,38 @@ function onColumns(d) {
   if (d.id === reviewColumnsAsked) { reviewMapping = mappingText(columnOptions()); state.reviewColumns = Object.assign(Object.create(null), columns.mapping); }
   gateOnColumns();
 }
+/** How many rows the table has (the engine counts them after the columns are shown; not for a large file). */
+function onColumnsCount(d) {
+  if (d.id !== columnsAsked || !columns || d.rows === undefined) return;
+  columns.counts = { rows: d.rows, empty: d.empty, filled: Object.assign(Object.create(null), d.filled) };
+  sayChosen();
+  state.columns.counted = countedWords();
+}
+/**
+ * The table in a few words: "12 places, 5 columns (1 empty row skipped)". Each row is a place where one column is the
+ * name and none the address (rows of one address are one place); otherwise the rows are counted as rows.
+ */
+function countedWords() {
+  const c = columns?.counts;
+  if (!c) return null;
+  const read = (f) => columns.headers.filter((h) => columns.mapping[h] === f), [name] = read('name');
+  const each = name !== undefined && !read('address').length && !read('alternativeNames').length && !$('reading-sameId')?.checked;
+  const places = each ? c.filled[name] : undefined;
+  return COLUMN_WORDS.counted({ places, rows: c.rows, columns: columns.headers.filter((h) => h !== ROW_NUMBER).length, empty: c.empty, unnamed: each ? c.rows - places : 0 });
+}
+/** The headings read from another row: the table is then another, so its columns are read again and guessed afresh. */
+function useHeadings(row) {
+  headingFor = input; headingRow = row;
+  columns = null; state.columns = null;
+  spellings.reset(true);
+  requestColumns();
+  gateOnColumns();
+}
 // Another sheet of the workbook: its columns are asked for again, and guessed afresh.
 function chooseSheet(name) {
   if (!isSheet(input) || !input.sheets.some((s) => s.name === name)) return;
   input.sheet = name;
+  headingRow = null;   // another sheet's headings are its own
   $('chosen').querySelector('p').innerHTML = `This looks like <span class="detected">${escapeHtml(formatName(input))}</span>.`;
   columns = null; state.columns = null;
   spellings.reset(true);   // groups found in another sheet are not this one's
@@ -539,14 +597,20 @@ function chooseSheet(name) {
 const rowsNumbered = () => !!columns && columns.mapping[ROW_NUMBER] === 'id' && columns.headers.includes(ROW_NUMBER);
 // As many examples as the file's own columns show (three, or fewer for a short file).
 const rowNumberExamples = () => Array.from({ length: Math.max(1, ...columns.headers.filter((h) => h !== ROW_NUMBER).map((h) => (columns.examples[h] || []).length)) }, (_, k) => rowNumberId(k + 1));
-function numberRows() {
+// In a scholar-facing workflow (`goOn`) the numbers are what the step was waiting for: the step is said done by the same
+// press, unless something else on it still needs an answer.
+function numberRows({ goOn = false } = {}) {
   if (!columns || rowsNumbered() || columns.headers.includes(ROW_NUMBER) || state.columnsLocked) return;
   columns.headers.push(ROW_NUMBER);
   columns.mapping[ROW_NUMBER] = 'id'; columns.reasons[ROW_NUMBER] = ROW_NUMBER_REASON; columns.examples[ROW_NUMBER] = rowNumberExamples();
   clearPreview();
   renderColumns();
   gateOnColumns();
+  const done = $('methodos-done');
+  if (goOn && canGoOn() && done && !done.hidden && !done.disabled) done.click();
 }
+/** Whether nothing but the rows' numbers stands between the columns and the next step: no other warning, and no question about regions open. */
+const canGoOn = () => !!regionStep() && !regionsAsked() && !state.columns.warnings.some((w) => w !== COLUMN_WORDS.noIds);
 function removeRowNumbers() {
   if (!rowsNumbered()) return;
   columns.headers = columns.headers.filter((h) => h !== ROW_NUMBER);
@@ -559,10 +623,14 @@ function removeRowNumbers() {
 function choiceOptions(chosen) {
   const keys = [...Object.keys(COLUMN_CHOICES).filter((k) => columns.fields[k] || k === 'note' || k === 'skip'),
     ...Object.keys(columns.fields).filter((k) => !COLUMN_CHOICES[k])];     // a field these words do not yet name
-  return keys.map((k) => `<option value="${k}"${k === chosen ? ' selected' : ''}>${escapeHtml(COLUMN_CHOICES[k] || k)}</option>`).join('');
+  const option = (k, words) => `<option value="${k}"${k === chosen ? ' selected' : ''}>${escapeHtml(words)}</option>`;
+  // In a scholar-facing workflow the few that most tables need come first, in plain words, and the rest under "More".
+  if (isPlain()) return choiceGroups(keys).map(([h, ks]) => `<optgroup label="${h}">${ks.map(([k, words]) => option(k, words)).join('')}</optgroup>`).join('');
+  return keys.map((k) => option(k, COLUMN_CHOICES[k] || k)).join('');
 }
 function renderColumns() {
-  const W = COLUMN_WORDS, c = columns, geojson = input.format === 'geojson';
+  const c = columns, geojson = input.format === 'geojson', plain = isPlain(), W = plain ? { ...COLUMN_WORDS, ...PLAIN_COLUMNS } : COLUMN_WORDS;
+  const why = (h) => escapeHtml(plain ? plainReason(c.reasons[h] || '') : c.reasons[h] || '');
   const rows = c.headers.map((h, i) => {
     const ex = c.examples[h] || [];
     // The made column of row numbers: named as made up, read as the id and nothing else, with a button to take it away.
@@ -570,26 +638,82 @@ function renderColumns() {
       return `<tr class="column-made"><th scope="row">${escapeHtml(W.rowNumberColumn)}</th>`
         + `<td><ul class="examples">${ex.map((v) => `<li>${escapeHtml(v)}</li>`).join('')}</ul></td>`
         + `<td>${escapeHtml(COLUMN_CHOICES.id)} <button type="button" id="columns-unnumber">${escapeHtml(W.removeNumbers)}</button></td>`
-        + `<td id="column-why-${i}" class="why-guess">${escapeHtml(c.reasons[h] || '')}</td></tr>`;
+        + `<td id="column-why-${i}" class="why-guess">${plain ? escapeHtml(PLAIN_COLUMNS.numbered) : why(h)}</td></tr>`;
     }
     return `<tr><th scope="row"><code>${escapeHtml(h)}</code></th>`
       + `<td>${ex.length ? `<ul class="examples">${ex.map((v) => `<li>${escapeHtml(v.length > 60 ? v.slice(0, 59) + '…' : v)}</li>`).join('')}</ul>` : `<em>${W.noExamples}</em>`}</td>`
       + `<td><label for="column-${i}" class="visually-hidden">${escapeHtml(W.selectLabel(h))}</label><select id="column-${i}" data-column="${i}" aria-describedby="column-why-${i}">${choiceOptions(c.mapping[h])}</select>${patternControl(h, i)}<span id="column-extra-${i}" class="column-extra">${extraControls(h, i)}</span></td>`
-      + `<td id="column-why-${i}" class="why-guess">${escapeHtml(c.reasons[h] || '')}</td></tr>`;
+      + `<td id="column-why-${i}" class="why-guess">${why(h)}</td></tr>`;
   }).join('');
-  $('columns').innerHTML = `<h3 id="columns-h">${W.heading}</h3>${sheetControl()}<p>${escapeHtml(W.intro(geojson))} ${escapeHtml(W.base)}</p>`
+  $('columns').innerHTML = `<h3 id="columns-h">${W.heading}</h3>${sheetControl()}<p>${escapeHtml(plain ? W.intro : `${W.intro(geojson)} ${W.base}`)}</p>`
+    + headingControl() + '<div id="columns-regions" class="columns-offer" aria-live="polite" hidden></div>'
     + `<p id="columns-locked" class="columns-locked" hidden>${escapeHtml(REVIEW_WORDS.columnsLocked)}</p>`
     + `<div class="columns-scroll"><table class="columns-table"><caption>${escapeHtml(W.caption(files[0]?.name || '', geojson))}</caption>`
     + `<thead><tr><th scope="col">${W.column}</th><th scope="col">${W.examples}</th><th scope="col">${W.readAs}</th><th scope="col">${W.why}</th></tr></thead><tbody>${rows}</tbody></table></div>`
     + `<div id="columns-messages" aria-live="polite">${c.messages.map((m) => `<p>${escapeHtml(m)}</p>`).join('')}</div>`
-    + `<div id="columns-warnings" aria-live="polite"></div>`
+    + `<div id="columns-warnings" aria-live="polite"></div><p id="columns-whg" class="columns-hint" hidden></p>`
     + `<div class="actions columns-files"><button type="button" id="columns-save">${W.save}</button><button type="button" id="columns-load">${W.load}</button>`
     + `<input type="file" id="columns-file" accept=".json,application/json" hidden aria-label="${W.loadLabel}"><small>${escapeHtml(W.saveNote)}</small></div>`;
   $('columns-save').onclick = saveMatching;
   $('columns-load').onclick = () => $('columns-file').click();
   $('columns-file').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) loadMatching(f); };
+  // On a narrow screen each column is a card (styles.css), which takes a table's meaning from it unless it is said.
+  if (plain) {
+    const t = document.querySelector('#columns .columns-table'), role = (sel, r) => { for (const e of t.querySelectorAll(sel)) e.setAttribute('role', r); };
+    t.classList.add('as-cards'); t.setAttribute('role', 'table');
+    role('thead, tbody', 'rowgroup'); role('tr', 'row'); role('td', 'cell'); role('thead th', 'columnheader'); role('tbody th', 'rowheader');
+  }
+  columnsFold();
   renderColumnWarnings();
   lockColumns();
+}
+/** The row the headings were read from, where it is not simply the first, or may be another: said, with one press for each (hermes/heading-row.js). */
+function headingControl() {
+  const g = columns.heading, W = COLUMN_WORDS;
+  if (!g || (g.row === 1 && !g.other)) return '';
+  // Asked only until it is answered; the way back stays.
+  const answered = headingFor === input && headingRow === g.row, asks = !answered && g.other > g.row, use = (row, words) => `<button type="button" data-heading-row="${row}">${escapeHtml(words)}</button>`;
+  return `<p id="columns-headings" class="columns-offer">${escapeHtml(asks ? W.headingsSeem(g.other) : W.headingsFrom(g.row))} ${asks ? `${use(g.other, W.headingsUse(g.other))} ${use(g.row, W.headingsKeep(g.row))}` : use(g.other || 1, W.headingsUse(g.other || 1))}</p>`;
+}
+// In a scholar-facing workflow what is not needed to check the columns (the reading options, groups of spellings, the
+// preview, saving the matching and loading one) is in a fold under them, and put back where it was outside one. The
+// reading options stay in sight where one of them is a question about this file (a list whose first row may be a name).
+const COLUMN_PARTS = ['reading', 'spellings', 'preview', 'preview-result'].map((id) => (id === 'preview' ? document.querySelector('#action > .previewing') : $(id)));
+const columnMarks = new Map();
+function columnsFold() {
+  const plain = isPlain() && isTable(input), box = $('columns-expert'), body = $('columns-expert-body');
+  for (const node of COLUMN_PARTS) {
+    const fold = plain && !(node.id === 'reading' && input.headingDoubt === true);
+    if (fold && node.parentElement !== body) { const mark = document.createComment('columns'); node.before(mark); columnMarks.set(node, mark); body.append(node); }
+    if (!fold && node.parentElement === body) { columnMarks.get(node).replaceWith(node); columnMarks.delete(node); }
+  }
+  const files = document.querySelector('#columns .columns-files');
+  if (plain && files) $('columns-expert-files').replaceChildren(files);
+  if (!plain) { $('columns-expert-files').replaceChildren(); box.open = false; }
+  box.hidden = !plain;
+  box.querySelector('summary').textContent = PLAIN_COLUMNS.expertSummary; box.querySelector('.expert-note').textContent = PLAIN_COLUMNS.expertNote;
+}
+// The regions a table gives, offered at the columns of a scholar-facing workflow that asks about them ("has-regions",
+// no by default): yes makes its plan again with the step that settles them (src/methodos/page.js, answer).
+let regionsRefused = null;   // the workflow, by its id, whose user said no here
+const regionStep = () => { const s = isPlain() ? methodos?.step() : null; return s?.op === 'read.columns' && typeof s.answers['has-regions'] === 'boolean' ? s : null; };
+function regionsOffered() {
+  const s = regionStep(), cols = s && columns ? regionColumns(columns.mapping, isCountryHeading) : [];
+  if (!cols.length) return null;
+  const on = s.answers['has-regions'];
+  return { cols, on, refused: !on && regionsRefused === methodos.id() };   // open until one is pressed
+}
+const regionsAsked = () => { const o = regionsOffered(); return !!o && !o.on && !o.refused; };
+function renderColumnOffers() {
+  const box = $('columns-regions'), hint = $('columns-whg');
+  if (!box || !columns) return;
+  const o = regionsOffered(), P = PLAIN_COLUMNS;
+  box.hidden = !o;
+  const html = !o ? '' : o.refused ? `<p>${escapeHtml(P.regionsNotUsed)} <button type="button" data-regions="yes">${escapeHtml(P.regionsUse)}</button></p>` : o.on ? `<p>${escapeHtml(P.regionsOn(o.cols))} <button type="button" data-regions="no">${escapeHtml(P.regionsOff)}</button></p>`
+    : `<p>${escapeHtml(P.regions(o.cols))}</p><p><button type="button" data-regions="yes">${escapeHtml(P.regionsYes)}</button> <button type="button" data-regions="no">${escapeHtml(P.regionsNo)}</button></p>`;
+  if (box.innerHTML !== html) box.innerHTML = html;
+  const missing = regionStep() ? whgMissing(columns.mapping) : [];
+  hint.hidden = !missing.length; hint.textContent = missing.length ? P.whg(missing) : '';
 }
 // Krisis: while a review is shown, the columns are read as the review was made, and cannot be chosen
 // one by one; a saved matching can still be loaded, and Finish then sends it, and says it differs.
@@ -629,10 +753,15 @@ const usedLevels = () => {
 };
 function extraControls(h, i) {
   const W = COLUMN_WORDS, c = columns;
+  if (c.mapping[h] === 'note' && Object.hasOwn(c.dated, h) && !Object.values(c.mapping).some((f) => ['date', 'start', 'end'].includes(f))) {
+    return `<small class="column-hint" data-hint="date">${escapeHtml(W.datesLook)} <button type="button" data-date-column="${i}" aria-label="${escapeHtml(W.datesUseLabel(h))}">${escapeHtml(W.datesUse)}</button></small>`;
+  }
   if (c.mapping[h] === 'within' && Object.hasOwn(c.levels, h)) {
     const options = levelChoices(c.levels[h], usedLevels()).map((l) => `<option value="${l}"${l === c.levels[h] ? ' selected' : ''}>${l}</option>`).join('');
     // A column headed as a country is also the lookup's country hint (hermes/columns.js isCountryHeading), said beside it.
     const hint = isCountryHeading(h) ? `<small class="column-hint" data-hint="country">${escapeHtml(COUNTRY_HINT)}</small>` : '';
+    // One region has nothing to be put in order with.
+    if (isPlain() && Object.values(c.mapping).filter((f) => f === 'within' || f === 'split').length < 2) return hint;
     return hint + ` <label class="column-level" data-tip="${escapeHtml(W.levelTip)}">${escapeHtml(W.level)} <select id="column-level-${i}" data-level-column="${i}" aria-label="${escapeHtml(W.levelLabel(h))}">${options}</select></label>`;
   }
   if (c.mapping[h] === 'split' && Object.hasOwn(c.splits, h)) {
@@ -693,12 +822,18 @@ function chooseSplit(i, what, el) {
 }
 function renderColumnWarnings() {
   const warnings = columnWarnings(columns.mapping, columns.gazetteer, columns.suggested, columns.patterns, columns.levels, columns.splits);
+  // A column chosen as a latitude or longitude, none of whose examples is one: every location would be lost, which is said here, where it can be put right.
+  for (const h of columns.headers) if (noDegrees(columns.examples[h] || [], columns.mapping[h])) warnings.push(COLUMN_WORDS.noDegrees(h, columns.mapping[h], columns.examples[h][0]));
   // No ids: in place of the warning's sentence, what it means and the one press that puts it right.
-  const W = COLUMN_WORDS;
+  const W = COLUMN_WORDS, plain = isPlain(), P = PLAIN_COLUMNS;
+  if (state.columns) state.columns.warnings = warnings;
+  else state.columns = { warnings };
   $('columns-warnings').innerHTML = warnings.map((w) => (w === W.noIds && !columns.headers.includes(ROW_NUMBER)
-    ? `<p class="warn" id="columns-no-ids">${escapeHtml(W.noIdsOffer)} <button type="button" id="columns-number" data-tip="${escapeHtml(W.numberRowsTip)}">${escapeHtml(W.numberRows)}</button> <small>${escapeHtml(W.numberRowsNote)}</small></p>`
-    : `<p class="warn">${escapeHtml(w)}</p>`)).join('');
+    ? plain ? `<p class="warn" id="columns-no-ids">${escapeHtml(P.noIds)}<br><button type="button" id="columns-number"${canGoOn() ? ' data-go-on' : ''}>${escapeHtml(canGoOn() ? P.numberAndGo : P.number)}</button></p>`
+      : `<p class="warn" id="columns-no-ids">${escapeHtml(W.noIdsOffer)} <button type="button" id="columns-number" data-tip="${escapeHtml(W.numberRowsTip)}">${escapeHtml(W.numberRows)}</button> <small>${escapeHtml(W.numberRowsNote)}</small></p>`
+    : `<p class="warn">${escapeHtml(plain ? plainWarning(w) : w)}</p>`)).join('');
   if ($('columns-number')) $('columns-number').disabled = !!state.columnsLocked;
+  renderColumnOffers();
   state.columns = { headers: [...columns.headers], mapping: Object.assign(Object.create(null), columns.mapping), reasons: Object.assign(Object.create(null), columns.reasons), examples: columns.examples, warnings, messages: [...columns.messages],
     patterns: Object.assign(Object.create(null), columns.patterns), suggested: Object.assign(Object.create(null), columns.suggested),
     levels: Object.assign(Object.create(null), columns.levels), splits: JSON.parse(JSON.stringify(columns.splits)) };
@@ -718,9 +853,9 @@ function chooseColumn(i, field) {
     });
   }
   const before = columns.mapping[h];
-  columns.mapping[h] = field; columns.reasons[h] = W.youChose;
+  columns.mapping[h] = field; columns.reasons[h] = [W.youChose, field === 'latitude' || field === 'longitude' ? commaWords(columns.examples[h] || []) : ''].filter(Boolean).join('; ');
   clearPreview();
-  $(`column-why-${i}`).textContent = W.youChose;
+  $(`column-why-${i}`).textContent = columns.reasons[h];
   // A region takes the next level; one no longer a region gives its level up. A split starts from its examples.
   if (field !== 'within' && Object.hasOwn(columns.levels, h)) { delete columns.levels[h]; closeUpLevels(); }
   if (field !== 'split') delete columns.splits[h];
@@ -732,6 +867,7 @@ function chooseColumn(i, field) {
   // Rows with the same id are one place only while a column is the id.
   if ($('reading-sameId')?.checked && !hasIdColumn()) { $('reading-sameId').checked = false; readingMessage(READING_WORDS.sameIdNoId); }
   renderColumnWarnings();
+  sayChosen();
 }
 function dropPattern(h, i) {
   delete columns.patterns[h];
@@ -761,9 +897,11 @@ function saveMatching() {
   const mapped = columns.headers.map((h) => `${JSON.stringify(h)}: ${JSON.stringify(saved[h])}`);
   // With groups of spellings ticked, the mapping and the groups side by side ({ columns, clusters },
   // src/engine/hermes/cluster.js): never inside the mapping, where any key could be a column's heading.
-  const groups = spellings.confirmed();
-  const text = Object.keys(groups).length
-    ? `{\n  "columns": {\n${mapped.map((l) => `    ${l}`).join(',\n')}\n  },\n  "clusters": ${JSON.stringify(groups, null, 2).replace(/\n/g, '\n  ')}\n}\n`
+  const groups = spellings.confirmed(), { headingRow: row } = sheetOption();
+  // The row of the headings, where the user has said it, is saved beside them ({ columns, reading }).
+  const beside = { ...(Object.keys(groups).length ? { clusters: groups } : {}), ...(row ? { reading: { headingRow: row } } : {}) };
+  const text = Object.keys(beside).length
+    ? `{\n  "columns": {\n${mapped.map((l) => `    ${l}`).join(',\n')}\n  }${Object.entries(beside).map(([k, v]) => `,\n  "${k}": ${JSON.stringify(v, null, 2).replace(/\n/g, '\n  ')}`).join('')}\n}\n`
     : `{\n${mapped.map((l) => `  ${l}`).join(',\n')}\n}\n`;
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   a.download = (files[0]?.name || 'table').replace(/\.gz$/i, '').replace(/\.[^.]+$/, '') + '-columns.json';
@@ -779,7 +917,8 @@ async function loadMatching(file) {
     return;
   }
   // A matching saved with groups of spellings: the mapping is read as before, and the groups shown, ticked as saved.
-  const { columns: mapping, clusters } = splitMatching(saved);
+  const { columns: mapping, clusters, reading } = splitMatching(saved);
+  applyReading(reading);
   if (clusters !== undefined) {
     try { spellings.load(clusters); }
     catch (e) { $('columns-messages').innerHTML = `<p class="warn">${escapeHtml(e.message)}</p>`; return; }
@@ -787,7 +926,15 @@ async function loadMatching(file) {
   requestColumns(mapping, file.name);
 }
 $('columns').addEventListener('click', (e) => {
-  if (e.target.id === 'columns-number') numberRows();
+  if (e.target.id === 'columns-number') numberRows({ goOn: 'goOn' in e.target.dataset });
+  else if (e.target.dataset.headingRow) useHeadings(Number(e.target.dataset.headingRow));
+  else if (e.target.dataset.dateColumn) { const i = Number(e.target.dataset.dateColumn); $(`column-${i}`).value = 'date'; chooseColumn(i, 'date'); $(`column-${i}`).focus(); }
+  else if (e.target.dataset.regions) {
+    const yes = e.target.dataset.regions === 'yes', s = regionStep();
+    regionsRefused = yes ? null : methodos.id();
+    if (s && s.answers['has-regions'] !== yes) methodos.answer('has-regions', yes);
+    renderColumnWarnings();   // the offer goes, or says what was chosen once the plan is made again (onStep)
+  }
   else if (e.target.id === 'columns-unnumber') removeRowNumbers();
 });
 $('columns').addEventListener('change', (e) => {
@@ -1177,7 +1324,7 @@ function plainWords(plain) {
   for (const [o, own] of OWN_PARTS) o.textContent = plain ? PLAIN_PARTS[o.value] : own;
   // The preview puts the queries exactly as sent where they belong (the fold, or under its own words), and a review open says what saving cites in the
   // words of the page as it now is: both drawn again when that changes (once the page's own script has run to its end: this is first called before it has).
-  if (plain !== plainShown) { plainShown = plain; queueMicrotask(() => { refreshPreview(); if (work) $('finish-cites').textContent = (plain ? plainCites : LW.cites)(citedSources()); regionIdentityWords(); if (!$('regions').hidden) drawRegions(); wikidata.refresh(); }); }
+  if (plain !== plainShown) { plainShown = plain; queueMicrotask(() => { if (columns && isTable(input)) { renderColumns(); sayChosen(); } else columnsFold(); refreshPreview(); if (work) $('finish-cites').textContent = (plain ? plainCites : LW.cites)(citedSources()); regionIdentityWords(); if (!$('regions').hidden) drawRegions(); wikidata.refresh(); }); }
 }
 /**
  * In a scholar-facing workflow, step 2 shows the step's own action and nothing else: Check or Convert at a step that
@@ -1199,6 +1346,7 @@ function expertFold() {
   if (!plain) box.open = false;
   box.querySelector('summary').textContent = EXPERT_SUMMARY; box.querySelector('.expert-note').textContent = EXPERT_NOTE;
   plainWords(plain);
+  renderColumnOffers();
   // The step is said in the centre's title: step 2's own heading ("Check it, convert it, …") is for the tools used on their own.
   $('action-h').hidden = plain && !tool;
   // With every step done, Convert is what is left of step 2: it stands alone, as the main button, without Check.
@@ -1560,7 +1708,8 @@ methodos = mountMethodos({
     target: () => $('target').value,
     compareWith: (earlier) => start('compare', earlier),
     // The matching a workflow's step kept, shown again for the table chosen, as "Use a saved matching…" shows one: not while the file is still being looked at.
-    applyMapping: (m, name) => { if (!isTable(input) || state.phase === 'detecting') return false; requestColumns(m, name); return true; },
+    applyMapping: (m, name) => { if (!isTable(input) || state.phase === 'detecting') return false; const { columns: mapping, reading } = splitMatching(m); applyReading(reading); requestColumns(mapping, name); return true; },
+    reading: readingKept,
     review: () => (work ? { text: serialiseWork(work), name: workName } : null),
     // The map-image tool, once opened (src/georef/app.js): its image's name, its points, whether they are fitted, the files saved; null until it is.
     georef: () => georef?.summary() ?? null,

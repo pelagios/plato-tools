@@ -164,6 +164,7 @@ function stepList(list, steps, at, done, notes = [], plain = false) {
  *   pick()           open step 1's file picker;           output(name)   a File the last run wrote;
  *   ready()          a promise, settled when the engine is ready for a file;
  *   mapping()        the matching of columns shown, or null;
+ *   reading()        optional: how the table is read, where a run must be told ({ sheet, headingRow, firstRowIsPlace }), or null;
  *   numbered()       optional: whether the rows of the table are numbered for ids ("Number the rows"), no column being the id;
  *   target()         the format chosen to convert to, as a conversion's target key;
  *   compareWith(files)  run the version check of the files chosen against `files`, as "Compare with the earlier version…" does once they are chosen;
@@ -771,7 +772,9 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       // A table the steps after could not use is told so here, with the remedy, not three steps on (simple S1, robust R-07).
       const why = columnsProblem(m, { recipe: wf.recipe?.key, numbered: !!page.numbered?.() });
       if (why) throw new Error(why);
-      return { mapping: await refsHeld([new File([JSON.stringify(m, null, 2)], 'columns.json', { type: 'application/json' })], 'mapping') };
+      // With how the table is read (its sheet, the row of its headings), where that was not simply its first row: the steps after read it so too.
+      const reading = page.reading?.();
+      return { mapping: await refsHeld([new File([JSON.stringify(reading ? { columns: m, reading } : m, null, 2)], 'columns.json', { type: 'application/json' })], 'mapping') };
     }
     if (s.op === 'lookup.levels') {
       // The region review open on the page, of the dataset this step takes, with every region settled.
@@ -2142,7 +2145,30 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (s.op !== 'convert') return null;
     return { step: s.id, value: typeof s.options?.target === 'string' ? s.options.target : null, choices: asks(s) ? recipeOf(wf).asks?.target?.choices || [] : [] };
   };
+  /**
+   * An answer to one of the recipe's questions changed at the workflow's first step (the regions, offered at the columns
+   * once the table is seen to give them), as if it had been given at the start: the plan is made again with it. Nothing is
+   * done yet at that step, so nothing is lost; at any later step it changes nothing.
+   */
+  function answer(key, value) {
+    chain(async () => {
+      const recipe = wf && !changed && !viewing ? recipeOf(wf) : null, s = recipe && atStep();
+      if (!s || s.id !== wf.steps[0].id || !Object.hasOwn(recipe.asks || {}, key) || wf.answers[key] === value) return;
+      wf = { ...wf, ...runner.start(recipe, { ...wf.answers, [key]: value }, wf.files) };
+      say(null); await keep(); render(false);
+    });
+  }
+  /** The table the workflow began with and the columns as they were matched, for its result to give back (hermes/generic.js, ownTable); null when they are not held. */
+  async function ownTable() {
+    const made = wf && !changed && !viewing ? wf.steps.find((x) => x.op === 'read.columns' && x.state === 'done') : null, ref = made?.outputs?.mapping?.[0];
+    if (!ref) return null;
+    const held = async (r) => heldFor(r) || await outs.get(r);
+    try {
+      const files = await Promise.all(runner.inputsOf(wf, made.id).files.map(held)), kept = await held(ref);
+      return kept && files.every(Boolean) ? { files, kept: JSON.parse(await kept.text()) } : null;
+    } catch { return null; }
+  }
   const stepNow = () => { const s = wf && !changed && !viewing ? atStep() : null; return s ? { id: s.id, op: s.op, answers: { ...wf.answers } } : null; };
-  return { open, chosen, placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
+  return { open, chosen, placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
     scope: scopeNow, setScope, scoped: () => !!(wf || pending || changed), viewShared, openFromWhg, shareTokens: () => [...shareTokens], tokenGiven };
 }
