@@ -229,8 +229,11 @@ export const COLUMN_WORDS = {
   headingsSeem: (row) => `The headings seem to be in row ${row}, not row 1.`,
   headingsUse: (row) => `Use row ${row} as the headings`,
   headingsField: 'The headings are in row', headingsRead: 'Read them from this row',
-  /** A column headed as a coordinate and kept as a note (columns.js, keptCoordinates), with why. */
-  coordinatesKept: (why) => `${why.charAt(0).toUpperCase()}${why.slice(1)}. No place has a location from it.`,
+  /** The columns headed as coordinates and kept as notes (columns.js, keptCoordinates: { column: why }), said once, with why the first is. */
+  coordinatesKept: (kept) => {
+    const cols = Object.keys(kept), [first] = cols, why = kept[first].replace(/^.*? reads as (latitude|longitude), but /, '').replace(/, so it is kept in the notes$/, '').replace(/^its /, 'the ');
+    return `${cols.map((h) => `“${h}”`).join(' and ')} ${cols.length > 1 ? 'look' : 'looks'} like coordinates, but no place has a location from ${cols.length > 1 ? 'them' : 'it'}. In “${first}”, ${why}.`;
+  },
   headingsKeep: (row) => `No, row ${row} is right`,
   /** How many places the table has, said as soon as it is read (tableCounts). */
   counted: ({ places, rows, columns, empty, unnamed }) => {

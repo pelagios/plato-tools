@@ -252,6 +252,8 @@ test('M1: three digits after a comma may be thousands: metres never become degre
   const metres = await guess(csv(['name;latitude;longitude', 'Bath;147,300;375,000', 'Wells;1,500;2,400']));
   assert.equal(metres.mapping.latitude, 'note'); assert.equal(metres.mapping.longitude, 'note');
   assert.match(metres.reasons.latitude, /thousands/);
+  // 147.3 is no latitude, so its comma is no decimal one.
+  assert.match((await guess(csv(['name;latitude;longitude', 'Bath;147,300;375,000']))).reasons.latitude, /too large to be degrees/);
   // Another value shows what the comma is: then those of three digits are read with it.
   const r = await read(csv(['name;latitude;longitude', 'Bath;51,381;-2,359', 'Wells;51,2;-2,64']));
   assert.deepEqual(r.places.map(point), [[-2.359, 51.381], [-2.64, 51.2]]);

@@ -5897,7 +5897,7 @@ def myd_columns_checks(pw, url, tmp):
         if page.evaluate("() => { const b = document.getElementById('check'); return !!b.getClientRects().length && !b.disabled; }"): page.click('#check')
         until(page, "() => /look like coordinates/.test(document.getElementById('summary').textContent)", 60)
         after = page.evaluate("() => document.getElementById('summary').textContent")
-        return 'metres on a map grid' in said and 'No place has a location from it' in said and 'No problems found' not in after, {'at the columns': said, 'after the check': after}
+        return said == '“latitude” and “longitude” look like coordinates, but no place has a location from them. In “latitude”, the numbers (such as 164500) are too large to be degrees: they may be metres on a map grid.' and 'No problems found' not in after, {'at the columns': said, 'after the check': after}
     case('a latitude and longitude that are metres are kept, and said to be, at the columns and in what the check says', metres)
 
     def plain_words(page):

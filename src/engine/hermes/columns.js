@@ -526,7 +526,7 @@ export function guessColumns(headers, sampleRows = [], headerText = {}, { ownGeo
     } else if (field === 'latitude' || field === 'longitude') {
       // One number in degrees is enough: a stray value that is not one ("north") is then reported, row by row.
       if (PAIRED[n] && !headers.some((o) => BY_HEADING.get(norm(o)) === PAIRED[n])) { reason = `the heading "${h}" could be a ${field}, but no column is the ${PAIRED[n]}, so it is kept in the notes`; field = 'note'; }
-      else if ((comma === 'unsure' || n === 'x' || n === 'y') && decimalComma(vs, comma)) {
+      else if ((comma === 'unsure' || n === 'x' || n === 'y') && decimalComma(vs, comma) && !noDegrees(vs, field, comma)) {
         const v = decimalComma(vs, comma);
         reason = `the heading "${h}" reads as ${field}, but the comma in ${v} may be a decimal comma (${decimalPoint(v, 'decimal')}) or ${comma === 'unsure' ? 'separate thousands' : 'part of a map grid\'s number'}, so it is kept in the notes`; field = 'note'; demoted[h] = reason;
       } else if (noDegrees(vs, field, comma) && vs.some((v) => isNumber(decimalPoint(v, comma)))) { reason = `the heading "${h}" reads as ${field}, but its numbers (such as ${vs.find((v) => isNumber(decimalPoint(v, comma)))}) are too large to be degrees: they may be metres on a map grid, so it is kept in the notes`; field = 'note'; demoted[h] = reason; }

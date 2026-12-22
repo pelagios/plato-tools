@@ -838,7 +838,8 @@ function renderColumnWarnings() {
   const warnings = columnWarnings(columns.mapping, columns.gazetteer, columns.suggested, columns.patterns, columns.levels, columns.splits);
   // Coordinates the table seems to have, kept as notes because they could not be read: said, unless something else gives the location.
   const read = Object.values(columns.mapping), locates = ['wkt', 'geometry', 'gridref'].some((f) => read.includes(f)) || (read.includes('latitude') && read.includes('longitude'));
-  if (!locates) for (const [h, why] of Object.entries(columns.demoted)) if (columns.mapping[h] === 'note') warnings.push(COLUMN_WORDS.coordinatesKept(isPlain() ? plainReason(why) : why));
+  const kept = Object.entries(columns.demoted).filter(([h]) => columns.mapping[h] === 'note');
+  if (!locates && kept.length) warnings.push(COLUMN_WORDS.coordinatesKept(Object.fromEntries(kept)));
   // A column chosen as a latitude or longitude, none of whose examples is one: every location would be lost, which is said here, where it can be put right.
   for (const h of columns.headers) if (noDegrees(columns.examples[h] || [], columns.mapping[h])) warnings.push(COLUMN_WORDS.noDegrees(h, columns.mapping[h], columns.examples[h][0]));
   // No ids: in place of the warning's sentence, what it means and the one press that puts it right.
