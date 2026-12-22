@@ -129,7 +129,7 @@ node bin/plato-tools.mjs preview --limit 5 my-places.csv                 # the f
   is a workbook (`.xlsx`, `.ods`) whose sheets are named after the tables' (two or more, or one that
   begins as that sheet does).
 - **A workbook of your own** (any other `.xlsx` or `.ods`) is a table of places, read as a CSV file
-  is, one sheet at a time: the first sheet that is not hidden, unless `--sheet NAME` (or, on the
+  is, one sheet at a time: the first sheet that is not hidden and looks like a table of places, unless `--sheet NAME` (or, on the
   page, the sheet chosen above the columns table) names another. The report names the sheets not
   read, any hidden sheet (Excel workbooks only: SheetJS does not read an ODS file's hidden flag), an
   empty sheet, a formula saved without its value, and a cell holding an error (`#DIV/0!`, `#N/A`,

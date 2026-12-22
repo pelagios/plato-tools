@@ -229,7 +229,7 @@ test('a row with no place carries none of its figures, and every cell of it is c
   assert.deepEqual([c['figure cells'], c.figures, c['cells left out'], c['blank cells']], [6, 3, 3, 0]);
   assert.ok(conserved(c));
   assert.equal(item(r, 'figures-row-no-place').count, 1); assert.equal(item(r, 'figures-row-no-place').examples[0], 'row 3');
-  assert.equal(item(r, 'figures-cell-not-number').count, 1); assert.match(item(r, 'figures-cell-not-number').examples[0], /row 4, column "Persons \(column 4\)": x/);   // rows are counted as the reader counts records: the empty line is not one
+  assert.equal(item(r, 'figures-cell-not-number').count, 1); assert.match(item(r, 'figures-cell-not-number').examples[0], /row 5, column "Persons \(column 4\)": x/);   // a row has the number a spreadsheet gives it: the empty line counts
   assert.ok(kinds(r).includes('generic-csv-duplicate-header'));
   assert.equal(doc.dataSets.length, 2, 'two measures, two tables');
 });

@@ -69,12 +69,26 @@ export function summary(report, action) {
   const nErr = report.errors;
   // A table of figures says what became of every cell of its columns of figures (hermes/figures-text.js).
   const cells = conservation(c);
+  // Locations the table gives and none, or not all, of which could be read (hermes/generic.js): never under "No problems found."
+  const lost = c['locations lost'], gave = c['locations given'];
+  const lostWords = !lost ? null : lost < gave ? `${lost.toLocaleString('en-GB')} of the ${gave.toLocaleString('en-GB')} locations your table gives could not be read.`
+    : `Your ${count(gave, 'places')} ${gave === 1 ? 'was' : 'were'} read, but ${gave === 1 ? 'its coordinates' : 'none of their coordinates'} could${gave === 1 ? ' not' : ''} be: ${report.items.find((i) => i.kind === 'generic-no-location-read')?.examples[0] ?? 'they are'} ${lostWhy(report)}.`;
   return {
-    problems: nErr ? `${nErr.toLocaleString('en-GB')} problem${nErr === 1 ? '' : 's'} found.` : 'No problems found.',
-    counted: counted ? `Read ${counted}.${cells ? ' ' + cells : ''}` : cells || '',
+    problems: nErr ? `${nErr.toLocaleString('en-GB')} problem${nErr === 1 ? '' : 's'} found.` : lostWords || 'No problems found.',
+    counted: [nErr ? lostWords : null, counted ? `Read ${counted}.` : '', cells].filter(Boolean).join(' '),
+    ...(lostWords ? { warn: true } : {}),
   };
 }
 
+/** Why the locations of a table were lost, in a few words after the first of them, from the losses reported. */
+function lostWhy(report) {
+  const has = (k) => report.items.some((i) => i.kind === k);
+  if (has('generic-coordinate-not-number')) return 'is not a number of degrees this tool can read';
+  if (has('generic-coordinate-range')) return 'is not a latitude and longitude on the earth';
+  if (has('generic-coordinate-missing')) return 'is only half of a latitude and longitude';
+  if (has('generic-gridref-invalid')) return 'is not a grid reference this tool can read';
+  return 'is not a location this tool can read';
+}
 /** What changed in one example of a version check, a line for each statement only one version makes. */
 export function explainedLines(x) {
   return [...x.earlier.map((t) => `Only in the earlier version: ${t}`), ...x.later.map((t) => `Only in the later version: ${t}`)];
@@ -208,6 +222,23 @@ export const COLUMN_WORDS = {
   rowNumberIds: 'The ids of these places are made up: each is its row’s number in the file (row-1, row-2…), because the table has no column of ids and you asked for the rows to be numbered. They follow the order of the rows, so rows added or moved later change them.',
   /** No column is the name or the address: no row can become a place (Hermes's reader ends in "Not one row became a place"). */
   noName: "No column is read as the place's name yet. Under “Read as”, choose Name for the column that holds the names.",
+  /** The row the headings are in, where a title stands above them (hermes/heading-row.js): the row read, and the other that may be. */
+  headingsFrom: (row) => `The headings are read from row ${row}.${row > 1 ? ' What stands above it is left out.' : ''}`,
+  headingsSeem: (row) => `The headings seem to be in row ${row}, not row 1.`,
+  headingsUse: (row) => `Use row ${row} as the headings`,
+  headingsKeep: (row) => `No, row ${row} is right`,
+  /** How many places the table has, said as soon as it is read (tableCounts). */
+  counted: ({ places, rows, columns, empty, unnamed }) => {
+    const n = (k, one, more) => `${k.toLocaleString('en-GB')} ${k === 1 ? one : more}`;
+    const left = [empty ? n(empty, 'empty row', 'empty rows') : '', unnamed ? `${n(unnamed, 'row', 'rows')} with no name` : ''].filter(Boolean).join(' and ');
+    return `${places === undefined ? n(rows, 'row', 'rows') : n(places, 'place', 'places')}, ${n(columns, 'column', 'columns')}${left ? ` (${left} skipped)` : ''}`;
+  },
+  /** Beside a column kept as a note whose values look like dates (columns.js, datedColumns): said, and one press reads it so. */
+  datesLook: 'These look like dates.',
+  datesUse: 'Read as the date',
+  datesUseLabel: (col) => `Read the column “${col}” as the date`,
+  /** A column read as a latitude or longitude, not one of whose examples can be read as degrees. */
+  noDegrees: (col, field, example) => `No example in the column “${col}” can be read as a ${field} in degrees (${example}), so no place would have a location from it. Put the numbers into decimal degrees, such as 51.75, or keep the column as a note.`,
   latOnly: 'A column is read as latitude but none as longitude, so no place will have a location from them. Choose the longitude column too, or keep the latitude as a note.',
   lonOnly: 'A column is read as longitude but none as latitude, so no place will have a location from them. Choose the latitude column too, or keep the longitude as a note.',
   /** A column of a gazetteer's ids for which a pattern is suggested (columns.js, guessColumns `suggested`), until it is confirmed. */

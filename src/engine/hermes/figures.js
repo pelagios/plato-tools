@@ -42,7 +42,7 @@
 // The reader reads the rows twice: first to give every code its address (two labels that differ only
 // in case or punctuation both take the hash of their label, so that no code's address depends on which
 // row met it first) and, where a total is marked in a long table, to know which totals exist; then to write.
-import { openTable, sheetIn } from './generic.js';
+import { openTable, sheetIn, withReading } from './generic.js';
 import { resolveColumns, applyColumns, expandSplits, splitRow, cellText, figuresSpec, GENERIC_KINDS, FIGURE_FIELDS } from './columns.js';
 import { FIGURES_KINDS } from './figures-text.js';
 import { LOSS_TEXT } from '../report.js';
@@ -191,7 +191,7 @@ export async function* figuresSource(input, rep, options = {}, defaultBase = 'ht
   const empty = () => ({ profile: 'attestation-centric', gazetteer: { title: options.title || `Figures in ${file.name}` }, dataSets: [] });
   if (input.format !== 'csv') { yield { type: 'header', value: empty() }; report('figures-not-csv', file.name); return; }
   const sheet = sheetIn(input, options);
-  const t = await openTable(input, sheet);
+  const t = await openTable(withReading(input, options), sheet);
   const { mapping, patterns, levels, splits, figures, problems, table: given } = resolveColumns(t.headers, t.sample, options.columns, t.headerText, { ownGeometry: t.ownGeometry });
   for (const p of [...(t.headProblems || []), ...problems]) report(p.kind, p.example);
   if (t.empty) { yield { type: 'header', value: empty() }; report('generic-sheet-empty', `"${sheet}" in ${file.name}`); return; }

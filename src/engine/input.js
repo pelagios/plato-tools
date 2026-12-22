@@ -5,6 +5,7 @@
 import { JSONParser, Tokenizer, TokenizerError, TokenType } from '../vendor/streamparser-json/index.js';
 import Papa from 'papaparse';
 import { knownHeading } from './hermes/columns.js';
+import { likeliestSheet, HEAD_ROWS } from './hermes/heading-row.js';
 
 /**
  * Where and why a JSON parser stopped, in plain words, from its error: "at character 220: NaN, which
@@ -418,13 +419,25 @@ export async function workbookSheets(file) {
     tables = isSheetHeader(named[0].name.toLowerCase(), first);
   }
   const found = { sheets, tables };
+  // Which sheet to read, of several that could be it: the first rows of each say which is the table (heading-row.js).
+  // A sheet that cannot be read so is left out of the choice, for the reader to say why if it is chosen.
+  if (!tables && sheets.filter((s) => !s.hidden).length > 1) {
+    const rowsOf = (name) => {
+      try {
+        const ws = XLSX.read(data, { type: 'array', sheets: [name], sheetRows: HEAD_ROWS + 5 }).Sheets[name];
+        return ws ? XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', blankrows: true }) : [];
+      } catch { return []; }
+    };
+    found.likeliest = likeliestSheet(sheets.slice(0, 50).map((s) => ({ ...s, rows: s.hidden ? [] : rowsOf(s.name) })))?.name;
+  }
   workbooks.set(file, found);
   return found;
 }
 /**
  * A workbook as an input: PLATO's spreadsheet tables, as before, or (Hermes) a table of places on
  * one of its sheets, read through a mapping of its columns as a CSV file is: format 'csv', container
- * 'workbook', its sheets, and the sheet read unless another is chosen (the first that is not hidden).
+ * 'workbook', its sheets, and the sheet read unless another is chosen: of those not hidden, the first that
+ * looks like a table of places (heading-row.js, likeliestSheet), so that a sheet of notes before it is not taken for it.
  * A workbook that cannot be opened is left to the tables reader, which says it is damaged, as before.
  */
 async function workbookKind(files) {
@@ -433,7 +446,7 @@ async function workbookKind(files) {
   catch (e) { if (e instanceof DataError) return { format: 'tables', container: 'workbook', files }; throw e; }
   if (found.tables) return { format: 'tables', container: 'workbook', files };
   const { sheets } = found;
-  return { format: 'csv', container: 'workbook', sheets, sheet: (sheets.find((s) => !s.hidden) || sheets[0])?.name, files };
+  return { format: 'csv', container: 'workbook', sheets, sheet: found.likeliest ?? (sheets.find((s) => !s.hidden) || sheets[0])?.name, files };
 }
 
 /**

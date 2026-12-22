@@ -20,7 +20,7 @@ import { validateTables, checkTableRules, checkAboutRules, aboutToGazetteer, gaz
 import { AnnotationReader, ANNOTATION_KINDS } from '../formats/annotations.js';
 import { FlatTable } from '../formats/flat.js';
 import { teiSource } from './hermes/tei.js';
-import { genericSource, genericProfile } from './hermes/generic.js';
+import { genericSource, genericProfile, ownTable } from './hermes/generic.js';
 import { figuresSource, readsFigures, codesToNTriples } from './hermes/figures.js';
 import { lineChunks, lines, jsonDocument, annotationItems, TABLE_SHEETS, DataError, sheetOf, zipEntries, zipEntryText } from './input.js';
 import { csvRecords, textChunks, papaRecords, papaRow } from '../formats/csv.js';
@@ -1483,7 +1483,9 @@ async function makeWriter(target, env, rep, options, typing, outputs, input) {
     // One row for each place (src/formats/flat.js). The rows are held until the end: the identity
     // relations a document lists after its places are matches of those places.
     const sink = await open(TARGETS[target].ext);
-    const flat = new FlatTable({ loss, withdrawn: options.withdrawn, note: (kind, value, n = 1) => rep.add('note', kind, LOSS_TEXT[kind] || kind, value, n) });
+    // The table the places came from, where the caller has it (options.ownTable: Map your data): its columns come first, as its maker knows them.
+    const own = options.ownTable ? await ownTable(options.ownTable) : null;
+    const flat = new FlatTable({ loss, own, withdrawn: options.withdrawn, note: (kind, value, n = 1) => rep.add('note', kind, LOSS_TEXT[kind] || kind, value, n) });
     return {
       header(h) { tableLosses(h, loss); relationTypeLosses(h, loss); if (h?.gazetteer && typeof h.gazetteer === 'object' && Object.keys(h.gazetteer).length) loss({ kind: 'flat-gazetteer' }); },
       event(ev) {

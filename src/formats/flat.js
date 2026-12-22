@@ -29,6 +29,16 @@ export const NOTE_COLUMNS = 50;
 /** The byte-order mark Excel needs to read a CSV file as UTF-8 (without it, accents are garbled). */
 export const BOM = '﻿';
 
+/**
+ * The table given back in the user's own columns (FlatTable's `own`): what is put after them, and then what
+ * else the dataset says, each only where some place has it. [heading, the cell of table()'s it holds].
+ */
+export const OWN_RESULT = [['matched to', 'match_source'], ['match link', 'match_id'], ['latitude', 'lat'], ['longitude', 'lon'], ['matched by', 'match_given_by']];
+export const OWN_REST = [['kind of match', 'match_status'], ['number of matches', 'matches_count'], ['where the location came from', 'geometry_note'], ['shape (WKT)', 'geometry_wkt'],
+  ['other names', 'alternative_names'], ['kind of place', 'kind'], ['start', 'start'], ['end', 'end'], ['source', 'source'], ['notes', 'notes'], ['is a region', 'is_region'], ['id', 'place_id']];
+// What a column of the user's own already says, by what it was read as: not said again after it.
+const SAID = { alternativeNames: ['alternative_names'], type: ['kind'], featureClass: ['kind'], aatType: ['kind'], start: ['start', 'end'], end: ['start', 'end'], date: ['start', 'end'], source: ['source'], id: ['place_id'] };
+
 const CITES_AS_EVIDENCE = 'http://purl.org/spar/cito/citesAsEvidence';
 const CITES_FOR_INFORMATION = 'http://purl.org/spar/cito/citesForInformation';
 const SPDX = 'https://spdx.org/licenses/';
@@ -132,11 +142,14 @@ const sourceWords = (s) => (typeof s === 'string' ? s : isObject(s) ? text(s.cit
  *   loss(l)              what the table does not carry ({ kind, value }), as the other writers report it
  *   note(kind, value, n) what a reader should know of it, that is no loss
  *   withdrawn            the document's withdrawn attestations (shared.js), or null
+ *   own                  the table the places were read from (hermes/generic.js, ownTable), or null: with it, the
+ *                        columns are the user's own first, in their order and under their headings (ownLayout)
  * It holds a row for each place until the end: which places are regions, and the matches listed
  * after the places, are known only then.
  */
 export class FlatTable {
-  constructor({ loss = () => {}, note = () => {}, withdrawn = null } = {}) {
+  constructor({ loss = () => {}, note = () => {}, withdrawn = null, own = null } = {}) {
+    this.own = own;
     this.loss = loss; this.note = note; this.withdrawn = withdrawn;
     this.rows = []; this.byId = new Map(); this.matches = new Map(); this.regions = new Set(); this.headings = [];
   }
@@ -220,6 +233,7 @@ export class FlatTable {
       if (more) loss({ kind: 'flat-more-locations', value: where });
       if (l.lat === '' && !l.wkt) loss({ kind: 'geometry-without-coordinates' });
     }
+    row.key = typeof rec.entityIdentifier === 'string' ? rec.entityIdentifier : '';
     row.region = !!ev.region;
     row.id = id;
     if (id && !this.byId.has(id)) this.byId.set(id, row);
@@ -234,6 +248,8 @@ export class FlatTable {
     const named = this.headings.map((h) => { if (!fixed.has(h)) return h; let n = `${h} (note)`; while (taken.has(n)) n += ' (note)'; taken.add(n); return n; });
     const header = [...FLAT_BEFORE, ...named, ...FLAT_AFTER];
     let unmatched = 0;
+    // The user's own columns, where the places are the rows of their table (a dataset of other places keeps the columns above).
+    const mine = !!this.own && this.rows.some((r) => this.own.rows.has(r.key));
     for (const [subject, ms] of this.matches) if (!this.byId.has(subject)) for (const m of ms) loss({ kind: 'flat-match-without-place', value: `${subject} ${m.ir.object}` });
     const rows = this.rows.map((row) => {
       // The matches of one place, each record once (its strongest match), the strongest first.
@@ -255,11 +271,45 @@ export class FlatTable {
         match_given_by: unique(ms.flatMap((m) => m.by)).join(MATCH_SEPARATOR),
         is_region: row.region || (row.id && this.regions.has(row.id)) ? 'yes' : '',
       };
+      if (mine) return { row, cells };
       return [...FLAT_BEFORE.map((h) => cells[h]), ...this.headings.map((h) => row.columns.get(h)), ...FLAT_AFTER.map((h) => cells[h])].map((c) => (c === undefined || c === null ? '' : String(c)));
     });
     note('flat-summary');
     if (unmatched) note('flat-no-match-recorded', undefined, unmatched);
+    if (mine) return this.ownLayout(rows);
     if (named.length) note('flat-notes-columns', named.join(', '));
+    return { header, rows };
+  }
+  /**
+   * The table in the user's own columns: each as they headed it, in their order and with their rows' own
+   * cells, then the result (OWN_RESULT), then what else the dataset says that no column of theirs already
+   * does, where some place has it (OWN_REST, and any note with a heading). A place that is not a row of
+   * theirs (a region, a place drawn) comes after them, under its name. A heading of theirs that is one of
+   * these keeps its name, and the column added is told apart.
+   */
+  ownLayout(all) {
+    const { own } = this, read = Object.values(own.mapping || {});
+    const said = new Set(read.flatMap((f) => SAID[f] || []));
+    const order = new Map([...own.rows.keys()].map((k, i) => [k, i]));
+    const at = ({ row }) => order.get(row.key) ?? Infinity;
+    const sorted = all.map((x, i) => ({ ...x, i })).sort((a, b) => (at(a) === at(b) ? a.i - b.i : at(a) - at(b)));
+    // The headings the notes keep of the table's own columns are the columns themselves; the others are kept.
+    const within = 'Within (as the source gives it)';
+    const more = this.headings.filter((h) => !own.headings.includes(h) && h !== within && h !== 'description');
+    const text = (v) => (v === undefined || v === null ? '' : String(v));
+    const extra = [...OWN_REST.filter(([, k]) => !said.has(k)).map(([h, k]) => [h, ({ cells }) => text(cells[k])]), ...more.map((h) => [h, ({ row }) => text(row.columns.get(h))])]
+      .filter(([h, of]) => sorted.some((x) => of(x) !== '' && !(h === 'number of matches' && Number(of(x)) < 2)));
+    if (!own.headings.includes(own.name)) extra.unshift(['name', ({ row }) => row.label]);   // no column of theirs is the name (only other names)
+    const taken = new Set(own.headings.map((h) => h.trim().toLowerCase()));
+    const apart = (h) => { let n = h; if (taken.has(n.toLowerCase())) n = `${h} (from PLATO tools)`; while (taken.has(n.toLowerCase())) n += ' 2'; taken.add(n.toLowerCase()); return n; };
+    const added = [...OWN_RESULT.map(([h, k]) => [h, ({ cells }) => text(cells[k])]), ...extra];
+    const header = [...own.headings, ...added.map(([h]) => apart(h))];
+    const name = own.headings.indexOf(own.name);
+    const rows = sorted.map((x) => {
+      const theirs = own.rows.get(x.row.key) || own.headings.map((_, j) => (j === name ? x.row.label : ''));
+      return [...theirs, ...added.map(([, of]) => of(x))];
+    });
+    this.note('flat-own-columns', own.headings.join(', '));
     return { header, rows };
   }
   /**

@@ -17,7 +17,7 @@ import { DataError } from './input.js';
 import { output } from './output-file.js';
 import { pragmas } from '../lib/store.js';
 import { detect, readable } from './input.js';
-import { columnsOf, mappingOf, withSheet, withFirstRow } from './hermes/generic.js';
+import { columnsOf, mappingOf, withSheet, withReading, tableCounts } from './hermes/generic.js';
 // Hermes: grouping similar spellings for lookup.
 import { columnValues } from './hermes/generic.js';
 import { clusterCounter } from './hermes/cluster.js';
@@ -225,14 +225,17 @@ self.onmessage = async ({ data }) => {
       // reports it again, in full.
       try {
         // A workbook's sheet chosen on the page (else the one detection chose); one it does not have is said.
-        const input = withFirstRow(withSheet(await detect(data.files), data.sheet), data.firstRowIsPlace);
-        const { headers, sample } = await columnsOf(input);
+        const input = withReading(withSheet(await detect(data.files), data.sheet), data);
+        const { headers, sample, heading } = await columnsOf(input);
         const examples = Object.fromEntries(headers.map((h) => [h, sample.map((r) => cellText(r?.[h])).filter(Boolean).slice(0, 3)]));
-        const { mapping, patterns, levels, splits, suggested, reasons, problems, gazetteer } = await mappingOf(input, data.saved);
+        const { mapping, patterns, levels, splits, suggested, reasons, problems, gazetteer, dated } = await mappingOf(input, data.saved);
         // The roles of a table of figures are not offered on the page yet (its panel is a later branch): its dropdown lists these.
         const fields = Object.fromEntries(Object.entries(FIELDS).filter(([k]) => !FIGURE_FIELDS.has(k)).map(([k, f]) => [k, { single: f.single }]));
         // `levels` (a "within" column's level) and `splits` (a column split into levels) beside the mapping, as `patterns` are.
-        postMessage({ type: 'columns', id: data.id, headers, examples, mapping, patterns, levels, splits, suggested, reasons, problems, gazetteer, fields, saved: data.saved !== undefined });
+        postMessage({ type: 'columns', id: data.id, headers, examples, mapping, patterns, levels, splits, suggested, reasons, problems, gazetteer, dated, heading, fields, saved: data.saved !== undefined });
+        // Then how many rows it has, the empty ones passed over, which only reading the whole table can say: after the
+        // columns, so that they are shown at once, and not for a large file, whose every run says it.
+        if ((data.files[0]?.size || 0) <= (input.container === 'workbook' ? 5 : 20) * 2 ** 20) postMessage({ type: 'columns-count', id: data.id, ...await tableCounts(input).catch(() => null) });
       } catch (e) {
         postMessage({ type: 'columns', id: data.id, error: String(e && e.message || e) });
       }
@@ -242,7 +245,7 @@ self.onmessage = async ({ data }) => {
       // user ticks with the run's options. `id` is the page's: an answer about a file, a sheet or a
       // column no longer chosen is set aside.
       try {
-        const input = withFirstRow(withSheet(await detect(data.files), data.sheet), data.firstRowIsPlace);
+        const input = withReading(withSheet(await detect(data.files), data.sheet), data);
         const counter = clusterCounter({ method: data.method });
         let values = 0;
         for await (const v of columnValues(input, data.column)) { values++; counter.add(v); }
