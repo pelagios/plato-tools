@@ -3730,7 +3730,7 @@ def page_shell_checks(pw, url, tmp):
                 until(p, "() => /will be sent the names? of your/.test(document.getElementById('lookup-preview').textContent)", 30)
                 made = p.evaluate("() => [...document.querySelectorAll('#saves button')].map((b) => b.textContent)")
                 kept_ = opfs_names(p, 'outputs')
-                until(p, "() => /with-ids\\.json/.test(document.getElementById('chosen-line').textContent) && window.__plato.phase === 'detected'", 60); p.wait_for_timeout(500)
+                until(p, "() => /with-ids\\.csv: your places/.test(document.getElementById('chosen-line').textContent) && window.__plato.phase === 'detected'", 60); p.wait_for_timeout(500)
                 there = p.evaluate(SHELL_LOOKUP)
                 # A reload (which allowing WHG in Permissions asks for) comes back to the step, its panel open again.
                 p.reload(); wait_state(p, lambda s: s.get('phase') in ('ready', 'detecting', 'detected'), T(30), 'ready')
