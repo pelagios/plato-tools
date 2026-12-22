@@ -284,6 +284,21 @@ export function authorityOf(iri) {
   return i >= 0 ? { key: AUTHORITIES[i].key, rank: i } : { key: lowHost(url).replace(/^www\./, ''), rank: AUTHORITIES.length };
 }
 
+// Other gazetteers and authority files whose records name places (Linked Places Format's own prefixes
+// among them), known here only as such: they are in no order, so AUTHORITIES and its version stand.
+const OTHER_GAZETTEERS = [
+  (u) => /^(?:www\.)?openstreetmap\.org$/.test(lowHost(u)) && /^\/(node|way|relation)\//.test(u.pathname),
+  (u) => /^(?:[a-z-]+\.)?dbpedia\.org$/.test(lowHost(u)) && /^\/(resource|page)\//.test(u.pathname),
+  (u) => lowHost(u) === 'id.loc.gov' && /^\/authorities\//.test(u.pathname),
+  (u) => lowHost(u) === 'data.bnf.fr', (u) => lowHost(u) === 'data.cerl.org', (u) => lowHost(u) === 'gov.genealogy.net',
+];
+/** Whether an address is a known gazetteer's or authority file's, by its host (and path, where the host holds other things: the Getty's AAT is no gazetteer). */
+export function isGazetteerAddress(iri) {
+  let url;
+  try { url = new URL(iri); } catch { return false; }
+  return AUTHORITIES.some((a) => a.test(url)) || OTHER_GAZETTEERS.some((test) => test(url));
+}
+
 /**
  * One place's addresses (objects with an `iri`, already canonical and each given once): { preferred,
  * others, pages } by the order of AUTHORITIES (other hosts after them, alphabetically by host), or

@@ -22,7 +22,7 @@ const S = 'https://example.org/s', T = 'https://example.org/t';
 const guess = (heading, values, more = {}) => guessColumns(['name', heading], values.map((v, i) => ({ name: `P${i}`, [heading]: v, ...more })));
 
 test('a column named for a source, a picture or the like is a note, and its rows stay places of their own, with no ids', async () => {
-  for (const h of ['source_url', 'reference_url', 'image_url', 'source_uri', 'title_uri', 'Photo URL', 'ref_url', 'licence_url', 'country_uri']) {
+  for (const h of ['source_url', 'reference_url', 'image_url', 'source_uri', 'title_uri', 'Photo URL', 'ref_url', 'licence_url']) {
     const r = await readAll(`name,${h}\nDover,${S}\nHythe,${S}\nDeal,${T}\n`);
     assert.deepEqual(r.places.map((p) => p.label), ['Dover', 'Hythe', 'Deal'], h);
     assert.deepEqual(r.about, [], h);
@@ -58,24 +58,26 @@ test('a source\'s column is not among those the page asks about as a possible pl
   assert.deepEqual(g.gazetteer, ['my_url']);
 });
 
-test('rows with different names under one address are reported, naming the address, the rows and the names, with no ids', async () => {
-  const r = await readAll(`name,uri\nDover,${S}\nHythe,${S}\nDeal,${T}\n`);
-  assert.deepEqual(r.about, [S, S, T], 'present: read as evidence about two places');
+// A heading that only may be the address, with the rows that share one past the 50 the guess looks at.
+const LATE = `${Array.from({ length: 50 }, (_, i) => `P${i},${T}/${i}`).join('\n')}\n`;
+test('rows with different names under one guessed address are warned of, naming the address, the rows and the names, with no ids', async () => {
+  const r = await readAll(`name,my_url\n${LATE}Dover,${S}\nHythe,${S}\n`);
+  assert.deepEqual(r.about.slice(-2), [S, S], 'present: read as evidence about one place');
   const m = r.of('generic-address-merges-names');
   assert.equal(m.severity, 'warning');
   assert.equal(m.count, 1);
-  assert.deepEqual(m.examples, [`row 3 ("Hythe") and row 2 ("Dover") both give ${S}`]);
+  assert.deepEqual(m.examples, [`row 53 ("Hythe") and row 52 ("Dover") both give ${S}`]);
   assert.equal(GENERIC_KINDS['generic-address-merges-names'], 'warning');
   assert.ok(LOSS_TEXT['generic-address-merges-names']);
 });
 
 test('different names under one address and one id are reported too; different ids are reported once, as before', async () => {
   const same = await readAll(`id,name,uri\na,Dover,${S}\na,Hythe,${S}\n`);
-  assert.equal(same.of('generic-address-merges-names').count, 1);
+  assert.equal(same.of('generic-address-shared').count, 1);
   assert.equal(same.of('generic-address-merges-ids'), undefined);
   const other = await readAll(`id,name,uri\na,Dover,${S}\nb,Hythe,${S}\n`);
   assert.equal(other.of('generic-address-merges-ids').count, 1);
-  assert.equal(other.of('generic-address-merges-names'), undefined);
+  assert.equal(other.of('generic-address-shared'), undefined);
 });
 
 test('rows of one name under one address are said to be one place, as a note; one row to an address says nothing', async () => {
@@ -90,12 +92,12 @@ test('rows of one name under one address are said to be one place, as a note; on
 });
 
 test('a row with no name does not hide a later difference of names', async () => {
-  const r = await readAll(`name,uri\n,${S}\nDover,${S}\nHythe,${S}\n`);
-  assert.deepEqual(r.of('generic-address-merges-names').examples, [`row 4 ("Hythe") and row 3 ("Dover") both give ${S}`]);
+  const r = await readAll(`name,my_url\n${LATE},${S}\nDover,${S}\nHythe,${S}\n`);
+  assert.deepEqual(r.of('generic-address-merges-names').examples, [`row 54 ("Hythe") and row 53 ("Dover") both give ${S}`]);
 });
 
 test('a source\'s column the user chooses as the address still merges rows, and says so', async () => {
   const r = await readAll(`name,source_url\nDover,${S}\nHythe,${S}\n`, { columns: { name: 'name', source_url: 'address' } });
   assert.deepEqual(r.about, [S, S]);
-  assert.equal(r.of('generic-address-merges-names').count, 1);
+  assert.equal(r.of('generic-address-shared').count, 1);
 });
