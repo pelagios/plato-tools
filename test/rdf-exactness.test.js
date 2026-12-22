@@ -112,6 +112,11 @@ test('a place with no label has none in RDF: its address, which stands in for on
   assert.deepEqual(back.text.split('\n').filter((l) => l.includes(`<${LABEL}>`)), [`<https://ex.org/place/b> <${LABEL}> "Bampton" .`]);
   assert.equal(items(back.r, 'label-is-address').length, 1);
   assert.equal(items(back.r, 'label-is-address')[0].severity, 'note');
+  // What goes through the graph though it is not RDF is told once of each place, not in two ways.
+  const doc = textFile(JSON.stringify({ profile: 'attestation-centric', gazetteer: { '@id': 'https://ex.org/', title: 'T' }, attestations: [{ '@id': 'https://ex.org/a/1', about: 'https://ex.org/place/abingdon', names: [{ toponym: 'Abingdon' }], sources: [{ title: 'S' }] }] }), 'c.json');
+  const c = await nt([doc]);
+  assert.deepEqual([items(c.r, 'no-label').length, items(c.r, 'label-is-address').length], [1, 0]);
+  assert.ok(!c.text.includes(`<${LABEL}> "https://`));
 });
 
 test('SeenSet tells new from seen as a Set does, for addresses that differ by a digit, across its growth', () => {

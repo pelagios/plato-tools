@@ -24,7 +24,7 @@ const check = (f) => go([f], 'check');
 test('the data these tests change is clean, so what each reports is its change', async () => {
   for (const f of [json([place(1), place(2)]), jsonl([place(1), place(2)])]) assert.deepEqual((await check(f)).report.items, []);
 });
-test('two places, or two attestations, with one address are an error in JSON and JSON Lines, checked or converted', async () => {
+test('two attestations with one address are an error, and two places a warning, in JSON and JSON Lines, checked or converted', async () => {
   const places = [place(1), place(2, [att(2), att(2, { names: [{ toponym: 'Another' }] })]), place(1, [att(3)]), place(1, [att(1)])];
   for (const f of [json(places), jsonl(places)]) {
     for (const r of [await check(f), await go([f], 'convert', 'ntriples')]) {
@@ -32,7 +32,8 @@ test('two places, or two attestations, with one address are an error in JSON and
       assert.deepEqual(items(r, 'duplicate-place-id')[0].examples, ['https://ex.org/place/1', 'https://ex.org/place/1']);
       assert.equal(count(r, 'duplicate-attestation-id'), 2);
       assert.equal(items(r, 'duplicate-attestation-id')[0].severity, 'error');
-      assert.ok(r.report.errors >= 4);
+      assert.equal(items(r, 'duplicate-place-id')[0].severity, 'warning');
+      assert.equal(r.report.errors, 2);
     }
   }
 });
@@ -42,7 +43,7 @@ test('an attestation-centric document, whose graph would have merged them, is to
   assert.equal(count(await check(doc(1)), 'duplicate-attestation-id'), 1);
   assert.equal(count(await check(doc(2)), 'duplicate-attestation-id'), 0);   // two attestations about one place are not a repeat
 });
-test('two features of Linked Places Format with one @id are an error', async () => {
+test('two features of Linked Places Format with one @id are warned of', async () => {
   const feature = (id, title) => ({ '@id': id, type: 'Feature', properties: { title }, geometry: { type: 'Point', coordinates: [1, 51] }, names: [{ toponym: title, citations: [{ label: 'S', '@id': 'https://ex.org/s' }] }] });
   const lpf = (b) => textFile(JSON.stringify({ type: 'FeatureCollection', '@context': 'https://raw.githubusercontent.com/LinkedPasts/linked-places-format/main/linkedplaces-context-v1.1.jsonld', features: [feature('https://ex.org/1', 'A'), feature(b, 'B')] }), 'f.geojson');
   const r = await check(lpf('https://ex.org/1'));
@@ -51,7 +52,7 @@ test('two features of Linked Places Format with one @id are an error', async () 
 });
 test('the version check says that a version with a repeated address has problems of its own', async () => {
   const problems = async (second) => {
-    const f = () => detect([json([place(1), place(second, [att(2)])], { gazetteer: { ...HEAD.gazetteer, status: 'published', licence: 'https://creativecommons.org/licenses/by/4.0/' } })]);
+    const f = () => detect([json([place(1), place(2, [att(second)])], { gazetteer: { ...HEAD.gazetteer, status: 'published', licence: 'https://creativecommons.org/licenses/by/4.0/' } })]);
     return count(await compare({ earlier: await f(), later: await f() }, env()), 'version-has-problems');
   };
   assert.equal(await problems(1), 2);   // one in each version
@@ -63,7 +64,7 @@ test('a repeated address stops publishing a draft whose attestations share it, a
   const draft = await mint('draft'), published = await mint('published');
   assert.equal(items(draft, 'dataset-has-problems')[0]?.count, 1, JSON.stringify(draft.report.items));
   assert.deepEqual(items(published, 'dataset-has-problems'), []);
-  for (const k of ['duplicate-attestation-id', 'duplicate-place-id']) assert.deepEqual(items(published, k).map((i) => [i.severity, i.count]), [['warning', 1]], k);
+  assert.deepEqual(items(published, 'duplicate-attestation-id').map((i) => [i.severity, i.count]), [['warning', 1]]);
 });
 test('past its limit the check of repeated addresses says so, and accuses nothing wrongly', () => {
   const rep = new Report(), c = new RecordCheck(rep);
@@ -80,8 +81,9 @@ const said = async (a, over) => (await check(json([place(1, [a], over)]))).repor
 test('a date no calendar has, and a start after its end, are warned of', async () => {
   for (const d of ['1800-13-45', '1800-13', '1800-00', '1801-02-29', '1900-04-31', '2100-02-29']) assert.deepEqual(await said(span({ startEarliest: d })), ['date-impossible'], d);
   for (const d of ['1800-12-31', '1700-02-29', '1900-02-29', '2000-02-29', '-0044-02-29', '-12000', '1800-01-01T24:00:00Z']) assert.deepEqual(await said(span({ startEarliest: d })), [], d);
-  for (const o of [{ startEarliest: '1900', endLatest: '1800' }, { startEarliest: '1300', startLatest: '1200' }, { endEarliest: '-0100', endLatest: '-0200' }, { startEarliest: '1300-06-02', endLatest: '1300-06-01' }]) assert.deepEqual(await said(span(o)), ['date-order'], JSON.stringify(o));
+  for (const o of [{ startEarliest: '1900', endLatest: '1800' }, { startEarliest: '1300', startLatest: '1200' }, { endEarliest: '-0100', endLatest: '-0200' }, { startLatest: '1600', endLatest: '1500' }, { startEarliest: '1600', endEarliest: '1500' }, { startEarliest: '1300-06-02', endLatest: '1300-06-01' }]) assert.deepEqual(await said(span(o)), ['date-order'], JSON.stringify(o));
   for (const o of [{ startEarliest: '1300-06-01', endLatest: '1300' }, { startEarliest: '1300', endLatest: '1300-01-01' }, { startEarliest: '-0200', endLatest: '-0100' }, { startEarliest: '1300', startLatest: '1350', endEarliest: '1320', endLatest: '1400' }]) assert.deepEqual(await said(span(o)), [], JSON.stringify(o));
+  for (const o of [{ startLatest: '1500', endLatest: '1500' }, { startEarliest: '1500-06', endEarliest: '1500' }, { startLatest: '1600', endEarliest: '1500' }]) assert.deepEqual(await said(span(o)), [], JSON.stringify(o));
   // A source's own date, once however often it is cited.
   const old = { ...SRC, timespan: { startEarliest: '1900', endLatest: '1800' } };
   const r = await check(json([place(1, [att(1, { sources: [old] }), att(2, { sources: [old] })])]));
@@ -95,6 +97,9 @@ test('a position off the earth, or the wrong way round, and a polygon left open 
   assert.deepEqual(await said(geom({ wkt: 'POINT(35.7 139.7)' })), ['position-turned']);
   assert.deepEqual(await said(geom({ reprPoint: [181, 0] })), ['position-off-earth']);
   assert.deepEqual(await said(geom({ ...P(28.9, 41), reprPoint: [41, 28.9] })), ['point-turned']);
+  assert.deepEqual(await said(geom({ wkt: 'POINT(35.7 139.7)', sourceCrs: 'http://www.opengis.net/def/crs/OGC/1.3/CRS84' })), ['position-turned']);
+  // EPSG:4326 is latitude first by its own definition, and longitude first in much software: not judged.
+  for (const sourceCrs of ['EPSG:4326', 'http://www.opengis.net/def/crs/EPSG/0/4326']) assert.deepEqual(await said(geom({ wkt: 'POINT (51.5 100.5)', sourceCrs })), [], sourceCrs);
   for (const g of [P(180, -90), P(28.9, 41), { ...P(28.9, 41), reprPoint: [28.95, 41.01] }, { wkt: '<http://www.opengis.net/def/crs/EPSG/0/4326> POINT(41 128)' }, { wkt: 'POINT(530000 180000)', sourceCrs: 'EPSG:27700' }, { wkt: 'POINT Z (1 2 3000)' }]) assert.deepEqual(await said(geom(g)), [], JSON.stringify(g));
   const ring = [[0, 0], [1, 0], [1, 1], [0, 0]], open = [[0, 0], [1, 0], [1, 1], [0, 1]];
   for (const g of [{ type: 'Polygon', coordinates: [open] }, { type: 'MultiPolygon', coordinates: [[ring], [ring, open]] }, { type: 'Polygon', coordinates: [[[0, 0], [1, 1], [0, 0]]] }]) assert.deepEqual(await said(geom({ geojson: g })), ['polygon-not-closed'], JSON.stringify(g));
@@ -113,6 +118,20 @@ test('a place matched with itself or inside itself, and one source with two titl
   const r = await check(json([place(1), place(2, [att(2, { sources: [{ ...SRC, title: 'Another roll' }] })]), place(3, [att(3, { sources: [{ ...SRC, title: 'Another roll' }] })])]));
   assert.equal(count(r, 'source-titles-differ'), 1);
   assert.match(items(r, 'source-titles-differ')[0].examples[0], /source\/s: Another roll/);
+});
+test('a citation of Linked Places Format, whose label may name the page, is not a source given two titles', async () => {
+  const feature = (n, label) => ({ '@id': `https://ex.org/${n}`, type: 'Feature', properties: { title: `P${n}` }, geometry: { type: 'Point', coordinates: [1, 51] }, names: [{ toponym: `P${n}`, citations: [{ label, '@id': 'https://ex.org/smith' }] }] });
+  const fs = [feature(1, 'Smith 1900, p. 12'), feature(2, 'Smith 1900, p. 47')], context = 'https://raw.githubusercontent.com/LinkedPasts/linked-places-format/main/linkedplaces-context-v1.1.jsonld';
+  const lpf = textFile(JSON.stringify({ type: 'FeatureCollection', '@context': context, features: fs }), 'f.geojson');
+  assert.equal(count(await check(lpf), 'source-titles-differ'), 0);
+  // The tools' own Linked Places Format, from one source cited at two pages, in both its forms.
+  const cited = (n) => att(n, { sources: undefined, citations: [{ source: SRC, locator: `p. ${n}` }] });
+  for (const target of ['lpf', 'lpf-seq']) {
+    const out = await go([json([place(1, [cited(1)]), place(2, [cited(2)])])], 'convert', target), [name] = Object.keys(out.e.outs);
+    const back = await check(new File(out.e.outs[name], name));
+    assert.equal(back.report.counts.places, 2);
+    assert.equal(count(back, 'source-titles-differ'), 0, target);
+  }
 });
 test('the same is said of a graph and of the spreadsheet tables; what a graph has merged is not', async () => {
   // The tables have a check of their own for a latitude, so it is not said again; WKT there is any text.
@@ -137,7 +156,7 @@ test('nothing a record may hold in place of a value stops the check', () => {
 
 test('the version check warns of a licence changed, given or taken away between releases', async () => {
   const BY = 'https://creativecommons.org/licenses/by/4.0/', NC = 'https://creativecommons.org/licenses/by-nc/4.0/';
-  const version = async (licence) => detect([json([place(1)], { gazetteer: { ...HEAD.gazetteer, status: 'published', ...(licence ? { licence } : {}) } })]);
+  const version = async (licence, status = 'published') => detect([json([place(1)], { gazetteer: { ...HEAD.gazetteer, status, ...(licence ? { licence } : {}) } })]);
   const cmp = async (a, b) => compare({ earlier: await version(a), later: await version(b) }, env());
   for (const [a, b, example] of [[BY, NC, `${BY}, then ${NC}`], [BY, null, `${BY}, then none`], [null, NC, `none, then ${NC}`]]) {
     const r = await cmp(a, b);
@@ -146,4 +165,7 @@ test('the version check warns of a licence changed, given or taken away between 
   }
   assert.deepEqual(items(await cmp(BY, BY), 'licence-changed'), []);
   assert.deepEqual(items(await cmp(null, null), 'licence-changed'), []);
+  // The same address in another spelling is the same licence, and nobody was given anything under a draft's.
+  for (const same of ['http://creativecommons.org/licenses/by/4.0/', 'https://creativecommons.org/licenses/by/4.0', 'HTTPS://CreativeCommons.org/licenses/by/4.0/']) assert.deepEqual(items(await cmp(BY, same), 'licence-changed'), [], same);
+  for (const was of [null, NC]) assert.deepEqual(items(await compare({ earlier: await version(was, 'draft'), later: await version(BY) }, env()), 'licence-changed'), []);
 });

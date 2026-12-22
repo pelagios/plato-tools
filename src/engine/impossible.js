@@ -2,9 +2,11 @@
 // cannot be true. The JSON Schema sees one value at a time, and allows [200, 95] as a position, 1900
 // to 1800 as a date and a place that is inside itself.
 //
-// An address used twice is an error. RDF has one node for one address, so two places with one @id
-// become one place with two labels and the attestations of both, two attestations one claim that says
-// both things, and nothing downstream can tell: it must be found while the records are still apart.
+// RDF has one node for one address, so two attestations with one @id become one claim that says both
+// things, and two places one place with two labels and the attestations of both, and nothing downstream can
+// tell: it must be found while the records are still apart. Of attestations it is an error. Of places it is
+// a warning: what both say is still true of the one place, and every tool here works with it (a drawing goes
+// to the first, publishing says it in its own words).
 // (A graph has merged them already, so for RDF input there is nothing left to find.) The rest are
 // warnings: each is almost certainly a slip, and the one who made the data knows what was meant.
 //
@@ -36,8 +38,9 @@ export function readBound(s) {
 }
 /** True when all of `a` comes after all of `b`: 1300 is not after 1300-05-01, which is in it. */
 const after = (a, b) => (a.y - b.y || (a.m ?? 1) - (b.m ?? 12) || (a.d ?? 1) - (b.d ?? 31)) > 0;
-// Each pair must be in order whatever else is unknown. A start's latest and an end's earliest may cross.
-const ORDER = [['startEarliest', 'startLatest'], ['endEarliest', 'endLatest'], ['startEarliest', 'endLatest']];
+// Each pair should be in order whatever else is unknown: a start's two bounds, an end's, and each bound of the
+// start with the same bound of the end. A start's latest and an end's earliest may cross.
+const ORDER = [['startEarliest', 'startLatest'], ['endEarliest', 'endLatest'], ['startEarliest', 'endLatest'], ['startLatest', 'endLatest'], ['startEarliest', 'endEarliest']];
 
 // ---- positions --------------------------------------------------------------------------------------
 const onEarth = (x, y) => x >= -180 && x <= 180 && y >= -90 && y <= 90;
@@ -50,7 +53,7 @@ function fromGeojson(g) {
   return { positions: [...positionsOf(g.coordinates)], rings: rings.filter((r) => Array.isArray(r) && r.every(isPosition)) };
 }
 // WKT in longitude and latitude: plain, OGC's CRS84, or SRID 4326 as PostGIS writes it. Under any other
-// reference system (EPSG:4326 by its address is latitude first) its numbers are not judged.
+// reference system (EPSG:4326 is latitude first by its own definition, and longitude first in much software) its numbers are not judged.
 const WKT = /^\s*(?:<([^>]*)>\s*|SRID=(\d+)\s*;\s*)?(?:MULTI)?(POINT|LINESTRING|POLYGON)\b/i;
 function fromWkt(text) {
   const m = typeof text === 'string' ? WKT.exec(text) : null;
@@ -73,9 +76,10 @@ export class RecordCheck {
   /**
    * repeats: false where the records come from a graph, which has already made one of what shares an address.
    * points: false where the reader has already said of each latitude and longitude that it is out of range.
+   * titles: false where a source's title is read from words that may also name the page (a citation's label in LPF).
    */
-  constructor(rep, { repeats = true, points = true } = {}) {
-    this.rep = rep; this.points = points;
+  constructor(rep, { repeats = true, points = true, titles = true } = {}) {
+    this.rep = rep; this.points = points; this.titles = titles;
     this.ids = repeats ? new SeenSet() : null;
     this.sources = new SeenSet();
   }
@@ -89,16 +93,16 @@ export class RecordCheck {
   }
   record(rec) {
     const id = rec['@id'];
-    this.once('p', id, 'duplicate-place-id');
+    this.once('p', id, 'warning', 'duplicate-place-id');
     for (const a of list(rec.attestations)) if (isObject(a)) this.attestation(a, id);
     for (const r of list(rec.identityRelations)) this.identity(r, id);
   }
   /** Places and attestations are told apart: one address used for both is another question, which PLATO does not rule on. */
-  once(what, id, kind) {
-    if (this.ids && isAddress(id) && !this.ids.add(`${what} ${id}`)) this.rep.error(kind, CHECK_TEXT[kind], id);
+  once(what, id, severity, kind) {
+    if (this.ids && isAddress(id) && !this.ids.add(`${what} ${id}`)) this.rep.add(severity, kind, CHECK_TEXT[kind], id);
   }
   attestation(a, place) {
-    this.once('a', a['@id'], 'duplicate-attestation-id');
+    this.once('a', a['@id'], 'error', 'duplicate-attestation-id');
     const at = typeof a['@id'] === 'string' ? a['@id'] : place ?? '(no address)';
     for (const t of list(a.timespans)) this.timespan(t, at);
     for (const g of list(a.geometries)) this.geometry(g, at);
@@ -121,7 +125,7 @@ export class RecordCheck {
       if (!this.sources.add(`t ${id}\u0001${s.title}`)) return;
       const first = this.sources.add(`s ${id}`);
       // Full, it cannot say whether a title is a new one.
-      if (!first && !this.sources.full) this.warn('source-titles-differ', `${id}: ${s.title}`);
+      if (this.titles && !first && !this.sources.full) this.warn('source-titles-differ', `${id}: ${s.title}`);
     }
     this.timespan(s.timespan, typeof id === 'string' ? id : s.title);
     this.source(s.derivedFrom, depth + 1);
@@ -138,8 +142,8 @@ export class RecordCheck {
   geometry(g, at) {
     if (!isObject(g)) return;
     const geo = !this.points && g.geojson?.type === 'Point' ? null : fromGeojson(g.geojson);
-    // WKT is in the source's own reference system only where that is said to be another.
-    const wkt = g.sourceCrs === undefined || /4326|CRS84/i.test(String(g.sourceCrs)) ? fromWkt(g.wkt) : null;
+    // WKT is in the source's own reference system, where that is given.
+    const wkt = g.sourceCrs === undefined || /CRS84/i.test(String(g.sourceCrs)) ? fromWkt(g.wkt) : null;
     const repr = this.points && isPosition(g.reprPoint) ? [g.reprPoint] : [];
     const box = Array.isArray(g.bbox) && g.bbox.length === 4 && g.bbox.every((x) => typeof x === 'number') ? [g.bbox.slice(0, 2), g.bbox.slice(2)] : [];
     const off = [...(geo?.positions || []), ...(wkt?.positions || []), ...repr, ...box].find(([x, y]) => !onEarth(x, y));

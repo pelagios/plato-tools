@@ -794,7 +794,7 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
   // One address given to two things, and values that cannot be true (src/engine/impossible.js): each record as
   // it is read, before a graph can merge those that share an address. A graph's own records are given when they are
   // read back. The spreadsheet tables' own check says of a place_id given twice, and of a latitude or longitude out of range.
-  const recordCheck = new RecordCheck(rep, { repeats: !isRdf && input.format !== 'tables', points: input.format !== 'tables' });
+  const recordCheck = new RecordCheck(rep, { repeats: !isRdf && input.format !== 'tables', points: input.format !== 'tables', titles: !['lpf', 'lpf-seq'].includes(input.format) });
   const checkRecord = (ev) => {
     recordCheck.event(ev);
     if (ev.type === 'record' && ev.value) collectMembership(ev.value.attestations, ev.value['@id'], membership);
@@ -1020,14 +1020,15 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
         // attestation-centric profile has none), but its name column names each place, as a row's name
         // is a place-centric row's label: where its rows agree on the name, that is the label.
         if (!rec.label && generic) { const names = new Set(list(rec.attestations).map((a) => a?.names?.[0]?.toponym).filter(Boolean)); if (names.size === 1) rec.label = [...names][0]; }
-        if (!rec.label) { rec.label = e; rep.warning('no-label', target === 'ntriples' ? CHECK_TEXT['no-label-rdf'] : 'A place has no label; its identifier is used as its label', e); }
+        const unlabelled = !rec.label;
+        if (unlabelled) { rec.label = e; rep.warning('no-label', target === 'ntriples' ? CHECK_TEXT['no-label-rdf'] : 'A place has no label; its identifier is used as its label', e); }
         n++; rep.count('places'); rep.count('attestations', rec.attestations?.length || 0);
         if (isRdf && !V.entity(rec)) rep.error('schema', explainSchema(V.entity.errors, false), `${e}: ${ajvMessage(V.entity.errors)}`);
         collectMembership(rec.attestations, rec['@id'], membership);
         figures.attestations(rec.attestations);
         if (isRdf) recordCheck.record(rec);
         if (fromGraph) cands.record(rec);
-        if (writer) await write({ type: 'record', value: rec, n, ...withinByPlace.get(e), ...(hintByPlace.get(e) ? { countryHint: hintByPlace.get(e) } : {}) });
+        if (writer) await write({ type: 'record', value: rec, n, unlabelled, ...withinByPlace.get(e), ...(hintByPlace.get(e) ? { countryHint: hintByPlace.get(e) } : {}) });
         beat('writing', { places: n });
       }
       for (const i of idrIds) {
@@ -1452,12 +1453,12 @@ async function makeWriter(target, env, rep, options, typing, outputs, input) {
         buf = cube && [];
         // A place's own address as its label is the stand-in for one it has not got (PLATO JSON requires
         // a label), and no statement of the data's: the version check does not compare it either. A place
-        // read from a graph has been said to have no label already (no-label).
+        // read back from the store has been said to have no label already (no-label: ev.unlabelled).
         let value = ev.value;
         if (ev.type === 'record' && typeof value?.label === 'string' && value.label === value['@id']) {
           const { label, ...rest } = value;
           value = rest;
-          if (!isRdfFormat(input.format)) rep.add('note', 'label-is-address', CHECK_TEXT['label-is-address'], label, 1);
+          if (!ev.unlabelled) rep.add('note', 'label-is-address', CHECK_TEXT['label-is-address'], label, 1);
         }
         wrapped.record(ev.type === 'idr' ? 'identityRelations' : ev.type === 'attestation' ? 'attestations' : ev.newEntity ? 'newSpatialEntities' : 'spatialEntities', value);
         if (cube) cube.record(buf);

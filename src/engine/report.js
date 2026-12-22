@@ -493,7 +493,7 @@ export const CHECK_TEXT = {
   'repeats-not-all': (n) => `The dataset has more than ${n.toLocaleString('en-GB')} addresses, so whether any is given to two things was checked for those only.`,
   // Values that cannot be true (src/engine/impossible.js).
   'date-impossible': 'A date is one no calendar has (a thirteenth month, a thirty-first of April). The example gives it.',
-  'date-order': 'A date ends before it starts, or its earliest bound is later than its latest: the two may be the wrong way round. The example gives them.',
+  'date-order': 'A date ends before it starts, its start may be later than its end may, or an earliest bound is later than its latest: the two may be the wrong way round. The example gives them.',
   'position-off-earth': 'A position is not on the earth: a longitude is from -180 to 180 and a latitude from -90 to 90 (a shape that crosses the 180th meridian is cut there). The coordinates may not be in degrees. The example gives it, longitude first.',
   'position-turned': 'A position is not on the earth as it stands (longitude first, then latitude), but would be the other way round: the two are probably swapped. The example gives it as it is.',
   'point-turned': "A location's representative point (reprPoint) is far from its shape, and would be in it with its two numbers the other way round: they are probably swapped. It is longitude first, then latitude.",

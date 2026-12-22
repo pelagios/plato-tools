@@ -248,10 +248,14 @@ are held to.
   differs from `base_uri` is used, with a warning. Writing tables, a place's or source's address
   survives only if reading the tables back would mint the same one.
 - **`--overwrite` replaces with something whole** (`takePlace` in `src/node/host.js`). What replaces a
-  file or a tree is written beside it, as `<name>.partial`, and renamed into its place when the run has
+  file or a tree is written beside it, as `.<name>.plato-tools-partial` (a name nobody else would give
+  anything: `<name>.old` may be someone's backup), and renamed into its place when the run has
   succeeded, so a run that fails, is stopped or is killed leaves the last good output. It needs room for
-  both. A tree cannot be renamed over another, so the old one is first renamed to `<name>.old`: a
-  computer that stops between those two renames leaves both, and no tree under the name. An output
+  both. A tree cannot be renamed over another, so the old one is first renamed to
+  `.<name>.plato-tools-old`: a
+  computer that stops between those two renames leaves both, and no tree under the name. Where
+  no file can be made beside it (a file that may be written to in a folder that may not), a file is written
+  in place and stderr says so; a tree is refused, untouched. An output
   that replaces nothing is written under its own name, and removed if the run fails.
 - **Names where RDF needs addresses.** PLATO's context reads a gazetteer's `contributor` or an
   identity match's `assertedBy` as an IRI, and the schema allows a name. A name there cannot be
@@ -1162,20 +1166,22 @@ the page uses them yet (no page, no CLI, `text.find` and `text.review` still dec
 `RecordCheck` (`src/engine/impossible.js`) looks at each record as it is read, in every check and
 conversion, for what the JSON Schema cannot say. Its words are in `CHECK_TEXT` (`report.js`).
 
-- **An address given to two things is an error**: two places, or two attestations, with one `@id`
-  (`duplicate-place-id`, `duplicate-attestation-id`). RDF makes one node of them, so it is looked for
+- **An address given to two things**: two attestations with one `@id` are an error
+  (`duplicate-attestation-id`), two places a warning (`duplicate-place-id`), since the tools work with a
+  place given twice (Chora draws on the first) and what both say stays true of it. RDF makes one node of them, so it is looked for
   while the records are apart; in RDF input they are merged already, and nothing can be said. One
   address for a place and an attestation is not judged. The spreadsheet tables' own check says of a
   repeated `place_id`. Publishing (`src/engine/agora/index.js`) is stopped by two attestations with one
   address only in a draft: a published dataset's addresses cannot change, so there it is a warning. A place
-  given twice stops nothing by itself: the site says it in its own words (`duplicate-place`).
+  given twice the site says in its own words (`duplicate-place`).
 - **The rest are warnings**: a date no calendar has (29 February is allowed in a Julian leap year up
   to 1923, and in any year before the common era), a start after its end (1300 is not after
-  1300-05-01), a position off the earth, one that would be on it the other way round, a `reprPoint`
+  1300-05-01) or bounds out of order (only a start's latest and an end's earliest may cross), a position off the earth, one that would be on it the other way round, a `reprPoint`
   far from its shape that would be in it the other way round, a ring not closed, a place matched with
-  itself or `ContainedIn` itself, and one source's address with two titles. Two numbers swapped that
+  itself or `ContainedIn` itself, and one source's address with two titles (not in LPF, whose
+  citation labels name the page too). Two numbers swapped that
   are both still on the earth, with no shape to compare, cannot be told. WKT is judged only where it is in
-  longitude and latitude. `test/impossible.test.js` has each beside what must pass in silence.
+  longitude and latitude: not under a `sourceCrs` other than CRS84, EPSG:4326 being written both ways round. `test/impossible.test.js` has each beside what must pass in silence.
 
 ## The version check
 
@@ -1197,7 +1203,8 @@ What it reports, and why, is in the guide:
   a string of anything else. `test/sha256.test.js` holds it to Node's digests at every block boundary,
   beyond ASCII, and after a longer text, whose bytes a padding not zeroed would keep.
 - **A licence changed** between the two versions, given or taken away, is a warning
-  (`licence-changed`): the one change to a dataset's description of itself that changes what a reader
+  (`licence-changed`), where the earlier is published, and not for another spelling of the same address
+  (http, a last slash): the one change to a dataset's description of itself that changes what a reader
   may do with it.
 - **Facets by address.** A named node that an earlier attestation points to by `attests_*` (other
   than `attests_about`) or `has_citation` is part of what it says (PLATO's `plato:Gazetteer`), so a

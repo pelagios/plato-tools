@@ -38,6 +38,9 @@ import { contributorKey } from './krisis/withdraw.js';
 import { sha256 } from '../lib/sha256.js';
 import { expectMissingWords } from './words.js';
 
+/** A licence as its two versions are compared: a web address the same whether http or https, whatever its host's capitals, with or without its last slash. */
+const licenceKey = (v) => (typeof v === 'string' ? v.trim().replace(/^https?:\/\/([^/]*)/i, (_, host) => `https://${host.toLowerCase()}`).replace(/\/+$/, '') : jcs(v ?? null));
+
 const ABOUT = PLATO + 'attests_about', META_ABOUT = PLATO + 'meta_attestation_about', CREATED = PLATO + 'created';
 const CANDIDATE_SOURCE = PLATO + 'candidate_source', CANDIDATES_FOR = PLATO + 'candidates_for';
 const IDENTITY_SUBJECT = PLATO + 'identity_subject', ATTESTS_IDENTITY = PLATO + 'attests_identity', HAS_CITATION = PLATO + 'has_citation';
@@ -516,8 +519,8 @@ async function comparing({ earlier, later, options }, env) {
     if (typeof neu.previousVersion === 'string' && typeof old['@id'] === 'string' && neu.previousVersion !== old['@id']) rep.warning('previous-version-differs', TEXT['previous-version-differs'], `${neu.previousVersion}, not ${old['@id']}`);
     if (typeof old.isVersionOf === 'string' && typeof neu.isVersionOf === 'string' && old.isVersionOf !== neu.isVersionOf) rep.warning('different-gazetteer', TEXT['different-gazetteer'], `${old.isVersionOf} and ${neu.isVersionOf}`);
     // The one change to the dataset's description of itself that changes what a reader may do with it.
-    // (A candidate set's is in candidate-set-described-changed.)
-    if (!isSet && jcs(old.licence ?? null) !== jcs(neu.licence ?? null)) {
+    // (A candidate set's is in candidate-set-described-changed.) Nobody was given anything under a draft's.
+    if (!isSet && published && licenceKey(old.licence) !== licenceKey(neu.licence)) {
       const said = (g) => (g.licence === undefined || g.licence === null ? 'none' : typeof g.licence === 'string' ? g.licence : jcs(g.licence));
       rep.warning('licence-changed', TEXT['licence-changed'], `${said(old)}, then ${said(neu)}`);
     }

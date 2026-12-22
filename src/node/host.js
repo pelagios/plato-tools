@@ -81,22 +81,27 @@ export async function openFiles(paths) {
 export const isSystemError = (e) => !!(e && typeof e.code === 'string' && /^E[A-Z]+$/.test(e.code));
 
 // ---- replacing what is there (--overwrite) ----------------------------------------------------------
-// What replaces something is written beside it, under its name with this added, and takes its place only
-// when the run has succeeded: a run that fails, is stopped or loses its power leaves the last good
-// output as it was (until December 2026 it was emptied first, and then removed). It needs room for both
-// at once. A run cut off leaves this file behind, and the next one writes over it.
-const PARTIAL = '.partial';
+// What replaces something is written beside it and takes its place only when the run has succeeded: a run
+// that fails, is stopped or loses its power leaves the last good output as it was (until December 2026 it
+// was emptied first, and then removed). It needs room for both at once. A run cut off leaves what it wrote
+// behind, and the next one removes it: so its name is one nobody else would give anything (never `x.old`
+// or `x.partial`, which a person may well have made).
+const sideName = (target, what) => join(dirname(target), `.${basename(target)}.plato-tools-${what}`);
+const toStderr = (text) => { process.stderr.write(`plato-tools: ${text}\n`); };
+const inPlace = (path, e) => `${path} is written in place, since nothing can be made beside it (${e.code}): if this run fails or is stopped, what was there is lost.`;
+/** Whether `e` says that no file can be made there, by its folder's permissions or by its name's length: a full disk, say, is not one of them. */
+const cannotMake = (e) => ['EACCES', 'EPERM', 'EROFS', 'ENAMETOOLONG'].includes(e?.code);
 /** Where to write what is to replace the regular file at `path`: { partial, target, mode }, `target` being the file itself where `path` is a link to it. */
 function beside(path) {
   accessSync(path, constants.W_OK);   // a file its owner made read-only is refused, as opening it to write was
   const target = realpathSync(path);
-  return { target, partial: target + PARTIAL, mode: statSync(target).mode };
+  return { target, partial: sideName(target, 'partial'), mode: statSync(target).mode };
 }
 /** Put what was written beside `target` in its place: at once, by renaming, so that there is never less than one of the two. */
 function takePlace({ partial, target, tree }) {
   if (tree) {
     // A folder cannot be renamed over one with anything in it, so the old one steps aside first.
-    const old = target + '.old';
+    const old = sideName(target, 'old');
     rmSync(old, { recursive: true, force: true });
     renameSync(target, old);
     try { renameSync(partial, target); } catch (e) { renameSync(old, target); throw e; }
@@ -111,13 +116,15 @@ function takePlace({ partial, target, tree }) {
 }
 /**
  * Write a small text output whole, for what no run writes (QuickStatements, a candidate set): never over a
- * file unasked (EEXIST), and with `overwrite` in place of it at once.
+ * file unasked (EEXIST), and with `overwrite` in place of it at once. `say` is told where it could only be written in place.
  */
-export function writeWhole(path, text, { overwrite = false } = {}) {
+export function writeWhole(path, text, { overwrite = false, say = toStderr } = {}) {
   mkdirSync(dirname(path), { recursive: true });
   if (!overwrite || !statSync(path, { throwIfNoEntry: false })?.isFile()) { writeFileSync(path, text, { flag: overwrite ? 'w' : 'wx' }); return; }
   const r = beside(path);
-  try { writeFileSync(r.partial, text, { mode: r.mode }); takePlace(r); } catch (e) { rmSync(r.partial, { force: true }); throw e; }
+  try { rmSync(r.partial, { force: true }); closeSync(openSync(r.partial, 'wx', r.mode)); }
+  catch (e) { if (!cannotMake(e)) throw e; say(inPlace(path, e)); writeFileSync(path, text); return; }
+  try { writeFileSync(r.partial, text); takePlace(r); } catch (e) { rmSync(r.partial, { force: true }); throw e; }
 }
 
 /**
@@ -147,8 +154,8 @@ function commit(run) {
  * sorting while it builds indexes) go there too.
  */
 export class NodeHost {
-  constructor({ workDir = tmpdir(), outDir = '.', overwrite = false } = {}) {
-    this.workDir = workDir; this.outDir = outDir; this.overwrite = overwrite; this.dir = null; this.runs = 0; this.open = new Set(); this.running = null;
+  constructor({ workDir = tmpdir(), outDir = '.', overwrite = false, say = toStderr } = {}) {
+    this.say = say; this.workDir = workDir; this.outDir = outDir; this.overwrite = overwrite; this.dir = null; this.runs = 0; this.open = new Set(); this.running = null;
   }
   _work() {
     if (!this.dir) {
@@ -192,7 +199,7 @@ export class NodeHost {
           // Replaced whole, not written over: a file the last run wrote and this one does not (a place
           // since left out) must not stay behind to be served.
           const target = realpathSync(root);
-          at = target + PARTIAL;
+          at = sideName(target, 'partial');
           rmSync(at, { recursive: true, force: true });
           mkdirSync(at);
           run.roots.push(at);
@@ -223,10 +230,15 @@ export class NodeHost {
       // Only a file is written beside: a pipe or a device given a name here is written to as it is.
       const replaces = host.overwrite && statSync(path, { throwIfNoEntry: false })?.isFile() ? beside(path) : null;
       if (replaces && inputs.has(fileKey(replaces.partial))) throw Object.assign(new Error(`${replaces.partial} is one of the files being read, and is where the new ${name} would be written until it is whole; give --out for somewhere else.`), { code: 'EINPUT', path });
-      const to = replaces ? replaces.partial : path;
-      const fd = openSync(to, host.overwrite ? 'w' : 'wx');   // wx: never replace a file unasked
+      let to = path, fd;
+      if (replaces) {
+        try { rmSync(replaces.partial, { force: true }); fd = openSync(replaces.partial, 'wx'); to = replaces.partial; }
+        catch (e) { if (!cannotMake(e)) throw e; host.say(inPlace(shown, e)); }   // a folder of someone else's may hold a file that is ours to write
+      }
+      const aside = fd !== undefined;
+      if (!aside) fd = openSync(path, host.overwrite ? 'w' : 'wx');   // wx: never replace a file unasked
       run.created.push(to);
-      if (replaces) { run.replacing.push(replaces); try { fchmodSync(fd, replaces.mode); } catch { /* a file system with no modes */ } }
+      if (aside) { run.replacing.push(replaces); try { fchmodSync(fd, replaces.mode); } catch { /* a file system with no modes */ } }
       let size = 0;
       const put = (buf) => { let at = 0; while (at < buf.length) at += writeSync(fd, buf, at, buf.length - at); size += buf.length; };
       return {

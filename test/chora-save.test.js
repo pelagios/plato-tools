@@ -228,6 +228,7 @@ test('a place whose @id the dataset gives twice gets its drawing once, on the fi
   const out = JSON.parse(r.text).spatialEntities;
   assert.deepEqual(out.map((p) => p.attestations.length), [2, 1, 1]);
   assert.equal(r.mneme.passed, true, r.mneme.reasons.join('; '));
+  assert.equal(r.report.errors, 0, JSON.stringify(r.report.items));   // an error would stop the step in Methodos, and the locating of places
   assert.equal(r.mneme.report.counts.added, 1);
 });
 
