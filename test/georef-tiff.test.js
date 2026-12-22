@@ -334,14 +334,15 @@ test('a side longer than a canvas can be is refused in words, before anything is
 });
 
 test('the canvas is made only after the file has checked out, and a browser that will not make one is told in words', async () => {
-  const made = [], puts = [];
-  globalThis.OffscreenCanvas = class { constructor(w, h) { made.push([w, h]); this.ok = globalThis.__canvasOk; } getContext() { return this.ok ? { putImageData: (d, x, y) => puts.push([d.height, y]) } : null; } transferToImageBitmap() { return { bitmap: true }; } };
+  const made = [], puts = [], asked = [];
+  globalThis.OffscreenCanvas = class { constructor(w, h) { made.push([w, h]); this.ok = globalThis.__canvasOk; } getContext(...a) { asked.push(a); return this.ok ? { putImageData: (d, x, y) => puts.push([d.height, y]) } : null; } transferToImageBitmap() { return { bitmap: true }; } };
   globalThis.ImageData = class { constructor(data, width, height) { this.data = data; this.width = width; this.height = height; } };
   try {
     globalThis.__canvasOk = true;
     const ok = await tiffToBitmap(new Blob([makeTiff({ width: 40, height: 30, samples: 3, orientation: 3 })]));
     assert.deepEqual(made, [[40, 30]]); assert.deepEqual(ok.bitmap, { bitmap: true }); assert.equal(ok.orientation, 3);
     assert.equal(puts.reduce((a, [h]) => a + h, 0), 30, 'every row was drawn, once');
+    assert.deepEqual(asked, [['2d', { willReadFrequently: true }]], 'the picture in ordinary memory: kept on the graphics side it is read back for every triangle of a bent fit');
     // A file that does not check out makes no canvas at all.
     made.length = 0;
     for (const bad of [makeTiff({ width: 40, height: 30, samples: 3, tags: [[259, 3, [8]]] }), makeTiff({ width: 40, height: 30, samples: 3 }).subarray(0, 300), makeTiff({ width: 40, height: 30, samples: 3, tags: [[273, 4, [999999]]] })]) {
@@ -356,6 +357,11 @@ test('the canvas is made only after the file has checked out, and a browser that
     globalThis.OffscreenCanvas = class { constructor() { throw new RangeError('too large'); } };
     assert.equal((await tiffToBitmap(new Blob([makeTiff({ width: 40, height: 30, samples: 3 })])).catch((e) => e)).code, 'memory', 'a constructor that throws is the same');
   } finally { delete globalThis.OffscreenCanvas; delete globalThis.ImageData; delete globalThis.__canvasOk; }
+});
+
+test('a picture the browser turned is turned back on a canvas in ordinary memory, as a TIFF is read onto one', () => {
+  const code = read('src/georef/orientation.js');
+  assert.equal(code.match(/getContext\(/g).length, 1); assert.match(code, /const g = c\.getContext\('2d', \{ willReadFrequently: true \}\)/);
 });
 
 test('one sample value for every colour is read as libtiff reads it; a list of the wrong length is refused in words', async () => {

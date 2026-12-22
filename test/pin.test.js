@@ -114,3 +114,13 @@ test('vendoring copies the candidate set profile beside the dataset profiles', (
     assert.ok(written.includes('place-centric.schema.json') && written.includes('attestation-centric.schema.json'), written.join(', '));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('each package the tools name is at one version: npx reads no lock file, so a range would give a user what no test ran with', () => {
+  const read = (f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
+  const named = read('package.json').dependencies, lock = read('package-lock.json').packages;
+  assert.ok(Object.keys(named).length > 10);
+  for (const [name, v] of Object.entries(named)) {
+    if (v.startsWith('https://')) { assert.match(v, /-\d+\.\d+\.\d+\.tgz$/, name); continue; }
+    assert.match(v, /^\d+\.\d+\.\d+(-[\w.]+)?$/, `${name} is "${v}"`); assert.equal(lock[`node_modules/${name}`].version, v, `${name}, in the lock file`);
+  }
+});
