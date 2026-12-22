@@ -113,9 +113,11 @@ function whenToPlato(when, loss) {
   for (const p of list(when.periods)) unread(p, 'period', 'when.periods', loss);
   const spans = many(when.timespans, 'when.timespans', loss).map((t) => {
     // "If end is omitted, the timespan is interpreted as the interval described by the start": a start in one
-    // year is that year. A start that is only no earlier than a date says nothing of the end.
-    const exact = typeof t.start === 'string' || typeof t.start === 'number' || (t.start?.in !== undefined && t.start?.in !== null);
-    const end = t.end ?? (exact ? t.start : undefined);
+    // year is that year, and one between two dates is between them. A start with only one of its dates (no
+    // earlier than, or no later than) describes no interval, and says nothing of the end.
+    const has = (k) => t.start?.[k] !== undefined && t.start?.[k] !== null;
+    const interval = typeof t.start === 'string' || typeof t.start === 'number' || has('in') || (has('earliest') && has('latest'));
+    const end = t.end ?? (interval ? t.start : undefined);
     const d = clean({ startEarliest: bound(t.start, 'earliest'), startLatest: bound(t.start, 'latest'), endEarliest: bound(end, 'earliest'), endLatest: bound(end, 'latest') });
     // What only follows from the other dates (a start no later than the end's latest, an end no earlier than
     // the start's earliest), as timespanToLpf writes it where the data has no such date, is not a date given.

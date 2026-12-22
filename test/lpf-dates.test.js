@@ -62,6 +62,16 @@ test('an open date with the source\'s words is reported once, with them', () => 
   assert.deepEqual(write([{ timespans: [{ sourceLabel: 'long ago' }] }]).of('lpf-undated').map((l) => l.value), ['long ago']);
 });
 
+test("a start with both its dates and no end is read as LPF says: the end is in the start's own interval", () => {
+  const range = { earliest: '1200', latest: '1250' };
+  const t = read({ timespans: [{ start: range }] });
+  assert.deepEqual(t, { startEarliest: '1200', startLatest: '1250', endEarliest: '1200', endLatest: '1250' });
+  assert.deepEqual(write([{ timespans: [t] }]).f.when.timespans, [{ start: range, end: range }]);
+  // A start with only one of them says nothing of the end.
+  assert.deepEqual(read({ timespans: [{ start: { earliest: '1200' } }] }), { startEarliest: '1200' });
+  assert.deepEqual(read({ timespans: [{ start: { latest: '1250' } }] }), { startLatest: '1250' });
+});
+
 test('only one same year is written as a start alone; two equal ranges are both written', () => {
   const when = (t) => write([{ timespans: [t] }]).f.when.timespans[0];
   const range = { earliest: '1200', latest: '1250' };
