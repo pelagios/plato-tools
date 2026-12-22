@@ -27,6 +27,22 @@ export const runsItself = (recipe, id) => !!BY_ITSELF[recipe]?.has(id);
 /** The step to go back to from `done` (the ids of the steps done, in order): the last one that was somebody's, not one that ran by itself. */
 export const backTo = (recipe, done) => [...done].reverse().find((id) => !runsItself(recipe, id)) ?? null;
 
+/**
+ * `list`, places each { name, within, row } of which some share a name (`seen`, how many times each name is in the whole
+ * table): the names, with the region of one that has a namesake in brackets, or its row where the region does not tell it
+ * from another of them.
+ */
+function toldApart(list, seen) {
+  const key = (x) => JSON.stringify([x.name, x.within]), same = new Map();
+  for (const x of list) same.set(key(x), (same.get(key(x)) || 0) + 1);
+  return list.map((x) => {
+    if ((seen.get(x.name) || 0) < 2) return x.name;
+    const apart = x.within && same.get(key(x)) === 1 ? x.within : x.row;
+    return apart ? `${x.name} (${apart})` : x.name;
+  });
+}
+const more = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+
 /** The headings the steps are listed under, in order. */
 export const STAGES = ['Read your table', 'Find and decide', 'Locate and check', 'Download', 'Publish'];
 const STAGE_OF = { 'read.columns': 0, lookup: 1, 'lookup.levels': 1, review: 1, 'wikidata.items': 1, apply: 1, 'relate.containment': 1, locate: 2, place: 2, compare: 2, 'map.view': 2 };
@@ -65,8 +81,15 @@ export const FLOW = {
     text: `Start again with it? Your column choices are kept where the headings are the same.${decided ? ' Your match decisions so far are not.' : ''}`,
     yes: 'Start again with this file', no: 'Keep the first file' }),
   startedAgain: (name) => `Started again with ${name}.`,
-  /** The check found locations the table gives that could not be read (`said`, words.js summary): the workflow waits for the user here. */
-  lost: (said) => `${said} To put this right, press “Change the columns” in the list of steps. Or go on as it is.`,
+  /** The check found locations the table gives that could not be read (`said`, words.js summary; `rows`, faultyRows below): the workflow waits for the user here, at the step whose button is called `next`. */
+  lost: (said, rows = '', next = '') => `${[said, rows].filter(Boolean).join(' ')} To put this right, correct your file and choose it again, or press “Change the columns” in the list of steps.${next ? ` Or press “${next}” to go on without ${rows ? 'those locations' : 'them'}.` : ''}`,
+  /** Back to the columns, after something was looked up: `decided`, how many decisions the review holds, or null where that is not known. */
+  goBack: ({ decided = 0 } = {}) => ({ head: 'Go back to your columns?',
+    text: `Your places would then have to be looked up again. The suggestions found so far${decided === 0 ? '' : decided === null ? ', and any decisions you made,' : `, and the ${decided === 1 ? 'decision' : `${n(decided)} decisions`} you made,`} would be deleted.`,
+    yes: 'Go back, and delete them', no: 'Stay here' }),
+  /** At the lookup gone back to, with the review as it was: the way on, and what to do. */
+  goOnToReview: 'Go on to your suggestions',
+  stillThere: 'Your suggestions are still here, with any decisions you made. Go on to them, or look places up again below.',
   keptFirst: (name) => `Going on with ${name}, the file you began with.`,
   /** The step's own file, made by the workflow, chosen again by hand where another file has been put in its place. */
   goOnWith: { mine: (name) => `Go on with ${name}`, made: 'Continue with your prepared places' },
@@ -112,9 +135,32 @@ export function regionOffer(count, levels) {
       : `Find the ${many(names[0])} first, ${names.slice(1).map((w) => `then the ${many(w)} inside them`).join(', ')}, then your places inside their ${many(names.at(-1))}.`;
   return `Your places lie in ${n(count)} ${count === 1 ? 'region' : 'regions'} at ${at}${named ? ` (${names.join(', then ')})` : ''}. ${order}`;
 }
+/**
+ * Where the locations the check could not read are, from its report: "Row 6 of your file has “abc, def”, and 2 more rows."
+ * (rows counted as a spreadsheet counts them, the headings among them: hermes/generic.js); '' where no row is named.
+ */
+export function faultyRows(report) {
+  const items = (report?.items || []).filter((i) => ['generic-coordinate-not-number', 'generic-coordinate-range', 'generic-coordinate-missing', 'generic-gridref-invalid', 'generic-wkt-invalid'].includes(i.kind));
+  const given = items.flatMap((i) => i.examples || []).map((x) => /^row (\d+)(?:, [^:]*)?: (.+)$/s.exec(x)).filter(Boolean);
+  if (!given.length) return '';
+  const total = Math.max(given.length, items.reduce((k, i) => k + (i.count || 0), 0)), [a, b] = given, rest = total - Math.min(2, given.length);
+  return `Row ${a[1]} of your file has “${a[2]}”${b ? `${rest ? ',' : ' and'} row ${b[1]} “${b[2]}”` : ''}${rest ? `, and ${n(rest)} more ${rest === 1 ? 'row' : 'rows'}` : ''}.`;
+}
 export const FIND_REGIONS = 'Find the regions';
 
 // ---- The review, counted -----------------------------------------------------------------------------------
+/** Whether a review holds an answer for a place (its regions apart): a suggestion, or a lookup that found none. */
+export function anyAnswer(work) {
+  const places = work.places || {}, mine = (iri) => Object.hasOwn(places, iri) && !Object.hasOwn(work.regions || {}, iri);
+  return (work.candidates || []).some((c) => mine(c.candidate_source)) || (work.lookups || []).some((l) => Object.entries(l.queries || {}).some(([iri, q]) => mine(iri) && q.state === 'answered'));
+}
+/** What tells a place of the review from another of its name: the region its card shows, and its row or its id. */
+function apartOf(iri, place) {
+  let id = iri.replace(/^.*[/#]/, '');
+  try { id = decodeURIComponent(id); } catch { /* as it stands */ }
+  const row = /^row-(\d+)$/.exec(id);
+  return { within: (place?.given || []).find(([k]) => k === 'within')?.[1] || '', row: row ? `row ${row[1]}` : id };
+}
 /**
  * A review's places counted, from its work object: how many (`total`), the names of those with no suggestion (`none`),
  * how many still wait for a decision (`open`), how many decisions were made (`decided`) and matches accepted (`matched`),
@@ -127,13 +173,15 @@ export function reviewTally(work) {
   const looked = new Set((work.lookups || []).flatMap((l) => Object.keys(l.queries || {})));
   const mine = Object.keys(work.places || {}).filter((iri) => others.has(iri) || looked.has(iri) || !(work.others));
   const named = (iri) => work.places[iri]?.label || iri, kinds = (iri) => (by.get(iri) || []).map((c) => c.decision?.kind).filter(Boolean);
-  const none = [], unmatched = [];
+  const none = [], left = [], seen = new Map();
   let open = 0, matched = 0;
   for (const iri of mine) {
     const k = kinds(iri);
     if (!by.has(iri)) none.push(named(iri)); else if (!k.length) open++;
-    if (k.includes('match')) matched++; else unmatched.push(named(iri));
+    if (k.includes('match')) matched++; else left.push({ name: named(iri), ...apartOf(iri, work.places[iri]) });
+    more(seen, named(iri));
   }
+  const unmatched = toldApart(left, seen);
   const all = (work.candidates || []).map((c) => c.decision?.kind).filter(Boolean);
   return { total: mine.length, none, open, matched, unmatched, decided: all.length,
     toSave: all.some((k) => k === 'match' || k === 'distinct') || Object.values(work.regions || {}).some((r) => r?.outcome) || Object.keys(work.mint?.qids || {}).length > 0
@@ -171,20 +219,24 @@ function* csvRows(text) {
 /**
  * What the spreadsheet holds, counted from its own text: the places, those matched, those with a location, and the names of
  * those with no match. In the user's own columns (formats/flat.js, ownLayout) the result's columns come after theirs, told
- * apart where theirs has the same heading, and the names are under `name`, the heading they gave them.
+ * apart where theirs has the same heading, and the names are under `name`, the heading they gave them, and the regions under
+ * `within` (their headings): those with no match that share a name are told apart by them, or by the row.
  */
-export function flatTally(text, name = null) {
+export function flatTally(text, name = null, within = []) {
   const rows = csvRows(text.replace(/^\ufeff/, '')), head = rows.next().value || [], at = (h) => head.indexOf(h);
   const after = (h) => head.findLastIndex((x) => x === h || new RegExp(`^${h.replace(/[()]/g, '\\$&')} \\(from PLATO tools\\)( 2)*$`).test(x));
   const own = at('match_status') < 0, status = own ? after('match link') : at('match_status'), lat = own ? after('latitude') : at('lat'), wkt = own ? after('shape (WKT)') : at('geometry_wkt');
   const region = own ? after('is a region') : at('is_region'), label = own ? at(name) : at('label');
-  const out = { total: 0, matched: 0, located: 0, unmatched: [] };
+  const out = { total: 0, matched: 0, located: 0, unmatched: [] }, left = [], seen = new Map(), regions = own ? within.map(at).filter((i) => i >= 0) : [];
   for (const r of rows) {
     if (r.length < 2 || (region >= 0 && /^(yes|true|1)$/i.test(r[region] || ''))) continue;
     out.total++;
-    if (r[status] && r[status] !== NO_MATCH) out.matched++; else out.unmatched.push(r[label] || r[0]);
+    if (r[status] && r[status] !== NO_MATCH) out.matched++;
+    else left.push({ name: r[label] || r[0], within: regions.map((i) => r[i]).filter(Boolean).join(', '), row: `row ${n(out.total)}` });
+    more(seen, r[label] || r[0]);
     if (r[lat] || r[wkt]) out.located++;
   }
+  out.unmatched = toldApart(left, seen);
   return out;
 }
 

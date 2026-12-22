@@ -2,7 +2,7 @@
 // shows, what is asked before work is lost, and the end. The recipe itself is read, so that a step renamed there is caught here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FLOW, STAGES, stagesOf, runsItself, backTo, shows, regionOffer, reviewTally, someOf, stemOf, downloadName, flatTally, brief, endCard } from '../src/engine/plain-flow.js';
+import { FLOW, STAGES, stagesOf, runsItself, backTo, shows, regionOffer, reviewTally, someOf, stemOf, downloadName, flatTally, brief, endCard, anyAnswer, faultyRows } from '../src/engine/plain-flow.js';
 import { LOOKUP_WORDS } from '../src/engine/words.js';
 import { BOM, NO_MATCH, FlatTable } from '../src/formats/flat.js';
 import { OPERATIONS } from '../src/engine/methodos/operations.js';
@@ -129,4 +129,42 @@ test('nothing it says is in an expert’s words', () => {
   assert.ok(said.length > 25);
   for (const w of said) assert.doesNotMatch(w, EXPERT);
   assert.match('Press Convert below', EXPERT);   // the control: the words this stands in for are caught
+});
+
+test('places of one name with no match are told apart, by the region where that does it, else by the row', () => {
+  const head = 'Place,County,matched to,match link,latitude,longitude\n';
+  const text = `${head}Newton,Cheshire,,,,\nNewton,Lancashire,,,,\nEboracum,Yorkshire,,,,\nEboracum,Yorkshire,,,,\nBere,Dorset,,,,\n`;
+  assert.deepEqual(flatTally(text, 'Place', ['County']).unmatched, ['Newton (Cheshire)', 'Newton (Lancashire)', 'Eboracum (row 3)', 'Eboracum (row 4)', 'Bere']);
+  assert.deepEqual(flatTally(text, 'Place').unmatched.slice(0, 2), ['Newton (row 1)', 'Newton (row 2)']);
+  // One matched and one not: the one left is still told from its namesake.
+  assert.deepEqual(flatTally(`${head}Newton,Cheshire,Newton,https://example.org/1,,\nNewton,Lancashire,,,,\n`, 'Place', ['County']).unmatched, ['Newton (Lancashire)']);
+  // From the review, by its working ids and the region its card shows.
+  const work = { others: null, candidates: [], places: { 'https://temporary.invalid/x/row-2': { label: 'Eboracum', given: [['within', 'Yorkshire']] }, 'https://temporary.invalid/x/row-3': { label: 'Eboracum', given: [['within', 'Yorkshire']] },
+    'https://temporary.invalid/x/row-4': { label: 'Bere' } } };
+  assert.deepEqual(reviewTally(work).unmatched, ['Eboracum (row 2)', 'Eboracum (row 3)', 'Bere']);
+});
+
+test('a review has answers once a place has a suggestion, or was looked up and had none; its regions alone are none', () => {
+  const places = { a: { label: 'A' } };
+  assert.equal(anyAnswer({ places, candidates: [], lookups: [], regions: { r: {} } }), false);
+  assert.equal(anyAnswer({ places, regions: { r: {} }, candidates: [{ candidate_source: 'r' }], lookups: [{ queries: { r: { state: 'answered' } } }] }), false);
+  assert.equal(anyAnswer({ places, candidates: [{ candidate_source: 'a' }] }), true);
+  assert.equal(anyAnswer({ places, candidates: [], lookups: [{ queries: { a: { state: 'answered' } } }] }), true);
+  assert.equal(anyAnswer({ places, candidates: [], lookups: [{ queries: { a: { state: 'stopped' } } }] }), false);
+});
+
+test('a location that could not be read is said with its row, and the way on by the name of the button', () => {
+  const items = [{ kind: 'generic-row-number-ids', examples: ['m.csv'] }, { kind: 'generic-coordinate-not-number', count: 3, examples: ['row 6: abc, def', 'row 9: x, y'] }, { kind: 'generic-coordinate-range', count: 1, examples: ['row 12: latitude 99, longitude 4'] }];
+  assert.equal(faultyRows({ items }), 'Row 6 of your file has “abc, def”, row 9 “x, y”, and 2 more rows.');
+  assert.equal(faultyRows({ items: items.slice(0, 1) }), '');
+  assert.equal(faultyRows({ items: [{ kind: 'generic-coordinate-missing', count: 1, examples: ['row 2: latitude 4 with no longitude'] }] }), 'Row 2 of your file has “latitude 4 with no longitude”.');
+  const said = FLOW.lost('1 of the 4 locations your table gives could not be read.', faultyRows({ items }), 'Prepare your places');
+  assert.match(said, /press “Change the columns”/); assert.match(said, /press “Prepare your places” to go on without/); assert.doesNotMatch(said, /as it is/);
+});
+
+test('going back to the columns says what would be lost', () => {
+  assert.match(FLOW.goBack({ decided: 3 }).text, /the 3 decisions you made/);
+  assert.match(FLOW.goBack({ decided: 1 }).text, /the decision you made/);
+  assert.match(FLOW.goBack({ decided: null }).text, /any decisions you made/);
+  assert.doesNotMatch(FLOW.goBack({ decided: 0 }).text, /decision/);
 });
