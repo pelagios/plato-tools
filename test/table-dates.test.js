@@ -81,7 +81,8 @@ test('a cell of the tables that a spreadsheet would run is written as it stands,
   const parts = Object.values(e.outs)[0], zip = unzipSync(parts[0]);
   assert.equal(Papa.parse(strFromU8(zip['names.csv']), { header: true }).data[0].name, '=HYPERLINK("https://example.org")');
   const i = report.items.find((x) => x.kind === 'tables-formula');
-  assert.deepEqual(i.examples.sort(), ['names.csv, name: =HYPERLINK("https://example.org")', 'sources.csv, title: @SUM(A1)']);
+  // The span of years is one too: a spreadsheet works out -0500--0400, and shows -100.
+  assert.deepEqual(i.examples.sort(), ['names.csv, date: -0500--0400', 'names.csv, name: =HYPERLINK("https://example.org")', 'sources.csv, title: @SUM(A1)']);
   // Once for each such cell of the files, and a warning: the value is there.
   const cells = Object.values(zip).flatMap((b) => Papa.parse(strFromU8(b)).data.flat()).filter(runsAsFormula);
   assert.deepEqual([i.count, i.severity], [cells.length, 'warning']);

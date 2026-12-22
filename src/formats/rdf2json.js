@@ -90,6 +90,18 @@ function doubleDecimal(n) {
   return canonicalDecimal(neg, (mant * 5n ** BigInt(-exp)).toString(), -exp);
 }
 
+/**
+ * The number a whole or decimal literal is read as, or its own text where JSON cannot hold it: a number
+ * past 2^53 that is not the same number as JSON writes it (12345678901234567890 would be written, and
+ * read by anyone, as 12345678901234567000). Within 2^53 a decimal is the nearest double, as ever.
+ */
+function numberOrText(lex, dt, n) {
+  if (Math.abs(n) <= Number.MAX_SAFE_INTEGER || dt === XSD + 'double' || dt === XSD + 'float') return n;
+  const m = /^(-?)(\d)(?:\.(\d+))?e\+(\d+)$/.exec(String(n));   // from 1e21, String(n) has an exponent
+  const written = m ? m[1] + (m[2] + (m[3] || '')).padEnd(Number(m[4]) + 1, '0') : String(n);
+  return exactValue(lex, dt) === exactValue(written, XSD + 'decimal') ? n : lex.trim();
+}
+
 export class Rdf2Json {
   /** graph: { out(id) -> [{p, o}], in(p, id) -> [id] }; terms are {termType, value, datatype?, language?}. */
   /**
@@ -221,7 +233,7 @@ export class Rdf2Json {
       return o.value;
     }
     if (NUMERIC.has(o.datatype) || (sh.type === 'number' || sh.type === 'integer')) {
-      const n = Number(o.value); if (Number.isFinite(n) && o.value.trim() !== '') return n;
+      const n = Number(o.value); if (Number.isFinite(n) && o.value.trim() !== '') return numberOrText(o.value, o.datatype, n);
     }
     return o.value;
   }

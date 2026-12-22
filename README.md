@@ -129,7 +129,7 @@ node bin/plato-tools.mjs preview --limit 5 my-places.csv                 # the f
   is a workbook (`.xlsx`, `.ods`) whose sheets are named after the tables' (two or more, or one that
   begins as that sheet does).
 - **A workbook of your own** (any other `.xlsx` or `.ods`) is a table of places, read as a CSV file
-  is, one sheet at a time: the first sheet that is not hidden, unless `--sheet NAME` (or, on the
+  is, one sheet at a time: the first sheet that is not hidden and looks like a table of places, unless `--sheet NAME` (or, on the
   page, the sheet chosen above the columns table) names another. The report names the sheets not
   read, any hidden sheet (Excel workbooks only: SheetJS does not read an ODS file's hidden flag), an
   empty sheet, a formula saved without its value, and a cell holding an error (`#DIV/0!`, `#N/A`,
@@ -141,7 +141,7 @@ node bin/plato-tools.mjs preview --limit 5 my-places.csv                 # the f
   exists). Warnings, and what a conversion cannot carry over, do not count as problems. For
   `compare`: 0 if nothing was deleted or changed, 1 if something was, 2 if the two versions could
   not be compared, including when either cannot be read to the end.
-- **Outputs are never replaced** unless `--overwrite` is given, and an output left incomplete, by a
+- **Outputs are never replaced** unless `--overwrite` is given (and then only once the new one is whole: a run that fails leaves the old one), and an output left incomplete, by a
   file that could not be read to the end or by identity relations that could not be held back for a
   PLATO JSON document, is removed.
 - `--json` prints one JSON object per input, one per line, then one for the total: the page's
@@ -228,7 +228,8 @@ out: a second location or date of one place, relations and property values, and 
 description.
 
 The file is UTF-8 with a byte-order mark, so that Excel reads accents and other scripts, and a
-cell a spreadsheet would run as a formula (one beginning `=` or `@`) is written with an apostrophe
+cell a spreadsheet would run as a formula (one beginning `=` or `@`, or `+` or `-` where it is
+not simply a number, as `-1+1`) is written with an apostrophe
 before it, and counted in the report.
 
 ### Tables of figures (a census, a return)

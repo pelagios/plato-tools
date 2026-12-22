@@ -42,8 +42,8 @@
 // The reader reads the rows twice: first to give every code its address (two labels that differ only
 // in case or punctuation both take the hash of their label, so that no code's address depends on which
 // row met it first) and, where a total is marked in a long table, to know which totals exist; then to write.
-import { openTable, sheetIn } from './generic.js';
-import { resolveColumns, applyColumns, expandSplits, splitRow, cellText, figuresSpec, GENERIC_KINDS, FIGURE_FIELDS } from './columns.js';
+import { openTable, sheetIn, withReading } from './generic.js';
+import { commaOf, resolveColumns, applyColumns, expandSplits, splitRow, cellText, figuresSpec, GENERIC_KINDS, FIGURE_FIELDS } from './columns.js';
 import { FIGURES_KINDS } from './figures-text.js';
 import { LOSS_TEXT } from '../report.js';
 import { tableIds } from '../../formats/tables.js';
@@ -191,7 +191,7 @@ export async function* figuresSource(input, rep, options = {}, defaultBase = 'ht
   const empty = () => ({ profile: 'attestation-centric', gazetteer: { title: options.title || `Figures in ${file.name}` }, dataSets: [] });
   if (input.format !== 'csv') { yield { type: 'header', value: empty() }; report('figures-not-csv', file.name); return; }
   const sheet = sheetIn(input, options);
-  const t = await openTable(input, sheet);
+  const t = await openTable(withReading(input, options), sheet);
   const { mapping, patterns, levels, splits, figures, problems, table: given } = resolveColumns(t.headers, t.sample, options.columns, t.headerText, { ownGeometry: t.ownGeometry });
   for (const p of [...(t.headProblems || []), ...problems]) report(p.kind, p.example);
   if (t.empty) { yield { type: 'header', value: empty() }; report('generic-sheet-empty', `"${sheet}" in ${file.name}`); return; }
@@ -203,7 +203,7 @@ export async function* figuresSource(input, rep, options = {}, defaultBase = 'ht
   const minted = tableIds(base, () => null);
   const placeMapping = Object.create(null);
   for (const h of t.headers) if (!FIGURE_FIELDS.has(mapping[h])) placeMapping[h] = mapping[h];
-  const expanded = expandSplits(placeMapping, levels, splits);
+  const expanded = expandSplits(placeMapping, levels, splits), comma = commaOf(placeMapping, t.sample);
   const fields = Object.values(expanded.mapping);
   const byAddress = fields.includes('address'), hasId = fields.includes('id'), hasName = fields.includes('name') || fields.includes('alternativeNames');
   const dashes = [...DASHES, ...(table.dashes || [])];
@@ -309,7 +309,7 @@ export async function* figuresSource(input, rep, options = {}, defaultBase = 'ht
   for (const c of figureCols) for (const [d, v] of Object.entries(c.coords)) labelsOf.get(d).add(String(v));
   const parse = (r, say) => {
     const row = splitRow(r.row, splits, { report: say, where: r.where });
-    const a = applyColumns(row, expanded.mapping, { where: r.where, report: say, fileName: file.name, patterns, levels: expanded.levels, from: expanded.from });
+    const a = applyColumns(row, expanded.mapping, { where: r.where, report: say, fileName: file.name, patterns, levels: expanded.levels, from: expanded.from, comma });
     // The place: the web address the row gives, else its id, else its name with the regions it lies in.
     let place = null;
     if (a.address) place = { iri: a.address, existing: true };

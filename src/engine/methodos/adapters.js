@@ -22,6 +22,7 @@
 //   outputs  references to what the step wrote, of the types its operation gives.
 // An adapter that fails after doing part of its work throws an error with `partial` (references, of
 // the types its operation gives), which the runner keeps only if the operation keeps partial results.
+import { splitMatching } from '../hermes/cluster.js';
 import { detect, readable, DataError } from '../input.js';
 import { run } from '../pipeline.js';
 import { compare } from '../compare.js';
@@ -56,11 +57,12 @@ async function inputOf(refs, host, what) {
   return input;
 }
 
-/** The saved column mapping (a JSON file), for the run's `columns` option. */
+/** The saved column mapping (a JSON file), as the run's options: `columns`, and how the table is read. */
 async function columnsOf(refs, host) {
   if (!refs) return undefined;
   const [f] = await filesFor(refs, host);
-  try { return JSON.parse(await f.text()); } catch (e) { throw new DataError(`${f.name} is not a column mapping: ${e.message}`); }
+  // A matching kept with how the table is read (its sheet, the row of its headings) gives the run both.
+  try { const { columns, reading } = splitMatching(JSON.parse(await f.text())); return { ...reading, columns }; } catch (e) { throw new DataError(`${f.name} is not a column mapping: ${e.message}`); }
 }
 
 /** One engine call in one run environment: the outputs it wrote, as references of `type`, or the problem it found. */
@@ -185,7 +187,7 @@ export const ADAPTERS = {
   async check({ inputs, host, signal }) {
     const input = await inputOf(inputs.files, host, 'file');
     const columns = await columnsOf(inputs.mapping, host);
-    const r = await engine(host, null, (env) => run({ input, action: 'check', options: { ...(columns ? { columns } : {}), signal } }, env));
+    const r = await engine(host, null, (env) => run({ input, action: 'check', options: { ...columns, signal } }, env));
     return r.problem ? r : { report: r.report, outputs: {} };
   },
   // Arithmos: the Data Cube's constraints and the figures' checks (src/engine/cubecheck.js), on the cube export or on a dataset
@@ -199,7 +201,7 @@ export const ADAPTERS = {
   async convert({ inputs, options, host, signal }) {
     const input = await inputOf(inputs.files, host, 'file');
     const columns = await columnsOf(inputs.mapping, host);
-    const r = await engine(host, 'dataset', (env) => run({ input, action: 'convert', target: options.target, options: { ...without(options, 'target'), ...(columns ? { columns } : {}), signal } }, env));
+    const r = await engine(host, 'dataset', (env) => run({ input, action: 'convert', target: options.target, options: { ...without(options, 'target'), ...columns, signal } }, env));
     return r.problem ? r : { report: r.report, outputs: { dataset: r.outputs } };
   },
   async compare({ inputs, host, signal }) {

@@ -34,6 +34,16 @@ export function commitFromGit(root = ROOT) {
   } catch { return null; }   // no git, or not a repository
 }
 
+/**
+ * True when `root` is a clone at the tag of release `version` (v0.9.0), so that the version says which commit
+ * it is. False where git cannot say: installed by npm, there is a commit (commitFromLockfile) and no tag.
+ */
+export function atRelease(version, root = ROOT) {
+  if (!commitFromGit(root)) return false;
+  try { return execFileSync('git', ['-C', root, 'tag', '--points-at', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').includes(`v${version}`); }
+  catch { return false; }
+}
+
 /** The commit npm resolved plato-tools to, from the lockfile of the project it is installed in. */
 export function commitFromLockfile(root = ROOT) {
   const at = root.lastIndexOf(sep + 'node_modules' + sep);

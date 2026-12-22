@@ -207,16 +207,19 @@ export function isMappingEntry(v) {
 }
 /**
  * A saved matching that holds more than the mapping: { columns: {mapping}, clusters: {groups} }, as
- * matchingToSave writes it (only ever with groups), never a mapping alone. A mapping with columns
+ * matchingToSave writes it (only ever with groups), or { columns, reading } with how the table is read
+ * (its sheet, the row of its headings: withReading), never a mapping alone. A mapping with columns
  * headed "columns" and "clusters" has an entry for each (isMappingEntry), never two objects that are not.
  */
 export function isMatchingEnvelope(x) {
-  return isObject(x) && isObject(x.columns) && isObject(x.clusters) && !isObject(x.table) && !(isMappingEntry(x.columns) && isMappingEntry(x.clusters));
+  if (!isObject(x) || !isObject(x.columns) || isObject(x.table)) return false;
+  const more = [x.clusters, x.reading].filter(isObject);
+  return more.length > 0 && !(isMappingEntry(x.columns) && more.every(isMappingEntry));
 }
-/** A saved matching as the mapping and the confirmed groups it holds: { columns, clusters } (clusters undefined when none). */
+/** A saved matching as the mapping, the confirmed groups and the way of reading it holds: { columns, clusters, reading } (clusters undefined when none; reading only when given). */
 export function splitMatching(saved) {
   if (!isMatchingEnvelope(saved)) return { columns: saved, clusters: undefined };
-  return { columns: saved.columns, clusters: Object.hasOwn(saved, 'clusters') ? saved.clusters : undefined };
+  return { columns: saved.columns, clusters: Object.hasOwn(saved, 'clusters') ? saved.clusters : undefined, ...(isObject(saved.reading) ? { reading: saved.reading } : {}) };
 }
 /**
  * The groups the user confirmed, from the clusters shown: `shown` is [{ ticked, chosen, members }]

@@ -73,7 +73,7 @@ export class Turtle {
     this.j2r = new Json2Rdf(contextDoc, (s, p, o) => this.triples.push(quad(toN3(s), toN3(p), toN3(o))), { onIssue: () => {} });
     this.prefixes = { ...PREFIXES, place: base + 'place/', source: base + 'source/' };
   }
-  _fresh() { this.triples = []; this.j2r.shared = new Set(); this.j2r.typedNamed = new Map(); }
+  _fresh() { this.triples = []; this.j2r.forget(); }
   _write() {
     const w = new Writer({ prefixes: this.prefixes });
     w.addQuads(this.triples);

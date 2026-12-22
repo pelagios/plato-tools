@@ -107,6 +107,7 @@ export function outcome(report) {
  */
 const WORKING_IDS = 'Your places have working ids for now, which is all you need to carry on. Permanent web addresses are only needed if you publish (or send the file to a gazetteer), and are asked for then.';
 export const PLAIN_REPORT = {
+  'generic-within-no-base': 'The region each place is in is kept with the place, as your table gives it. It is not used to find the place: for that, go back to your columns and say yes where the regions are offered.',
   'generic-stand-in-base': WORKING_IDS,
   'stand-in-written': WORKING_IDS,
   'attestations-unaddressed': 'These decisions have no web address of their own yet (your places have working ids for now), so if you change one of them later, the earlier answer cannot be taken back for you. To avoid that, give the web address your places will live under, in Options, before you save your decisions.',

@@ -20,6 +20,7 @@ import { run } from '../src/engine/pipeline.js';
 import { publish, TEXT as SHARED } from '../src/engine/agora/index.js';
 import { NodeHost } from '../src/node/host.js';
 import { SITE_FILES } from '../src/engine/agora/w3id.js';
+import { oneEach } from './one-each.js';
 import { scheme } from '../src/engine/agora/address.js';
 
 const TABLES = `${PLATO_REPO}/schemas/tables/examples/king-john`;
@@ -209,14 +210,14 @@ test("a place's Turtle is the same graph as its JSON-LD", async () => {
     const ttl = new Parser({ format: 'text/turtle' }).parse(s.read(`place/${key}.ttl`));
     const fromLd = await jsonld.toRDF(JSON.parse(s.read(`place/${key}.jsonld`)), { format: 'application/n-quads', documentLoader, safe: false });
     assert.ok(ttl.length > 5);
-    assert.equal(await canon(nq(ttl)), await canon(fromLd), key);
+    assert.equal(await canon(nq(ttl)), await canon(oneEach(fromLd)), key);
   }
   // A source's JSON-LD and Turtle: the same graph, and what the dataset says of the source.
   const ttl = new Parser({ format: 'text/turtle' }).parse(s.read('source/hardy-1835.ttl'));
   const ld = JSON.parse(s.read('source/hardy-1835.jsonld'));
   const fromLd = await jsonld.toRDF(ld, { format: 'application/n-quads', documentLoader, safe: false });
   assert.match(fromLd, /<https:\/\/w3id\.org\/test-x\/source\/hardy-1835> <https:\/\/w3id\.org\/plato#authority_title> "A Description of the Patent Rolls/);
-  assert.equal(await canon(nq(ttl)), await canon(fromLd));
+  assert.equal(await canon(nq(ttl)), await canon(oneEach(fromLd)));
 });
 
 // ---- the pages ------------------------------------------------------------------------------------

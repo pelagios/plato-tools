@@ -349,6 +349,25 @@ kbd { font: .8em var(--font-mono); border: 1px solid var(--line); border-bottom-
 .review-who { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .75rem; padding: .6rem .8rem; border-left: 4px solid var(--gold); background: var(--bg); }
 .review-who[hidden] { display: none; }
 .review-who label { flex-basis: 100%; }
+.columns-offer { margin: .5rem 0 .8rem; padding: .55rem .8rem; border-left: 4px solid var(--gold); background: var(--card); font-size: .95rem; }
+.columns-offer[hidden], .columns-hint[hidden] { display: none; }
+.columns-offer p { margin: .2rem 0; }
+.columns-hint { color: var(--muted); font-size: .9rem; }
+#columns[hidden] ~ #columns-expert, #columns.off-step ~ #columns-expert { display: none; }
+.as-cards .examples { overflow-wrap: break-word; }
+.as-cards td:nth-child(2) { min-width: 8.5rem; }
+.columns-heading input { width: 5rem; }
+#columns-no-ids button { margin-top: .4rem; }
+/* In a scholar-facing workflow, on a narrow screen, each column of the table is a card: its name and what it is read as, then its examples. */
+@media (max-width: 40rem) {
+  .as-cards, .as-cards caption, .as-cards tbody, .as-cards tr, .as-cards th, .as-cards td { display: block; }
+  .as-cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .as-cards tr { border-top: 1px solid var(--line); padding: .6rem 0; }
+  .as-cards tr th, .as-cards tr td { border: 0; padding: .1rem 0; max-width: none; }
+  .as-cards select { width: 100%; max-width: none; min-height: 2.75rem; }
+  .as-cards .examples li { display: inline; }
+  .as-cards .examples li + li::before { content: " · "; }
+}
 .columns-locked { color: var(--muted); font-size: .9rem; border-left: 4px solid var(--gold); padding-left: .6rem; }
 .columns-locked[hidden] { display: none; }
 .review-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
