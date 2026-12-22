@@ -3727,7 +3727,7 @@ def page_shell_checks(pw, url, tmp):
                 at = p.evaluate(JOIN_STATE)
                 # The panel, opened by the step, has read the places for its preview: the conversion's output is still there
                 # for the "Save …" button of its result, still on the page.
-                until(p, "() => /Would look up/.test(document.getElementById('lookup-preview').textContent)", 30)
+                until(p, "() => /will be sent the names? of your/.test(document.getElementById('lookup-preview').textContent)", 30)
                 made = p.evaluate("() => [...document.querySelectorAll('#saves button')].map((b) => b.textContent)")
                 kept_ = opfs_names(p, 'outputs')
                 until(p, "() => /with-ids\\.json/.test(document.getElementById('chosen-line').textContent) && window.__plato.phase === 'detected'", 60); p.wait_for_timeout(500)
@@ -3937,7 +3937,7 @@ def methodos_join_checks(browser, base, hook, tmp):
         after = js(p)
         chosen_ = p.evaluate("() => [...document.querySelectorAll('#chosen .name')].map((e) => e.textContent)")
         ok = (before['steps']['site'] == 'current' and after['shown'] and after['steps'] == before['steps'] and after['where'] == before['where']
-              and s_.get('phase') == 'detected' and chosen_ == [r['minted'].name] and after['kept'] and 'files the steps made' in after['kept'] and 'your ' in after['kept'] and 'Nothing leaves this computer' in after['kept'])
+              and s_.get('phase') == 'detected' and chosen_ == [r['minted'].name] and after['kept'] and 'files the steps made' in after['kept'] and 'your ' in after['kept'] and 'sent nowhere unless you save the project to WHG' in after['kept'])
         return ok, {'before': before, 'after': after, 'chosen for the step': chosen_, 'phase': s_.get('phase'), 'minted': r['minted'].name}
     attempt('Methodos: a reload mid-workflow takes it up at the same step, every step as it was, with the dataset the minting made kept in this browser and chosen for the next step, and says what is kept (the user\'s files and the steps\')', resumed)
 
@@ -4439,7 +4439,7 @@ def chora_seams_checks(pw, url, tmp):
             got['left'] = p.evaluate(OUTPUTS_KEPT)
             # Let go, the workflow hands its user's files over as the main page's kept file: one copy, once.
             got['handed over'] = kept_is(p, [f.name for f in customs]); got['kept after Leave'] = p.evaluate(SEAM_KEPT)
-            ok = (got['said'] and got['said'].startswith(f'Kept in this browser for the next steps: your {len(customs)} files') and 'Nothing leaves this computer' in got['said']
+            ok = (got['said'] and got['said'].startswith(f'Kept in this browser for the next steps: your {len(customs)} files') and 'sent nowhere unless you save the project to WHG' in got['said']
                   and got['kept'] and len(got['kept']) == len(customs) and got['main page\'s copy too'] is None and got['chosen again'] and t['steps'].get('check') == 'current'
                   and t['pick'] is None and got['left'] in (None, []) and got['handed over'])
             return ok, got
@@ -4886,13 +4886,13 @@ def map_your_data_checks(pw, url, tmp):
         after = {'row': page.inner_text('#methodos-track li[data-step="locate"] .track-result'), 'chosen': page.evaluate(SEAM_CHOSEN), 'undo': page.is_visible('#methodos-locate-undo'), 'steps': track()['steps']}
         r['located'] = kept_of(page, 'locate', out)
         e = mydata_ends(json.loads(r['located'].read_text())); r['located ends'] = e
-        return (before['step'] == 'current' and before['message'] == 'Use the locations of 8 of 8 matched places. Each location is the one point the gazetteer gives for the record (its representative point), not the record\'s full shape. Nothing is taken until you press the button.'
-                and before['go'] == 'Use the locations of 8 places' and before['skip'] == 'Go on without them' and before['box'] is False
+        return (before['step'] == 'current' and before['message'] == 'All 8 of your matched places can take their location from WHG, one point for each.'
+                and before['go'] == 'Add the 8 locations' and before['skip'] == 'Go on without them' and before['box'] is False
                 and not any(n.endswith('.located.json') for n in before['chosen'])
                 and after['row'].startswith('8 locations added from your matches.') and after['undo'] is True
                 and e['geometries from the stub'] == ['1', '2', '3', '5', '6', '7', '8', '9'] and e['contained'] == 10 and e['identities'] == r['related identities']
                 and after['steps'].get('place') == 'current'), {'before': before, 'after': after, 'ends': e}
-    attempt('Map your data: the matched places\' locations: "Use the locations of 8 of 8 matched places" is said first and nothing taken; "Use the locations of 8 places" pressed, the step is done, the eight accepted places each have a location citing WHG (Kirk House and Wood Lane none), no identity added, the dataset written chosen in step 1, and the workflow waits at the drawing', locate)
+    attempt('Map your data: the matched places\' locations: "All 8 of your matched places can take their location from WHG" is said first and nothing taken; "Add the 8 locations" pressed, the step is done, the eight accepted places each have a location citing WHG (Kirk House and Wood Lane none), no identity added, the dataset written chosen in step 1, and the workflow waits at the drawing', locate)
 
     attempt('Map your data: in Chora, opened from the tracker, Kirk House\'s location and identity adopted from the stub\'s record, saved (the version check passed), and the place step done by the save with that file, chosen in step 1', adopt_in_chora)
 
@@ -4902,7 +4902,7 @@ def map_your_data_checks(pw, url, tmp):
         step_is('compare', 'done', 180); r['again'] = track()['steps'].get('again')
         # The places seen on the map: said with how many locations there are to see, and done by saying so (the dataset handed on as it is).
         step_is('see', 'current', 15)
-        until(page, "() => /locations are on record/.test(document.getElementById('methodos-message').textContent)", 30)
+        until(page, "() => /Are they where you expect them/.test(document.getElementById('methodos-message').textContent)", 30)
         seen = {'message': track()['message'], 'link': page.inner_text('#methodos-chora') if page.is_visible('#methodos-chora') else None}
         # Said done from inside the map, as a user does: the map is left, or the last step's own button (Press Convert
         # below) stays hidden behind it (December 2026: the page went on to the step and left the map on the screen).
@@ -4932,10 +4932,10 @@ def map_your_data_checks(pw, url, tmp):
                 # The table the user began with, its own columns first, in its order, and its rows as they were (M23).
                 'own columns first': bool(flat) and list(flat[0])[:len(mine[0])] == mine[0] and [list(x.values())[:len(mine[0])] for x in flat[:len(mine) - 1]] == mine[1:]}
         return (r['again'] == 'done' and offered[:2] == ['table-flat', 'lpf2'] and 'plato-json' in offered and name == MYDATA_CSV.stem + ', matched.csv' and ready['chosen'] == 'table-flat' and ready['download'] is False and ready['file'] == [r['drawn'].name]
-                and seen['link'] == 'See your places on the map' and seen['message'].startswith('9 locations are on record. ')
+                and seen['link'] == 'See your places on the map' and seen['message'].startswith('Are they where you expect them? ')
                 and rows['rows'] == rows['places'] > 0 and rows['with a match'] == rows['matched in the dataset'] > 0 and rows['located'] == 9 and rows['own columns first'] is True
                 and mydata_complete(e)), {'again': r['again'], 'seen': seen, 'offered': offered, 'at the step': ready, 'the spreadsheet': rows, 'ends': e, 'steps': track()['steps']}
-    attempt('Map your data: checked again, compared with the dataset converted from the table, seen on the map (nine locations on record, said; the step done by saying so), and written as the spreadsheet, chosen in the list before the file for WHG (PLATO JSON, the dataset\'s own format, offered as well), with a row for each place, a match in each row the dataset matched and nine rows located; the dataset it was written from has its ten places ContainedIn their parishes, its identities, the eight locations taken from the matches and the one adopted citing the stub, and its identities naming their candidates', to_the_end)
+    attempt('Map your data: checked again, compared with the dataset converted from the table, seen on the map (the step done by saying so), and written as the spreadsheet, chosen in the list before the file for WHG (PLATO JSON, the dataset\'s own format, offered as well), with a row for each place, a match in each row the dataset matched and nine rows located; the dataset it was written from has its ten places ContainedIn their parishes, its identities, the eight locations taken from the matches and the one adopted citing the stub, and its identities naming their candidates', to_the_end)
 
     def can_fail():
         need('final', 'doc')
@@ -5773,11 +5773,11 @@ def tracker_review_checks(pw, url, tmp):
             narrow = page.evaluate(SEEN)
             page.click('#methodos-done'); step_is(page, 'lookup', 'current', 120)
             t = track(page); gone = not page.is_visible('#methodos-done')
-            good = lambda x, strip: x['here'] and x['words'] == 'This step is done' and 0 <= x['under'] < 40 and x['strip'] is strip
+            good = lambda x, strip: x['here'] and x['words'] == 'The columns are right' and 0 <= x['under'] < 40 and x['strip'] is strip
             ok = good(wide, False) and good(narrow, True) and t['steps'].get('columns') == 'done' and gone
             return ok, {'at 1440': wide, 'at 390': narrow, 'steps': t['steps'], 'no such button at the lookup': gone}
         finally: ctx.close()
-    attempt('Tracker: in Map your data "This step is done" is directly under the centre\'s title at a desk\'s width and at a phone\'s, the tracker folded in its strip there, and pressing it does the step', narrow_button)
+    attempt('Tracker: in Map your data "The columns are right" is directly under the centre\'s title at a desk\'s width and at a phone\'s, the tracker folded in its strip there, and pressing it does the step', narrow_button)
     browser.close()
 
 # ---- Map your data, the columns step (audit of December 2026: M5 to M8, M23 to M25) ----
@@ -6066,8 +6066,8 @@ def myd_flow_checks(pw, url, tmp):
         full = d.value.suggested_filename
         with p.expect_download(timeout=T(60) * 1000) as d: p.click('#methodos-end [data-act="whg"]')
         whg = d.value.suggested_filename
-        # (The clear matches are accepted from the review itself, below; every other button is under the title.)
-        wrong = {k: v for k, (v, want) in blues.items() if not (all(x['blue'] == [want] and x['wide'] for x in v.values()) if want == 'bulk-accept' else one(v, want))}
+        # (The clear matches are accepted from the review itself, below; every other button is under the title, but for the one that saves the review on a phone, which is at the foot of the window: phone_saves.)
+        wrong = {k: v for k, (v, want) in blues.items() if not (all(x['blue'] == [want] and x['wide'] for x in v.values()) if want == 'bulk-accept' else one({1440: v[1440]}, want) and v[390]['blue'] == [want] and v[390]['wide'] if want == 'finish' else one(v, want))}
         ok = (refused[0] == 'pending' and 'That file could not be read as a table. Choose a spreadsheet (.xlsx) or a CSV file.' in refused[1] and table
               and [after.get(k) for k in ('columns', 'check', 'dataset', 'lookup')] == ['done', 'done', 'done', 'current'] and any('Checked: 5 places' in x for x in rows) and not any(hidden.values()) and reopened and inside
               and not saving and '3 places still have suggestions you have not decided on. They will be left without a match. Go on?' in re.sub(r'\s+', ' ', asked) and kept == 'current'
@@ -6252,7 +6252,7 @@ def myd_flow_checks(pw, url, tmp):
         for _ in (1, 2):
             f.choose(other); until(p, "() => document.getElementById('methodos-asked').dataset.kind === 'other-table'", 20); p.click('#methodos-asked [data-act="no"]'); p.wait_for_timeout(2500)
             got.append((p.inner_text('#chosen-line'), p.inner_text('#lookup-send') if f.seen('#lookup-send') else None))
-        return all('with-ids.json' in a and b and re.search(r'Send [1-9]', b) for a, b in got), {'each time': got}
+        return all('with-ids.json' in a and b and re.search(r'^Look up [1-9]\d* places? in WHG$', b) for a, b in got), {'each time': got}
     flow('"Keep the first file" keeps it the second time too, with its places ready to be sent', keep_twice)
 
     def messy_table(f):
@@ -6275,12 +6275,12 @@ def myd_flow_checks(pw, url, tmp):
         until(p, "() => !document.getElementById('methodos-end').hidden", 20); p.wait_for_timeout(300); got['card'] = p.inner_text('#methodos-end')
         # At a phone's width "Start another list" asks where it was pressed, not in the folded rail.
         p.set_viewport_size({'width': 390, 'height': 844}); p.click('#methodos-end [data-act="another"]'); p.wait_for_timeout(500)
-        got['asked at 390'] = p.evaluate("() => { const d = document.getElementById('methodos-discard'), r = d.getBoundingClientRect(); return { seen: d.checkVisibility(), inView: r.height > 0 && r.top >= 0 && r.bottom <= innerHeight, text: d.innerText }; }")
+        got['asked at 390'] = p.evaluate("() => { const d = document.getElementById('methodos-discard'), r = d.getBoundingClientRect(); return { seen: d.checkVisibility(), inView: r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1, at: [Math.round(r.top), Math.round(r.bottom), innerHeight], text: d.innerText }; }")
         if shots and not PROVE: p.screenshot(path=str(pathlib.Path(shots) / '23-start-another-390.png'))
         ok = {'one button': one(b, 'columns-number') and not got['done offered'] and one(b2, 'methodos-run'), 'row': 'Row 7 of your file has “abc, def”.' in got['said'] and f"press “{got['button']}” to go on without" in got['said'] and 'as it is' not in got['said'] and not got['help'],
               'headings': not got['headings over nothing'], 'way on': got['before a decision']['seen'] and not got['before a decision']['under'] and got['before a decision']['below'] and got['before a decision']['words'] == 'Go on without matches' and got['after one']['under'],
               'told apart': 'Eboracum (row 2), Eboracum (row 4), Nowhereton' in got['card'], 'asked at 390': got['asked at 390']['seen'] and got['asked at 390']['inView'] and 'Discard this work?' in got['asked at 390']['text']}
-        return all(ok.values()), {'right': ok, **got, 'blue': [b, b2]}
+        return all(ok.values()), {'right': ok, 'asked at': got['asked at 390'].get('at'), **got, 'blue': [b, b2]}
     flow('a table with rows to number, a location that cannot be read and two places of one name: the rows are numbered with the one button; the row at fault and the button that goes on are named; no help is offered under a step that runs by itself, and no heading stands over nothing; the way on without matches is below the places until one is decided; the end tells the namesakes apart, and "Start another list" asks in view on a phone', messy_table, answer=messy_answers)
 
     def not_allowed(f):
@@ -6289,9 +6289,47 @@ def myd_flow_checks(pw, url, tmp):
         if p.is_visible('#whg-ask-later'): p.click('#whg-ask-later')
         f.choose(MYD_BASELINE); f.begun(); p.click('#methodos-done'); f.at('lookup'); b = f.blue('24-not-allowed'); said = f.said(); late = f.seen('#whg-ask-said')
         if not one(b, 'lookup-allow'): return False, {'blue': b, 'said': said}
-        p.click('#lookup-allow'); p.wait_for_timeout(1500); again(f); f.at('lookup'); b2 = f.blue('25-allowed'); f.look_up()
-        return 'Needs permission' not in said and not late and one(b2, 'lookup-send') and f.steps().get('review') == 'current', {'blue': b, 'said': said, 'still "you will be asked"': late, 'allowed': b2, 'steps': f.steps()}
-    flow('a lookup with WHG not yet allowed has one button, which allows it and loads the page again, with the work kept; the places are then sent', not_allowed)
+        p.click('#lookup-allow'); p.wait_for_timeout(1500); dialog = f.seen('#permissions-panel'); again(f); f.at('lookup'); token = p.evaluate("() => { const a = document.querySelector('#whg-token-help a'); return a && a.checkVisibility() ? [a.textContent, a.href] : null; }"); b2 = f.blue('25-allowed'); f.look_up()
+        return 'Needs permission' not in said and not late and not dialog and token and token[1].startswith('https://whgazetteer.org/') and one(b2, 'lookup-send') and f.steps().get('review') == 'current', {'blue': b, 'said': said, 'a dialog asked first': dialog, 'where to get a token': token, 'still "you will be asked"': late, 'allowed': b2, 'steps': f.steps()}
+    flow('a lookup with WHG not yet allowed has one button, which allows it and loads the page again, with the work kept and no dialog between; the token is then asked for with a link to where one is made, and the places are sent', not_allowed)
+
+    def on_the_map(f):
+        p = f.page
+        table = out / 'three.csv'; table.write_text('id,name,latitude,longitude\n1,Alton,51.1,-0.9\n2,Bere,50.7,-2.2\n3,Cerne,,\n')
+        f.begin(table); until(p, "() => window.__plato?.columns?.headers", 30); p.click('#methodos-done'); f.look_up()
+        p.click('#review-place li.candidate button[data-act="match"]'); p.wait_for_timeout(900); p.click('#finish'); p.wait_for_timeout(300)
+        if p.is_visible('#methodos-asked [data-act="yes"]'): p.click('#methodos-asked [data-act="yes"]')
+        f.at('see', 180); first = p.inner_text('#methodos-done'), p.inner_text('#methodos-chora')
+        p.click('#methodos-chora'); until(p, "() => window.__chora?.phase === 'loaded' && !!document.querySelector('#chora-dataset .dataset-count')?.textContent", 90)
+        until(p, "() => document.querySelectorAll('.place-name').length >= 2", 60)
+        LOOK = """() => { const v = (id) => !!document.getElementById(id)?.checkVisibility({ visibilityProperty: true }), m = document.getElementById('chora-more'), t = (e) => Math.round(e.getBoundingClientRect().top);
+          return { count: document.querySelector('#chora-dataset .dataset-count').textContent, names: [...document.querySelectorAll('.place-name')].map((e) => e.textContent).sort(), more: { shown: v('chora-more'), open: m.open, holds: [...m.querySelectorAll(':scope > section')].map((e) => e.id) },
+            list: v('chora-list') || v('chora-places'), saving: v('chora-saving'), tools: v('chora-draw-tools'), done: document.getElementById('methodos-done').textContent, primary: document.getElementById('methodos-done').classList.contains('primary') }; }"""
+        look = p.evaluate(LOOK)
+        # What is put away is there when it is wanted (the presence beside the absences): the fold opened.
+        p.click('#chora-more > summary'); opened = p.evaluate("() => [...document.querySelectorAll('#chora-more > section')].filter((e) => e.checkVisibility()).map((e) => e.id)")
+        p.click('#methodos-done'); f.at('out'); left = p.evaluate("() => document.getElementById('chora').hidden")
+        ok = (first == ('Go on to download', 'See your places on the map') and look['count'] == '2 on the map. 1 without a location: Cerne.' and look['names'] == ['Alton', 'Bere']
+              and look['more']['shown'] and not look['more']['open'] and look['more']['holds'] and opened and not look['saving'] and not look['tools']
+              and look['done'] == 'Looks right: go on to download' and look['primary'] and left)
+        return ok, {'before the map': first, 'on it': look, 'the fold opened': opened, 'left': left}
+    flow('at the map the places come first: how many are on it and which are not, by name, each named beside its point, the other tools closed in one fold with nothing to save shown, and "Looks right: go on to download" the button that goes on', on_the_map,
+         answer=lambda names, k: {'Alton': [hit(1, 'Alton', [-0.9, 51.1])]})
+
+    def phone_saves(f):
+        p = f.page; p.set_viewport_size({'width': 390, 'height': 844})
+        f.begin(many); until(p, "() => window.__plato?.columns?.headers", 30); p.click('#methodos-done'); f.look_up()
+        BAR = "() => { const b = document.getElementById('finish'), r = b.getBoundingClientRect(); return { shown: b.checkVisibility(), inView: b.checkVisibility() && r.top >= 0 && r.bottom <= innerHeight, scrolled: Math.round(scrollY), words: b.textContent, title: Math.round(document.getElementById('workflow-title').getBoundingClientRect().bottom), wide: document.documentElement.scrollWidth <= innerWidth + 1 }; }"
+        none = p.evaluate(BAR)
+        p.click('#review-place li.candidate button[data-act="match"]'); until(p, "() => document.getElementById('finish').checkVisibility()", 10)
+        p.evaluate("() => document.getElementById('review-place').scrollIntoView({ block: 'end' })"); p.wait_for_timeout(300); a = p.evaluate(BAR)
+        p.evaluate("() => scrollTo(0, document.body.scrollHeight)"); p.wait_for_timeout(300); b = p.evaluate(BAR)
+        words = p.inner_text('#finish')
+        # At a desk's width it is where it was, under the title, and goes with the page.
+        p.set_viewport_size({'width': 1440, 'height': 900}); p.wait_for_timeout(300); pos = p.evaluate("() => getComputedStyle(document.getElementById('step-own')).position")
+        return (none['words'] == 'Go on without matches' and not none['inView'] and a['inView'] and b['inView'] and b['scrolled'] > 0 and b['title'] < 0 and b['wide'] and words == 'Save my match and go on' and pos != 'fixed'), {'before a decision': none, 'after one': a, 'at the foot of the page': b, 'words': words, 'at 1440': pos}
+    flow('on a phone the button that saves the matches stays in the window once there is one to save, wherever the page is scrolled to; before that the way on without matches is below the places, and at a desk the button is under the title', phone_saves,
+         answer=lambda names, k: {n: [hit(100 + i, n, [-2.0 - i / 50, 52.0])] for i, n in enumerate(names)})
 
     def regions_done(f):
         p, got = f.page, []
@@ -6405,11 +6443,11 @@ def myd_tracker_checks(pw, url, tmp):
             page.click('#columns-number'); step_is(page, 'columns', 'done', 15)
             step_is(page, 'lookup', 'current', 120)   # (checked and prepared by the workflow itself)
             t = track(page)
-            until(page, "() => /Would look up \\d+ places|can be looked up yet|No places to look up/.test(document.getElementById('lookup-preview').textContent)", 60)
+            until(page, "() => /the names? of your \\d+ place|can be looked up yet|No places to look up/.test(document.getElementById('lookup-preview').textContent)", 60)
             preview = re.sub(r'\s+', ' ', page.inner_text('#lookup-preview'))[:200]
             ok = (refused.get('columns') == 'current' and refused.get('check') == 'todo'
                   and t['steps'].get('columns') == 'done' and t['steps'].get('dataset') == 'done' and 'Number the rows' not in t['message']
-                  and 'Would look up 5 places' in preview and 'can be looked up yet' not in preview)
+                  and 'the names of your 5 places' in preview and 'can be looked up yet' not in preview)
             return ok, {'refused': refused, 'numbered': t['steps'], 'said': t['message'], 'lookup': preview}
         finally: ctx.close()
     attempt('Map your data (tracker): the one-column table is accepted at its columns once "Number the rows" is pressed, and at the lookup all 5 of its places would be looked up', numbered_goes_on)
@@ -6441,7 +6479,7 @@ def myd_tracker_checks(pw, url, tmp):
     LOOKUP_FOLD = """() => { const f = document.getElementById('lookup-expert'), vis = (e) => !!e && !!e.offsetParent && e.checkVisibility() && !e.closest('details:not([open]) > :not(summary)'), el = (id) => document.getElementById(id);
       const ids = ['lookup-all-names', 'lookup-variants', 'lookup-lang', 'lookup-countries', 'lookup-near', 'lookup-near-km', 'lookup-disagree-km'];
       return { shown: vis(f), open: f.open, summary: f.querySelector('summary').textContent,
-        inside: ids.filter((id) => !!el(id).closest('#lookup-expert')), visible: ids.filter((id) => vis(el(id))),
+        inside: ids.filter((id) => !!el(id).closest('#lookup-expert')), visible: ids.filter((id) => vis(el(id))), sends: document.querySelector('#lookup-preview .lookup-sends')?.textContent ?? null, details: document.querySelector('#lookup-preview .lookup-more')?.textContent ?? null,
         service: vis(document.querySelector('input[name="lookup-service"][value="other"]')),
         queries: [...f.querySelectorAll('.lookup-queries code')].filter(vis).map((c) => c.textContent), lead: f.querySelector('.lookup-sent')?.textContent ?? null,
         outside: document.querySelectorAll('#lookup-preview .lookup-queries code').length,
@@ -6466,7 +6504,7 @@ def myd_tracker_checks(pw, url, tmp):
             page.click('#expert > summary')
             page.click('#methodos-done'); step_is(page, 'lookup', 'current', 120)   # (the table is checked and prepared by the workflow itself)
             page.fill('#whg-token', LOOKUP_TOKEN); page.press('#whg-token', 'Tab')
-            until(page, "() => /^Send 4 queries to WHG$/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 60)
+            until(page, "() => /^Look up 4 places in WHG$/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 60)
             at('lookup')
             # The lookup's own fold: closed, with the expert's choices and the queries as sent in it; opened, they are there to be used (a language
             # given changes what the preview says would be sent, and taken away again leaves it as it was).
@@ -6474,10 +6512,10 @@ def myd_tracker_checks(pw, url, tmp):
             page.click('#lookup-expert > summary'); page.wait_for_timeout(200)
             folds['lookup open'] = page.evaluate(LOOKUP_FOLD)
             page.fill('#lookup-lang', 'la'); page.press('#lookup-lang', 'Tab')
-            try: page.wait_for_function("() => /sent as la,/.test(document.getElementById('lookup-preview').textContent)", timeout=T(15) * 1000); folds['language given'] = page.evaluate(LOOKUP_FOLD)
+            try: page.wait_for_function("() => /Names with no language of their own are sent as la, the language you gave/.test(document.getElementById('lookup-preview').textContent)", timeout=T(15) * 1000); folds['language given'] = page.evaluate(LOOKUP_FOLD)
             except Exception as e: folds['language given'] = {'error': str(e)[:200], **page.evaluate(LOOKUP_FOLD)}
             page.fill('#lookup-lang', ''); page.press('#lookup-lang', 'Tab')
-            until(page, "() => !/sent as la,/.test(document.getElementById('lookup-preview').textContent) && /^Send 4 queries to WHG$/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 30)
+            until(page, "() => !/Names with no language of their own are sent as la, the language you gave/.test(document.getElementById('lookup-preview').textContent) && /^Look up 4 places in WHG$/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 30)
             page.click('#lookup-expert > summary')
             page.click('#lookup-send'); step_is(page, 'lookup', 'done', 90)
             until(page, "() => !document.getElementById('bulk-accept').disabled", 30); at('review')
@@ -6487,7 +6525,7 @@ def myd_tracker_checks(pw, url, tmp):
             # Nothing to decide until the map: every place has a location of its own, so none is asked about.
             page.click('#finish'); step_is(page, 'see', 'current', 180)
             saved = page.inner_text('#methodos-track li[data-step="apply"] .track-result')
-            until(page, "() => /on record/.test(document.getElementById('methodos-message').textContent)", 30); at('see')
+            until(page, "() => /Are they where you expect them/.test(document.getElementById('methodos-message').textContent)", 30); at('see')
             page.click('#methodos-done'); step_is(page, 'see', 'done', 15)
             until(page, "() => document.getElementById('target').dataset.step === 'out'", 30); page.wait_for_timeout(400)
             at('out')
@@ -6529,7 +6567,7 @@ def myd_tracker_checks(pw, url, tmp):
                   and not any(seen[k]['heading'] for k in steps)
                   # The plain words of the review and of the decisions saved.
                   and label == 'Record “Same place” as' and len(hint) == 1 and hint[0].startswith('“Not this one” sets this suggestion aside and writes nothing to your data.')
-                  and saved.startswith('Recorded 4 decisions: 4 matches accepted, 0 places said to be different.') and 'attestation' not in saved
+                  and saved.startswith('Saved 4 decisions: 4 matches accepted.') and 'attestation' not in saved
                   # The result: the spreadsheet first and chosen, then the file for WHG; each says what came of it.
                   and target['value'] == 'table-flat'
                   and target['first'] == [['table-flat', 'A spreadsheet: one row per place (CSV)'], ['lpf2', 'A file for the World Historical Gazetteer (Linked Places Format v2)']]
@@ -6550,17 +6588,17 @@ def myd_tracker_checks(pw, url, tmp):
         lc, lo, lg = (folds.get(k) or {} for k in ('lookup closed', 'lookup open', 'language given'))
         IDS = ['lookup-all-names', 'lookup-variants', 'lookup-lang', 'lookup-countries', 'lookup-near', 'lookup-near-km', 'lookup-disagree-km']
         return (
-            # Closed: none of the expert's choices is in sight, nor a query as sent; the token, which places and the button are, outside the fold.
+            # Closed: none of the expert's choices is in sight, nor a query as sent; the token and the button are, outside the fold (which places is asked once some have been looked up).
             lc.get('shown') is True and lc.get('open') is False and lc.get('summary') == 'More ways to look up (for experts)' and lc.get('inside') == IDS and lc.get('visible') == []
-            and lc.get('service') is False and lc.get('queries') == [] and lc.get('outside') == 0 and lc.get('left') == ['whg-token', 'lookup-places', 'lookup-send']
-            and lc.get('preview', '').startswith('Would look up 4 places in World Historical Gazetteer: 4 queries in 1 request.') and 'queries, as sent:' not in lc.get('preview', '') and '{"' not in lc.get('preview', '')
+            and lc.get('service') is False and lc.get('queries') == [] and lc.get('outside') == 0 and lc.get('left') == ['whg-token', 'lookup-send']
+            and (lc.get('sends') or '').startswith('WHG will be sent the names of your 4 places') and (lc.get('sends') or '').endswith('Nothing else from your table is sent. WHG also sees your token and your internet address.') and lc.get('preview', '').count('will be sent') == 1 and 'quer' not in lc.get('preview', '') and '{"' not in lc.get('preview', '')
             # Opened: every one of them is there to be used, with the four queries exactly as they would be sent, under their line.
             and lo.get('open') is True and lo.get('visible') == IDS and lo.get('service') is True and len(lo.get('queries') or []) == 4 and all(q.startswith('{"') and '"query":"' in q for q in lo['queries'])
-            and lo.get('lead') == 'The first 4 queries, as sent:' and lo.get('left') == lc.get('left')
+            and lo.get('lead') == 'The first searches, exactly as they would be sent:' and lo.get('left') == lc.get('left')
             # Used there: the language given is in what the preview says, and in each query of the fold.
-            and 'error' not in lg and 'sent as la,' in lg.get('preview', '') and len(lg.get('queries') or []) == 4 and all('"la"' in q for q in lg['queries']))
-    check('Map your data in plain words: the lookup shows the token, which places and the button, with the service, the other names and spellings, the language, the filters and the queries exactly as sent in its own closed fold "More ways to look up (for experts)"; opened, each of those controls is there and works (a language given is in the preview and in the four queries as sent)',
-          folds_ok(), folds)
+            and 'error' not in lg and 'Names with no language of their own are sent as la, the language you gave.' in (lg.get('details') or '') and 'the language you gave' not in (lc.get('details') or 'none said') and '4 searches, in 1 request' in (lc.get('details') or '') and len(lg.get('queries') or []) == 4 and all('"la"' in q for q in lg['queries']))
+    check('Map your data in plain words: the lookup shows the token, what is sent and to whom (once) and the button, with the service, the other names and spellings, the language, the filters and the queries exactly as sent in its own closed fold "More ways to look up (for experts)"; opened, each of those controls is there and works (a language given is in what is said of the searches and in all four of them)',
+          folds_ok(), {'left': [(folds.get(k) or {}).get('left') for k in folds], 'details': [(folds.get(k) or {}).get('details') for k in folds], **folds})
 
     # ---- One walk to the end: the review after a reload, the comparison in one press, and what the format cannot hold
     # Opened outside any check, so a page that cannot be opened (--prove-it-fails: no storage on the page with no tools)
@@ -6577,7 +6615,7 @@ def myd_tracker_checks(pw, url, tmp):
         page.click('#methodos-done'); step_is(page, 'columns', 'done', 15)
         step_is(page, 'lookup', 'current', 120)
         page.fill('#whg-token', LOOKUP_TOKEN); page.press('#whg-token', 'Tab')
-        until(page, "() => /^Send 4 queries to WHG$/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 60)
+        until(page, "() => /^Look up 4 places in WHG$/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 60)
         page.click('#lookup-send')
         step_is(page, 'lookup', 'done', 90)
         until(page, "() => !document.getElementById('bulk-accept').disabled", 30)
@@ -6601,16 +6639,16 @@ def myd_tracker_checks(pw, url, tmp):
         r['applied'] = r['compared'] = kept_of(page, 'apply', out)
         made = len(re.findall(r'"identities"\s*:', r['applied'].read_text()))
         rows = {k: page.inner_text(f'#methodos-track li[data-step="{k}"] .track-result') for k in ('apply', 'locate', 'again')}
-        return (total == 4 and made == 4 and rows['locate'].startswith('No location was taken from the matches.') and rows['again'].startswith('Checked: 5 places, nothing lost.')
+        return (total == 4 and made == 4 and rows['locate'].startswith('Your matched places keep the locations in your table.') and rows['again'].startswith('Checked: 5 places, nothing lost.')
                 and all(track(page)['steps'].get(k) == 'done' for k in ('apply', 'locate', 'again', 'compare'))), {'decided': f'{decided(s)} of {total}', 'attestations written': made, 'rows': rows, 'steps': track(page)['steps']}
     attempt('Map your data (tracker): the review opens again after a reload with 4 of 4 decided; said done, 4 attestations are written, no location is taken where each place has its own, and the result is checked and compared, all by the workflow itself', reload_at_the_review)
 
     def write_it_out():
         need('compared')
-        # The places seen on the map first: the step says how many locations are on record, offers no download yet, and is done by saying so.
-        until(page, "() => /locations are on record/.test(document.getElementById('methodos-message').textContent)", 30)
+        # The places seen on the map first: the step says what to look for, offers no download yet, and is done by saying so.
+        until(page, "() => /Are they where you expect them/.test(document.getElementById('methodos-message').textContent)", 30)
         seen = {'said': track(page)['message'], 'download': page.evaluate(SHOWN, 'methodos-download'), 'map': page.evaluate(SHOWN, 'methodos-chora')}
-        if not (seen['said'].startswith('5 locations are on record. ')
+        if not (seen['said'].startswith('Are they where you expect them? ')
                 and seen['download'] is None and seen['map'] == 'See your places on the map'): return False, {'at the map': seen}
         page.click('#methodos-done'); step_is(page, 'see', 'done', 15)
         until(page, "() => document.getElementById('target').dataset.step === 'out'", 30); page.wait_for_timeout(400)
@@ -6624,8 +6662,8 @@ def myd_tracker_checks(pw, url, tmp):
         page.select_option('#target', 'plato-jsonl')
         until(page, "() => document.getElementById('methodos-tracker').dataset.lossy === 'false'", 15)
         back = page.evaluate(LOSSY)
-        sentence = 'cannot hold everything in the 4 decisions this dataset records about which places are the same'
-        return (sentence in lpf['said'] and 'PLATO JSON keeps all of it.' in lpf['said'] and 'is a summary of the 4 decisions' in plain['said'] and 'cannot hold' not in plain['said'] and 'Convert' not in plain['said'] + lpf['said'] and back['said'] == ''
+        sentence = 'Linked Places Format cannot hold everything about the 4 decisions you made'
+        return (sentence in lpf['said'] and 'The full dataset (PLATO JSON, in the list of formats) keeps all of it.' in lpf['said'] and plain['said'].startswith('The spreadsheet is a summary') and 'cannot hold' not in plain['said'] and 'Convert' not in plain['said'] + lpf['said'] and back['said'] == ''
                 and plain['download'] is False and plain['convert'] is True and plain['button'] == 'Download'), {'as it came': plain, 'LPF chosen': lpf, 'PLATO JSON Lines chosen': back}
     attempt('Map your data (tracker): at the last step the spreadsheet is chosen (first, before the file for WHG) and "Download" is the one primary button, with what the spreadsheet keeps of the 4 decisions and what it does not; with Linked Places Format chosen it says what that cannot hold, and with PLATO JSON Lines chosen nothing of it', write_it_out)
     try: ctx.close(); browser.close()
@@ -6687,7 +6725,7 @@ def myd_review_checks(pw, url, tmp):
         page.evaluate("() => document.getElementById('columns-number').click()"); step_is(page, 'columns', 'done', 15)   # one press numbers the rows and goes on; the check and the conversion run by themselves
         step_is(page, 'lookup', 'current', 180)
         page.fill('#whg-token', LOOKUP_TOKEN); page.press('#whg-token', 'Tab')
-        until(page, "() => /^Send \\d+ quer/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 60)
+        until(page, "() => /^Look up \\d+ place/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 60)
         page.click('#lookup-send'); step_is(page, 'lookup', 'done', 90); step_is(page, 'review', 'current')
         until(page, "() => !document.getElementById('review').hidden && window.__plato.lookup.running === false", 30)
     seen = lambda page: page.evaluate(MYD_REVIEW_SEEN)
@@ -6825,7 +6863,7 @@ def myd_review_checks(pw, url, tmp):
         return (s['done'].startswith('You have decided on every place that has a suggestion.') and s['progress'].startswith('Place 2 of 6. 4 decided, 0 to decide') and s['note'] is None and s['finish'] == 'Save my 3 matches and go on'
                 and [m for m in made if m[1] == 'not-this'] == [[f'place:gn:720000{k}', 'not-this', None] for k in (1, 2, 3)] and len(made) == 6
                 # One button, not two that mean the same: the tracker offers none of its own, and says to press this one.
-                and held['tracker'][0] is False and held['tracker'][1].endswith('Decide on each suggestion below, then press the button above.') and held['tracker'][2] is False), {'tracker': held['tracker'], 'said': s['done'], 'progress': s['progress'], 'recorded': made, 'outputs': o}
+                and held['tracker'][0] is False and held['tracker'][1].endswith('Decide on each suggestion below, then save your matches and go on.') and held['tracker'][2] is False), {'tracker': held['tracker'], 'said': s['done'], 'progress': s['progress'], 'recorded': made, 'outputs': o}
     attempt('Map your data (review): "None of these" sets the three suggestions aside and, nothing being left, says so; one press of "Save my 3 matches and go on" does the review step and saves the decisions, the workflow then at the locations', one_press)
     try: ctx.close()
     except Exception: pass
@@ -6911,7 +6949,7 @@ LOCATE_ANSWERS = {'Alpha Ford': [mydata_answer('place:gn:7100001', 'Alpha Ford',
                   'Gamma Cross': [{k: v for k, v in mydata_answer('place:gn:7100003', 'Gamma Cross', None).items() if k != 'repr_point'}]}
 LOCATE_STATE = """() => { const el = (id) => document.getElementById(id), v = (id) => !!el(id) && !el(id).hidden && !el(id).closest('[hidden]'), t = (id) => (v(id) ? el(id).textContent : null);
   return { message: el('methodos-message').textContent, go: t('methodos-locate-go'), skip: t('methodos-locate-skip'), undo: t('methodos-locate-undo'),
-    box: v('methodos-locate-unknown'), ticked: el('methodos-locate-unknown').checked, boxWords: v('methodos-locate-unknown') ? document.querySelector('p.methodos-locate-unknown').textContent.trim() : null,
+    box: v('methodos-locate-unknown'), ticked: el('methodos-locate-unknown').checked, boxWords: v('methodos-locate-unknown') ? document.querySelector('p.methodos-locate-unknown').innerText.trim() : null,
     step: document.querySelector('#methodos-track li[data-step="locate"]')?.dataset.state || null, next: document.querySelector('#methodos-track li[data-step="again"]')?.dataset.state || null,
     chosen: [...document.querySelectorAll('#chosen .name')].map((e) => e.textContent) }; }"""
 def locate_ends(doc):
@@ -6964,6 +7002,8 @@ def locate_checks(pw, url, tmp):
         f = kept_of(page, 'locate', out)
         return s, f, locate_ends(json.loads(f.read_text()))
     BY = 'https://spdx.org/licenses/CC-BY-4.0'
+    # What the step says first: how many can take a location, and each place that cannot, by name, with why.
+    LEFT_OUT = '1 of your 3 matched places can take its location from WHG, as one point. Not included: Gamma Cross (WHG has no location for it); Beta Mill (WHG does not say whether its location may be reused).'
 
     def to_the_step():
         # WHG allowed and the reviewer named, as a visitor who has used the page before has them; then Map your data, no regions, no drawing.
@@ -6981,7 +7021,7 @@ def locate_checks(pw, url, tmp):
         page.click('#methodos-done'); step_is('columns', 'done', 15)
         step_is('lookup', 'current', 120)
         page.fill('#whg-token', LOOKUP_TOKEN); page.press('#whg-token', 'Tab')
-        until(page, "() => /^Send 3 queries to WHG$/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 60)
+        until(page, "() => /^Look up 3 places in WHG$/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 60)
         page.click('#lookup-send'); step_is('lookup', 'done', 90)
         until(page, "() => !document.getElementById('bulk-accept').disabled", 30)
         page.click('#bulk-accept')
@@ -7002,14 +7042,14 @@ def locate_checks(pw, url, tmp):
         s, f, e = taken(1)
         r['once'] = e; r['after once'] = s
         alpha = e.get('Alpha Ford') or [{}]
-        return (n == 3 and recorded == {'Alpha Ford': [], 'Beta Mill': [], 'Gamma Cross': []} and b['step'] == 'current' and b['go'] == 'Use the locations of 1 place' and b['skip'] == 'Go on without them'
-                and b['message'].startswith('Use the locations of 1 of 3 matched places;') and b['message'].endswith(' Nothing is taken until you press the button.')
+        return (n == 3 and recorded == {'Alpha Ford': [], 'Beta Mill': [], 'Gamma Cross': []} and b['step'] == 'current' and b['go'] == 'Add the location' and b['skip'] == 'Go on without them'
+                and b['message'] == LEFT_OUT
                 and not any(c.endswith('.located.json') for c in b['chosen'])
                 and s['next'] == 'done'
                 and len(alpha) == 1 and alpha[0]['at'] == LOCATE_ALPHA and alpha[0]['licence'] == BY and alpha[0]['who'] == 'Locate Reviewer' and 'place:gn:7100001' in alpha[0]['note']
                 and e.get('Beta Mill') == [] and e.get('Gamma Cross') == []), \
             {'accepted': n, 'as recorded': recorded, 'at the step': b, 'after': {k: s[k] for k in ('message', 'step', 'next', 'chosen', 'undo')}, 'locations': e}
-    attempt('Map your data (locations): three places matched and recorded, none yet located; the step says "Use the locations of 1 of 3 matched places" and takes nothing; "Use the locations of 1 place" pressed, the step is done, Alpha Ford has its record\'s point, citing WHG with the source\'s CC BY 4.0, in the reviewer\'s name, and Beta Mill (no licence stated) and Gamma Cross (no point) have none', licensed)
+    attempt('Map your data (locations): three places matched and recorded, none yet located; the step says "1 of your 3 matched places can take its location from WHG", names the two that cannot and why, and takes nothing; "Add the location" pressed, the step is done, Alpha Ford has its record\'s point, citing WHG with the source\'s CC BY 4.0, in the reviewer\'s name, and Beta Mill (no licence stated) and Gamma Cross (no point) have none', licensed)
 
     def unknown_licence():
         need('once')
@@ -7020,33 +7060,32 @@ def locate_checks(pw, url, tmp):
         until(page, "() => !document.getElementById('methodos-locate-go').hidden", 60)
         undone = loc()
         page.check('#methodos-locate-unknown')
-        until(page, "() => document.getElementById('methodos-locate-go').textContent === 'Use the locations of 2 places'", 15)
+        until(page, "() => document.getElementById('methodos-locate-go').textContent === 'Add the 2 locations'", 15)
         ticked = loc()
         page.click('#methodos-locate-go')
         s, f, e = taken(2)
         r['twice'] = e
         alpha, beta = e.get('Alpha Ford') or [{}], e.get('Beta Mill') or [{}]
         chose = "The gazetteer does not state a licence for this record's source: Locate Reviewer chose to use it all the same, for this batch."
-        return (b['message'] == 'Use the locations of 1 of 3 matched places; 1 has no location on record; 1 left out because its licence is not stated. Each location is the one point the gazetteer gives for the record (its representative point), not the record\'s full shape. Nothing is taken until you press the button.'
-                and b['box'] is True and b['ticked'] is False and (b['boxWords'] or '').startswith('1 left out because its licence is not stated: use it anyway (recorded)')
-                and 'your name and this choice are written into the note of each of those locations' in (b['boxWords'] or '')
+        return (b['message'] == LEFT_OUT
+                and b['box'] is True and b['ticked'] is False and (b['boxWords'] or '').strip() == 'Include Beta Mill anyway. A note saying so, with your name, is written into your data.'
                 and r['once'].get('Beta Mill') == [] and len(r['once'].get('Alpha Ford') or []) == 1
-                and undone['step'] == 'current' and undone['ticked'] is False and undone['go'] == 'Use the locations of 1 place' and undone['undo'] is None
+                and undone['step'] == 'current' and undone['ticked'] is False and undone['go'] == 'Add the location' and undone['undo'] is None
                 and r['after once']['chosen'] == ['fords.krisis-dataset.located.json']
                 and undone['message'].endswith(b['message'])
-                and ticked['message'].endswith('Use the locations of 2 of 3 matched places; 1 has no location on record. Each location is the one point the gazetteer gives for the record (its representative point), not the record\'s full shape. Nothing is taken until you press the button.') and ticked['step'] == 'current'
+                and ticked['message'].endswith('2 of your 3 matched places can take their location from WHG, one point for each. Not included: Gamma Cross (WHG has no location for it).') and ticked['step'] == 'current'
                 and len(alpha) == 1 and alpha[0]['at'] == LOCATE_ALPHA and alpha[0]['licence'] == BY and chose not in alpha[0]['note']
                 and len(beta) == 1 and beta[0]['at'] == LOCATE_BETA and beta[0]['licence'] is None and chose in beta[0]['note'] and beta[0]['who'] == 'Locate Reviewer'
                 and e.get('Gamma Cross') == []), \
             {'at the step': {k: b[k] for k in ('message', 'box', 'ticked', 'boxWords', 'go')}, 'taken without the box': r['once'], 'undone': undone, 'ticked': {k: ticked[k] for k in ('message', 'go', 'step')},
              'after': s['message'], 'locations': e}
-    attempt('Map your data (locations): a source with no licence stated: "1 left out because its licence is not stated" is said, with a box (not ticked) and its warning, and Beta Mill\'s location is not taken with the box unticked; undone, the workflow is at the step again; with the box ticked the step says 2 of 3, and takes Beta Mill\'s too, its note saying the reviewer chose to use it (Alpha Ford\'s says no such thing; Gamma Cross still has none)', unknown_licence)
+    attempt('Map your data (locations): a source with no licence stated: the place left out is named with why ("WHG does not say whether its location may be reused"), with a box (not ticked) and its warning, and Beta Mill\'s location is not taken with the box unticked; undone, the workflow is at the step again; with the box ticked the step says 2 of 3, and takes Beta Mill\'s too, its note saying the reviewer chose to use it (Alpha Ford\'s says no such thing; Gamma Cross still has none)', unknown_licence)
 
     def written():
         need('twice')
         # Checked and compared by the workflow itself, from the copy it keeps of the dataset the step wrote.
         again = 'done' if track()['steps'].get('again') == track()['steps'].get('compare') == 'done' else None
-        until(page, "() => /locations are on record/.test(document.getElementById('methodos-message').textContent)", 30)
+        until(page, "() => /Are they where you expect them/.test(document.getElementById('methodos-message').textContent)", 30)
         seen = track()['message']
         page.click('#methodos-done'); step_is('see', 'done', 15)
         until(page, "() => { const t = document.getElementById('target'); return !!t && !!t.offsetParent && !t.disabled; }", 30)
@@ -7057,10 +7096,10 @@ def locate_checks(pw, url, tmp):
         where = {(f.get('properties') or {}).get('title'): (f.get('geometry') or {}).get('coordinates') if f.get('geometry') else None for f in lpf.get('features') or []}
         other = sorted({re.match(r'^[a-z]+:(//[^/]*)?', u).group(0) for u in asked
                         if not (u.startswith(base) or u.startswith('data:') or u.startswith('blob:') or re.match(r'^https://([^/]*\.)?whgazetteer\.org/', u))})
-        return (again == 'done' and seen.startswith('2 locations are on record.')
+        return (again == 'done' and seen.startswith('Are they where you expect them?')
                 and where == {'Alpha Ford': LOCATE_ALPHA, 'Beta Mill': LOCATE_BETA, 'Gamma Cross': None} and all(v.startswith('done') for v in track()['steps'].values())
                 and len(posts) == 1 and not other), {'again': again, 'seen': seen, 'written': name, 'where': where, 'steps': track()['steps'], 'lookups': len(posts), 'other sites': other}
-    attempt('Map your data (locations): the dataset with the locations, chosen in step 1 by the step, is read by Check (the copy the workflow keeps), compared, seen on the map (2 locations on record) and written out: the Linked Places file has Alpha Ford and Beta Mill at their records\' coordinates and Gamma Cross with none, every step done, and nothing was asked of WHG after the one lookup, nor of any other site', written)
+    attempt('Map your data (locations): the dataset with the locations, chosen in step 1 by the step, is read by Check (the copy the workflow keeps), compared, seen on the map and written out: the Linked Places file has Alpha Ford and Beta Mill at their records\' coordinates and Gamma Cross with none, every step done, and nothing was asked of WHG after the one lookup, nor of any other site', written)
     try: ctx.close(); browser.close()
     except Exception: pass
 
@@ -8417,9 +8456,9 @@ def scope_checks(pw, url, tmp):
         until(page, "() => !document.getElementById('scope-offer')", 10)
         s = S(); r['begun'] = s
         return (offered['offer'] and offered['state']['scope']['where']['mode'] == 'anywhere' and not s['offer']
-                and s['rail'] and s['tracker'] and s['line'] == 'Scope: none' and s['chips'] == ['Where anywhere', 'What every kind of place', 'When any time', 'Sources all sources']
+                and s['rail'] and s['tracker'] and s['line'] == 'Search not narrowed' and s['chips'] == ['Where anywhere', 'What every kind of place', 'When any time', 'Sources all sources']
                 and (s['state'] or {}).get('whose') == 'workflow' and not s['undated']), {'offered': offered['offer'], 'after': s}
-    attempt('Scope: a workflow followed shows its Scope as one line in the tracker ("Scope: none" at first), which opens to four chips; begun while the tab had a Scope of its own, it offers to take it in, and declined, keeps none', begin)
+    attempt('Scope: a workflow followed shows its Scope as one line in the tracker ("Search not narrowed" at first), which opens to four chips; begun while the tab had a Scope of its own, it offers to take it in, and declined, keeps none', begin)
 
     def rail_layout():
         need('begun')
@@ -8453,7 +8492,7 @@ def scope_checks(pw, url, tmp):
         r['chips'] = after['chips']; r['undated'] = undated; r['sources'] = sources
         ok = (s['editor'] and not s['files'] and width > 600 and one == {'gb': True, 'chosen': 'United Kingdom (GB)'} and two == {'ie': True, 'chosen': 'United Kingdom (GB), Ireland (IE)'}
               and after['chips'] == ['Where United Kingdom (GB), Ireland (IE)', 'What Villages (and 1 narrower type)', 'When 1500 to 1600', 'Sources GeoNames (gn)']
-              and after['line'] == 'Scope: GB, IE · Villages · 1500 to 1600 · gn' and after['undated'] and not r['begun']['undated'] and not after['editor'] and after['files'])
+              and after['line'] == 'Search narrowed to: GB, IE · Villages · 1500 to 1600 · gn' and after['undated'] and not r['begun']['undated'] and not after['editor'] and after['files'])
         return ok, {'opened': {k: s[k] for k in ('editor', 'files')}, 'width': width, 'one ticked': one, 'two ticked': two, 'chips': after['chips'], 'line': after['line'], 'undated mark': after['undated']}
     attempt('Scope: in a workflow, Edit opens the editor in the centre (the steps hidden); a country ticked shows ticked at once, and a second beside it; Done returns, and the tracker\'s line and chips say the countries, the type with its narrower ones, the years and the source by name, with the mark that undated places are left out', editor_in_centre)
 
@@ -8495,8 +8534,8 @@ def scope_checks(pw, url, tmp):
         out['closed'] = page.evaluate("() => !!document.activeElement && document.activeElement.matches('#scope .scope-edit')")
         out['label'] = page.get_attribute('#scope .scope-edit', 'aria-label')
         return (out['arrow'] == 'scope-where-place' and out['arrow back'] == 'scope-where-countries' and (out['restored'].get('countries') == ['GB', 'IE'])
-                and out['space'] == 'scope-c-FR' and out['tab'] == 'scope-end' and out['closed'] is True and out['label'] == 'Edit the Scope'), out
-    attempt('Scope: the keyboard keeps its place through every redraw: arrows through the Where\'s modes (and back, the countries chosen before restored), Space on a country, Tab out of a year; Done gives the focus back to the tracker\'s Edit control (labelled "Edit the Scope")', keyboard)
+                and out['space'] == 'scope-c-FR' and out['tab'] == 'scope-end' and out['closed'] is True and out['label'] == 'Narrow the search'), out
+    attempt('Scope: the keyboard keeps its place through every redraw: arrows through the Where\'s modes (and back, the countries chosen before restored), Space on a country, Tab out of a year; Done gives the focus back to the tracker\'s Edit control (labelled "Narrow the search")', keyboard)
 
     def survives_reload():
         need('chips')
@@ -8747,7 +8786,7 @@ def scope_checks(pw, url, tmp):
 MYD_FIX = ROOT / 'test/fixtures/myd'
 MYD_DOOR = '''() => { const $ = (id) => document.getElementById(id), v = (e) => !!e && !e.closest('[hidden]') && !!(e.offsetWidth || e.offsetHeight), t = $('methodos-tracker');
   const top = (e) => (e ? Math.round(e.getBoundingClientRect().top) : null);
-  return { quick: v($('methodos-quick')), banner: v($('methodos-banner')) ? $('methodos-banner').innerText.replace(/\\s+/g, ' ').trim() : null, ask: v($('methodos-ask')) ? $('methodos-ask').textContent : null,
+  return { quick: v($('methodos-quick')), door: v($('methodos-door')) ? $('methodos-door').innerText.replace(/\\s+/g, ' ').trim() : null, banner: v($('methodos-banner')) ? $('methodos-banner').innerText.replace(/\\s+/g, ' ').trim() : null, ask: v($('methodos-ask')) ? $('methodos-ask').textContent : null,
     interview: v($('methodos')), tracker: v(t), status: t?.dataset.status || null, recipe: t?.dataset.recipe || null, title: v(t) ? (t.querySelector('h2')?.textContent || '') : null,
     steps: t ? [...t.querySelectorAll('li.track-step')].map((li) => li.dataset.step) : [], current: t?.querySelector('li.track-step[aria-current="step"]')?.dataset.step || null,
     lookupOpen: !!$('lookup')?.open, matching: v(document.querySelector('.actions.matching')), review: v($('review')), reviewTop: top($('review')), height: innerHeight,
@@ -8843,7 +8882,7 @@ def myd_door_checks(pw, url, tmp):
               and asked == [['has-regions', 'no'], ['will-draw', 'no'], ['will-publish', 'no'], ['will-mint', 'no']]
               and 'place' in drawn and len(drawn) == 12 and not tei['follow'] and tei['asked'] == [['will-draw', 'yes'], ['will-publish', None]])
         return ok, {'link': ask, 'before': before, 'asked': asked, 'planned': planned, 'verdict': verdict, 'follow': follow, 'with drawing': drawn, 'an edition': tei}
-    attempt('Map your data, the door: after the first two questions, with no yes-or-no question touched, the plan has its 11 steps and "Follow" is shown, each question No until changed; a Yes still plans its step, and an edition still asks its own', two_answers)
+    attempt('Map your data, the door: after the first two questions, with no yes-or-no question touched, the plan has its 11 steps and "Start “Map your data”" is shown, each question No until changed; a Yes still plans its step, and an edition still asks its own', two_answers)
 
     def start_at_once():
         page = fresh()
@@ -8852,11 +8891,41 @@ def myd_door_checks(pw, url, tmp):
         until(page, "document.getElementById('methodos-tracker').dataset.status === 'pending'", 10)
         d1 = D(page)
         kept = page.evaluate("() => document.getElementById('methodos-message').textContent")
-        ok = (d0['quick'] and 'Map your data' in (d0['banner'] or '') and d0['ask'] == 'Answer two questions' and not d0['tracker']
+        ok = (d0['quick'] and (d0['door'] or '').startswith('Map your data: put your list of places on a map') and d0['door'].count('Your file stays on your computer.') == 1 and d0['ask'] == 'Answer two questions' and not d0['tracker']
               and d1['tracker'] and d1['status'] == 'pending' and d1['recipe'] == 'map-your-data' and len(d1['steps']) == 11 and 'place' not in d1['steps'] and 'mint' not in d1['steps']
               and not d1['interview'] and not d1['quick'])
-        return ok, {'before': {k: d0[k] for k in ('quick', 'banner', 'tracker')}, 'after': {k: d1[k] for k in ('tracker', 'status', 'recipe', 'steps', 'interview', 'quick', 'title')}, 'message': kept[:160]}
-    attempt('Map your data, the door: the opening names Map your data with a Start button; pressed, the tracker shows Map your data, not started, its eleven steps planned with no question asked', start_at_once)
+        return ok, {'before': {k: d0[k] for k in ('quick', 'door', 'banner', 'tracker')}, 'after': {k: d1[k] for k in ('tracker', 'status', 'recipe', 'steps', 'interview', 'quick', 'title')}, 'message': kept[:160]}
+    attempt('Map your data, the door: the opening names Map your data, says what it does and that the file stays here, with a button that starts it; pressed, the tracker shows Map your data, not started, its eleven steps planned with no question asked', start_at_once)
+
+    def pasted_from_the_opening():
+        page = fresh()
+        shut = page.evaluate("() => document.getElementById('paste').open")
+        page.click('#methodos-quick-paste', timeout=T(15) * 1000)
+        until(page, "() => document.getElementById('paste').open && document.activeElement?.id === 'paste-text'", 10)
+        d = D(page)
+        page.fill('#paste-text', 'Bristol\nBath'); page.click('#paste button')
+        until(page, "document.getElementById('methodos-tracker').dataset.status === 'idle'", 30)
+        after = D(page)
+        return shut is False and d['status'] == 'pending' and d['recipe'] == 'map-your-data' and after['current'] == 'columns', {'open before': shut, 'pressed': {k: d[k] for k in ('status', 'recipe')}, 'pasted': after['current']}
+    attempt('Map your data, the door: "Paste a list of names" on the opening begins the workflow and opens the box for them, the focus in it; the names pasted, it is at its columns', pasted_from_the_opening)
+
+    MAP_OFFER = "() => { const o = document.getElementById('map-offer'), b = o.getBoundingClientRect(), v = o.checkVisibility(); return { shown: v, words: v ? o.querySelector('p').textContent.replace(/\\s+/g, ' ').trim() : null, button: v ? o.querySelector('button').textContent : null, inView: v && b.top >= 0 && b.bottom <= innerHeight, door: document.getElementById('methodos-door').checkVisibility() }; }"
+    def table_offered():
+        page = fresh()
+        before = page.evaluate(MAP_OFFER)
+        choose(page, MYD_FIX / '00-baseline-with-ids.csv'); page.wait_for_timeout(600)
+        table = page.evaluate(MAP_OFFER)
+        page.click('#map-offer-go', timeout=T(15) * 1000)
+        until(page, "document.getElementById('methodos-tracker').dataset.status === 'idle'", 30)   # begun, with the file already chosen: not asked for again
+        d = D(page); begun = page.evaluate(MAP_OFFER); names = page.eval_on_selector_all('#chosen .name', 'es => es.map((e) => e.textContent)')
+        # A file that is no table of places (the control): recognised, and not offered this.
+        other = fresh(); choose(other, ROOT / 'test/fixtures/methodos/match-other.json'); other.wait_for_timeout(600)
+        plato = other.evaluate(MAP_OFFER)
+        ok = (not before['shown'] and before['door'] and table['shown'] and table['inView'] and not table['door']
+              and table['words'].startswith('This looks like a list of 5 places.') and table['button'] == 'Find them and put them on a map'
+              and d['recipe'] == 'map-your-data' and d['current'] == 'columns' and names == ['00-baseline-with-ids.csv'] and not begun['shown'] and not plato['shown'])
+        return ok, {'before a file': before, 'a table': table, 'pressed': {k: d[k] for k in ('recipe', 'current')}, 'the file': names, 'then': begun, 'a dataset': plato}
+    attempt('Map your data, the door: a table chosen with no workflow is offered it, in view, with its count of places ("This looks like a list of 5 places."), the opening put away; pressed, the workflow begins with that file; a PLATO dataset is not offered it', table_offered)
 
     def no_ids_said():
         page = fresh(grant=True)
@@ -8997,17 +9066,18 @@ def myd_door_checks(pw, url, tmp):
         asked = begun(page)                                          # Map your data begun, before any file: the card
         with page.expect_navigation(timeout=T(30) * 1000): page.click('#whg-ask-yes')
         after = loaded_again(page)
-        page.click('#whg-ask-yes', timeout=T(10) * 1000)             # "Carry on"
-        gone = page.evaluate(WHG_ASKED)
+        choose(page, MYD_FIX / '00-baseline-with-ids.csv'); until(page, "() => window.__plato?.columns?.headers", 30)
+        page.click('#methodos-done'); step_is(page, 'lookup', 'current', 120)
+        gone = page.evaluate(WHG_ASKED)                              # the line has been read: it does not follow the work to its end
         ok = (not before['shown'] and before['origins'] == [] and before['grant'] is None and before['status'] is None
-              and asked['shown'] and asked['kind'] == 'allow' and asked['heading'] == 'Allow the World Historical Gazetteer now?'
-              and 'Step 4 of this workflow, “Find your places in WHG”' in (asked['why'] or '') and (asked['what'] or '').startswith('Nothing is sent by allowing it.')
-              and asked['buttons'] == ['Allow, and load the page again', 'Decide later'] and asked['origins'] == [] and asked['grant'] is None and asked['recipe'] == 'map-your-data'
-              and after['shown'] and after['kind'] == 'allowed' and after['heading'] == 'The World Historical Gazetteer is allowed' and after['buttons'] == ['Carry on']
+              and asked['shown'] and asked['kind'] == 'allow' and asked['heading'] == 'Allow the World Historical Gazetteer?'
+              and (asked['why'] or '').startswith('At step 4, places are looked up in the World Historical Gazetteer (WHG)') and (asked['what'] or '').startswith('Nothing is sent now.')
+              and asked['buttons'] == ['Allow, and reload', 'Ask me later'] and asked['origins'] == [] and asked['grant'] is None and asked['recipe'] == 'map-your-data'
+              and not after['shown'] and after['said'] == 'The World Historical Gazetteer is allowed. Nothing has been sent to it.'
               and sorted(after['origins'] or []) == WHG_SITES and after['grant'] == 'allowed' and after['status'] == 'pending' and after['recipe'] == 'map-your-data'
-              and not gone['shown'] and gone['status'] == 'pending' and asks == [])
-        return ok, {'before any workflow': before, 'the workflow begun': asked, 'allowed, and loaded again': after, 'after "Carry on"': gone, 'requests to WHG': asks}
-    attempt('Map your data, the gazetteer asked for up front: begun, a card asks whether to allow the World Historical Gazetteer, naming the step that will use it; "Allow, and load the page again" records the permission and loads the page once, the workflow still there and the policy of that load holding the gazetteer\'s two sites, where before it held none; nothing is sent to it', whg_asked_at_the_start)
+              and not gone['shown'] and gone['said'] is None and asks == [])
+        return ok, {'before any workflow': before, 'the workflow begun': asked, 'allowed, and loaded again': after, 'at the lookup': gone, 'requests to WHG': asks}
+    attempt('Map your data, the gazetteer asked for up front: begun, a card asks whether to allow the World Historical Gazetteer, naming the step that will use it; "Allow, and reload" records the permission and loads the page once, the workflow still there, one line saying it is allowed with nothing more to press, gone by the lookup, and the policy of that load holding the gazetteer\'s two sites, where before it held none; nothing is sent to it', whg_asked_at_the_start)
 
     def whg_decided_later():
         page = fresh()
@@ -9017,10 +9087,10 @@ def myd_door_checks(pw, url, tmp):
         page.reload()
         again = loaded_again(page)                                   # the same workflow, taken up in the same tab: not asked again
         ok = (asked['shown'] and asked['kind'] == 'allow'
-              and not later['shown'] and (later['said'] or '').startswith('You will be asked at the step that looks your places up.') and later['grant'] is None and later['status'] == 'pending'
+              and not later['shown'] and (later['said'] or '').startswith('You will be asked again at the step that looks your places up.') and later['grant'] is None and later['status'] == 'pending'
               and not again['shown'] and again['grant'] is None and again['origins'] == [] and again['status'] == 'pending' and again['recipe'] == 'map-your-data')
-        return ok, {'asked': asked, 'after "Decide later"': later, 'after a reload': again}
-    attempt('Map your data, the gazetteer asked for up front: "Decide later" allows nothing and takes the card away, with a line that says the question comes at the lookup; the page reloaded, the workflow is there, nothing is allowed, the policy holds no other site, and the card does not come back', whg_decided_later)
+        return ok, {'asked': asked, 'after "Ask me later"': later, 'after a reload': again}
+    attempt('Map your data, the gazetteer asked for up front: "Ask me later" allows nothing and takes the card away, with a line that says the question comes at the lookup; the page reloaded, the workflow is there, nothing is allowed, the policy holds no other site, and the card does not come back', whg_decided_later)
 
     for ctx in made:
         try: ctx.close()
@@ -12369,8 +12439,8 @@ def methodos_page_checks(browser, url):
             first_ok = (a['tracker'] and not a['interview'] and not a['banner'] and order and a['trackerRecipe'] == p['recipe'] and ids == p['steps']
                         and a['track'][0]['state'] == 'current' and a['track'][0]['current'] == 'step' and a['track'][0]['words'] == 'Now'
                         and all(x['state'] == 'todo' and x['current'] is None for x in a['track'][1:])
-                        and a['hash'] == '' and a['tool'] is None and a['note'] is None and a['title'] == f"Step 1 of {len(ids)}: Check your columns"
-                        and a['where'].startswith(f"Step 1 of {len(ids)}") and '%' not in a['where'] and a['focus'] == 'methodos-tracker-h'
+                        and a['hash'] == '' and a['tool'] is None and a['note'] is None and a['title'] == 'Map your data: choose your table'
+                        and a['where'] == a['title'] + '.' and '%' not in a['where'] and a['focus'] == 'methodos-tracker-h'
                         and a['done shown'] is False and 'Choose your table to begin' in a['message'])
             # The check and the conversion ran by themselves: the workflow is at the next step with something to decide.
             second_ok = (all(x['state'] == 'done' and x['words'] == 'Done' for x in b['track'][:3]) and b['track'][3]['state'] == 'current' and (b['title'] or '').startswith(f"Step 4 of {len(ids)}: "))
@@ -12391,10 +12461,12 @@ def methodos_page_checks(browser, url):
             # Follow is offered at once, and the words under the field say so; typed, it is written to Options too.
             before = {'options base': page.input_value('#base')}
             answer(page, 'table', 'map', {'has-regions': False, 'will-draw': False, 'will-publish': False})
-            before['asked without regions'] = page.is_visible('#methodos-base')
+            BASE_FOLD = "() => { const d = document.getElementById('methodos-base')?.closest('details'); return d && d.checkVisibility() ? { open: d.open, summary: d.querySelector('summary').textContent } : null; }"
+            before['asked without regions'] = page.is_visible('#methodos-base') or page.evaluate(BASE_FOLD)
             page.check('input[name="methodos-ask-has-regions"][value="yes"]')
+            before['fold'] = page.evaluate(BASE_FOLD); page.click('#methodos-base-q > details > summary')
             before.update({'asked': page.is_visible('#methodos-base'), 'shown': page.input_value('#methodos-base'), 'follow': page.is_visible('#methodos-start'),
-                           'verdict': page.inner_text('#methodos-verdict'), 'help': page.inner_text('#methodos-base-help')})
+                           'verdict': page.inner_text('#methodos-verdict'), 'help': page.text_content('#methodos-base-help')})
             page.fill('#methodos-base', 'https://example.org/asked/')
             until(page, "() => !document.getElementById('methodos-start').hidden", 5)
             before['options after'] = page.input_value('#base')
@@ -12413,12 +12485,12 @@ def methodos_page_checks(browser, url):
                   and ids(c['track']) == want and next((x['state'] for x in c['track'] if x['id'] == 'regions'), None) == 'todo'
                   and c['track'][0]['state'] == 'current' and c['where'].startswith(f"Step 1 of {len(want)}") and not last
                   and 'Not yet available' not in page.evaluate("() => document.getElementById('methodos-tracker').textContent")
-                  and before['options base'] == '' and before['asked without regions'] is False and before['asked'] is True and before['shown'] == ''
-                  and before['follow'] is True and 'the base address among them' not in before['verdict'] and 'a temporary address is used' in before['help']
+                  and before['options base'] == '' and not before['asked without regions'] and before['fold'] == {'open': False, 'summary': 'I already have a web address for these places'} and before['asked'] is True and before['shown'] == ''
+                  and before['follow'] is True and 'the base address among them' not in before['verdict'] and 'You can leave this empty' in before['help']
                   and before['options after'] == 'https://example.org/asked/')
             return ok, {'base': before, 'plan': a, 'started': b, 'begun': c, 'last step notes': last}
         finally: ctx.close()
-    attempt('Methodos: with regions answered Yes the base address is asked (not without regions), Follow does not wait for it (a temporary address is used without one, as the field says), and it is written to Options; the workflow is then followed and begun with its regions step and the step recording them available, nothing "Not yet available", and no note at the end', unavailable)
+    attempt('Methodos: with regions answered Yes the base address can be given, behind its own fold (not without regions), Start does not wait for it (it can be left empty, as the field says), and it is written to Options; the workflow is then followed and begun with its regions step and the step recording them available, nothing "Not yet available", and no note at the end', unavailable)
 
     def unsure_and_none():
         # "Not sure" leads to the plain grid of cards; answers with no recipe say so and name the tools.
@@ -12463,7 +12535,7 @@ def methodos_page_checks(browser, url):
             tab_to(page, '#methodos-card'); page.keyboard.press('Enter')
             again = page.evaluate("() => !document.getElementById('methodos').hidden && document.activeElement?.id")
             page.click('#methodos-close'); back_to_card = page.evaluate('() => document.activeElement?.id')
-            ok = (opened == 'methodos-h' and s['recipe'] == 'map-your-data' and a11y['legends'][:3] == ['1. What do you have?', '2. What do you want at the end?', '3. Anything of these?']
+            ok = (opened == 'methodos-h' and s['recipe'] == 'map-your-data' and a11y['legends'][:3] == ['1. What do you have?', '2. What do you want at the end?', '3. A few details']
                   and a11y['unlabelled'] == 0 and a11y['live'] == 'polite' and a11y['said'] == 'polite' and not closed['interview'] and closed['focus'] == 'methodos-ask'
                   and again == 'methodos-h' and back_to_card == 'methodos-card')
             return ok, {'focus on opening': opened, 'state': s, 'a11y': a11y, 'closed': closed, 'from the card': again, 'closed from the card': back_to_card}
@@ -12535,7 +12607,7 @@ def layout_checks(browser, url):
         page.click('#methodos-ask'); until(page, "!document.getElementById('methodos').hidden", 5)
         page.check('input[name="methodos-have"][value="table"]'); page.check('input[name="methodos-want"][value="map"]')
         for k, v in (('has-regions', 'yes'), ('will-draw', 'yes'), ('will-publish', 'no')): page.check(f'input[name="methodos-ask-{k}"][value="{v}"]')
-        page.fill('#methodos-base', 'https://example.org/parishes/')
+        page.click('#methodos-base-q > details > summary'); page.fill('#methodos-base', 'https://example.org/parishes/')
         until(page, "() => !document.getElementById('methodos-start').hidden", 5)
         page.click('#methodos-start'); until(page, "!document.getElementById('methodos-tracker').hidden", 5)
     def chosen(page):
@@ -12615,7 +12687,7 @@ def layout_checks(browser, url):
     check('layout in a workflow: the page\'s own section numbers are hidden (shown before it), and the centre is titled with the tracker\'s current step',
           a.get('numbersShown', 0) >= 1 and d.get('numbersAll', 0) >= 1 and d.get('numbersShown') == 0 and d.get('workflow') == 'map-your-data' and not a.get('workflow')
           and bool(d.get('title')) and d['title'] + '.' == d.get('where') and d['title'].startswith('Step 4 of ') and d['title'].endswith(': Find the regions your places are in, the widest first')
-          and bool(p.get('title')) and p['title'] + '.' == p.get('where') and p['title'].startswith('Step 1 of '),
+          and bool(p.get('title')) and p['title'] + '.' == p.get('where') and p['title'] == 'Map your data: choose your table',
           {'numbers before': a.get('numbersShown'), 'numbers in the workflow': [d.get('numbersShown'), d.get('numbersAll')], 'title': [p.get('title'), d.get('title')], 'where': [p.get('where'), d.get('where')]} | err(r))
     def boxes_match(x):
         st = x.get('steps') or []

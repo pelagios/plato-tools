@@ -270,9 +270,9 @@ def begin(w, table, regions, reviewer):
 def write_out(w, expected, rows_expected):
     def see():
         w.step_is('compare', 'done', 180); w.step_is('see', 'current')
-        w.until("() => /locations? (are|is) on record/.test(document.getElementById('methodos-message').textContent)", 30)
+        w.until("() => /Are they where you expect them/.test(document.getElementById('methodos-message').textContent)", 30)
         seen, steps = w.track()['message'], w.track()['steps']
-        return steps.get('again') == 'done' and f'{expected()} locations are on record' in seen, {'seen': seen, 'steps': steps, 'expected': expected()}
+        return steps.get('again') == 'done' and seen.startswith('Are they where you expect them?'), {'seen': seen, 'steps': steps, 'expected': expected()}
     w.step('checked-again', 'By itself, the result is checked again and compared with the places first made: nothing lost, the matches and locations added.', see)
 
     def on_the_map():
@@ -281,7 +281,9 @@ def write_out(w, expected, rows_expected):
         c = A.cstate(w.page)
         w.until('() => window.__chora_map && window.__chora_map.loaded()', 60)
         w.pause(1.0)
-        return c.get('phase') == 'loaded', {'chora': {k: c.get(k) for k in ('phase', 'mapReadyCount', 'places', 'located')}}
+        w.until("() => !!document.querySelector('#chora-dataset .dataset-count')?.textContent", 30)
+        count = w.page.inner_text('#chora-dataset .dataset-count')
+        return c.get('phase') == 'loaded' and count.startswith(f'{expected()} on the map. '), {'said': count, 'chora': {k: c.get(k) for k in ('phase', 'mapReadyCount', 'places', 'located')}}
     w.step('map', 'The places on the map, each where its gazetteer record is.', on_the_map)
 
     def out():
@@ -330,14 +332,14 @@ def places_walk(w):
     def lookup():
         w.state(lambda s: s.get('phase') == 'detected' and s.get('format') == 'plato-json', 60, 'the prepared places in place')
         w.page.fill('#whg-token', A.LOOKUP_TOKEN); w.page.press('#whg-token', 'Tab')
-        w.until("() => /^Send \\d+ quer(y|ies) to WHG$/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 60)
+        w.until("() => /^Look up \\d+ places? in WHG$/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 60)
         r['send'] = w.page.inner_text('#lookup-send')
         w.show('#lookup-send'); w.pause(1.0)
         w.click('#lookup-send'); w.step_is('lookup', 'done', 90)
         s = w.state(lambda s: (s.get('lookup') or {}).get('running') is False and len((s.get('work') or {}).get('candidates', [])) > 0, 30, 'candidates')
         n = len((s.get('work') or {}).get('candidates', []))
         r['candidates'] = n
-        return r['send'] == 'Send 12 queries to WHG' and len(w.posts) == 1 and len(w.posts[0]['queries']) == 12 and n == 6, {'send': r['send'], 'requests': len(w.posts), 'candidates': n, 'queries': [q.get('query') for p in w.posts for q in p['queries'].values()]}
+        return r['send'] == 'Look up 12 places in WHG' and len(w.posts) == 1 and len(w.posts[0]['queries']) == 12 and n == 6, {'send': r['send'], 'requests': len(w.posts), 'candidates': n, 'queries': [q.get('query') for p in w.posts for q in p['queries'].values()]}
     w.step('lookup', 'Look the places up in the World Historical Gazetteer: the page says what will be sent before anything is.', lookup)
 
     def by_hand(name):
@@ -404,18 +406,18 @@ def places_walk(w):
         except Exception: pass
         b['list of steps'] = w.page.evaluate(IN_SIGHT)
         # The presence beside the absence: the licensed locations are offered, and the one of no stated licence is not, until the box is ticked.
-        return ((b['list of steps'] or {}).get('inSight') is True and b['step'] == 'current' and b['box'] is True and b['ticked'] is False and '1 left out because its licence is not stated' in b['message']
-                and '1 has no location on record' in b['message'] and b['message'].endswith('Nothing is taken until you press the button.')
-                and b['go'] == 'Use the locations of 2 places' and b['message'].startswith('Use the locations of 2 of 5 matched places; 1 already has a location;')), b
+        return ((b['list of steps'] or {}).get('inSight') is True and b['step'] == 'current' and b['box'] is True and b['ticked'] is False and '(WHG does not say whether its location may be reused)' in b['message']
+                and '(WHG has no location for it)' in b['message'] and 'already has a location in your table, which is kept.' in b['message']
+                and b['go'] == 'Add the 2 locations' and b['message'].startswith('2 of your 5 matched places can take their location from WHG, one point for each.')), b
     w.step('licence', 'Use the locations of the matches? Only where the source says they may be reused: one has no licence stated, and is left out.', gate)
 
     def locate():
         n = int(re.search(r'\d+', r['gate']['go']).group(0))
         w.page.check('#methodos-locate-unknown')
-        w.until("(t) => document.getElementById('methodos-locate-go').textContent === t", 15, f'Use the locations of {n + 1} places')
+        w.until("(t) => document.getElementById('methodos-locate-go').textContent === t", 15, f'Add the {n + 1} locations')
         w.pause(1.0)
         w.page.uncheck('#methodos-locate-unknown')
-        w.until("(t) => document.getElementById('methodos-locate-go').textContent === t", 15, f'Use the locations of {n} places')
+        w.until("(t) => document.getElementById('methodos-locate-go').textContent === t", 15, f'Add the {n} locations')
         w.click('#methodos-locate-go')
         w.step_is('locate', 'done', 60)
         w.until(f"() => (document.querySelector('#methodos-track li[data-step=\"locate\"] .track-result') || {{}}).textContent?.startsWith('{n} locations added from your matches.')", 15)
@@ -530,7 +532,7 @@ def regions_walk(w):
         w.click('#methodos-locate-go'); w.step_is('locate', 'done', 60)
         s = w.page.evaluate(LOCATE)
         e = A.mydata_ends(json.loads(A.kept_of(w.page, 'locate', w.tmp).read_text()))
-        return (b['go'] == 'Use the locations of 8 places' and b['box'] is False and b['message'].startswith('Use the locations of 8 of 8 matched places.')
+        return (b['go'] == 'Add the 8 locations' and b['box'] is False and b['message'] == 'All 8 of your matched places can take their location from WHG, one point for each.'
                 and e['geometries from the stub'] == ['1', '2', '3', '5', '6', '7', '8', '9'] and e['contained'] == 10), {'before': b['message'], 'after': s['message'], 'ends': e}
     w.step('locate', 'The eight matched places take the locations of their gazetteer records: every source here states its licence, so nothing is left out.', locate)
 

@@ -5195,7 +5195,7 @@ written before the page had a Methodos panel (phase 3) and still run.
 changing them.
 
 - **The interview** (`section#methodos`, opened by the one-line banner in the workflow rail, the Methodos
-  card, or an address ending `#methodos`) asks three questions as radio groups, each a `fieldset`
+  card, or an address ending `#methodos`) asks two questions, and a few details where they are needed, as radio groups, each a `fieldset`
   with its question as `legend`. The words and the routing are engine code,
   `src/engine/methodos/interview.js`: `choose(have, want)` gives a recipe and the yes-or-no questions
   still to ask, `{ kind: 'grid' }` for "not sure" (a button to the plain grid of cards), or
@@ -6218,6 +6218,21 @@ and every other workflow and tool behaves as before.
   the title (`onePrimary()`), and it is one that can be pressed: where WHG is not allowed yet it is the one
   that allows it (`allowShown()`), "This step is done" is not shown at the regions until each is settled,
   and "Go on without matches" is below the places until there is a decision to save (`finishWords()`). A finished step's result is in its row in the rail.
+- **Its words** are said by step in `src/engine/plain-steps.js` (tested by `test/plain-steps.test.js`), in one
+  vocabulary: a *suggestion* is what WHG offers, a *match* is one accepted, *your places* are the data;
+  "World Historical Gazetteer (WHG)" once on a screen, then WHG. A new sentence goes there, not in the page.
+- **Two ways in** (`offerMap()`, `quickStart()`). The first card of the page (`#methodos-door`) starts it with a
+  spreadsheet or a pasted list. A table chosen with no workflow followed is offered it (`#map-offer`, with its count
+  of places), and begins with that file. Neither is shown once a workflow is followed.
+- **What a lookup sends is one sentence** (`lookupSends()`), made from the parameters its searches carry, so
+  that it cannot leave one out; the counts and the filters are under "Details". Which places to look up is
+  not asked until some have been. Outside a scholar-facing workflow the panel says its queries as it did.
+- **WHG is allowed with one reload and no dialog**: at the start by the card (`whg-ask.js`), or at the lookup.
+- **"Scope" is said as narrowing the search** (`SCOPE_SAID`); what it is and does is `scope-page.js`'s, unchanged.
+- **At the map, looking comes first** (`lookOnly()` in `src/chora/app.js`): the count, the places without a
+  location by name (`loaded.unlocated`), and each place named beside its point (up to 60 places); historical maps
+  and the map image are in one fold, the drawing tools wait for a place to be chosen, and saving for a drawing.
+- **On a phone** the button that saves the review is fixed to the foot of the window (`src/styles.css`, below 60rem).
 - **The end** is the download: one press makes the file and downloads it under a name of the user's
   (`downloadName`), and only then is the step done; the card after it counts what is in the file.
 

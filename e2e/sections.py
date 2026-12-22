@@ -23,7 +23,7 @@ DEFAULT = (60, 30)
 SECTIONS = [
     ('main-page', 'main_page_checks', 113, 218),       # one page and one profile from its first check to its last: not to be divided
     ('front-page', 'front_checks', 65, 42),            # one browser
-    ('myd-door', 'myd_door_checks', 13, 7),
+    ('myd-door', 'myd_door_checks', 15, 7),
     ('review-progress', 'review_progress_checks', 41, 7),
     ('page-shell', 'page_shell_checks', 41, 31),
     ('methodos', 'methodos_checks', 30, 14),
@@ -35,7 +35,7 @@ SECTIONS = [
     ('match-two', 'match_two_checks', 74, 1),
     ('tracker-review', 'tracker_review_checks', 29, 6),
     ('myd-tracker', 'myd_tracker_checks', 15, 1),
-    ('myd-flow', 'myd_flow_checks', 60, 6),
+    ('myd-flow', 'myd_flow_checks', 130, 6),
     ('myd-columns', 'myd_columns_checks', 12, 1),
     ('myd-review', 'myd_review_checks', 40, 3),
     ('locate', 'locate_checks', 5, 1),
