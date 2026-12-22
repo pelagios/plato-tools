@@ -74,6 +74,7 @@ jobs:
     if: needs.plan.outputs.deploy == 'true'
     # Pinned: ubuntu-latest is now Ubuntu 26.04, which Playwright 1.59 refuses; upgrading to Playwright 1.62 or later lifts the pin.
     runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       # PLATO's published site, at the commit the plan read: what the root of the site is.
@@ -169,6 +170,7 @@ jobs:
     if: needs.plan.outputs.deploy == 'true'
     # Pinned: ubuntu-latest is now Ubuntu 26.04, which Playwright 1.59 refuses; upgrading to Playwright 1.62 or later lifts the pin.
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

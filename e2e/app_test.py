@@ -1,7 +1,10 @@
 """Browser tests of the page itself, in Playwright's bundled Chromium with an on-disk profile.
 
     python3 e2e/app_test.py                 run every check against the built site
-    python3 e2e/app_test.py --url=https://plato.pelagios.org/tools/   the deployed site
+    python3 e2e/app_test.py --url=https://plato.pelagios.org/tools/   the deployed site, once it is made from the commit checked out here
+    python3 e2e/app_test.py --sections=whg,scope   those sections alone (python3 e2e/sections.py --list names them all)
+    python3 e2e/app_test.py --no-build      the build that is in dist/, not made again
+    python3 e2e/app_test.py --record=FILE   what was run, and each failure in full, as JSON
     python3 e2e/app_test.py --prove-it-fails run every check against a page with no tools on it;
                                             every check must fail, or the harness cannot fail
     --no-gl-flags   start Chora's browser without the software-GL switches, to measure whether the map
@@ -9,6 +12,7 @@
 """
 import asyncio, csv, json, os, pathlib, re, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request, zipfile
 from playwright.sync_api import sync_playwright
+import sections
 
 # Playwright's synchronous API delivers events (a download, a request, a routed request) only while it is called: over a
 # plain time.sleep() a list that a listener fills cannot grow, so a wait for it was in vain and an absence read from it
@@ -23,9 +27,9 @@ class time:                     # over the module of that name, for the two of i
     time = staticmethod(time.time)
     sleep = staticmethod(pause)
 def deliver_through(pw): PLAYING[0] = pw
-def delivers_events(ctx):
+def delivers_events(browser):
     """Whether an event sent while time.sleep() waits has been heard when it returns, with no call to the page after it."""
-    page = ctx.new_page()
+    page = browser.new_page()
     try:
         heard = []; page.on('console', lambda m: heard.append(m.text))
         page.evaluate("() => { setTimeout(() => console.log('heard'), 100); }")
@@ -152,8 +156,11 @@ def stop(srv):
 PORT = int(os.environ.get('E2E_PORT', '4174'))
 results = []
 
+SITES = set()                   # the lines of this file whose check() or attempt() was reached (sections.py --join: one never reached is a check that was dropped)
 def check(name, cond, detail=''):
     results.append((name, bool(cond), detail))
+    at = sys._getframe(1)
+    SITES.add((at.f_back if at.f_code is attempt.__code__ else at).f_lineno)
     print(f"  {'PASS' if cond else 'FAIL'}  {name}{('  -- ' + str(detail)[:300]) if detail and not cond else ''}", flush=True)
 
 def wait_state(page, pred, timeout=120, what=''):
@@ -2865,34 +2872,25 @@ REMOTE = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--url=')), 
 # build was taken for a check of the deployed site. Refuse it rather than guess.
 if '--url' in sys.argv: sys.exit('Give the deployed site as --url=<address>, with an equals sign.')
 
-def main():
-    plato_at_pin()
-    if REMOTE:                                    # the deployed site: a green local run is not a green deploy
-        srv = subprocess.Popen(['true']); url = REMOTE
-    else:
-        with socket.socket() as s:
-            if s.connect_ex(('127.0.0.1', PORT)) == 0:
-                sys.exit(f'Port {PORT} is in use, so the page there is not this build: set E2E_PORT to a free port.')
-        subprocess.run(['npx', 'vite', 'build'], cwd=ROOT, check=True, capture_output=True)
-        # On 127.0.0.1, named: vite's own "localhost" was ::1 alone on GitHub's runners, where the checks
-        # that read the page at 127.0.0.1 (another origin than localhost) found nothing there.
-        srv = subprocess.Popen(['npx', 'vite', 'preview', '--host', '127.0.0.1', '--port', str(PORT), '--strictPort'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, start_new_session=True)
-        url = f'http://localhost:{PORT}/'
-    for _ in range(60):
-        try: urllib.request.urlopen(url, timeout=1); break
-        except Exception: time.sleep(0.5)
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix='plato-tools-e2e-'))
+def ready_to_check(pw):
+    """What must hold of the harness itself before any check means anything: it stops the run, and is no check."""
+    browser = pw.chromium.launch(headless=True)
     try:
-        with sync_playwright() as pw:
-            ctx = pw.chromium.launch_persistent_context(str(tmp / 'profile'), headless=True, accept_downloads=True)
-            deliver_through(pw)
-            if not delivers_events(ctx): sys.exit('time.sleep() delivers no events here, so a check that waits for a download or a request would be blind: see pause()')
+        if not delivers_events(browser): sys.exit('time.sleep() delivers no events here, so a check that waits for a download or a request would be blind: see pause()')
+        if PROVE:
+            page = browser.new_page(); page.goto(NOTOOLS)
+            if page.url != NOTOOLS: sys.exit(f'--prove-it-fails: the page with no tools reports its address as {page.url!r}, not NOTOOLS: no wait would be cut short')
+    finally: browser.close()
+
+def main_page_checks(pw, url, tmp):
+    """The main page: one page and one profile, from its first check to its last, as main_permissions first checks that nothing before it asked another site."""
+    with pw.chromium.launch_persistent_context(str(tmp / 'profile'), headless=True, accept_downloads=True) as ctx:
+        if True:                    # (at this depth because it was main()'s own: left where it was, so that a branch that changes a check here still merges)
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
             main_requests = []
             ctx.on('request', lambda r: main_requests.append(r.url))
             page.add_init_script('window.__plato_forceDownload = true;')
             page.goto(NOTOOLS if PROVE else url)
-            if PROVE and page.url != NOTOOLS: sys.exit(f'--prove-it-fails: the page with no tools reports its address as {page.url!r}, not NOTOOLS: no wait would be cut short')
             ready = wait_state(page, lambda s: s.get('phase') == 'ready', 30, 'ready')
             check('page is ready and names the PLATO commit it checks against', ready.get('phase') == 'ready' and len(ready.get('platoCommit') or '') == 40, ready)
             # The commit shown is the one served, and a draft pin (a PLATO branch, not a release) says so.
@@ -3305,60 +3303,100 @@ def main():
             krisis_regions_case(page, tmp, url)
             # The lookup panel's token and language fields (Issue #33, points 6 and 7); nothing is sent.
             lookup_panel_case(page, tmp, url)
-            # Map your data's door and lookup (13 November 2026), in a browser of its own, with a fake WHG of its own.
-            myd_door_checks(pw, url, tmp)
-            review_progress_checks(pw, url, tmp)
             # Wikidata items for the places no gazetteer knows (Issue #36): a fake Wikidata (page.route), never the real one.
             krisis_wikidata_case(page, tmp, url)
-            ctx.close()
-            front = pw.chromium.launch(headless=True)
-            try: front_page_checks(front, url); cube_check_checks(front, url); card_chosen_checks(front, url, pw); theme_checks(front, url); methodos_page_checks(front, url); layout_checks(front, url)
-            finally: front.close()
-            page_shell_checks(pw, url, tmp)
-            methodos_checks(pw, url, tmp)
-            chora_layout_checks(pw, url)
-            chora_checks(pw, url, tmp)
-            chora_adopt_checks(pw, url, tmp)
-            map_your_data_checks(pw, url, tmp)
-            recipes_checks(pw, url, tmp)
-            match_two_checks(pw, url, tmp)
-            tracker_review_checks(pw, url, tmp)
-            myd_tracker_checks(pw, url, tmp)
-            locate_checks(pw, url, tmp)
-            release_workflow_checks(pw, url, tmp)
-            project_checks(pw, url, tmp)
-            whg_checks(pw, url, tmp)
-            scope_checks(pw, url, tmp)
-            quality_checks(pw, url, tmp)
-            chora_seams_checks(pw, url, tmp)
-            iiif_checks(pw, url, tmp)
-            trace_map_checks(pw, url, tmp)
-            trace_workflow_checks(pw, url, tmp)
-            georef_checks(pw, url, tmp)
-            open_map_basemap_checks(pw, url, tmp)
-            open_map_compose_checks(pw, url, tmp)
-            open_map_export_checks(pw, url, tmp)
-            open_map_historical_checks(pw, url, tmp)
-            open_map_workflow_checks(pw, url, tmp)
-            site_layout_checks(pw, url, tmp)
-            dev_server_checks(pw)
+
+def front_checks(pw, url, tmp):
+    """The page as a visitor first meets it: one browser."""
+    front = pw.chromium.launch(headless=True)
+    try: front_page_checks(front, url); cube_check_checks(front, url); card_chosen_checks(front, url, pw); theme_checks(front, url); methodos_page_checks(front, url); layout_checks(front, url)
+    finally: front.close()
+
+# The sections, one after another (e2e/sections.py has the list, and says what guards it): all of them, or --sections=.
+def run_section(name, fn, given):
+    """A section, given those of pw, url and tmp that it names. One that raises is a failed check, and the next still runs."""
+    import inspect, traceback
+    t0 = time.time(); n = len(results); ended = False
+    try: fn(**{k: given[k] for k in inspect.signature(fn).parameters}); ended = True
+    except Exception as e:
+        traceback.print_exc()
+        check(f'the section {name} runs to its end', False, f'{type(e).__name__}: {e}')
+    finally: stop_fixtures()
+    print(f'  section {name}: {len(results) - n} checks, {time.time() - t0:.0f} s', flush=True)
+    return ended
+
+def the_commit_deployed(url):
+    """--url=: a green run of an earlier deploy says nothing of this one, so the site must have been made from the commit checked out here
+    (deployed.json, which pages.yml writes beside the tools). E2E_ANY_COMMIT=1 checks whatever is there."""
+    if os.environ.get('E2E_ANY_COMMIT'): return
+    here = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    at = url.rstrip('/') + '/deployed.json'
+    try:
+        ask = urllib.request.Request(f'{at}?at={int(time.time())}', headers={'Cache-Control': 'no-cache', 'User-Agent': 'PLATO-tools-test/1.0'})
+        there = json.loads(urllib.request.urlopen(ask, timeout=30).read()).get('tools')
+    except Exception as e: sys.exit(f'{at} could not be read ({e}), so what is deployed is not known: E2E_ANY_COMMIT=1 checks it all the same.')
+    if not here or there != here:
+        sys.exit(f'The site is made from {there}, and this checkout is {here or "no commit"}: wait for the deploy, or check out that commit (E2E_ANY_COMMIT=1 checks it all the same).')
+    print(f'The site is made from {here}, as this checkout is.', flush=True)
+
+def main():
+    arg = lambda name: next((a.split('=', 1)[1] for a in sys.argv if a.startswith(f'--{name}=')), None)
+    known = ('--url=', '--sections=', '--record=', '--prove-it-fails', '--no-gl-flags', '--no-build')
+    for a in sys.argv[1:]:
+        if not (a in known or any(k.endswith('=') and a.startswith(k) for k in known)): sys.exit(f'Not an option of this script: {a}')
+    chosen = sections.names() if arg('sections') is None else [n for n in arg('sections').split(',') if n]
+    for n in chosen:
+        if n not in sections.names(): sys.exit(f'No section is called {n!r}: python3 e2e/sections.py --list names them.')
+    todo = [(n, globals()[fn]) for n, fn in sections.functions().items() if n in chosen]      # in the list's own order; the walkthrough is a script of its own
+    if not todo: sys.exit('No section to run.')
+    plato_at_pin()
+    if REMOTE:                                    # the deployed site: a green local run is not a green deploy
+        the_commit_deployed(REMOTE)
+        srv = subprocess.Popen(['true']); url = REMOTE
+    else:
+        with socket.socket() as s:
+            if s.connect_ex(('127.0.0.1', PORT)) == 0:
+                sys.exit(f'Port {PORT} is in use, so the page there is not this build: set E2E_PORT to a free port.')
+        if '--no-build' not in sys.argv: subprocess.run(['npx', 'vite', 'build'], cwd=ROOT, check=True, capture_output=True)
+        elif not (ROOT / 'dist/index.html').exists(): sys.exit('--no-build, and there is no build in dist/: npm run build first.')
+        # On 127.0.0.1, named: vite's own "localhost" was ::1 alone on GitHub's runners, where the checks
+        # that read the page at 127.0.0.1 (another origin than localhost) found nothing there.
+        srv = subprocess.Popen(['npx', 'vite', 'preview', '--host', '127.0.0.1', '--port', str(PORT), '--strictPort'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, start_new_session=True)
+        url = f'http://localhost:{PORT}/'
+    for _ in range(60):
+        try: urllib.request.urlopen(url, timeout=1); break
+        except Exception: time.sleep(0.5)
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix='plato-tools-e2e-')); done = []
+    try:
+        with sync_playwright() as pw:
+            deliver_through(pw)
+            ready_to_check(pw)
+            for name, fn in todo:
+                if run_section(name, fn, {'pw': pw, 'url': url, 'tmp': tmp}): done.append(name)
     finally:
+        deliver_through(None)
         stop(srv)
         stop_fixtures()
         # The profile and the saved outputs are this run's alone: remove them (they were left in
         # /tmp by every run until now, some 2.7 MB each).
         shutil.rmtree(tmp, ignore_errors=True)
+        # What was run, for `sections.py --join`, and each failure's detail in full (its line in the log is cut short).
+        if arg('record'):
+            out = pathlib.Path(arg('record')); out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps({'mode': 'prove-it-fails' if PROVE else 'e2e', 'chosen': [n for n, _ in todo], 'done': done, 'names': [r[0] for r in results], 'sites': sorted(SITES),
+                                       'shortened': SHORTENED[0], 'failed': [{'name': n, 'detail': str(d)} for n, ok, d in results if not ok]}, ensure_ascii=False, indent=1))
     failed = [r for r in results if not r[1]]
+    if not results: print('RESULT: NO CHECK RAN, which is not a pass'); sys.exit(1)
     if PROVE:
         print(f'{len(results)} checks; {SHORTENED[0]} waits on the page with no tools ended after {FAST:g} s'
               + (' (none: PROVE_FULL_WAITS)' if os.environ.get('PROVE_FULL_WAITS') else ''))
-        if not os.environ.get('PROVE_FULL_WAITS') and SHORTENED[0] == 0:
-            # The shortener's own control: it found the page with no tools nowhere, so it is not doing what it says.
+        if not os.environ.get('PROVE_FULL_WAITS') and SHORTENED[0] == 0 and arg('sections') is None:
+            # The shortener's own control: it found the page with no tools nowhere, so it is not doing what it says. (Of a run in parts, sections.py --join asks it of them all.)
             print('PROVE-IT-FAILS: no wait on the page with no tools was cut short: the shortener (toolless()) no longer recognises it')
             sys.exit(1)
         print('PROVE-IT-FAILS:', 'every check failed, as it must' if len(failed) == len(results) else f'{len(results) - len(failed)} check(s) passed against a page with no tools: they cannot fail')
         sys.exit(0 if len(failed) == len(results) else 1)
-    print('RESULT:', 'ALL PASS' if not failed else f'{len(failed)} FAILED'); sys.exit(1 if failed else 0)
+    print('RESULT:', f'ALL {len(results)} PASS' if not failed else f'{len(failed)} OF {len(results)} FAILED'); sys.exit(1 if failed else 0)
 
 # ---- The page's shell: what a first-time visitor meets (the review of November 2026) --------------------
 # A browser window that refuses the page its file storage (a Firefox private window, a real one here: the
@@ -16156,14 +16194,6 @@ def georef_checks(pw, url, tmp):
     attempt('Georeference: a TIFF the reader will not take (Deflate-compressed, cut short, 16 bits a colour, palette, CMYK, or not a TIFF at all, which the browser is left to say) is refused in words that say what is wrong, and nothing is taken or kept of it; the control, an uncompressed TIFF in the same page, is taken', diagnosed(tiff_refusals))
 
     ctx.close()
-    georef_ux_checks(pw, url, tmp)
-    georef_layout_checks(pw, url, tmp)
-    georef_read_checks(pw, url, tmp)
-    georef_flow_checks(pw, url, tmp)
-    georef_geotiff_checks(pw, url, tmp)
-    georef_warp_checks(pw, url, tmp)
-    georef_gt_checks(pw, url, tmp)
-    georef_frame_checks(pw, url, tmp)
 
 # ---- The tool as it is used: what a UX audit found (December 2026) ----
 # In a profile of its own. Each check reads the page as a person meets it: where the focus is, what is in sight, what lies over what,
