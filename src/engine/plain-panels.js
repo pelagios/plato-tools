@@ -40,8 +40,12 @@ const NO_OUTLINE = {
   'no-geometry': 'the gazetteer gives no outline for its match', 'point-only': 'the gazetteer gives only a point for its match, not an outline',
   unavailable: 'the gazetteer could not give the record of its match',
 };
+/** The regions, where they are all of one level; and a second suggestion taken with the first. */
+export const ONE_LEVEL = 'Choose the suggestion that is your region. Its places are then looked for inside it.';
+export const USE_BOTH = 'Use both';
 /** The review of regions (words.js REGION_PAGE). */
 export const PLAIN_REGION = {
+  heading: 'Your regions',
   how: 'The regions your places are in are looked up first, the widest first. Each is looked for inside the region above it, so settle one level before the next: settling a region opens the regions and places inside it.',
   nav: { locked: (name) => `${name} waiting` },
   identity: { closeMatch: 'much the same region', exactMatch: 'the same region' },
@@ -61,14 +65,18 @@ export const PLAIN_REGION = {
     }
     return `${verb} ${parts.join(' and ')}.${widened}`;
   },
+  placeWithin: (names) => `In ${names.map((x) => (/\p{L}/u.test(x) ? x : `“${x}”`)).join(' › ')}`.replace(/([^.])$/, '$1.'),
   failedClosed: (name) => `WHG could not keep this search to ${name}, so it answered nothing. That does not mean there is no match: look it up again more widely, with a button below.`,
   approximate: (name) => `WHG kept this search to ${name} only roughly: a place just outside may be suggested, or one just inside left out.`,
   uncoded: 'This search was kept to the countries named, so a place for which WHG records no country is left out, even the right one. If it is missing, look again without the countries.',
   union: (k) => `Matched to ${many(k, 'record')}: what lies inside it is looked for in all of their areas together.`,
   relax: { all: 'Everywhere' },
+  chain: (names) => (names.length ? `in ${names.join(' › ')}` : ''),
+  settledNone: 'You chose none of these: its places are looked for in the region above it, or everywhere if there is none.',
   cost: (text, p) => `${text} (${many(p.queries, 'search', 'searches')})`,
   candidates: (k) => (k ? `${k === 1 ? 'One suggestion' : `${n(k)} suggestions`} from WHG:` : 'WHG suggested nothing.'),
   confirm: (d, c, name) => `This clears ${many(d, 'decision')} and ${many(c, 'suggestion')} below ${name}.`,
+  onlyThis: (name, others, region) => `Only ${name} is used for ${region} now, no longer ${others.join(' or ')}.`,
   cleared: (d, c, name) => `Cleared ${many(d, 'decision')} and ${many(c, 'suggestion')} below ${name}.`,
   unconstrained: 'Look up everywhere',
   unconstrainedAll: (k) => `Look up ${k === 1 ? 'it' : `all ${many(k, 'waiting place')}`} everywhere`,
@@ -167,6 +175,11 @@ export const PAGE_REPORT = {
   'site-is-base': 'The site’s address is the same as the web address of your identifiers, so the rules would send readers round in a circle. In Options, give the site’s own address (“Where the site is served”), or the GitHub repository it is published from.',
   'release-without-repo': 'A release is named in Options (“Release name”), but not the GitHub repository it is published in, so its address would lead nowhere and nothing was written. Give the repository too, or clear the release name.',
 };
+/** A report's words as the page shows them: without what they say to a user of the command line, which the page's own controls answer. */
+export const pageWords = (message) => String(message)
+  .replace(/,? or (?:give |with )?--[a-z][a-z-]*(?: [A-Z=]+)?(?=[).,:;])/g, '')
+  .replace(/\(--[a-z][a-z-]*(?: [A-Z]+)?, or /g, '(')
+  .replace(/ \((?:or )?(?:give |convert |check |with )?--[^),]*\)/g, '');
 /** In a scholar-facing workflow (plain.js PLAIN_REPORT is laid over these on the page): what saving the decisions says of the list of suggestions. */
 export const PLAIN_SUGGESTIONS_REPORT = {
   'answers-not-exported': `Some of your decisions do not say which suggestion they answer, because the list of suggestions was last saved before those suggestions were made. Your decisions are saved all the same. To have each say what it answers, press “${PLAIN_SUGGESTIONS.export}” again, under the review, and then save your decisions again.`,

@@ -27,7 +27,7 @@ import { LOSS_TEXT } from '../report.js';
 import { tableIds, runsAsFormula } from '../../formats/tables.js';
 // The tables reader's own forms for a workbook's numbers and dates, so that a sheet reads alike either way.
 import { numberText, dateText } from '../pipeline.js';
-import { resolveColumns, guessedAddress, applyColumns, expandSplits, splitRow, matchBasis, GENERIC_KINDS, FEATURE_ID, FIELDS, OTHER, FIGURE_FIELDS, datedColumns, keptCoordinates, commaOf } from './columns.js';
+import { resolveColumns, guessedAddress, applyColumns, expandSplits, splitRow, matchBasis, GENERIC_KINDS, FEATURE_ID, FIELDS, OTHER, FIGURE_FIELDS, datedColumns, renamedColumns, totalRow, keptCoordinates, commaOf } from './columns.js';
 import { containerKey, CONTAINED_IN } from './within.js';
 import { sha256 } from '../../lib/sha256.js';
 /** The id a region is minted with, under the base address: "region-" and 16 hex digits of the SHA-256 of its containerKey. */
@@ -67,14 +67,36 @@ const opened = new WeakMap();
  */
 async function open(input, sheet = input.sheet) {
   const file = input.files[0];
-  const key = (input.container === 'workbook' ? `sheet:${sheet}` : input.firstRowIsPlace === true ? 'file:no-heading' : 'file') + (input.headingRow ? `:headings in row ${input.headingRow}` : '');
+  const key = (input.container === 'workbook' ? `sheet:${sheet}` : input.firstRowIsPlace === true ? 'file:no-heading' : 'file') + (input.headingRow ? `:headings in row ${input.headingRow}` : '') + (input.withoutRows?.length ? `:without rows ${JSON.stringify(input.withoutRows)}` : '');
   if (!opened.has(file)) opened.set(file, new Map());
   const done = opened.get(file);
   if (done.has(key)) return done.get(key);
-  const t = input.container === 'workbook' ? await openSheet(file, sheet, input.headingRow) : input.format === 'csv' ? await openCsv(file, input) : await openGeojson(file, input);
+  let t = input.container === 'workbook' ? await openSheet(file, sheet, input.headingRow) : input.format === 'csv' ? await openCsv(file, input) : await openGeojson(file, input);
+  if (input.withoutRows?.length && !t.empty) t = await leftOut(t, input.withoutRows, file.name);
   done.set(key, t);
   return t;
 }
+/**
+ * A table opened, without the rows the user says are no places (a total at its foot): each by its number in the file and
+ * by what it held, { row, cells }, since a row put into the file later moves the total and leaves a place where it was. A
+ * row that holds something else now is read, and that is said, as the rows left out are; `without` is those left out.
+ */
+async function leftOut(t, asked, name) {
+  const at = new Map(asked.map((x) => [x.row, x])), without = [], last = Math.max(...at.keys());
+  for await (const r of t.rows()) {
+    const x = at.get(r.at);
+    if (x && r.row && String(filledOf(t.headers, r.row)) === String(x.cells)) without.push(x);
+    if (r.at >= last) break;
+  }
+  const out = new Set(without.map((x) => x.row)), kept = asked.filter((x) => !out.has(x.row)), rows = async function* (o) { for await (const r of t.rows(o)) if (!out.has(r.at)) yield r; };
+  const sample = [];
+  for await (const r of rows()) { if (r.row) sample.push(r.row); if (sample.length >= SAMPLE) break; }
+  return { ...t, sample, rows, without, headProblems: [...(t.headProblems || []), ...without.map(({ row }) => ({ kind: 'generic-row-left-out', example: `${name}: row ${row}` })),
+    ...kept.map(({ row, cells }) => ({ kind: 'generic-row-not-left-out', example: `${name}: row ${row} no longer holds ${cells.map((c) => `"${c}"`).join(', ')}` }))] };
+}
+/** What a row holds, its empty cells passed over. */
+const filledOf = (headers, row) => headers.map((h) => cellText(row[h])).filter(Boolean);
+const isLeftOut = (x) => !!x && typeof x === 'object' && Number.isInteger(x.row) && x.row >= 1 && Array.isArray(x.cells) && x.cells.length > 0 && x.cells.every((c) => typeof c === 'string');
 /**
  * A CSV input to be read with its first row as a place, not a heading (`on` true: the page's Reading
  * option "The first row is a place, not a heading", a run's options.firstRowIsPlace): its columns are
@@ -87,10 +109,12 @@ export function withFirstRow(input, on) {
 /**
  * An input to be read as a run's options say its rows stand: the first row a place (withFirstRow), or the
  * headings in the row `headingRow` (its number in the file, the first being 1), whatever these tools would
- * make of it (heading-row.js). GeoJSON has no rows, and is given back as it is.
+ * make of it (heading-row.js), and without the rows in `withoutRows` (the total at a table's foot,
+ * once the user has said to leave it out: [{ row, cells }], leftOut). GeoJSON has no rows, and is given back as it is.
  */
-export function withReading(input, { firstRowIsPlace, headingRow: row } = {}) {
-  const read = withFirstRow(input, firstRowIsPlace);
+export function withReading(input, { firstRowIsPlace, headingRow: row, withoutRows } = {}) {
+  let read = withFirstRow(input, firstRowIsPlace);
+  if (read?.format === 'csv' && Array.isArray(withoutRows) && withoutRows.length && withoutRows.every(isLeftOut) && JSON.stringify(read.withoutRows) !== JSON.stringify(withoutRows)) read = { ...read, withoutRows: [...withoutRows] };
   return Number.isInteger(row) && row >= 1 && read?.format === 'csv' && read.firstRowIsPlace !== true && read.headingRow !== row ? { ...read, headingRow: row } : read;
 }
 /** The row of the headings, of the file's first rows: the row asked for (`asked`, from 1), else what they say (headingRow); a row asked for that is blank or not there is a DataError. */
@@ -383,37 +407,45 @@ async function openGeojson(file, input) {
 
 /**
  * How many rows a table has, for the page to say so before anything is run: { rows, empty, filled }, the blank
- * rows passed over between them, and for each column how many rows have something in it. Streams the file once.
+ * rows passed over between them, and for each column how many rows have something in it. With them, what can only
+ * be told at the end of the table: `total`, its last row where that looks like a total and no place, { row, cells },
+ * and `numbered`, the columns whose every row holds a whole number of its own; and `without`, the rows left out
+ * as the user asked (leftOut), where any were asked for. Streams the file once.
  */
 export async function tableCounts(input) {
   const t = await open(input), filled = Object.create(null);
-  let rows = 0, empty = 0;
+  let rows = 0, empty = 0, last = null;
+  const numbers = new Map(t.headers.map((h) => [h, new Set()]));
   for (const h of t.headers) filled[h] = 0;
   for await (const r of t.rows({ onEmpty: (k) => { empty += k; } })) {
     if (!r.row) continue;
     rows++;
+    last = r;
     for (const h of t.headers) if (cellText(r.row[h]) !== '') filled[h]++;
+    for (const [h, seen] of numbers) { const v = cellText(r.row[h]); if (/^\d{1,9}$/.test(v) && !seen.has(v)) seen.add(v); else numbers.delete(h); }
   }
-  return { rows, empty, filled };
+  const cells = rows > 2 && last.at ? totalRow(t.headers.map((h) => cellText(last.row[h]))) : null;
+  return { rows, empty, filled, numbered: rows > 1 ? [...numbers.keys()] : [], ...(cells ? { total: { row: last.at, cells } } : {}), ...(t.without ? { without: t.without } : {}) };
 }
 /**
  * The user's own table, for the flat table to give back as they know it (formats/flat.js): { headings, name,
- * mapping, rows }, `headings` its columns in its order under their own headings, `name` the one read as the
- * name, `mapping` what each is read as, `rows` each place's cells by its id (a Map; the rows of one id
+ * mapping, levels, names, rows }, `headings` its columns in its order under their own headings, `name` the one read as the
+ * name, `mapping` what each is read as, `levels` the level of each read as a region, `names` those given for the records
+ * its places were matched to ({ address: name }, or none), `rows` each place's cells by its id (a Map; the rows of one id
  * joined, each different value once), and `loose` the cells of each row with no id, [{ name, cells, after }]
  * (`after` the rows before it). `given` is { files, columns, sheet?, headingRow?, firstRowIsPlace? }.
  * Null for a table with no column of ids and none numbered, or none of names; and for one whose columns are
  * not the very ones matched (a table read otherwise since, a matching of another): nothing then says surely
  * which row became which place, and a place must never be given another's cells.
  */
-export async function ownTable({ files, columns, sheet, ...reading }) {
+export async function ownTable({ files, columns, sheet, names, ...reading }) {
   const input = withReading(withSheet(await detect(files), sheet), reading);
   if (input.format !== 'csv' && input.format !== 'geojson') return null;
   const t = numbered(await open(input), columns);
   if (t.empty) return null;
   const real = t.headers.filter((h) => h !== ROW_NUMBER || !t.numbered);
   if (!columns || typeof columns !== 'object' || !real.every((h) => Object.hasOwn(columns, h)) || Object.keys(columns).some((h) => h !== ROW_NUMBER && !real.includes(h))) return null;
-  const { mapping } = resolveColumns(t.headers, t.sample, columns, t.headerText, { ownGeometry: t.ownGeometry });
+  const { mapping, levels } = resolveColumns(t.headers, t.sample, columns, t.headerText, { ownGeometry: t.ownGeometry });
   const id = t.headers.find((h) => mapping[h] === 'id');
   const headings = real, name = headings.find((h) => mapping[h] === 'name'), rows = new Map(), loose = [];
   if (id === undefined || name === undefined) return null;
@@ -426,7 +458,7 @@ export async function ownTable({ files, columns, sheet, ...reading }) {
     else rows.set(key, cells.map((c) => (c ? [c] : [])));
   }
   for (const [k, cells] of rows) rows.set(k, cells.map((c) => c.join('; ')));
-  return { headings, name, mapping, rows, loose };
+  return { headings, name, mapping, levels: { ...levels }, names: names || {}, rows, loose };
 }
 /** The columns of a CSV or plain GeoJSON input, and its first rows: { headers, sample }, for the page's table of columns. */
 export async function columnsOf(input) {
@@ -453,7 +485,7 @@ export async function* columnValues(input, column, sheet) {
 export async function mappingOf(input, saved, sheet) {
   const { headers, sample, headerText, ownGeometry } = numbered(await open(input, sheet ?? input.sheet), saved);
   const found = resolveColumns(headers, sample, saved, headerText, { ownGeometry });
-  return { ...found, headers, dated: datedColumns(found.mapping, sample, headerText), demoted: keptCoordinates(headers, sample, headerText, found.mapping, { ownGeometry }) };
+  return { ...found, headers, dated: datedColumns(found.mapping, sample, headerText), renamed: renamedColumns(found.mapping, sample, headerText), demoted: keptCoordinates(headers, sample, headerText, found.mapping, { ownGeometry }) };
 }
 /**
  * The saved mapping in what genericProfile was given: the run's options (their `columns`), or, as

@@ -48,7 +48,7 @@
        pasted list (src/methodos/page.js). Hidden once a file is chosen: a table then has its own offer (#map-offer). -->
   <section id="methodos-door" class="methodos-door" aria-labelledby="methodos-door-h">
     <h2 id="methodos-door-h">Map your data: put your list of places on a map</h2>
-    <p>Have a spreadsheet, or just a list of names? Each name is looked up in the World Historical Gazetteer (WHG), a free index of historical places. You choose which suggestion, if any, is your place, and you get your spreadsheet back with a link and a map location for each match.</p>
+    <p>Have a spreadsheet, or just a list of names? Each name is looked up in the World Historical Gazetteer (WHG), a free index of historical places. You choose which suggestion, if any, is your place, and you get your spreadsheet back with a link for each match, and a map location where WHG has one.</p>
     <p class="methodos-buttons"><button type="button" id="methodos-quick" class="primary">Start with a spreadsheet</button> <button type="button" id="methodos-quick-paste">Paste a list of names</button></p>
     <p class="muted">Your file stays on your computer. The names are sent to WHG only when you say so, and you need a free account there.</p>
   </section>
@@ -175,7 +175,7 @@
     <details id="paste" class="paste"></details>
     <div id="chosen" hidden></div>
     <!-- A table of places chosen with no workflow followed: what it can be used for, before every tool's own actions (src/methodos/page.js, mapOffer). -->
-    <div id="map-offer" class="map-offer" hidden><p><strong></strong> <span></span></p><button type="button" id="map-offer-go" class="primary"></button></div>
+    <div id="map-offer" class="map-offer" role="status" hidden><p><strong></strong> <span></span></p><button type="button" id="map-offer-go" class="primary"></button></div>
     <!-- In a workflow, once its file is chosen and recognised, step 1 folds to this one line, with a way to open it again (src/app.js, foldFiles). -->
     <p id="chosen-line" class="chosen-line" hidden><span class="chosen-what"></span> <button type="button" id="change-file" class="link" aria-controls="files">Change</button></p>
   </section>
@@ -341,6 +341,9 @@
       </div>
       <div id="lookup-progress" class="lookup-progress" aria-live="polite"></div>
       <div id="regions-offer" class="regions-offer" hidden><p id="regions-offer-text"></p><button id="regions-start" type="button"></button></div>
+      <!-- In a scholar-facing workflow, once the regions are begun: what is still to decide, and the step's one button (src/app.js, regionsLead). -->
+      <button id="regions-go" type="button" hidden></button>
+      <p id="regions-open" class="regions-open" role="status" hidden></p>
     </details>
     <!-- In a scholar-facing workflow (Map your data), what is not the step's own is put in here, folded (src/app.js, expertFold):
          the Data Cube, candidate sets, the version check and revision, publishing, matching with another dataset. -->
@@ -450,6 +453,7 @@
       <div id="regions-confirm" class="regions-confirm" role="group" aria-live="assertive" hidden></div>
       <p id="regions-status" class="regions-status" aria-live="polite"></p>
       <div id="regions-level"></div>
+      <div id="regions-foot" class="regions-foot" hidden></div>
     </section>
     <div class="review-bar">
       <p id="review-progress" aria-live="polite"></p>

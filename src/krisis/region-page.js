@@ -5,7 +5,7 @@
 // or changes the work file it is given (a change is tried on a copy). src/app.js draws it and runs
 // the lookups (lookup.js runLevel and runPlaces, as the command line's `lookup --levels` does).
 import {
-  regionNodes, levelsOf, ancestorsOf, matchesOf, constraintFor, RELAX_ORDER, lastQueryOf, placeState, selectLevel, areaIds, CERTAINTY_LEVELS,
+  decideRegion, regionNodes, levelsOf, ancestorsOf, matchesOf, constraintFor, RELAX_ORDER, lastQueryOf, placeState, selectLevel, areaIds, CERTAINTY_LEVELS,
 } from '../engine/krisis/regions.js';
 import { CERTAINTIES } from '../engine/krisis/work.js';
 import { planQueries } from '../engine/krisis/lookup.js';
@@ -222,6 +222,16 @@ export function lockedPlaces(work) {
 export function wouldClear(work, act) {
   const snap = act(structuredClone(work));
   return snap && (snap.counts.decisions || snap.counts.candidates) ? { ...snap.counts } : null;
+}
+/**
+ * A suggestion chosen for a region in a scholar-facing workflow: it takes the place of one chosen before, unless `both` (a
+ * region that WHG has as two records). Gives the snapshot of what it cleared, or null, as decideRegion does.
+ */
+export function chooseRegion(work, id, how, { both = false } = {}) {
+  const key = work.candidates.find((c) => c.id === id)?.candidate_source;
+  let snap = null;
+  if (!both) for (const c of matchesOf(work, key)) if (c.id !== id) snap = snap || decideRegion(work, c.id, null).snapshot;
+  return decideRegion(work, id, 'match', how).snapshot || snap;
 }
 /** What a region's own review was before a change, so that Undo can put the change itself back as well as what it cleared. */
 export function priorOf(work, key) {

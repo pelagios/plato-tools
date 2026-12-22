@@ -4,6 +4,7 @@
 // said here and is not changed here: the basis of a bulk accept (guardWords.basis) is the engine's own words.
 import { review, guardWords, rowWords, lookupPage, REVIEW_KEPT } from './words.js';
 import { wordsOf } from './plain-panels.js';
+import { someOf } from './plain-flow.js';
 
 const n = (k) => k.toLocaleString('en-GB');
 const many = (k, one, more = `${one}s`) => `${n(k)} ${k === 1 ? one : more}`;
@@ -32,21 +33,28 @@ export const REVIEW_SAID = wordsOf(review, PLAIN_REVIEW);
 const NOT_CLEAR = {
   'not-top': "not WHG's top answer", 'head-word': 'found by only a part of the name', weak: 'neither the same name nor a score of 90 or more',
   withheld: 'the name is too unlike', tie: 'as good as another suggestion', 'not-recorded': 'looked up some time ago: look it up again to judge it',
+  namesakes: 'there is another place of this name', 'other-name': 'another suggestion has one of the other names in your table',
 };
 export const PLAIN_GUARD = {
   passes: (g) => (g.exact ? 'Clear match: same name, top answer' : 'Clear match: top answer, high score'),
   fails: (why) => `Not a clear match: ${NOT_CLEAR[why] || why}`,
   orderLabel: 'Order of the places',
   orders: { guards: 'Clear matches first', file: 'As in your table' },
+  undo: 'Undo all of them',
   accept: (k) => (k === 1 ? 'Accept the clear match' : `Accept the ${n(k)} clear matches`),
   /** Under that button: what is accepted by it. */
   clear: "A clear match is WHG's top answer, with the same name or a score of 90 or more, and no second place of that name.",
   typeLabel: 'Record the clear matches accepted together as',
   none: 'There is no clear match still to decide.',
-  accepted: (k) => `${many(k, 'match', 'matches')} accepted as yours.`,
+  accepted: (k) => `${many(k, 'match', 'matches')} accepted as yours, listed below.`,
   leftOut: (...a) => suggested(guardWords.leftOut(...a)).replace('more than one passing', 'more than one clear match').replace(/, and (is|are) left to (you)/g, ', and $1 left to $2'),
   namesakes: (k, region) => `${n(k)} places of this name ${region ? `in ${region}` : 'where it was looked for'}: which one is yours to decide.`,
   ties: (t) => suggested(guardWords.ties(t)),
+};
+/** How the button that accepts the clear matches saves them, by the kind chosen for them (index.html, bulk-type): said under it. */
+export const savedAs = (type, k) => {
+  const as = { closeMatch: 'much the same place', exactMatch: 'the same place', related: 'a related place' }[type] || type;
+  return `${k === 1 ? 'It is' : 'They are'} saved as “${as}”${type === 'closeMatch' ? `, until you confirm ${k === 1 ? 'it' : 'them one by one'} with “Same place”` : ''}.`;
 };
 export const GUARD_SAID = wordsOf(guardWords, PLAIN_GUARD);
 
@@ -84,15 +92,19 @@ export const KEPT_SAID = wordsOf(REVIEW_KEPT, PLAIN_KEPT);
 /** What the plain review says of its own, with nothing in the tools' own to lay it over. */
 export const CARD = {
   row: (k) => `row ${k} of your table (not counting the headings)`,
+  /** The same by the row's own number in the file, titles, headings and empty rows counted, as a spreadsheet shows it. */
+  sheetRow: (k) => `row ${k} of the sheet`,
   id: (id) => `id: ${id}`,
   /** The facts of a place's own row with no heading of their own (krisis/evidence.js GIVEN_KEYS). */
-  given: { within: 'In', date: 'Date', source: 'Source', description: 'Description', note: 'Note' },
+  given: { row: 'Row', within: 'In', date: 'Date', source: 'Source', description: 'Description', note: 'Note' },
   apart: (km) => `${km < 10 ? km.toFixed(1) : n(Math.round(km))} km from your point`,
   elsewhere: (k) => `not in ${k.name}, the country your table gives`,
   details: 'Details',
   placeDetails: 'More about this place',
   same: 'Same place', not: 'Not this one', distinct: 'Different places…', undo: 'Undo',
   /** Which way, and how far, from an earlier suggestion that reads the same (krisis/map-fit.js namedApart). */
+  /** Where it is, said of a suggestion that WHG gives no location; and of one whose number on the map is under another's. */
+  nowhere: 'no location in WHG, so not on the map', sameSpot: (k) => `same spot as number ${k}`,
   from: (f) => (f.km < 1 ? `within 1 km of number ${f.of}` : `${n(Math.round(f.km))} km ${f.way} of number ${f.of}`),
   /** Under the review's heading: whose the suggestions are, the name given in full once. */
   whg: 'The suggestions are from the World Historical Gazetteer (WHG).',
@@ -100,11 +112,22 @@ export const CARD = {
   clear: 'Clear match',
   /** Above the next place, once a decision has moved on: what was decided, with Undo. */
   last: (place, what) => `${place}: ${what}.`,
-  lastSame: (name) => `the same place as ${name}`, lastNone: 'none of the suggestions',
+  /** `k`, its number where there were several; `where`, what tells it from its namesakes. */
+  lastSame: (name, k, where) => `matched to ${k ? `number ${k}, ` : ''}${name}${where ? ` (${where})` : ''}`, lastNone: 'none of the suggestions',
   /** Places with no suggestion, above a review where others have some. */
-  someNone: 'WHG found nothing for',
+  someNone: 'WHG found nothing for', stillNone: 'Still nothing for',
+  /** After those were searched for again: what that came to (`found`, the names it found suggestions for, of `k` asked). */
+  foundAgain: (found, k) => (found.length ? `Found suggestions for ${n(found.length)} of ${n(k)}: ${someOf(found.map((x) => `“${x}”`), 6)}.` : `Searched again with other forms of ${k === 1 ? 'the name: nothing more was found.' : 'the names: nothing more was found.'}`),
   andMore: (k) => `and ${n(k)} more`,
-  tryNone: (k) => `Search again for ${k === 1 ? 'it' : `these ${n(k)}`} with other forms of the ${k === 1 ? 'name' : 'names'}`,
+  tryNone: (k) => `Search again for ${k === 1 ? 'it' : `these ${n(k)}`} with other forms of the ${k === 1 ? 'name' : 'names'}, and the other names in your table`,
+  /** Under a place's own row, once it was searched for by its names alone. */
+  everywhere: (names, scoped) => `Looked up ${scoped ? 'as you narrowed the search' : 'everywhere'}, as ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]}.`,
+  /** The place's own other name another suggestion bears, `k` its number. */
+  otherNamed: (k, name) => `Number ${k} is called “${name}”, one of the other names your table gives this place: which one is yours to decide.`,
+  /** `own`: the place's name alone, where `place` tells it from another of that name. */
+  acceptedAs: (place, name, own = place) => (own === name ? place : `${place} as ${name}`), apart: (name, row) => `${name}, ${row}`, undoOne: (place) => `Undo ${place}`,
+  moreAccepted: (k) => `${n(k)} more`,
+  lastOpen: 'Last one. Decide, or go on without it.',
   zero: (total) => `The World Historical Gazetteer (WHG) found no match for ${total === 1 ? 'your 1 place' : `any of your ${n(total)} places`}.`,
   zeroWhy: (scoped) => `This often means the names are historical spellings${scoped ? ', or you narrowed the search too far' : ''}. You can:`,
   again: (k) => `Search again with other forms of the names (${many(k, 'search', 'searches')})`,

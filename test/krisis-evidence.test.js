@@ -15,12 +15,12 @@ const COLUMNS = { id: 'id', Place: 'name', County: { field: 'within', level: 1 }
 const table = () => detect([textFile(CSV, 'places.csv')]);
 const byLabel = (ps) => ps.map((p) => p.given);
 
-test('evidence: the county, the other columns under their own headings and the source of each row, so that two places of one name are told apart; a place with nothing else has none', async () => {
+test('evidence: the county, the other columns under their own headings and the source of each row, so that two places of one name are told apart; of a place with nothing else, its row alone', async () => {
   const g = await gather({ subjects: await table(), options: { columns: COLUMNS, base: 'https://example.org/' } }, env());
   assert.deepEqual(byLabel(g.places), [
     [['within', 'Cheshire'], ['First mentioned', '1259'], ['Notes', 'near Middlewich'], ['source', 'Pipe Roll']],
     [['within', 'Lancashire'], ['Notes', 'see https://example.org/n: a note'], ['source', 'Lay Subsidy']],
-    undefined,
+    [['row', '4']],   // (a row that names a source of its own cites that, and not its place in the file)
   ]);
 });
 
@@ -34,13 +34,18 @@ test('evidence: the note that keeps a place\'s regions is read back by its own r
 test('evidence: dates, a description and free notes; what is denied, the table given as its own source, and what is over the limit are left out', () => {
   const r = { label: 'Newton', attestations: [
     { timespans: [{ sourceLabel: 'c. 1212', startEarliest: '1212' }, { startEarliest: '1212', endLatest: '1259' }, { startEarliest: '1300' }], properties: [{ property: 'http://purl.org/dc/terms/description', value: 'A vill.' }],
-      notes: `Seen by me\nhttps://example.org/x\n${withinNote([{ value: 'Cheshire' }], 'Newton')}`, citations: [{ source: { title: 'places.csv' }, locator: 'row 3' }, { source: { title: 'Pipe Roll' }, locator: 'm. 4' }] },
+      notes: `Seen by me\nhttps://example.org/x\n${withinNote([{ value: 'Cheshire' }], 'Newton')}`, citations: [{ source: { title: 'places.csv' }, locator: 'row 3, f. 12' }, { source: { title: 'Pipe Roll' }, locator: 'm. 4' }] },
     { negated: true, notes: 'Not: this' }] };
-  assert.deepEqual(givenOf(r), [['within', 'Cheshire'], ['date', 'c. 1212'], ['date', '1212 to 1259'], ['date', 'from 1300'], ['description', 'A vill.'], ['note', 'Seen by me'], ['note', 'https://example.org/x'], ['source', 'Pipe Roll, m. 4']]);
+  assert.deepEqual(givenOf(r), [['row', '3'], ['within', 'Cheshire'], ['date', 'c. 1212'], ['date', '1212 to 1259'], ['date', 'from 1300'], ['description', 'A vill.'], ['note', 'Seen by me'], ['note', 'https://example.org/x'], ['source', 'Pipe Roll, m. 4']]);
+  // A cell of several lines is one fact, under its own heading; and the values of a column with none are a note, with no stray colon.
+  assert.deepEqual(givenOf({ attestations: [{ notes: 'Notes: a line\nbreak in here\n: check\nFolio: 3' }] }), [['Notes', 'a line break in here'], ['note', 'check'], ['Folio', '3']]);
   const many = givenOf({ attestations: [{ notes: Array.from({ length: 20 }, (_, i) => `H${i}: ${'x'.repeat(500)}`).join('\n'), citations: [{ source: { title: 'Pipe Roll' } }] }] });
   assert.equal(many.length, FACTS);
   assert.equal(many[0][1].length, FACT_CHARS);
   assert.deepEqual(many.at(-1), ['source', 'Pipe Roll']);
+  // L1: the row the file gives is beside the facts, not in the place of one: the source is still there.
+  const inFile = givenOf({ attestations: [{ notes: Array.from({ length: 20 }, (_, i) => `H${i}: x${i}`).join('\n'), citations: [{ source: { title: 'places.csv' }, locator: 'row 3' }, { source: { title: 'Pipe Roll' } }] }] });
+  assert.deepEqual([inFile[0], inFile.length, inFile.at(-1)], [['row', '3'], FACTS + 1, ['source', 'Pipe Roll']]);
   assert.deepEqual(givenOf({}), []);
 });
 

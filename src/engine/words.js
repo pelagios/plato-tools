@@ -243,6 +243,9 @@ export const COLUMN_WORDS = {
   },
   /** Beside a column kept as a note whose values look like dates (columns.js, datedColumns): said, and one press reads it so. */
   datesLook: 'These look like dates.',
+  namesLook: 'These look like other names for the same places.',
+  namesUse: 'Read as other names',
+  namesUseLabel: (col) => `Read the column “${col}” as other names`,
   datesUse: 'Read as the date',
   datesUseLabel: (col) => `Read the column “${col}” as the date`,
   /** A column read as a latitude or longitude, not one of whose examples can be read as degrees. */
@@ -869,6 +872,8 @@ export const TOKEN_FIELD = {
   /** Beside the field once a token is given: where it is kept. */
   remembered: 'Token remembered in this browser',
   forTab: 'Token kept for this tab only',
+  /** The same place, once the gazetteer has refused it: until another is given. */
+  refused: 'This token was refused',
   /** Under the field, always: how to give it, and that forgetting it does not revoke it (never a message on Forget). */
   help: 'Press Enter to use it in this tab only, or Remember my token to keep it in this browser. Forgetting a token does not revoke it: only regenerating it in your WHG profile does.',
   /** The last of that alone, once there is a token (in a scholar-facing workflow). */
@@ -1251,12 +1256,12 @@ export const LOOKUP_WORDS = {
   refused: REFUSED_LOOKUP,
   /**
    * A lookup that stopped by a failure (`stopped`, of runLookup) with some or none of its places answered (`counts`), as the
-   * page says it: { head, rest, details }. Where nothing was answered it says that first, and what to do; never "no possible
+   * page says it: { head, rest, details }; `button`, the words of the button that sends it again. Where nothing was answered it says that first, and what to do; never "no possible
    * matches", which is a finding about the places, and there is none. `details`: what the service itself said.
    */
-  failure(stopped, counts, service = 'WHG') {
+  failure(stopped, counts, service = 'WHG', button = '') {
     const all = counts?.places || 0, answered = counts?.answered || 0, details = stopped.message || '';
-    const auth = `Check that you copied all of it from your profile on whgazetteer.org, paste it again, and press Send.${answered ? '' : " If it worked earlier today, you may have used up today's allowance: try again tomorrow."}`;
+    const auth = `Check that you copied all of it from your profile on whgazetteer.org, paste it again, and ${button ? `press “${button}”` : 'look them up again'}.${answered ? '' : " If it worked earlier today, you may have used up today's allowance: try again tomorrow."}`;
     if (answered) {
       const why = stopped.kind === 'auth' ? ` It no longer accepts your token, or today's allowance is used up: check the token, or carry on tomorrow.`
         : stopped.kind === 'quota' ? ` ${LOOKUP_WORDS.dailyLimit(stopped.resetsAt)}` : stopped.kind === 'network' ? ' Check that you are connected to the internet, then carry on.'
@@ -1488,12 +1493,14 @@ export const guardWords = {
   undone: (n) => `${n.toLocaleString('en-GB')} taken back; any you changed since are kept.`,
   /** A place left out of the bulk accept for having namesakes where it was looked for (#31), on its own screen. */
   namesakes: (n, region) => `${n.toLocaleString('en-GB')} places of this name ${region ? `in ${region}` : 'where it was looked for'}: left for you, not accepted in bulk.`,
+  /** A place left out because another of its candidates bears one of the other names its row gives. */
+  otherNamed: (name) => `Another candidate is called “${name}”, one of the other names your table gives this place: left for you, not accepted in bulk.`,
   /**
    * Those the bulk accept did not take, and why, in the reviewer's terms: the distance set (l.km, when all
    * the far ones were judged by one), up to three of the reviewer's own names for each reason (l.examples:
    * [{ why, name }]), and where to find them: the review's "Show" list, GUARD_SHOW its first choice.
    */
-  leftOut: (l, several = 0, tied = [], flagged = 0) => [
+  leftOut: (l, several = 0, tied = [], flagged = 0, named = 0) => [
     l.total ? (() => {
       const n = (k) => k.toLocaleString('en-GB');
       const named = (why) => {
@@ -1512,6 +1519,7 @@ export const guardWords = {
     })() : '',
     several ? `${several.toLocaleString('en-GB')} ${several === 1 ? 'place has' : 'places have'} more than one passing, and ${several === 1 ? 'is' : 'are'} left to you.` : '',
     guardWords.ties(tied),
+    named ? `${named.toLocaleString('en-GB')} ${named === 1 ? 'place has' : 'places have'} another candidate bearing one of the other names your table gives, and ${named === 1 ? 'is' : 'are'} left to you.` : '',
     flagged ? `${flagged.toLocaleString('en-GB')} ${flagged === 1 ? 'place has its own gazetteer link' : 'places have their own gazetteer link'} far from WHG's best candidate, and ${flagged === 1 ? 'is' : 'are'} left to you.` : ''].filter(Boolean).join(' '),
   /** The places left out for namesakes (#31), from how many places of its name each has: "1 place has 2 candidates of its name …". */
   ties: (tied = []) => {
@@ -1521,10 +1529,10 @@ export const guardWords = {
     return `${n.toLocaleString('en-GB')} places have ${least.toLocaleString('en-GB')}${same ? '' : ' or more'} candidates of their name where they were looked for, and are left to you.`;
   },
   /** The command line's dry run of a review: the count only; it never accepts. */
-  dryRun: (n, l, several = 0, tied = []) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'place has' : 'places have'} exactly one candidate passing WHG's guards and would be accepted (${[
+  dryRun: (n, l, several = 0, tied = [], named = 0) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'place has' : 'places have'} exactly one candidate passing WHG's guards and would be accepted (${[
     `${l.total.toLocaleString('en-GB')} more left out as far, in another country or of another kind of place`,
     `${several.toLocaleString('en-GB')} with more than one passing`,
-    `${tied.length.toLocaleString('en-GB')} with candidates of their name where they were looked for`].join(', ')}). Accepting them is done on the page only.`,
+    `${tied.length.toLocaleString('en-GB')} with candidates of their name where they were looked for`, ...(named ? [`${named.toLocaleString('en-GB')} with another candidate of one of their other names`] : [])].join(', ')}). Accepting them is done on the page only.`,
 };
 export const variantWords = {
   option: "Also send forms of each name (inverted, alternatives, without brackets, and its head word last), each as a query of its own (at most 10 a place; the preview shows the cost). A candidate found only by a head word never passes WHG's guards.",
@@ -1719,6 +1727,7 @@ export const REGION_PAGE = {
   confirm: (d, c, name) => `This clears ${plural(d, 'decision')} and ${plural(c, 'candidate')} below ${name}.`,
   confirmYes: 'Clear them, and change it',
   confirmNo: 'Keep it as it was',
+  onlyThis: (name, others, region) => `Only ${name} is used for ${region} now, no longer ${others.join(' or ')}.`,
   cleared: (d, c, name) => `Cleared ${plural(d, 'decision')} and ${plural(c, 'candidate')} below ${name}.`,
   undo: 'Undo',
   undone: (name) => `Put back what was cleared below ${name}, and ${name} as it was.`,

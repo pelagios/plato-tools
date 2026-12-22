@@ -23,6 +23,11 @@ export function fitTo(items, own) {
 }
 
 const WAYS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+/** For each point of a list, the number (from 1) of an earlier one at the same spot, whose number on the map it would lie over: within 100 m; else 0. */
+export function sameSpot(points) {
+  const known = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+  return points.map((p, i) => (known(p) ? points.findIndex((q, k) => k < i && known(q) && distanceKm(p, q) < 0.1) + 1 : 0));
+}
 /** For each of [{ name, at }], where it is from the first before it of the same name: { of (its number), km, way }; null where none is, or a point is lacking. */
 export function namedApart(list) {
   const known = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);

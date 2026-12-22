@@ -20,9 +20,9 @@ export function someOf(names, most = 6, total = names.length) {
  * The steps that ask nothing of anybody, by recipe: each runs by itself when the workflow comes to it from a step that
  * ended cleanly, and stops the workflow, as it always did, when it finds a problem. A step gone back to, taken up after a
  * reload, or stopped, waits to be pressed, so that nothing runs over and over. The step that records the decisions with
- * each place's region is not among them: it asks for the suggestions to be kept first.
+ * each place's region (`relate`) is one of them: the suggestions it needs kept first are kept by the save (src/app.js, finishReview).
  */
-const BY_ITSELF = { 'map-your-data': new Set(['check', 'dataset', 'apply', 'again', 'compare']) };
+const BY_ITSELF = { 'map-your-data': new Set(['check', 'dataset', 'apply', 'relate', 'again', 'compare']) };
 export const runsItself = (recipe, id) => !!BY_ITSELF[recipe]?.has(id);
 /** The step to go back to from `done` (the ids of the steps done, in order): the last one that was somebody's, not one that ran by itself. */
 export const backTo = (recipe, done) => [...done].reverse().find((id) => !runsItself(recipe, id)) ?? null;
@@ -128,13 +128,12 @@ export const FLOW = {
 };
 /** At the regions step: how many regions, at which levels (`levels`, their names, widest first), and what is done with them. */
 export function regionOffer(count, levels) {
-  const names = levels.map((l) => String(l).toLowerCase()), many = (w) => (/y$/.test(w) ? `${w.slice(0, -1)}ies` : /(sh|ch)$/.test(w) ? `${w}es` : /s$/.test(w) ? w : `${w}s`);
+  if (levels.length < 2) return `Your table names ${n(count)} ${count === 1 ? 'region' : 'regions'}. Find ${count === 1 ? 'it' : 'them'} first, then your places inside ${count === 1 ? 'it' : 'them'}.`;
+  const names = levels.map((l) => String(l).trim().toLowerCase()), many = (w) => (/y$/.test(w) ? `${w.slice(0, -1)}ies` : /(sh|ch)$/.test(w) ? `${w}es` : /s$/.test(w) ? w : `${w}s`);
   const named = names.every((w) => !/^level \d+$/.test(w));
-  const at = names.length === 1 ? '1 level' : `${names.length} levels`;
   const order = !named ? 'Find the widest first, then those inside them, then your places inside theirs.'
-    : names.length === 1 ? `Find the ${many(names[0])} first, then your places inside them.`
-      : `Find the ${many(names[0])} first, ${names.slice(1).map((w) => `then the ${many(w)} inside them`).join(', ')}, then your places inside their ${many(names.at(-1))}.`;
-  return `Your places lie in ${n(count)} ${count === 1 ? 'region' : 'regions'} at ${at}${named ? ` (${names.join(', then ')})` : ''}. ${order}`;
+    : `Find the ${many(names[0])} first, ${names.slice(1).map((w) => `then the ${many(w)} inside them`).join(', ')}, then your places inside their ${many(names.at(-1))}.`;
+  return `Your places lie in ${n(count)} ${count === 1 ? 'region' : 'regions'} at ${names.length} levels${named ? ` (${names.join(', then ')})` : ''}. ${order}`;
 }
 /**
  * Where the locations the check could not read are, from its report: "Row 6 of your file has “abc, def”, and 2 more rows."
@@ -147,7 +146,16 @@ export function faultyRows(report) {
   const total = Math.max(given.length, items.reduce((k, i) => k + (i.count || 0), 0)), [a, b] = given, rest = total - Math.min(2, given.length);
   return `Row ${a[1]} of your file has “${a[2]}”${b ? `${rest ? ',' : ' and'} row ${b[1]} “${b[2]}”` : ''}${rest ? `, and ${n(rest)} more ${rest === 1 ? 'row' : 'rows'}` : ''}.`;
 }
-export const FIND_REGIONS = 'Find the regions';
+const oneLevel = (name) => { const w = String(name || '').trim().toLowerCase(); return w && !/^level \d+$/.test(w) ? ` (${w})` : ''; };
+/** The regions step's one button: how many it looks up; `level`, the name of the level they are of, where there are several. */
+export const lookUpRegions = (k, level = '') => `Look up ${n(k)} ${k === 1 ? 'region' : 'regions'}${oneLevel(level)} in WHG`;
+/** What is said while regions are open, round the names of the first of them (each a way to its card); `levels`, how many levels there are. */
+export const regionsOpen = (k, levels = 1) => ({ head: `${n(k)} ${k === 1 ? 'region' : 'regions'} still to decide:`,
+  tail: `${k === 1 ? 'Choose' : 'For each, choose'} a suggestion, or “None of these” to look for its places ${levels > 1 ? 'in the region above it' : 'everywhere'}.` });
+/** Said once they are looked up. */
+export const regionsLooked = (k) => `${n(k)} ${k === 1 ? 'region' : 'regions'} looked up.`;
+/** Once every region (of a level, by name, where there are several) is settled: said above the way on. */
+export const regionsDecided = (k, level = '') => (k === 1 ? `The region${oneLevel(level)} is decided.` : `All ${n(k)} regions${oneLevel(level)} decided.`);
 
 // ---- The review, counted -----------------------------------------------------------------------------------
 /** Whether a review holds an answer for a place (its regions apart): a suggestion, or a lookup that found none. */
@@ -159,8 +167,8 @@ export function anyAnswer(work) {
 function apartOf(iri, place) {
   let id = iri.replace(/^.*[/#]/, '');
   try { id = decodeURIComponent(id); } catch { /* as it stands */ }
-  const row = /^row-(\d+)$/.exec(id);
-  return { within: (place?.given || []).find(([k]) => k === 'within')?.[1] || '', row: row ? `row ${row[1]}` : id };
+  const row = /^row-(\d+)$/.exec(id), at = (place?.given || []).find(([k]) => k === 'row')?.[1];
+  return { within: (place?.given || []).find(([k]) => k === 'within')?.[1] || '', row: row ? `row ${at || row[1]}` : id };
 }
 /**
  * A review's places counted, from its work object: how many (`total`), the names of those with no suggestion (`none`),
@@ -233,7 +241,7 @@ export function flatTally(text, name = null, within = []) {
     if (r.length < 2 || (region >= 0 && /^(yes|true|1)$/i.test(r[region] || ''))) continue;
     out.total++;
     if (r[status] && r[status] !== NO_MATCH) out.matched++;
-    else left.push({ name: r[label] || r[0], within: regions.map((i) => r[i]).filter(Boolean).join(', '), row: `row ${n(out.total)}` });
+    else left.push({ name: r[label] || r[0], within: regions.map((i) => r[i]).filter(Boolean).join(', '), row: `row ${n(out.total + 1)} of this file` });   // (the file's own rows: an empty row of the user's table is not in it, so the review's "row 6 of the sheet" can be its row 5)
     more(seen, r[label] || r[0]);
     if (r[lat] || r[wkt]) out.located++;
   }

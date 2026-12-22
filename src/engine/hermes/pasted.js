@@ -33,26 +33,57 @@ export const PASTED_FILE_NAME = 'pasted-list.csv';
 // the CSV reader cannot take any of them for the separator.
 const cell = (s) => `"${s.replace(/"/g, '""')}"`;
 
+// A number or a mark before a name that is a list's and not the name's: "3. Whitby", "(4) Bath", "- Wells", "• York".
+const LISTED = /^(?:\(?\d{1,4}[.):]\)?|[-–—•*·])\s+(?=\S)/u;
+// A name, a comma, and what follows it: "Newport, Salop". Of "Newport, Salop, England" the region is what is left.
+const FOLLOWED = /^([^,]*[^,\s])\s*,\s*(\S.*)$/;
+/** What of a pasted list may be written otherwise than its names are: the lines that begin with a number or a mark, as a list's do, and those with a comma ({ names }, or null). For the user to be asked, all of them named, since a name may begin so ("1066: Hastings"); nothing is taken off or apart unasked. */
+export function pastedDoubts(lines) {
+  const of = (re) => { const xs = lines.filter((l) => re.test(l)); return xs.length ? { names: xs } : null; };
+  return { listed: of(LISTED), followed: of(FOLLOWED) };
+}
 /**
  * The CSV text for a pasted list: the headings "id" and "name", then one row for each line that is not
  * blank, trimmed, in the order given, its id made from its name; null when there is no name at all.
+ * With `unlisted`, a list's number or mark before a name is left out; with `regions`, what follows a
+ * comma is a column of its own, "region" (each at the user's asking: pastedDoubts).
  */
-export function pastedListCsv(text) {
-  const names = String(text ?? '').split(/\r\n|\r|\n/).map((l) => l.trim()).filter(Boolean);
-  if (!names.length) return null;
+export function pastedListCsv(text, { unlisted = false, regions = false } = {}) {
+  const lines = linesOf(text).map((l) => (unlisted ? l.replace(LISTED, '') : l));
+  if (!lines.length) return null;
+  const parts = lines.map((l) => (regions && FOLLOWED.exec(l)) || [l, l, '']), names = parts.map((m) => m[1]);
   const taken = new Set();
-  const rows = names.map((n) => {
+  const rows = names.map((n, i) => {
     const stem = slugOf(latinForId(n)) || 'place';
     let id = stem;
     for (let k = 2; taken.has(id); k++) id = `${stem}-${k}`;
     taken.add(id);
-    return `${cell(id)},${cell(n)}`;
+    return `${cell(id)},${cell(n)}${regions ? `,${cell(parts[i][2])}` : ''}`;
   });
-  return `id,name\n${rows.join('\n')}\n`;
+  return `id,name${regions ? ',region' : ''}\n${rows.join('\n')}\n`;
 }
 
+/** The lines of a pasted list, from the CSV text made of it (pastedListCsv): { names, regions }, `regions` null where it has no such column. */
+export function pastedLines(csv) {
+  const [head, ...rows] = String(csv).split('\n').filter(Boolean), cells = (r) => [...r.matchAll(/"((?:[^"]|"")*)"/g)].map((m) => m[1].replace(/""/g, '"'));
+  const all = rows.map(cells);
+  return { names: all.map((r) => r[1] ?? ''), regions: /,region$/.test(head) ? all.map((r) => r[2] ?? '') : null };
+}
+/**
+ * What was pasted, with how it was asked to be read, for the list to be made again from (pastedAgain in src/app.js) and what
+ * was taken off to be put back: { text, unlisted, regions }. `kept` is what the page kept of it, taken only where it makes the
+ * very file chosen; else the file's own rows are the text (a list pasted in another visit).
+ */
+export function pastedFrom(csv, kept) {
+  const { text, unlisted = false, regions = false } = kept && typeof kept.text === 'string' ? kept : {};
+  if (text !== undefined && pastedListCsv(text, { unlisted, regions }) === csv) return { text, unlisted, regions };
+  const l = pastedLines(csv);
+  return { text: l.names.map((n, i) => (l.regions?.[i] ? `${n}, ${l.regions[i]}` : n)).join('\n'), unlisted: false, regions: !!l.regions };
+}
+/** The lines of what was pasted, as they were typed, but for the blank ones. */
+export const linesOf = (text) => String(text ?? '').split(/\r\n|\r|\n/).map((l) => l.trim()).filter(Boolean);
 /** The pasted list as a File, named PASTED_FILE_NAME, or null when there is no name in it. */
-export function pastedListFile(text) {
-  const csv = pastedListCsv(text);
+export function pastedListFile(text, how) {
+  const csv = pastedListCsv(text, how);
   return csv === null ? null : new File([csv], PASTED_FILE_NAME, { type: 'text/csv' });
 }

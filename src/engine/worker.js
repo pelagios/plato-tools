@@ -228,11 +228,11 @@ self.onmessage = async ({ data }) => {
         const input = withReading(withSheet(await detect(data.files), data.sheet), data);
         const { headers, sample, heading } = await columnsOf(input);
         const examples = Object.fromEntries(headers.map((h) => [h, sample.map((r) => cellText(r?.[h])).filter(Boolean).slice(0, 3)]));
-        const { mapping, patterns, levels, splits, suggested, reasons, problems, gazetteer, dated, demoted } = await mappingOf(input, data.saved);
+        const { mapping, patterns, levels, splits, suggested, reasons, problems, gazetteer, dated, renamed, demoted } = await mappingOf(input, data.saved);
         // The roles of a table of figures are not offered on the page yet (its panel is a later branch): its dropdown lists these.
         const fields = Object.fromEntries(Object.entries(FIELDS).filter(([k]) => !FIGURE_FIELDS.has(k)).map(([k, f]) => [k, { single: f.single }]));
         // `levels` (a "within" column's level) and `splits` (a column split into levels) beside the mapping, as `patterns` are.
-        postMessage({ type: 'columns', id: data.id, headers, examples, mapping, patterns, levels, splits, suggested, reasons, problems, gazetteer, dated, demoted, heading, fields, saved: data.saved !== undefined });
+        postMessage({ type: 'columns', id: data.id, headers, examples, mapping, patterns, levels, splits, suggested, reasons, problems, gazetteer, dated, renamed, demoted, heading, fields, saved: data.saved !== undefined });
         // Then how many rows it has, the empty ones passed over, which only reading the whole table can say: after the
         // columns, so that they are shown at once, and not for a large file, whose every run says it.
         if ((data.files[0]?.size || 0) <= (input.container === 'workbook' ? 5 : 20) * 2 ** 20) postMessage({ type: 'columns-count', id: data.id, ...await tableCounts(input).catch(() => null) });
@@ -482,7 +482,7 @@ async function choraCommand(data) {
   }
   if (!session.store) throw new Error('Open a dataset first.');
   if (data.cmd === 'chora-search') {
-    postMessage({ type: 'chora-results', ...session.store.search(data.q || '', { after: data.after || 0, limit: data.limit ?? 50 }) });
+    postMessage({ type: 'chora-results', ...session.store.search(data.q || '', { after: data.after || 0, limit: data.limit ?? 50, own: !!data.own }) });
   } else if (data.cmd === 'chora-overview') {
     postMessage({ type: 'chora-overview', geojson: session.store.overview() });
   } else if (data.cmd === 'chora-place') {

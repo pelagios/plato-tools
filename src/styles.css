@@ -352,6 +352,15 @@ kbd { font: .8em var(--font-mono); border: 1px solid var(--line); border-bottom-
 .columns-offer { margin: .5rem 0 .8rem; padding: .55rem .8rem; border-left: 4px solid var(--gold); background: var(--card); font-size: .95rem; }
 .columns-offer[hidden], .columns-hint[hidden] { display: none; }
 .columns-offer p { margin: .2rem 0; }
+.columns-pasted h3 { margin: .4rem 0 .3rem; font-size: 1.1rem; }
+.pasted-names { display: flex; flex-wrap: wrap; gap: .3rem .5rem; list-style: none; margin: .3rem 0 .8rem; padding: 0; }
+.pasted-names li { padding: .15rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); overflow-wrap: anywhere; }
+.pasted-asked ~ p button { margin: .2rem .3rem .2rem 0; }   /* on a phone the two answers are one above the other */
+.pasted-asked { display: flex; flex-wrap: wrap; gap: .1rem 1.2rem; list-style: none; margin: .3rem 0; padding: 0; font-weight: 600; overflow-wrap: anywhere; }
+.columns-pasted .columns-offer p { margin: .3rem 0; }
+#columns.is-pasted { display: none; }
+.workflow-head:has(> .step-own.asked) > .columns-asks { display: none; }   /* while the workflow asks something of its own */
+.columns-asks .columns-offer { max-width: 46rem; margin: .5rem 0 .8rem; }
 .columns-hint { color: var(--muted); font-size: .9rem; }
 #columns[hidden] ~ #columns-expert, #columns.off-step ~ #columns-expert { display: none; }
 .as-cards .examples { overflow-wrap: break-word; }
@@ -401,6 +410,7 @@ kbd { font: .8em var(--font-mono); border: 1px solid var(--line); border-bottom-
 .regions h3 { margin: 0 0 .25rem; font-size: 1.15rem; }
 .regions h3:focus { outline: none; }
 .regions-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .4rem; margin: .4rem 0; }
+.regions-nav[hidden] { display: none; }
 .regions-nav .sep { color: var(--muted); }
 .regions-nav button { padding: .25rem .6rem; font-variant-numeric: lining-nums tabular-nums; }
 .regions-nav button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
@@ -642,6 +652,7 @@ button.link { border: 0; background: none; color: var(--accent); padding: 0; tex
 .token-row button[hidden] { display: none; }
 .token-state { color: var(--ok); font-size: .95rem; }
 .token-state:empty { display: none; }
+.token-state.is-refused { color: var(--warn); }
 #whg-token-help, .token-help { display: block; margin-top: .2rem; color: var(--muted); font-size: .85rem; }
 /* A language code, wherever the panel names one, and in the typeahead's suggestions: a chip, never plain text. */
 code.code-chip { font-family: var(--font-mono); font-size: .85em; padding: 0 .3em; border: 1px solid var(--line); border-radius: 4px;
@@ -911,6 +922,8 @@ body[data-workflow] #action:not([hidden]) + #progress:not([hidden]):has(+ #resul
   .methodos-tracker.open .track-strip { margin-bottom: .4rem; border-bottom: 1px solid var(--line); }
   .methodos-tracker.open .track-strip .strip-mark { transform: rotate(180deg); }
   body[data-workflow] main :is(section, .workflow-head, #files-h, #action-h, #result-h, #workflow-title) { scroll-margin-top: 4.5rem; }
+  /* What is gone to within a step clears the strip, two lines high at a phone's width: the place being decided, its suggestions, a region. */
+  body[data-workflow] :is(#review-place, #review-subject, #review-place li.candidate, .region-review) { scroll-margin-top: 5.5rem; }
 }
 @media (width < 60rem) and (prefers-reduced-motion: reduce) { .track-strip .strip-mark { transition: none; } }
 /* Scope (Issue #33; src/scope-page.js): its chips in the workflow rail and the lookup panel, and its editor in the centre
@@ -1057,7 +1070,11 @@ body[data-plain]:is([data-step-op="lookup"], [data-step-op="lookup.levels"]) mai
 body[data-plain] main.layout > #review :is(#bulk-accept.primary, .review-zero button.primary) { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 /* What the review shows: while the places are looked up, the regions alone; at the review, the places, and what is done with the decisions at the step after. */
 body[data-plain]:is([data-step-op="lookup"], [data-step-op="lookup.levels"]) #review > :not(#regions, #review-who) { display: none; }
-body[data-plain]:is([data-step-op="lookup"], [data-step-op="lookup.levels"]) #review:has(#regions[hidden]) { display: none; }
+body[data-plain]:is([data-step-op="lookup"], [data-step-op="lookup.levels"]) #review:has(#regions:is([hidden], .off-step)) { display: none; }
+.regions-open { margin: .6rem 0 0; max-width: 46rem; }
+/* A level of the regions done: said at its foot, which stays in the window while the list is on it. */
+.regions-foot:not([hidden]) { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin: .5rem -.75rem -.5rem; padding: .6rem .75rem calc(.6rem + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; box-shadow: 0 -2px 8px rgb(0 0 0 / .14); }
+.regions-foot p { margin: 0; font-weight: 700; }
 body[data-plain]:not([data-step-op="lookup"], [data-step-op="lookup.levels"], [data-step-op="review"], [data-step-op="wikidata.items"], [data-step-op="apply"], [data-step-op="relate.containment"]) #review { display: none; }
 .flow-asked { margin: .8rem 0 0; padding: .7rem .9rem; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--accent) 8%, var(--card)); max-width: 46rem; }
 .flow-asked h3 { margin: 0 0 .3rem; font-size: 1.1rem; }
@@ -1065,6 +1082,10 @@ body[data-plain]:not([data-step-op="lookup"], [data-step-op="lookup.levels"], [d
 .flow-asked .methodos-buttons { margin: .5rem 0 0; }
 .track-stage { list-style: none; margin: .55rem 0 .15rem; font-family: var(--font-headings); font-weight: 700; font-size: .92rem; color: var(--muted); }
 .track-stage:first-child { margin-top: 0; }
+.track-stage .stage-done { font-weight: 400; }
+.track-stage button.link { font-family: var(--font-body, inherit); font-weight: 400; font-size: .85rem; margin-left: .35rem; }
+.track-step[hidden] { display: none; }
+.track-stage.is-folded { margin-bottom: .3rem; }
 .track-stage.is-cut { visibility: hidden; }
 .track-foot { margin-top: .8rem; padding-top: .5rem; border-top: 1px solid var(--line); }
 .track-foot:not(:has(> :not([hidden]))) { display: none; }
@@ -1571,6 +1592,10 @@ body[data-plain][data-review-step] .finish > legend, body[data-plain][data-revie
 /* Nothing found for any place: the review is that finding and what to do about it, with no lists of nothing round it. */
 body[data-review-zero] .review-bar, body[data-review-zero] .review-bulk, body[data-review-zero] #review-how, body[data-review-zero] .review-nav, body[data-review-zero] .review-end { display: none; }
 .review-map .maplibregl-ctrl-attrib { font-size: 10px; line-height: 1.3; }
+/* What one press accepted, each with its Undo: in lines that run on, so that the place to decide is not pushed down the page. */
+.review-bulk .bulk-list { flex-basis: 100%; font-size: .95rem; }
+.review-bulk .bulk-list ul { display: flex; flex-wrap: wrap; gap: .1rem 1.2rem; list-style: none; margin: 0; padding: 0; }
+.review-bulk .bulk-list button.link { margin-left: .2rem; padding: .3rem .2rem; }
 .review-bulk #bulk-clear { flex-basis: 100%; margin: 0; }
 .namesakes { margin: .4rem 0 0; }
 /* The panel of Wikidata items is only for who said they would make some: elsewhere in a scholar-facing workflow it is not offered. */
@@ -1587,5 +1612,6 @@ body[data-plain] .lookup-sends { margin-top: .4rem; }
   body[data-plain][data-review-step] #step-own > #finish { width: 100%; }
   body[data-plain][data-review-step] #step-own > #finish-note { margin: .3rem 0 0; font-size: .9rem; }
   body[data-plain][data-review-step]:has(#step-own:not([hidden]) > #finish) { padding-bottom: 6.5rem; }
-  body[data-plain][data-review-step] #review { scroll-padding-bottom: 6.5rem; }
+  body[data-plain] .review-bulk :is(.bulk-list button.link, #bulk-undo) { min-width: 44px; min-height: 44px; }   /* a finger's width: each takes a match back */
+  html:has(> body[data-plain][data-review-step]) { scroll-padding-bottom: 6.5rem; }   /* the window is what scrolls */
 }

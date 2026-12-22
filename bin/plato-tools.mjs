@@ -643,6 +643,7 @@ async function main(argv) {
     // One saved with how its table is read (Map your data) gives the row of the headings, unless the command does.
     // And its sheet, of a workbook. Neither says anything of an input it is not for, so neither is then a mistake.
     if (reads && Number.isInteger(reading?.headingRow) && o.headingRow === undefined) { o.headingRow = reading.headingRow; o.rowSaved = true; }
+    if (reads && Array.isArray(reading?.withoutRows)) o.withoutRows = reading.withoutRows;
     if (reads && typeof reading?.sheet === 'string' && o.sheet === undefined) { o.sheet = reading.sheet; o.sheetSaved = true; }
     if (clusters && o.clusters === undefined) process.stderr.write(`plato-tools: ${o.columns} also holds groups of spellings; they are used only when the file is given with --clusters too.\n`);
   }
@@ -709,6 +710,11 @@ async function main(argv) {
     const tables = [...seen.values()].filter((x) => x.input?.format === 'csv');
     if (!tables.length && !o.rowSaved) return usage('--heading-row is for a table of places (CSV, or a sheet of a workbook), and no input is one.');
     for (const x of tables) x.input = withReading(x.input, { headingRow: o.headingRow });
+  }
+  // The rows a saved matching says are no places (a total at the table's foot).
+  if (o.withoutRows) {
+    for (const item of items) if (!seen.has(item)) seen.set(item, await readInput(item));
+    for (const x of seen.values()) if (x.input?.format === 'csv') x.input = withReading(x.input, { withoutRows: o.withoutRows });
   }
   // --split: for a table of places with that column; the mapping each such input is then read by.
   if (o.splits) {
@@ -1550,7 +1556,7 @@ async function lookupCommand(args, o, resources) {
       const { guardWords } = await import('../src/engine/words.js');
       const p = planGuarded(work);
       r.guarded = { pass: p.accept.length, leftOut: { far: p.leftOut.far, ccodes: p.leftOut.ccodes, kind: p.leftOut.kind, total: p.leftOut.total }, several: p.several, ties: p.tied.length };
-      r.warnings.push(guardWords.dryRun(p.accept.length, p.leftOut, p.several, p.tied.map((t) => t.count)));
+      r.warnings.push(guardWords.dryRun(p.accept.length, p.leftOut, p.several, p.tied.map((t) => t.count), p.named.length));
     }
     r.status = 'ok';
     host.cleanup();

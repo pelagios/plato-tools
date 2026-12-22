@@ -32,6 +32,10 @@
 // took the wrong Agden of two in Cheshire, 47 km off. Records of one title within SAME_PLACE_KM of each
 // other are one place, as WHG holds one place several times over; one without a point is a namesake.
 //
+// Nor when another of its candidates bears, as its title, one of the OTHER names the place's own row gives it, and is
+// not the same place as the passing one (December 2026): a row "Newcastle", its other name "Newcastle-under-Lyme", whose
+// top answer is Newcastle upon Tyne. The table itself then speaks for the other record, so the reviewer decides.
+//
 // Nor is a candidate whose kind of place conflicts with the place's own (#20; kinds.js kindFit: a lake for a
 // town, an airfield for a parish, as WHG place#273 found in 16.6% of 2,200 matches accepted in a CCEd run),
 // whatever its guard: the place is left to the reviewer, and the review says why. A kind not known on either
@@ -210,6 +214,18 @@ function namesakesOf(work, iri, c, mine, lookups) {
     && (x.lookup === c.lookup || sameConstraint(k, constraintOf(lookups, iri, x)))
     && !otherCountry(work, iri, x) && (inRegion || !isFar(work, x, lookups)) && !samePlace(c, x));
 }
+/**
+ * The place's other candidate whose title is one of the other names its own row gives it (see the top of this file), as
+ * { id, name }, or null: not where the passing one bears that name itself, nor where the two are one place.
+ */
+function otherNamed(work, iri, c, mine, lookups) {
+  const place = work.places[iri], label = diceForm(place?.label), own = diceForm(c.other?.label);
+  const names = new Map((place?.names || []).map((x) => [diceForm(x), x]).filter(([k]) => k && k !== label && k !== own));
+  if (!names.size) return null;
+  const k = constraintOf(lookups, iri, c), inRegion = confined(k);
+  const x = mine.find((o) => o !== c && o.gazetteer && names.has(diceForm(o.other?.label)) && !otherCountry(work, iri, o) && (inRegion || !isFar(work, o, lookups)) && !samePlace(c, o));
+  return x ? { id: x.id, name: names.get(diceForm(x.other.label)) } : null;
+}
 /** The name of the region the place's query was confined to, or null (not confined, or relaxed out of it): never the region it lies in, which may not be where it was looked for. */
 function lookedWithin(work, iri, c, lookups) {
   const k = constraintOf(lookups, iri, c);
@@ -217,7 +233,8 @@ function lookedWithin(work, iri, c, lookups) {
 }
 /**
  * What acceptGuarded() would do, changing nothing: { accept: [candidate], leftOut: { far, ccodes, kind,
- * total, km, examples: [{ id, why, name, km? }] }, several, tied: [{ id, place, count, region }] }. Each
+ * total, km, examples: [{ id, why, name, km? }] }, several, tied: [{ id, place, count, region }], named:
+ * [{ id, place, other, name }] }. Each
  * example is one candidate left out: `name` the reviewer's own label of its place, and for a far one `km`,
  * the greatest distance it was judged by; `leftOut.km` is that distance when every far one shares it, else
  * null (lookups run with different distances, or none far), so that the page can name it. A place is
@@ -227,13 +244,15 @@ function lookedWithin(work, iri, c, lookups) {
  * its kind of place conflicts with the place's own (kinds.js; why 'kind').
  * A place with several passing is counted in `several`, and nothing is accepted for it. A place whose
  * passing candidate has namesakes where it was looked for (namesakesOf) is listed in `tied`, with how
- * many places of that name there are and the region's name, and nothing is accepted for it (#31). A place
+ * many places of that name there are and the region's name, and nothing is accepted for it (#31). One with another
+ * candidate of one of the place's own other names (otherNamed) is listed in `named`, with that candidate and the name,
+ * and nothing is accepted for it. A place
  * flagged because WHG's best candidate is far from the record its own gazetteer address names (lookup.js
  * refCheck: `ref.state` 'disagrees') is listed in `flagged`, and nothing is accepted for it.
  */
 export function planGuarded(work, { threshold = GUARD_DEFAULTS.threshold } = {}) {
   const accept = [], leftOut = { far: 0, ccodes: 0, kind: 0, total: 0, km: null, examples: [] };
-  const tied = [], flagged = [];
+  const tied = [], flagged = [], named = [];
   let several = 0;
   const by = bySource(work), lookups = new Map();
   for (const l of work.lookups || []) if (!lookups.has(l.id)) lookups.set(l.id, l);
@@ -259,11 +278,13 @@ export function planGuarded(work, { threshold = GUARD_DEFAULTS.threshold } = {})
     }
     const namesakes = namesakesOf(work, iri, c, mine, lookups);
     if (namesakes.length) { tied.push({ id: c.id, place: iri, count: namesakes.length + 1, region: lookedWithin(work, iri, c, lookups) }); continue; }
+    const other = otherNamed(work, iri, c, mine, lookups);
+    if (other) { named.push({ id: c.id, place: iri, other: other.id, name: other.name }); continue; }
     accept.push(c);
   }
   const kms = new Set(leftOut.examples.filter((x) => x.why === 'far').map((x) => x.km));
   leftOut.km = kms.size === 1 ? [...kms][0] : null;
-  return { accept, leftOut, several, tied, flagged };
+  return { accept, leftOut, several, tied, named, flagged };
 }
 /** Whether a candidate's kind of place conflicts with its place's own (kinds.js kindFit), both being known. */
 export const kindConflicts = (work, iri, c) => kindFit(work.places[iri], candidateTypes(c)).fit === 'conflict';
@@ -287,18 +308,18 @@ function nextBatch(work) {
  * and the command line never does. Each decision is 'match' of `identityType` (closeMatch by default,
  * the reviewer's choice), with a basis naming the guard, `guard` (the figures it passed on) and
  * `batch`. The batch is recorded in work.batches (its `leftOut` the counts alone). Returns { batch, accepted,
- * leftOut, several, ties, tied }: `batch` null when nothing passed; `leftOut` as planGuarded's (the counts, `km`
+ * leftOut, several, ties, tied, named }: `batch` null when nothing passed; `leftOut` as planGuarded's (the counts, `km`
  * and `examples`, for the page to name the distance and some of the places); `ties` the places left to the reviewer as having namesakes (#31),
- * `tied` how many places of its name each has.
+ * `tied` how many places of its name each has, `named` how many have another candidate of one of their own other names.
  */
 export function acceptGuarded(work, { reviewer, identityType = 'closeMatch', at = new Date().toISOString(), threshold = GUARD_DEFAULTS.threshold } = {}) {
   if (!IDENTITY_TYPES.includes(identityType)) throw new Error(`Not an identity type: ${identityType}`);
   if (reviewer) { checkReviewer(reviewer); work.reviewer = reviewer; }
   const plan = planGuarded(work, { threshold });
   const counts = { far: plan.leftOut.far, ccodes: plan.leftOut.ccodes, kind: plan.leftOut.kind, total: plan.leftOut.total };
-  const ties = plan.tied.length, tied = plan.tied.map((t) => t.count), flagged = plan.flagged.length;
+  const ties = plan.tied.length, tied = plan.tied.map((t) => t.count), flagged = plan.flagged.length, named = plan.named.length;
   const left = { ...counts, km: plan.leftOut.km, examples: plan.leftOut.examples };
-  if (!plan.accept.length) return { batch: null, accepted: 0, leftOut: left, several: plan.several, ties, tied, flagged };
+  if (!plan.accept.length) return { batch: null, accepted: 0, leftOut: left, several: plan.several, ties, tied, named, flagged };
   const batch = nextBatch(work);
   for (const c of plan.accept) {
     const v = guardOf(c, { threshold });
@@ -307,7 +328,7 @@ export function acceptGuarded(work, { reviewer, identityType = 'closeMatch', at 
     Object.assign(c.decision, { guard: g, batch });
   }
   (work.batches ||= []).push({ id: batch, at, identityType, threshold, accepted: plan.accept.length, leftOut: counts });
-  return { batch, accepted: plan.accept.length, leftOut: left, several: plan.several, ties, tied, flagged };
+  return { batch, accepted: plan.accept.length, leftOut: left, several: plan.several, ties, tied, named, flagged };
 }
 /**
  * Take back a batch: clear the decisions that still carry it (a decision changed since, or taken back

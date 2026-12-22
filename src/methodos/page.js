@@ -19,8 +19,10 @@ import { stepAt, currentInput, startFiles, keptBy, keptFor, keptWords, distinct,
 import { regionsSettled, notReviewed, relateProblem, unexported, reviewDiffers, writesItself, columnsProblem } from '../engine/methodos/containment.js';
 import { stepMark, whereWords, lower } from './layout.js';
 import { whgAsk as whgUpFront, WHG_ASK, WHG_OPS } from './whg-ask.js';
-import { lossyWords, toolTip, PLAIN_WAITS, PLAIN_REVIEW_NEXT, PLAIN_REVIEW_FIRST, PLAIN_MAP, PLAIN_PUBLISH, plainPart, publishNext, PRESS_SAVE, onlyDecisions, decisionsSummary, outcome } from '../engine/plain.js';
+import { lossyWords, toolTip, PLAIN_WAITS, PLAIN_REVIEW_NEXT, PLAIN_REVIEW_FIRST, PLAIN_MAP, PLAIN_PUBLISH, plainPart, publishNext, PRESS_SAVE, onlyDecisions, decisionsSummary, ownPlaces, outcome } from '../engine/plain.js';
 import { FLOW, STAGES, stagesOf, runsItself, backTo as lastOwn, reviewTally, downloadName, flatTally, brief, endCard, anyAnswer, faultyRows } from '../engine/plain-flow.js';
+import { PASTED_FILE_NAME } from '../engine/hermes/pasted.js';
+import { PLAIN_COLUMNS } from '../engine/plain-columns.js';
 import { MODEL, mapOffer, chooseTable, PLAIN_ASKS, PLAIN_BASE, notIncluded, doneWords, locatePlain, LOCATE_PLAIN, lookAtMap } from '../engine/plain-steps.js';
 import { whyWords, shareLink, ENROL, WorkbenchError, WORDS, capWords } from '../engine/workbench.js';
 import { stateOf, fromSnapshot } from './whg.js';
@@ -135,7 +137,10 @@ function stepRow(id, st, ...body) {
 /** The heading a workflow in plain words lists its next steps under (plain-flow.js, STAGES), before the row `n` of `rows` where it changes; or null. */
 function stageRow(rows, n) {
   const at = stagesOf(rows.map((r) => r.op));
-  return n && at[n] === at[n - 1] ? null : el('li', { className: 'track-stage', textContent: STAGES[at[n]] });
+  if (n && at[n] === at[n - 1]) return null;
+  const li = el('li', { className: 'track-stage', textContent: STAGES[at[n]] });
+  li.dataset.stage = STAGES[at[n]];
+  return li;
 }
 /** What a workflow cannot carry (its recipe's `cannot`), each sentence a list item. */
 const cannotItems = (cannot) => cannot.map((c) => el('li', { textContent: c }));
@@ -427,11 +432,11 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (door) door.hidden = !free || chosenNow;
     if (!offerEl) return;
     const was = offerEl.hidden;
-    offerEl.hidden = !free || !chosenNow || page.table?.() !== 'table';
+    offerEl.hidden = !free || !chosenNow || page.table?.() !== 'table' || page.hasNames?.() === false;
     if (offerEl.hidden) return;
     const w = mapOffer(page.placesCounted?.() ?? null);
     offerEl.querySelector('strong').textContent = w.head; offerEl.querySelector('span').textContent = w.text; offerEl.querySelector('button').textContent = w.button;
-    if (was) offerEl.scrollIntoView({ block: 'nearest', behavior: 'auto' });   // (step 2 was brought into view as the file was recognised)
+    if (was) offerEl.scrollIntoView({ block: 'center', behavior: 'auto' });   // (step 2 was being brought into view as the file was recognised: that is stopped here, at the offer)
   }
 
   const bannerNow = () => { banner.hidden = !interview.hidden || !!wf || !!pending || !!changed; offerMap(); };
@@ -525,6 +530,17 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   });
   // What is said of the format chosen (rich R1) follows the choice, in the list beside Convert.
   document.getElementById('target')?.addEventListener('change', () => { if (wf && !changed) render(false); });
+  const reviewCounts = new Map();   // a review's SHA-256 to the number of its decisions that say so
+  /** Whether the `count` decisions a dataset records are those of this workflow's own review (its places' and its regions'), and not decisions that came with it. */
+  function madeHere(count) {
+    const by = wf?.steps.find((x) => x.op === 'review' && x.state === 'done'), ref = by?.outputs?.work?.[0], f = ref && heldFor(ref);
+    if (!f) return false;
+    if (!reviewCounts.has(ref.sha256)) {
+      reviewCounts.set(ref.sha256, null);
+      f.text().then((t) => { reviewCounts.set(ref.sha256, (JSON.parse(t).candidates || []).filter((c) => ['match', 'distinct'].includes(c.decision?.kind)).length); render(false); }).catch(() => {});
+    }
+    return reviewCounts.get(ref.sha256) === count;
+  }
   const identityCounts = new Map();   // a dataset's SHA-256 to the number of its attestations that say which places are the same; null while it is counted
   /** That number for the files `refs` (a step's dataset, held), or null while it is not known: counted once, and the tracker drawn again. */
   function identitiesOf(refs, key = 'identities', counts = identityCounts) {
@@ -559,6 +575,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   const chain = (fn) => (queue = queue.then(fn).catch((e) => { say(e.message || String(e), true); render(false); }));
   const say = (words, warn = false) => { note = words ? { words, warn } : null; };
   const recipeOf = (r) => RECIPES[r.recipe?.key];
+  /** A step's title as it is shown: the columns of a list pasted here are names to look over, which its user never put in columns. (No `state` yet: the workflow is planned, and waits for its file.) */
+  const titleOf = (state, s) => (state && s.op === 'read.columns' && recipeOf(state)?.plain && state.files[fileKey(recipeOf(state))]?.[0]?.name === PASTED_FILE_NAME ? PLAIN_COLUMNS.pasted.title : s.title);
   /** Whether the workflow followed is one said in plain words (a recipe's `plain`: Map your data). */
   const plainWf = () => !!(wf && recipeOf(wf)?.plain);
   // The key of the files a workflow begins with, step 1's; undefined for a recipe that begins from none (Trace a historical map).
@@ -717,9 +735,10 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   /** A step that ran by itself, in one line for its row: what was checked, and whether there is anything in its report to look at. */
   function saidOf(op, report) {
     const look = (report?.items || []).filter((i) => ['warning', 'loss'].includes(i.severity)).length, more = look ? FLOW.toLookAt(look) : '';
-    if (op === 'apply') return [decisionsSummary(report)?.counted.split(/(?<=\.) /)[0], more].filter(Boolean).join(' ');
+    if (RECORDS.has(op)) return [decisionsSummary(report)?.counted.split(/(?<=\.) /)[0], more].filter(Boolean).join(' ');
     if (op !== 'check') return '';   // (what a conversion or a comparison has to say is in its result, behind its button)
-    return look ? `${FLOW.checked(report.counts?.places || 0).replace(/, nothing lost|: nothing lost/, '')} ${more}` : FLOW.checked(report?.counts?.places || 0);
+    const own = ownPlaces(report)?.counts?.places || 0;
+    return look ? `${FLOW.checked(own).replace(/, nothing lost|: nothing lost/, '')} ${more}` : FLOW.checked(own);
   }
 
   // ---- A workflow in plain words carries on by itself (src/engine/plain-flow.js) ----------------------------
@@ -772,7 +791,6 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     const s = atStep();
     if (!plainWf() || !s || active || changed || viewing) return;
     say(null);
-    if (RECORDS.has(s.op) && s.op !== 'apply') { await runStep(s); return; }
     going = s.id; await carryOn();
   }));
 
@@ -792,14 +810,21 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     } catch { return null; }
   }
   /** What format `target` cannot hold (lossyWords): in plain words the button beside the list is Download, so the list is not said to be beside Convert. */
-  const lossWords = (target, n) => (plainWf() ? lossyWords(target, n).replace(/, (?:the format )?chosen beside Convert,/, (_, at, all) => (all.slice(0, at).includes(',') ? ',' : '')) : lossyWords(target, n));
+  const lossWords = (target, n) => (plainWf() ? lossyWords(target, n, madeHere(n)).replace(/, (?:the format )?chosen beside Convert,/, (_, at, all) => (all.slice(0, at).includes(',') ? ',' : '')) : lossyWords(target, n, madeHere(n)));
+  /** How many decisions the dataset the result was written from records (the convert step's own input). */
+  const identitiesWritten = async () => {
+    const s = followed(wf).find(writesResult);
+    let n = 0;
+    try { for (const r of runner.inputsOf(wf, s.id).files) n += await identitiesIn(heldFor(r)); } catch { return null; }
+    return n;
+  };
   /** What a file made leaves out, or what WHG would say of it (outcome, plain.js), in sentences. */
-  const leavesOut = (target, report) => {
+  const leavesOut = async (target, report) => {
     const o = report && outcome(report);
-    return o ? [...(o.kind === 'whg' ? [o.head, ...o.reasons.map((r) => `${r.words}${r.remedy ? ` ${r.remedy}` : ''}`)] : []), ...o.notes, o.scope].filter(Boolean) : [lossWords(target, 1)].filter(Boolean);
+    return o ? [...(o.kind === 'whg' ? [o.head, ...o.reasons.map((r) => `${r.words}${r.remedy ? ` ${r.remedy}` : ''}`)] : []), ...o.notes, o.scope].filter(Boolean) : [lossWords(target, await identitiesWritten())].filter(Boolean);
   };
   async function madeFile(id, outputs, target, report = null) {
-    const ref = Object.values(outputs).flat()[0], file = heldFor(ref), leaves = leavesOut(target, report);
+    const ref = Object.values(outputs).flat()[0], file = heldFor(ref), leaves = await leavesOut(target, report);
     return { id, outputs, file, target, leaves, name: downloadName(tableName(), ref.name, target), counts: await countsOf(file, target) };
   }
   async function deliver() {
@@ -813,7 +838,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   }
   async function deliverMore(run) {
     const f = await page.output(run.outputs[0].name), name = downloadName(tableName(), f.name, run.target);
-    if (await page.saveFile(f, name)) extra = { name, target: run.target, leaves: leavesOut(run.target, run.report) };
+    if (await page.saveFile(f, name)) extra = { name, target: run.target, leaves: await leavesOut(run.target, run.report) };
     render(false);
   }
 
@@ -890,7 +915,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
         else if (s && !onMap(s.op)) { say(FLOW.keptFirst(names(first)), false); going = null; render(false); bring(s); }
         return;
       }
-      if (s?.op === 'read.columns' && !wf.further && !lookedUp()) { await startAgain(FLOW.nowUsing(names(chosenRefs)), false); return; }
+      if (s?.op === 'read.columns' && !wf.further && !lookedUp()) { await startAgain(chosenRefs[0]?.name === PASTED_FILE_NAME ? null : FLOW.nowUsing(names(chosenRefs)), false); return; }
       const was = leftAs, decided = await decisionsMade() || 0, same = names(chosenRefs) === names(first);
       const w = FLOW.otherTable({ name: names(chosenRefs), first: names(first), same, decided });
       ask({ kind: 'other-table', head: w.head, text: w.text, acts: [
@@ -925,7 +950,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     }
   }
   /** Whether anything was looked up in this workflow, or a review of it is open: what going back past the lookup, or another table, would lose. */
-  const lookedUp = () => !!wf && (!!page.reviewShown?.() || !!wf.earlier || wf.steps.some((x) => (WHG_STEPS.has(x.op) || x.op === 'review') && (x.state === 'done' || !!x.partial)));
+  const lookedUp = () => !!wf && (!!page.reviewShown?.() || !!wf.earlier || !!wf.reviewing || wf.steps.some((x) => (WHG_STEPS.has(x.op) || x.op === 'review') && (x.state === 'done' || !!x.partial)));
   /**
    * How many decisions the review of this workflow holds: the one open; else counted from the one kept (a workflow begun
    * under an earlier version has no count of its own). Null where there is a review and its decisions cannot be told: the
@@ -1464,7 +1489,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   const onMapNow = () => document.body.dataset.chora !== undefined;   // the map is open (its link is then not shown: styles.css)
   function onePrimary() {
     if (!centred) return;
-    const lead = [questEl.querySelector('button.primary'), pickB, useB, compareB, runB, onB, reviewB, downloadB, locGoB, locSkipB, ...['columns-number', 'lookup-allow', 'regions-start', 'lookup-resume', 'lookup-send', 'convert', 'publish'].map((id) => document.getElementById(id)).filter((b) => own?.contains(b)), choraB, doneB, reopenB, restartB].filter(Boolean);
+    const lead = [questEl.querySelector('button.primary'), pickB, useB, compareB, runB, onB, reviewB, downloadB, locGoB, locSkipB, ...['columns-own', 'columns-number', 'lookup-allow', 'regions-start', 'regions-go', 'lookup-resume', 'lookup-send', 'convert', 'publish'].map((id) => document.getElementById(id)).filter((b) => own?.contains(b)), choraB, doneB, reopenB, restartB].filter(Boolean);
     const shown = (b) => !b.hidden && !b.closest('[hidden]') && !(b === choraB && onMapNow());
     // Where the step's own button is in a panel below the title (the regions being settled), none of these is marked.
     const first = page.panelLeads?.() ? null : lead.find(shown);
@@ -1552,7 +1577,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     wf = runner.invalidate(wf, id);
     if (earlier) wf.earlier = earlier; else delete wf.earlier;
     if (to.op === 'read.columns') wf.further = true;   // (no longer the beginning: another table here is asked about)
-    if (loses) page.putAwayReview?.();
+    if (loses) { page.putAwayReview?.(); delete wf.reviewing; }
     going = null; cameTo = null; bringing = null; asIs = null; loc = null; made = null; extra = null; quest = null;
     say(null); await keep(); render(false);
     if (to.op === 'read.columns') {
@@ -1574,8 +1599,19 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   }
   /** At a lookup gone back to: the review kept is open, so that what is looked up is added to it (after a reload too: src/app.js, reopenReview). */
   async function openEarlier() {
-    const s = atStep(), ref = wf && !changed && !viewing && s && WHG_STEPS.has(s.op) ? wf.earlier?.work?.[0] : null, f = ref && heldFor(ref);
-    if (f && !page.reviewShown?.()) await openKept(f);
+    const s = atStep();
+    if (!wf || changed || viewing || !s || !WHG_STEPS.has(s.op) || page.reviewShown?.()) return;
+    // Else the review its regions are decided in, which no step has given yet: as this browser keeps it while it is made
+    // (`reviewing`, its key: holdReview), or as the regions' step gave it.
+    const settled = wf.steps.find((x) => x.op === 'lookup.levels' && x.state === 'done')?.outputs?.work?.[0], ref = wf.earlier?.work?.[0] || settled;
+    const f = (ref && heldFor(ref)) || (wf.reviewing && await page.reviewKept?.(wf.reviewing));
+    if (f) await openKept(f);
+  }
+  /** The regions' review has begun: its key kept with the workflow, so that a reload finds it again, and that one alone. */
+  function holdReview(key) {
+    const s = atStep();
+    if (!plainWf() || !s || s.op !== 'lookup.levels' || wf.reviewing === key) return;
+    wf.reviewing = key; chain(keep);
   }
   onB.addEventListener('click', () => chain(async () => {
     const s = atStep();
@@ -1766,7 +1802,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (!askEl) return;
     askOf = [steps, id];
     const later = id !== null && (laterHere === id || tabGet(ASK_LATER) === id), just = tabGet(ASK_ALLOWED) === '1';
-    asked = steps && page.whg ? whgUpFront({ steps, ...page.whg(), later, justAllowed: just }) : null;
+    const plainOne = !!(wf ? recipeOf(wf) : pending && RECIPES[pending.key])?.plain;
+    asked = steps && page.whg ? whgUpFront({ plain: plainOne, steps, ...page.whg(), later, justAllowed: just }) : null;
     // Loaded again with the gazetteer allowed: said in one line, with nothing to press, until the next step.
     const allowed = asked?.kind === 'allowed';
     if (allowed) { asked = null; tabSet(ASK_ALLOWED, null); sayOfWhg(WHG_ASK.allowedSaid, steps); }
@@ -1779,7 +1816,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     const w = WHG_ASK[asked.kind];
     askEl.dataset.kind = asked.kind;
     askEl.querySelector('#whg-ask-h').textContent = w.heading;
-    askEl.querySelector('#whg-ask-why').textContent = w.why(asked);
+    askEl.querySelector('#whg-ask-why').textContent = w.why({ ...asked, keeping: outs.keeping ? outs.keeping() : true });
     askEl.querySelector('#whg-ask-what').textContent = w.what;
     askEl.querySelector('#whg-ask-yes').textContent = w.yes;
     const lb = askEl.querySelector('#whg-ask-later'); lb.hidden = !w.later; lb.textContent = w.later || '';
@@ -1822,7 +1859,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       steps = followed(shown).map(titled); at = own ? null : atStep(shown);
       rows = shown.steps.filter((s) => s.state !== 'skipped' || s.unavailable).map(titled).map((s) => {
         const op = OPERATIONS[s.op];
-        return { id: s.id, op: s.op, said: s.state === 'done' ? s.result?.said || '' : '', tool: op.tool, title: s.title, available: s.unavailable || true, findings: s.findings || null,
+        return { id: s.id, op: s.op, said: s.state === 'done' ? s.result?.said || '' : '', tool: op.tool, title: titleOf(shown, s), available: s.unavailable || true, findings: s.findings || null,
           st: s.unavailable ? 'unavailable' : s.state === 'done' ? 'done' : at && s.id === at.id ? 'current' : 'todo', run: at && s.id === at.id ? s : null };
       });
       tracker.dataset.status = viewing ? 'shared' : own ? 'changed' : shown.status;
@@ -1842,7 +1879,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     cannotEl.querySelector('ul').replaceChildren(...cannotItems(cannot));
     const i = at ? steps.findIndex((s) => s.id === at.id) : -1;
     const s = i >= 0 ? steps[i] : null;
-    const title = s && plain && !shown ? chooseTable(tTitle.textContent) : s ? whereWords(i, steps.length, OPERATIONS[s.op].tool, s.title, plain) : null;   // also the centre's title, and the strip's words
+    const title = s && plain && !shown ? chooseTable(tTitle.textContent) : s ? whereWords(i, steps.length, OPERATIONS[s.op].tool, titleOf(shown, s), plain) : null;   // also the centre's title, and the strip's words
     const where = s ? `${title}.`
       : own ? own.words : `Every one of the ${steps.length} steps is done.${pendingNotes(shown).length ? ` ${pendingNotes(shown).join(' ')}` : ''}`;
     tWhere.textContent = where;
@@ -1904,7 +1941,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     tSaid.textContent = [where, run, message].filter(Boolean).join(' ');
     // Not for the map's step: its download in Chora does it (mapped), and nothing chosen here could.
     doneB.hidden = !(s && op.kind === 'interactive' && s.op !== 'map.export' && !(plain && s.op === 'review') && !changed && wf);   // (in plain words the review has one button at its end, which does this step too: src/app.js, saveAndGoOn)
-    doneB.textContent = plain ? doneWords(s?.op, onMapNow()) : doneWords();
+    doneB.textContent = plain ? doneWords(s?.op, onMapNow(), !!page.pasted?.()) : doneWords();
     if (plain && s) {
       // Not before it could be said: while the rows need numbers (that button goes on by itself), and until every region is settled.
       if (s.op === 'read.columns' && page.needsIds?.()) doneB.hidden = true;
@@ -1993,7 +2030,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     // summed up in that step's row, with a way to show it again.
     const parked = page.parked?.();
     const row = parked && tList.querySelector(`li[data-step="${CSS.escape(parked.step)}"][data-state="done"]`);
-    if (row && !row.querySelector('.track-result')) row.append(el('span', { className: 'track-result' }, `${parked.words} `, el('button', { type: 'button', className: 'link track-reopen', textContent: 'Show its result' })));
+    if (row && !row.querySelector('.track-result')) row.append(el('span', { className: 'track-result' }, `${parked.words} `, el('button', { type: 'button', className: 'link track-reopen', textContent: 'Show its result' }))), foldDone();
     // Read-only: nothing of it can be done here; only copied, downloaded, or closed.
     sharedEl.hidden = !viewing;
     projectEl.hidden = !!viewing; backB.hidden = !!viewing; leaveB.hidden = !!viewing;
@@ -2018,15 +2055,16 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (!s) return '';
     if (made?.id === s.id || quest) return '';
     if (run && s.state !== 'waiting') return s.state === 'running' || (WHG_STEPS.has(s.op) && page.lookupSaid?.()) ? '' : run;
+    if (s.op === 'read.columns' && page.pasted?.()) return `${PLAIN_COLUMNS.pasted.next} “${doneWords(s.op, false, true)}”.`;
     if (s.op === 'read.columns') return page.table?.() === 'table' ? `Check what each column of your table holds, below.${page.needsIds?.() ? '' : ` Then press “${doneWords(s.op)}”.`}` : '';
-    if (s.op === 'lookup.levels') return page.regionsSettled?.() ? 'Every region is settled: say this step is done.' : page.reviewShown?.() ? 'Decide on each region below, the widest first.' : '';
+    if (s.op === 'lookup.levels') return page.regionsSettled?.() ? 'Every region is decided. Next, your places are looked for inside them.' : '';   // (which are still to decide is said there by the page, by name: src/app.js, regionsLead)
     if (s.op === 'review') {
       const t = page.reviewTally?.();
       if (!t) return 'Your suggestions are ready to decide on.';
       return t.none.length === t.total && !t.decided ? '' : t.open && !t.toSave ? PLAIN_REVIEW_FIRST : PLAIN_REVIEW_NEXT;   // (nothing found for any: the review says so, with the ways on)
     }
     if (s.op === 'lookup' && !onB.hidden) return FLOW.stillThere;
-    if (s.op === 'lookup') return page.regionsBegun?.() ? 'Look your places up inside the regions you settled, below.' : '';
+    if (s.op === 'lookup') return page.regionsBegun?.() ? 'Each place is looked for inside its own region.' : '';
     if (s.op === VIEW) { const went = currentInput(wf, s); return lookAtMap(went ? locationsOf(went) : null); }
     if (runsItself(wf.recipe.key, s.id) || (s.op === 'convert' && writesResult(s))) return '';
     return next;
@@ -2069,12 +2107,42 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     all.forEach((h, i) => h.classList.toggle('is-cut', cut[i]));
   }
   tList.addEventListener('scroll', headings, { passive: true });
-  if (typeof ResizeObserver === 'function') new ResizeObserver(headings).observe(tList);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(foldDone).observe(tList);
+  // In the rail, where the list of steps is longer than the room, the groups whose every step is done are folded to one line each, the
+  // earliest first and no more than it takes, so that the steps to come are in view; opened by hand, a group stays open.
+  const opened = { wf: null, stages: new Set(), of(id) { if (id !== this.wf) { this.wf = id; this.stages.clear(); } } };
+  function foldDone() {
+    const heads = tList.classList.contains('plain') && centred ? [...tList.querySelectorAll('.track-stage')] : [];
+    const groups = heads.map((h) => { const of = []; for (let x = h.nextElementSibling; x && !x.classList.contains('track-stage'); x = x.nextElementSibling) of.push(x); return { h, of, done: of.every((x) => x.dataset.state === 'done' && !x.querySelector('.track-reopen')) }; });   // (a result put away while it ran keeps its row in sight)
+    const fold = ({ h, of }, on) => {
+      for (const x of of) x.hidden = on;
+      h.classList.toggle('is-folded', on);
+      h.style.counterIncrement = on ? `track ${of.filter((x) => !x.matches('.is-unavailable')).length}` : '';   // (the steps after keep their numbers)
+      h.replaceChildren(h.dataset.stage);
+      if (!on && !opened.stages.has(h.dataset.stage)) return;
+      const b = el('button', { type: 'button', className: 'link', textContent: on ? 'Show' : 'Hide' });
+      b.setAttribute('aria-expanded', String(!on)); b.setAttribute('aria-label', `${on ? 'Show' : 'Hide'} the steps of “${h.dataset.stage}”`);
+      h.append(...[on ? el('span', { className: 'stage-done', textContent: ': done' }) : null, ' ', b].filter(Boolean));
+    };
+    for (const g of groups) if (g.done || g.h.querySelector('button')) fold(g, false);
+    const over = () => tList.scrollHeight > tList.clientHeight + 1;
+    for (const g of groups) { if (!over()) break; if (g.done && !opened.stages.has(g.h.dataset.stage)) fold(g, true); }
+    headings();
+  }
+  tList.addEventListener('click', (e) => {
+    const h = e.target.closest('.track-stage button')?.closest('.track-stage');
+    if (!h) return;
+    const stage = h.dataset.stage, on = opened.stages.has(stage);
+    if (on) opened.stages.delete(stage); else opened.stages.add(stage);
+    foldDone();
+    [...tList.querySelectorAll('.track-stage')].find((x) => x.dataset.stage === stage)?.querySelector('button')?.focus({ preventScroll: true });
+  });
 
   /** The tracker's list: each step with its checkbox and its state in words, and the step at hand with how its run went. */
   function trackList(list, rows, notes, plain = false) {
     list.replaceChildren();
     list.classList.toggle('plain', plain);
+    if (plain) opened.of(wf?.id || pending?.id);
     for (const [n, s] of rows.entries()) {
       const words = s.run && RUN_WORDS[s.run.state] ? (plain && centred ? FLOW.state[s.run.state] : RUN_WORDS[s.run.state](s.run)) : '';
       if (plain) list.append(...[stageRow(rows, n)].filter(Boolean));
@@ -2093,6 +2161,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       }
       list.append(li);
     }
+    foldDone();
   }
 
   // A workflow kept from before is taken up by the version rule (record.js, reconcile()), whose words the
@@ -2734,19 +2803,29 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       say(null); await keep(); render(false);
     });
   }
-  /** The table the workflow began with and the columns as they were matched, for its result to give back (hermes/generic.js, ownTable); null when they are not held. */
+  /**
+   * The table the workflow began with and the columns as they were matched, for its result to give back (hermes/generic.js,
+   * ownTable), and the names its matches have in the gazetteer, from the reviews made ({ address: name }: a match recorded
+   * has no place for one); null when they are not held.
+   */
   async function ownTable() {
     const made = wf && !changed && !viewing ? wf.steps.find((x) => x.op === 'read.columns' && x.state === 'done') : null, ref = made?.outputs?.mapping?.[0];
     if (!ref) return null;
     const held = async (r) => heldFor(r) || await outs.get(r);
     try {
       const files = await Promise.all(runner.inputsOf(wf, made.id).files.map(held)), kept = await held(ref);
-      return kept && files.every(Boolean) ? { files, kept: JSON.parse(await kept.text()) } : null;
+      if (!kept || !files.every(Boolean)) return null;
+      const names = {};
+      for (const x of wf.steps) for (const r of (x.state === 'done' && x.outputs?.work) || []) {
+        const f = await held(r);
+        for (const c of (f && JSON.parse(await f.text()).candidates) || []) if (c.decision?.kind === 'match' && c.other?.label) names[c.candidate_candidate] = c.other.label;
+      }
+      return { files, kept: JSON.parse(await kept.text()), names };
     } catch { return null; }
   }
   const stepNow = () => { const s = wf && !changed && !viewing ? atStep() : null; return s ? { id: s.id, op: s.op, next: followed(wf)[followed(wf).indexOf(s) + 1]?.op ?? null, answers: { ...wf.answers } } : null; };
   /** The map opened, or left: the step's own button is said, and marked, as it now stands. */
   const mapShown = () => { if (centred) { doneB.textContent = doneWords(atStep()?.op, onMapNow()); onePrimary(); } };
-  return { open, chosen, tableRead, offerMap, mapShown, onePrimary, reviewChanged, columnsChanged, allowWhgHere: (first) => (first ? page.allowWhg() : page.reloadPage()), openEarlier: () => chain(openEarlier), asIs: () => (atStep() ? downloadB : endEl.querySelector('[data-act="full"]') || endEl.querySelector('[data-act="again"]'))?.click(), carryOn: () => chain(carryOn), goBackTo: (id, more) => chain(() => goBackTo(id, more)), placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
+  return { open, chosen, tableName, tableRead, offerMap, mapShown, onePrimary, reviewChanged, columnsChanged, allowWhgHere: (first) => (first ? page.allowWhg() : page.reloadPage()), openEarlier: () => chain(openEarlier), holdReview, asIs: () => (atStep() ? downloadB : endEl.querySelector('[data-act="full"]') || endEl.querySelector('[data-act="again"]'))?.click(), carryOn: () => chain(carryOn), goBackTo: (id, more) => chain(() => goBackTo(id, more)), placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
     scope: scopeNow, setScope, scoped: () => !!(wf || pending || changed), viewShared, openFromWhg, shareTokens: () => [...shareTokens], tokenGiven };
 }

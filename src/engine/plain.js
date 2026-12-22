@@ -37,12 +37,13 @@ export function targetList(targets, choices = [], own = null) {
 /**
  * What a format chosen at the step that writes the result cannot hold of the decisions a review made,
  * said before it is written (rich R1), or '' for one that holds them all. `decided` is how many
- * decisions the dataset records. Linked Places Format (either version) and the ten spreadsheet tables
+ * decisions the dataset records; `yours`, that they are the ones made in this workflow's own review. Linked Places Format (either version) and the ten spreadsheet tables
  * keep each match as a link alone; the flat table also says who decided each, and of what kind.
  */
-export function lossyWords(target, decided) {
+export function lossyWords(target, decided, yours = false) {
   if (!decided) return '';
-  const n = decided === 1 ? 'the decision you made' : `the ${decided.toLocaleString('en-GB')} decisions you made`;
+  const k = decided.toLocaleString('en-GB'), n = yours ? (decided === 1 ? 'the decision you made' : `the ${k} decisions you made`)
+    : `the ${decided === 1 ? 'decision' : `${k} decisions`} this dataset records about which places are the same`;
   const full = 'The full dataset (PLATO JSON, in the list of formats) keeps all of it.';
   const links = (name) => `${name} cannot hold everything about ${n}: each match is kept as a link, but not who made it or which suggestion it answered, and a place you said was different is left out. ${full}`;
   if (target === 'lpf' || target === 'lpf-seq') return links('Linked Places Format');
@@ -95,6 +96,8 @@ export function outcome(report) {
     const total = report.counts?.['table rows'] ?? report.counts?.places ?? 0;
     const notes = [];
     if (unmatched) notes.push(`${places(unmatched.count)}${total ? ` of ${n(total)}` : ''} ${unmatched.count === 1 ? 'has' : 'have'} “no match recorded”: never looked up, skipped, or looked up with nothing found or accepted. The table cannot say which; your review can.`);
+    const guarded = item(report, 'flat-formula-guard');
+    if (guarded) notes.push(`${n(guarded.count)} ${guarded.count === 1 ? 'cell' : 'cells'} beginning with ${guarded.count === 1 ? String(guarded.examples?.[0] || '=')[0] : '= (or +, - or @)'} ${guarded.count === 1 ? 'has' : 'have'} an apostrophe put before ${guarded.count === 1 ? 'it' : 'them'}, so that Excel does not run ${guarded.count === 1 ? 'it' : 'them'}.`);
     notes.push('The spreadsheet is a summary to read, not the whole dataset: it cannot be read back in. Keep the PLATO JSON as the dataset itself.');
     return { kind: 'flat', tone: 'good', head: `Your spreadsheet has one row for each of the ${places(total)}, with its match and its location.`, reasons: [], notes, scope: '' };
   }
@@ -114,6 +117,11 @@ export const PLAIN_REPORT = {
   'whg-temporary-ids': 'Your places have working ids for now. WHG would keep those ids as they are: before you send this file to WHG, give the web address your places will live under, or publish first.',
 };
 
+/** A report of the scholar's own table with the regions its places lie in left out of its count of places: they are not rows of it. */
+export function ownPlaces(report) {
+  const { regions, ...counts } = report?.counts || {};
+  return regions ? { ...report, counts: { ...counts, places: (counts.places || 0) - regions } } : report;
+}
 /**
  * What recording a review's decisions came to, in plain words (the page's summary of Finish in a scholar-facing
  * workflow), from the run's counts: "Saved 7 decisions: 8 matches accepted."
@@ -123,8 +131,8 @@ export function decisionsSummary(report) {
   const c = report?.counts || {}, nErr = report?.errors || 0, v = c.versionCheck;
   if (c.attestations === undefined) return null;
   const many = (k, one, more) => `${n(k || 0)} ${k === 1 ? one : more}`;
-  const matched = (c.relations || 0) - (c.distinctAttestations || 0);
-  const kinds = [matched || !c.distinctAttestations ? `${many(matched, 'match', 'matches')} accepted` : '', c.distinctAttestations ? `${many(c.distinctAttestations, 'place', 'places')} said to be different` : ''].filter(Boolean);
+  const regional = c.regionRelations || 0, matched = (c.relations || 0) - (c.distinctAttestations || 0) - regional;
+  const kinds = [matched || !(c.distinctAttestations || regional) ? `${many(matched, 'match', 'matches')} accepted` : '', regional ? `${many(regional, 'region', 'regions')} matched` : '', c.distinctAttestations ? `${many(c.distinctAttestations, 'place', 'places')} said to be different` : ''].filter(Boolean);
   const made = `Saved ${many(c.attestations, 'decision', 'decisions')}: ${kinds.join(', ')}`
     + `${c.retracted ? `, ${many(c.retracted, 'earlier answer', 'earlier answers')} withdrawn` : ''}.`
     + (c.replaced ? ` ${many(c.replaced, 'earlier answer was', 'earlier answers were')} taken out and replaced.` : '')
@@ -133,14 +141,16 @@ export function decisionsSummary(report) {
   if (!v) return { problems, counted: made };
   const kept = v.changed || v.lost ? `the check of what was there before found ${[v.changed ? `${many(v.changed, 'statement', 'statements')} changed` : '', v.lost ? `${many(v.lost, 'statement', 'statements')} no longer there` : ''].filter(Boolean).join(' and ')}`
     : 'nothing that was there before was deleted or changed';
-  return { problems, counted: `${made} Your ${many(c.places, 'place', 'places')} had ${many(v.earlier, 'statement', 'statements')} about them, and now have ${n(v.later)}, with ${n(v.added)} added; ${kept}.` };
+  return { problems, counted: `${made} Your ${many((c.places || 0) - (c.regions || 0), 'place', 'places')}${c.regions ? `, and the ${c.regions === 1 ? 'region' : `${n(c.regions)} regions`} they are in,` : ''} had ${many(v.earlier, 'statement', 'statements')} about them, and now have ${n(v.later)}, with ${n(v.added)} added; ${kept}.` };
 }
 
+/** What a reload does with what is open: kept in this browser, or, with "Keep my working data" off, asked about before anything is lost (permissions.reload). */
+export const reloaded = (keeping = true) => (keeping ? 'with your work kept' : 'and asks you first if anything would be lost');
 /** A lookup whose gazetteer is not allowed yet: the step's one button, by what stands in the way, and what pressing it does (src/app.js, allowShown). */
 export const ALLOW_WHG = {
-  allow: { button: 'Allow, and reload', why: 'The World Historical Gazetteer (WHG) is another web site, so your browser must allow this page to reach it. The page reloads once, with your work kept. Nothing is sent until you press the button to look your places up.' },
-  reload: { button: 'Reload the page', why: 'The World Historical Gazetteer (WHG) is allowed. This page can reach it once it has loaded again. Your work is kept.' },
-  never: { button: 'Open Permissions', why: 'You set the World Historical Gazetteer (WHG) to Never, so nothing can be looked up there. Change it in Permissions to go on.' },
+  allow: { button: 'Allow, and reload', why: (keeping) => `The World Historical Gazetteer (WHG) is another web site, so your browser must allow this page to reach it. The page reloads once, ${reloaded(keeping)}. Nothing from your table is sent until you press the button to look your places up.` },
+  reload: { button: 'Reload the page', why: (keeping) => `The World Historical Gazetteer (WHG) is allowed. This page can reach it once it has loaded again, ${reloaded(keeping)}.` },
+  never: { button: 'Open Permissions', why: () => 'You set the World Historical Gazetteer (WHG) to Never, so nothing can be looked up there. Change it in Permissions to go on.' },
 };
 /** At the review: its own button, under the step's title, does the step (src/app.js, goOnLabel), so none is offered beside it. */
 export const PLAIN_REVIEW_NEXT = 'Decide on each suggestion below, then save your matches and go on.';

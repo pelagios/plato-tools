@@ -190,27 +190,29 @@ export class ChoraStore {
    * one, or null when there is none. Going on from a place, not counting past an offset, costs the
    * same on the last page as the first. `total` is counted once per query (folded), then remembered.
    * A place found by a name and not by its label has `matched`: the first such name, in the order of
-   * its attestations.
+   * its attestations. `own`: the regions the table's places lie in are left out (Map your data).
    */
-  search(q = '', { after = 0, limit = 50 } = {}) {
+  search(q = '', { after = 0, limit = 50, own = false } = {}) {
+    const not = own ? `AND p.id NOT GLOB '${REGION}'` : '', key = `${own ? 'own' : 'all'} ${fold(q)}`;
     const f = fold(q), from = Math.max(0, Number(after) || 0), max = Math.max(0, limit | 0);
     const like = '%' + f.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
     // Three letters or more: the trigram index, asked for q as one phrase (every " doubled), which
     // finds each row holding q as it is, in rowid (dataset) order. Fewer: a scan of sf.
     const indexed = [...f].length >= 3, phrase = '"' + f.replace(/"/g, '""') + '"';
     const counts = this.counts || (this.counts = new Map());
-    if (!counts.has(f)) {
-      counts.set(f, !f ? this.one('SELECT COUNT(*) FROM p')
-        : indexed ? this.one('SELECT COUNT(*) FROM sft WHERE sft MATCH ?', [phrase])
-          : this.one("SELECT COUNT(*) FROM sf WHERE f LIKE ? ESCAPE '\\'", [like]));
+    if (!counts.has(key)) {
+      const among = own ? 'JOIN p ON p.n = h.n' : '';
+      counts.set(key, !f ? this.one(`SELECT COUNT(*) FROM p WHERE 1 ${not}`)
+        : indexed ? this.one(`SELECT COUNT(*) FROM (SELECT rowid AS n FROM sft WHERE sft MATCH ?) h ${among} WHERE 1 ${not}`, [phrase])
+          : this.one(`SELECT COUNT(*) FROM (SELECT n FROM sf WHERE f LIKE ? ESCAPE '\\') h ${among} WHERE 1 ${not}`, [like]));
     }
     const rows = [];
     // One more than the page, to know whether there is a page after it.
-    const hits = indexed ? 'SELECT rowid AS n FROM sft WHERE rowid > ? AND sft MATCH ? ORDER BY rowid LIMIT ?'
-      : "SELECT n FROM sf WHERE n > ? AND f LIKE ? ESCAPE '\\' ORDER BY n LIMIT ?";
+    const most = own ? '' : 'LIMIT ?', hits = indexed ? `SELECT rowid AS n FROM sft WHERE rowid > ? AND sft MATCH ? ORDER BY rowid ${most}`
+      : `SELECT n FROM sf WHERE n > ? AND f LIKE ? ESCAPE '\\' ORDER BY n ${most}`;
     const sql = f
-      ? `SELECT p.id, p.label, p.ccodes, p.w IS NOT NULL, p.n FROM (${hits}) h JOIN p ON p.n = h.n ORDER BY h.n`
-      : 'SELECT id, label, ccodes, w IS NOT NULL, n FROM p WHERE n > ? ORDER BY n LIMIT ?';
+      ? `SELECT p.id, p.label, p.ccodes, p.w IS NOT NULL, p.n FROM (${hits}) h JOIN p ON p.n = h.n WHERE 1 ${not} ORDER BY h.n ${own ? 'LIMIT ?' : ''}`
+      : `SELECT id, label, ccodes, w IS NOT NULL, n FROM p WHERE n > ? ${not} ORDER BY n LIMIT ?`;
     for (const r of this.rows(sql, f ? [from, indexed ? phrase : like, max + 1] : [from, max + 1])) {
       rows.push({ id: r.get(0), label: r.get(1), ccodes: JSON.parse(r.get(2)), hasGeometry: !!r.get(3), n: r.get(4) });
     }
@@ -230,7 +232,7 @@ export class ChoraStore {
         items.push(it);
       }
     } finally { which?.finalize(); }
-    return { q, total: counts.get(f), items, next: more && rows.length ? rows[rows.length - 1].n : null };
+    return { q, total: counts.get(key), items, next: more && rows.length ? rows[rows.length - 1].n : null };
   }
 
   /** Every place with a current geometry, as a point, for the map of the whole dataset: at most `cap`. */
@@ -298,6 +300,8 @@ export class ChoraStore {
   close() { try { this.db.close(); } catch { /* closed already */ } }
 }
 
+// The address of a region made of a table's columns (hermes/generic.js, regionId), as SQLite's GLOB asks for it.
+const REGION = `*/region-${'[0-9a-f]'.repeat(16)}`;
 /**
  * Read a dataset into a new working database `db` (opened by the caller, and empty). Returns the
  * store, with `loaded`: what the page shows of the dataset (see chora-loaded in the worker).
@@ -321,13 +325,17 @@ export async function load(input, env, db, { name } = {}) {
   }
   const unlocated = [];
   if (withGeometry < places) for (const r of store.rows('SELECT label, id FROM p WHERE w IS NULL ORDER BY n LIMIT 6')) unlocated.push(r.get(0) || r.get(1));
+  // The same of the user's own places alone, where the dataset has regions made of its table: its maker counts the rows.
+  const regions = store.one(`SELECT COUNT(*) FROM p WHERE id GLOB '${REGION}'`);
+  const own = regions ? { places: places - regions, withGeometry: store.one(`SELECT COUNT(*) FROM p WHERE w IS NOT NULL AND id NOT GLOB '${REGION}'`), unlocated: [] } : null;
+  if (own) for (const r of store.rows(`SELECT label, id FROM p WHERE w IS NULL AND id NOT GLOB '${REGION}' ORDER BY n LIMIT 6`)) own.unlocated.push(r.get(0) || r.get(1));
   store.loaded = {
     // A CSV or plain GeoJSON has no profile of its own: the one its column matching gave the run, so
     // that the storage a save needs counts a triple store only where it was read through one.
     input: { format: input.format, profile: input.profile || (input.format === 'csv' || input.format === 'geojson' ? await genericProfile(input) : null), name: name || input.name || input.files?.[0]?.name || null },
     header, places, bbox, withGeometry,
     // The first of the places with no location, by name: the map step of Map your data says which are not on the map.
-    unlocated,
+    unlocated, own,
     withdrawn: store.one('SELECT COUNT(*) FROM wd'), report: r.report, incomplete: !!r.incomplete,
   };
   return store;

@@ -14,7 +14,7 @@ const and = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')
 
 // ---- The opening, and the plan -----------------------------------------------------------------------------
 /** What the workflow does with a table, in a few words: above the plan (the opening's card, index.html, says the same). */
-export const MODEL = 'Each name is looked up in the World Historical Gazetteer (WHG), a free index of historical places. You choose which suggestion, if any, is your place, and you get your table back with a link and a map location for each match. Your file stays on your computer: the names are sent to WHG only when you say so.';
+export const MODEL = 'Each name is looked up in the World Historical Gazetteer (WHG), a free index of historical places. You choose which suggestion, if any, is your place, and you get your table back with a link for each match, and a map location where WHG has one. Your file stays on your computer: the names are sent to WHG only when you say so.';
 /** A table chosen outside a workflow: what it can be used for, before every tool's own actions. `count`, its places, or null where they are not counted. */
 export const mapOffer = (count) => ({ head: `This looks like a list of ${count ? places(count) : 'places'}.`, text: 'Look each one up in a gazetteer, choose the right match, and download your table with links and map locations.', button: count === 1 ? 'Find it and put it on a map' : 'Find them and put them on a map' });
 /** The centre's title before a table is chosen. */
@@ -39,15 +39,16 @@ export function notIncluded(left) {
 
 // ---- The columns -------------------------------------------------------------------------------------------
 /** The button that ends a step that is the scholar's own, by its operation; `looked`, whether the map is open. */
-export const doneWords = (op, looked = false) => (op === 'read.columns' ? 'The columns are right' : op === 'map.view' ? (looked ? 'Looks right: go on to download' : 'Go on to download') : 'This step is done');
+export const doneWords = (op, looked = false, pasted = false) => (op === 'read.columns' ? (pasted ? 'Go on' : 'The columns are right') : op === 'map.view' ? (looked ? 'Looks right: go on to download' : 'Go on to download') : op === 'lookup.levels' ? 'Go on to your places' : 'This step is done');
 
 // ---- The lookup -------------------------------------------------------------------------------------------
 const PACE = 600;   // the searches a minute WHG takes from one account (gazetteer/whg.js, A3), which a lookup of any length is paced to
 /**
  * What a lookup sends and to whom, whole and once, beside its button: { sent, cost, wait, notes, details }. `p`, the plan's
- * preview (krisis/lookup.js planQueries); `keys`, every property its searches carry; `whg` false for another service, by `name`.
+ * preview (krisis/lookup.js planQueries); `keys`, every property its searches carry; `whg` false for another service, by `name`;
+ * `within`, whether each place is looked for inside the region it was found to be in.
  */
-export function lookupSends(p, { keys = [], whg = true, name = 'WHG', perDay = null } = {}) {
+export function lookupSends(p, { keys = [], whg = true, name = 'WHG', perDay = null, within = false } = {}) {
   const has = (k) => keys.includes(k), scoped = p.scope?.parts || [], where = scoped.includes('where');
   const one = p.places === 1;
   const also = [
@@ -55,7 +56,7 @@ export function lookupSends(p, { keys = [], whg = true, name = 'WHG', perDay = n
     has('lang') ? 'the language of the names' : '',
     (p.filters.includes('countries') && p.withoutCountries < p.places) || (has('countries') && !where) ? (one ? 'its country' : 'their countries') : '',
     p.sendsCoordinates ? (one ? 'its coordinates' : 'their coordinates') : '',
-    (has('contained_in') || has('bounds')) && !where ? (one ? 'the region it is in' : 'the regions they are in') : '',
+    within || ((has('contained_in') || has('bounds')) && !where) ? (one ? 'the region it is in' : 'the regions they are in') : '',
     scoped.length ? 'how you narrowed the search' : '',
   ].filter(Boolean);
   const names = one ? 'the name of your 1 place' : `the names of your ${places(p.places)}`;
@@ -66,7 +67,7 @@ export function lookupSends(p, { keys = [], whg = true, name = 'WHG', perDay = n
   const wait = p.queries > 200 ? `It takes ${p.queries < PACE ? 'up to a minute' : `about ${n(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}`}. Keep this page open.` : '';
   const notes = p.withoutName ? [`${places(p.withoutName)} ${p.withoutName === 1 ? 'has' : 'have'} no name, and cannot be looked up.`] : [];
   const filters = p.filters.map((f) => (f === 'countries' ? (one ? 'its own country' : 'its own countries') : `about ${n(p.nearKm)} km of its point`));
-  const details = [filters.length ? `Each place is looked for only within ${and(filters)}. A suggestion outside is left out, even the right one.` : 'Nothing is left out by country or distance.',
+  const details = [within ? 'Each place is looked for only inside its region, where you matched one. A suggestion outside is left out, even the right one.' : filters.length ? `Each place is looked for only within ${and(filters)}. A suggestion outside is left out, even the right one.` : 'Nothing is left out by country or distance.',
     p.areaOnly ? 'Only records with an outline are asked for.' : '',
     p.countryHints ? `${places(p.countryHints)} ${p.countryHints === 1 ? 'has' : 'have'} a country in your table. It is not sent, and leaves nothing out: suggestions in that country are listed first.` : '',
     p.withoutCountries ? `${places(p.withoutCountries)} ${p.withoutCountries === 1 ? 'has' : 'have'} no country, and ${p.withoutCountries === 1 ? 'is' : 'are'} looked for everywhere.` : '',

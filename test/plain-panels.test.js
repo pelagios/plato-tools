@@ -6,11 +6,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setPlain, plainOn, laidOver, wordsOf, PLAIN_REGION, REGION_SAID, PLAIN_WIKIDATA, WIKIDATA_SAID, PLAIN_ADOPT, ADOPT_SAID, CARD_SAID,
-  PLAIN_SUGGESTIONS, plainUnexported, plainBareRegions, PLAIN_NO_REGIONS, plainExported, PAGE_REPORT, PLAIN_SUGGESTIONS_REPORT } from '../src/engine/plain-panels.js';
+  PLAIN_SUGGESTIONS, plainUnexported, plainBareRegions, PLAIN_NO_REGIONS, plainExported, PAGE_REPORT, pageWords, PLAIN_SUGGESTIONS_REPORT } from '../src/engine/plain-panels.js';
 import { REGION_PAGE, WIKIDATA_WORDS, CHORA_ADOPT_PAGE, summary } from '../src/engine/words.js';
 import { PLAIN_REPORT, PLAIN_FINISH } from '../src/engine/plain.js';
 import { TEXT as W3ID_TEXT } from '../src/engine/agora/w3id.js';
 import { unexported, relateProblem } from '../src/engine/methodos/containment.js';
+import { LOSS_TEXT } from '../src/engine/report.js';
 import { constraintLine } from '../src/krisis/region-page.js';
 
 const HTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -36,11 +37,11 @@ test('the words of a panel follow the page: the tools\' own outside a scholar-fa
   setPlain(false);
   assert.equal(plainOn(), false);
   assert.equal(REGION_SAID.relax.all, 'With no constraint');
-  assert.equal(REGION_SAID.heading, REGION_PAGE.heading);
+  assert.equal(REGION_SAID.placesHeading, REGION_PAGE.placesHeading);
   setPlain(true);
   assert.equal(REGION_SAID.relax.all, 'Everywhere');
   assert.equal(REGION_SAID.relax.countries, REGION_PAGE.relax.countries, 'a group is laid over key by key');
-  assert.equal(REGION_SAID.heading, REGION_PAGE.heading);
+  assert.equal(REGION_SAID.placesHeading, REGION_PAGE.placesHeading);
   assert.equal(REGION_SAID.buttons, REGION_PAGE.buttons);
   setPlain(false);
   assert.equal(REGION_SAID.relax.all, 'With no constraint');
@@ -173,6 +174,11 @@ test('a report\'s items that named the command line are said for the page: the w
   assert.deepEqual(Object.keys(W3ID_TEXT).filter((k) => /--[a-z]/.test(W3ID_TEXT[k])).sort(), Object.keys(PAGE_REPORT).sort());
   assert.match(PAGE_REPORT['not-w3id'], /https:\/\/w3id\.org\/your-name\//);
   // In a scholar-facing workflow: what saving the decisions says of the list of suggestions; neither kind is said twice.
+  // What a report says to a user of the command line is not said on the page, which has its own controls (N21).
+  const flags = Object.entries(LOSS_TEXT).filter(([k, w]) => /^generic-/.test(k) && / --[a-z]/.test(w));
+  assert.ok(flags.length > 5, 'control: the reports do say so');
+  for (const [k, w] of flags) { assert.doesNotMatch(pageWords(w), /--[a-z]/, k); assert.doesNotMatch(pageWords(w), /\(\)| ,| \.|\( /, k); }
+  assert.equal(pageWords('Read (above, or --sheet NAME). Then go on'), 'Read (above). Then go on');
   for (const [kind, words] of Object.entries(PLAIN_SUGGESTIONS_REPORT)) { assert.doesNotMatch(words, EXPERT, kind); assert.equal(PLAIN_REPORT[kind], undefined, kind); assert.equal(PAGE_REPORT[kind], undefined, kind); }
   assert.deepEqual(Object.keys(PLAIN_SUGGESTIONS_REPORT), ['answers-not-exported', 'publish-candidate-sets']);
   assert.match(PLAIN_SUGGESTIONS_REPORT['answers-not-exported'], /press “Save the list of suggestions” again/);

@@ -5,7 +5,7 @@
 // which is.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tokenView, giveToken, rememberToken, forgetToken, tokenFieldHtml, noteInput } from '../src/lib/token-field.js';
+import { tokenView, giveToken, rememberToken, forgetToken, tokenFieldHtml, noteInput, tokenRefused } from '../src/lib/token-field.js';
 import { TOKEN_FIELD as TF } from '../src/engine/words.js';
 
 const SECRET = 'unit-SECRET-token-5b1e';
@@ -35,6 +35,15 @@ test('Enter: kept for the tab, the field emptied, masked, Remember still offered
   const v = tokenView(k);
   assert.deepEqual(v, { has: true, kept: false, placeholder: TF.mask, state: TF.forTab, remember: true, forget: true });
   assert.ok(!JSON.stringify(v).includes(SECRET));
+});
+
+test('refused by the gazetteer: said in place of where it is kept, until another token is given (N20)', () => {
+  const k = keeper(); giveToken(k, field(SECRET));
+  assert.equal(tokenView(k).state, TF.forTab, 'control');
+  tokenRefused(k);
+  assert.equal(tokenView(k).state, 'This token was refused'); assert.equal(tokenView(k).refused, true);
+  giveToken(k, field(SECRET + 'x'));
+  assert.equal(tokenView(k).state, TF.forTab); assert.equal(tokenView(k).refused, undefined);
 });
 
 test('a value the browser filled in is emptied and never given; the same pasted, or typed then edited, is', () => {
