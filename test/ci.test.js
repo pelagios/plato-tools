@@ -18,8 +18,9 @@ const answers = (runs, asked = []) => async (url) => { asked.push(String(url)); 
 const env = (more) => ({ GITHUB_REPOSITORY: 'pelagios/plato-tools', GITHUB_SHA: SHA, GITHUB_EVENT_NAME: 'push', CI_RETRY_MS: '0', ...more });
 
 test('only Markdown changed: every path a .md, and at least one', () => {
-  assert.ok(onlyMarkdown(['README.md', 'docs/plans/A plan.MD']));
-  for (const paths of [[], ['README.md', 'src/main.js'], ['src/main.js'], ['docs/x.md.js'], ['docs/xmd'], ['.github/workflows/gates.yml', 'DEVELOPERS.md']]) assert.ok(!onlyMarkdown(paths), JSON.stringify(paths));
+  assert.ok(onlyMarkdown(['DEVELOPERS.md', 'docs/plans/A plan.MD', 'test/fixtures/x/README.md']));
+  // (README.md is given to the page by a browser check, and what is in public/ is served.)
+  for (const paths of [[], ['README.md'], ['DEVELOPERS.md', 'README.md'], ['public/notes.md'], ['public/plato/deep/notes.md'], ['DEVELOPERS.md', 'src/main.js'], ['src/main.js'], ['docs/x.md.js'], ['docs/xmd'], ['.github/workflows/gates.yml', 'DEVELOPERS.md']]) assert.ok(!onlyMarkdown(paths), JSON.stringify(paths));
 });
 
 test('what has changed since main is asked of git: the branch’s own changes, a renamed file under both its names', () => inDir((d) => {
@@ -58,12 +59,23 @@ test('a commit has passed only with a completed, successful Gates run of that ve
   assert.equal((await gatesPassed(env(), async (u) => (n++ < 2 ? new Response('', { status: 502 }) : answers([run()])(u)))).passed, true, 'asked again after a passing fault');
 });
 
-test('the full set is a push’s own to run, unless a nightly run of main has succeeded within the week', () => {
+test('the full set is a push’s own to run, unless the last run of main that was to have it, by night or by hand, succeeded within the week', async () => {
   const now = Date.now(), nightly = (days, more) => run({ event: 'schedule', created_at: new Date(now - days * DAY).toISOString(), ...more });
-  assert.ok(fullSetRanLately([nightly(FULL_SET_DAYS - 0.1)], now));
+  assert.ok(fullSetRanLately([nightly(FULL_SET_DAYS - 0.1)], now)); assert.ok(fullSetRanLately([nightly(1, { event: 'workflow_dispatch' })], now));
   for (const r of [nightly(FULL_SET_DAYS + 0.1), nightly(-1), nightly(1, { conclusion: 'failure' }), nightly(1, { event: 'push' }), nightly(1, { head_branch: 'x' }), nightly(1, { created_at: 'soon' }), nightly(1, { created_at: undefined })])
     assert.ok(!fullSetRanLately([r], now), JSON.stringify(r));
   assert.ok(!fullSetRanLately([], now));
+  // The last one is what counts, in whatever order they are given: a success before a failure is no word for what is on main now.
+  for (const conclusion of ['failure', 'cancelled', 'timed_out']) for (const event of ['schedule', 'workflow_dispatch']) {
+    const both = [nightly(1, { conclusion, event }), nightly(2)];
+    assert.ok(!fullSetRanLately(both, now) && !fullSetRanLately(both.toReversed(), now), `${event}: ${conclusion}, after a success`);
+  }
+  assert.ok(fullSetRanLately([nightly(2, { conclusion: 'failure' }), nightly(1)], now), 'put right since');
+  assert.ok(fullSetRanLately([nightly(0.1, { status: 'in_progress', conclusion: null }), nightly(1)], now), 'one not finished says nothing yet');
+  assert.ok(fullSetRanLately([nightly(0.1, { conclusion: 'failure', head_branch: 'x', event: 'workflow_dispatch' }), nightly(1)], now), 'nor does another branch’s');
+  // The failures have to be asked for, or they could not be seen.
+  const asked = []; await plan(env(), { fetching: answers([], asked), changed: () => ['a.js'] });
+  const q = new URL(asked[0]).searchParams; assert.equal(q.get('status'), 'completed'); assert.equal(q.get('branch'), 'main'); assert.equal(q.get('event'), null, 'by night and by hand');
 });
 
 test('the plan: a push leaves out what is certain and no more; the nightly run, and one by hand, leave out nothing', async () => {
@@ -118,8 +130,8 @@ test('the full set: every test with a sample is listed, the night’s run asks f
   const said = (how) => FULL_SET.map((n) => `ℹ full set: ${n}: ${how}\n`).join('');
   assert.deepEqual(notInFull(said('in full')), []); assert.deepEqual(notInFull(said('a sample')), FULL_SET); assert.deepEqual(notInFull(''), FULL_SET);
   assert.deepEqual(notInFull(said('in full') + `ℹ full set: ${FULL_SET[0]}: a sample\n`), [FULL_SET[0]]);
-  assert.match(gates, /PLATO_FULL_TESTS: \$\{\{ needs\.plan\.outputs\.full == 'true' && '1' \|\| '0' \}\}/);
-  assert.match(gates, /if: needs\.plan\.outputs\.full == 'true'\n {8}run: node test\/full-set\.js --ran unit\.log/); assert.match(gates, /^ {2}schedule:\n {4}- cron: /m);
+  assert.match(gates, /PLATO_FULL_TESTS: \$\{\{ needs\.plan\.outputs\.full != 'false' && '1' \|\| '0' \}\}/, 'in full unless plan said in so many words that it need not be');
+  assert.match(gates, /if: needs\.plan\.outputs\.full != 'false'\n {8}run: node test\/full-set\.js --ran unit\.log/); assert.match(gates, /^ {2}schedule:\n {4}- cron: /m);
   const asks = (v) => spawnSync(process.execPath, ['--input-type=module', '-e', "import { FULL } from './test/full-set.js'; console.log(FULL)"], { cwd: root, encoding: 'utf8', env: { ...process.env, PLATO_FULL_TESTS: v } });
   assert.equal(asks('1').stdout, 'true\n'); assert.equal(asks('0').stdout, 'false\n'); assert.equal(asks('').stdout, 'false\n'); assert.notEqual(asks('true').status, 0, 'a value not known is refused, not taken for the samples');
 });
@@ -129,6 +141,7 @@ test('pages.yml leaves the tests out on a push only for the word of a Gates run,
   assert.equal(pages.match(/tested=true/g).length, 2, 'that, and the commit already deployed on a run that is not a push');
   const steps = pages.split(/\n(?= {6}- )/), one = (name) => { const s = steps.filter((x) => x.includes(`- name: ${name}`)); assert.equal(s.length, 1, name); return s[0]; };
   for (const name of ['Unit and conversion tests', 'Install as npx does', 'rsvg-convert']) assert.match(one(name), /if: needs\.plan\.outputs\.tested != 'true'/);
+  assert.match(one('Unit and conversion tests'), /^ {10}PLATO_FULL_TESTS: '1'$/m, 'run here only when no Gates run vouches for the commit, so in full');
   for (const name of ['Build \\(vendors'.replace('\\', ''), 'Shaded relief', 'The vendored files', 'The site']) assert.doesNotMatch(one(name), /^ {8}if:/m, `${name} is made and checked at every deploy`);
   const none = spawnSync(process.execPath, ['scripts/ci.mjs', 'gates-passed'], { cwd: root, encoding: 'utf8', env: { ...process.env, ...env(), GITHUB_API_URL: 'http://127.0.0.1:1', GITHUB_TOKEN: '' } });
   assert.equal(none.stdout, 'false\n', none.stderr); assert.match(none.stderr, /could not be read/);

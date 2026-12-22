@@ -5,9 +5,9 @@
 # `gates`, the last job, passes only if every other did: it is the one name to ask of a commit, however
 # the rest are divided.
 # What a push may leave out, each decided by the job `plan` (scripts/ci.mjs), and only when it is certain:
-# - the browser checks, when nothing but Markdown has changed since main; `gates` passes without them then, and only then;
+# - the browser checks, when nothing but Markdown has changed since main (README.md and public/ apart, which they see); `gates` passes without them then, and only then;
 # - all but a sample of the heaviest unit tests (test/full-set.js), which the nightly run has in full, as has a run
-#   started by hand; a push has them in full too when no nightly run has succeeded for a week.
+#   started by hand; a push has them in full too when the last such run of main did not succeed, or is over a week old.
 # Push the branch and watch the run (DEVELOPERS.md, Testing); main is also tested by pages.yml.
 # No secrets: what needs a token (WHG_TOKEN) is skipped, as it is locally without one.
 name: Gates
@@ -87,9 +87,9 @@ jobs:
         run: npm test 2>&1 | tee unit.log
         env:
           PLATO_REPO: plato-repo
-          PLATO_FULL_TESTS: ${{ needs.plan.outputs.full == 'true' && '1' || '0' }}
+          PLATO_FULL_TESTS: ${{ needs.plan.outputs.full != 'false' && '1' || '0' }}
       - name: The full set was run
-        if: needs.plan.outputs.full == 'true'
+        if: needs.plan.outputs.full != 'false'
         run: node test/full-set.js --ran unit.log
       - name: Install as npx does, and run the command
         shell: bash

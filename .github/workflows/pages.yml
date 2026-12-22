@@ -115,6 +115,8 @@ jobs:
         run: npm test
         env:
           PLATO_REPO: plato-repo
+          # No Gates run vouches for this commit, so in full (test/full-set.js).
+          PLATO_FULL_TESTS: '1'
       # The tools installed as npx installs them (packed, production dependencies only, install
       # scripts run), then run: a postinstall needing a development dependency once made
       # `npx github:pelagios/plato-tools` exit 127 with nothing installed, and every test passed.

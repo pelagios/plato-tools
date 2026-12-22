@@ -4,7 +4,7 @@
 // What keeps the full set from never being run without anyone knowing:
 // - each test below says what it ran, and in a run of the full set `node test/full-set.js --ran LOG` fails unless every
 //   one of them said that it ran in full;
-// - a push is given the full set itself when no nightly run has succeeded for a week, or that cannot be read (scripts/ci.mjs);
+// - a push is given the full set itself when the last run of it on main failed or is over a week old, or that cannot be read (scripts/ci.mjs);
 // - test/ci.test.js holds the list, the tests and the workflow together.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

@@ -6059,15 +6059,16 @@ They also run every night on `main` (03:17 UTC), and by hand with `gh workflow r
 of those run everything. What a push may leave out is decided by the job **plan** (`scripts/ci.mjs`), which leaves
 a thing out only when it is certain, and says why in the run's summary (`test/ci.test.js` holds each rule):
 
-- **Only Markdown changed since `main`**: the browser jobs and same-checks are skipped, and **gates** passes
+- **Only Markdown changed since `main`**, `README.md` and `public/` apart (a browser check gives the page the one,
+  and the other is served): the browser jobs and same-checks are skipped, and **gates** passes
   without them. It does so only when plan succeeded, said that they were not needed, and they were skipped; a job
   skipped for any other reason fails it, as one that failed does. The unit tests always run (they read the README).
 - **The heaviest unit tests** (`FULL_SET` in `test/full-set.js`: 200,000 rows through the engine, and a null in every
   position of every example) run on a sample: 10,000 rows, and one position of each kind. In full they run
   every night, in a run started by hand, and with `PLATO_FULL_TESTS=1`. They cannot go unrun unnoticed: each says in
-  the log what it ran, and a run of the full set fails if one did not say "in full"; and when no nightly run has
-  succeeded for seven days (GitHub stops the schedule of a quiet repository), or GitHub cannot say, every push runs
-  them in full itself. A new one calls `amount()` and is added to `FULL_SET`.
+  the log what it ran, and a run of the full set fails if one did not say "in full"; and when the last run of it on
+  `main` (nightly or by hand) did not succeed, or is over seven days old (GitHub stops the schedule of a quiet
+  repository), or GitHub cannot say, every push runs them in full itself. So does a deploy that no Gates run vouches for. A new one calls `amount()` and is added to `FULL_SET`.
 
 - **The sections**: `e2e/app_test.py` is run in sections, each in a browser profile of its own, and
   `e2e/sections.py` is the one list of them, with about how long each takes. The job **plan** shares
