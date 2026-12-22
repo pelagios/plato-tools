@@ -526,8 +526,9 @@ readers link to those headings, so keep them.
   prefix and reported at `close()`. `teiKeyPrefixes(input)` streams the file through a `TeiReader`
   with an `onKey` hook, for the page's prefill. Entities declared with their text in the file's own DOCTYPE are given to
   saxes' `ENTITIES`; an external entity is never read. They may add at most `ENTITY_TEXT_MAX` characters
-  to the file (counted as entities are written out within entities in `doctype()`, and again at each use,
-  beyond the length of the reference), past which the file is refused. The file is parsed as a stream with saxes, with
+  to the file, or 8 times what has been read of it if that is more (`entityLimit()`): one entity written
+  out in `doctype()`, and all uses together, beyond the length of the reference; the DOCTYPE's entities
+  together, four times that. Past it the file is refused, naming the entity that adds most. The file is parsed as a stream with saxes, with
   no DOM (a Web Worker has none); the only thing held to the end is a place name waiting for a
   `<place>` later in the file, indexed by the id it waits for. The edition, from its `teiHeader`, is the source; a place name's
   `xml:id` is never the attestation's `@id`. A file that declares an encoding other than UTF-8 is
@@ -704,11 +705,14 @@ readers link to those headings, so keep them.
 - **Rows made one place** (`columns.js`, `generic.js`; #42). A heading that only ends in `uri`, `url` or
   `iri`, or is `link`, is weak evidence of the place's address (`weakAddress`): it is a note when the
   table has a column of ids (`link` excepted), when it names something else's address (`source_url`,
-  `image_url`: `namesOtherThing`, also left out of `gazetteerColumns`), when another column plainly is
-  the address, or when two sampled rows give one value. Rows that do share an address, guessed or
-  chosen, are always reported (`sayMerged`): with different ids (`generic-address-merges-ids`), with
-  different names (`generic-address-merges-names`), or as a note (`generic-address-shared`), except two
-  rows with one id and one name. `Map(address → its first row, id and name)` is held, never a row.
+  `image_url`: `otherThing`, also left out of `gazetteerColumns`), when two sampled rows give one value
+  that is not a known gazetteer's (`isGazetteerAddress`), or when another column is taken: a plain one
+  (`uri`, `wikidata`), unless it names an address on fewer sampled rows and on fewer than half, or a
+  fuller weak one; a page or a region (`county_uri`: `weakest`) gives way to any. Rows that do share an
+  address are always reported (`sayMerged`), except two with one id and one name: a warning for different
+  ids (`generic-address-merges-ids`), and for different names where the column is a weak guess
+  (`generic-address-merges-names`; `guessedAddress`, which also knows the guess given back unchanged, as
+  the page always gives it), else a note (`generic-address-shared`). `Map(address → its first row, id and name)` is held, never a row.
 - **Years and ids as other programs write them** (`columns.js`, `generic.js`). `1300.0` is the year 1300
   (pandas writes a column of years with a gap so). A start after its end is carried and reported
   (`generic-dates-reversed`). An id a workbook shows otherwise than it stores it (7 as `007`) makes its
