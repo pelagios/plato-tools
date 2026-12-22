@@ -39,7 +39,7 @@ export function notIncluded(left) {
 
 // ---- The columns -------------------------------------------------------------------------------------------
 /** The button that ends a step that is the scholar's own, by its operation; `looked`, whether the map is open. */
-export const doneWords = (op, looked = false) => (op === 'read.columns' ? 'The columns are right' : op === 'map.view' ? (looked ? 'Looks right: go on to download' : 'Go on to download') : op === 'lookup.levels' ? 'Go on to your places' : 'This step is done');
+export const doneWords = (op, looked = false, pasted = false) => (op === 'read.columns' ? (pasted ? 'Go on' : 'The columns are right') : op === 'map.view' ? (looked ? 'Looks right: go on to download' : 'Go on to download') : op === 'lookup.levels' ? 'Go on to your places' : 'This step is done');
 
 // ---- The lookup -------------------------------------------------------------------------------------------
 const PACE = 600;   // the searches a minute WHG takes from one account (gazetteer/whg.js, A3), which a lookup of any length is paced to

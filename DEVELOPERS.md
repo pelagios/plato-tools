@@ -6227,7 +6227,19 @@ and every other workflow and tool behaves as before.
 - **What a lookup sends is one sentence** (`lookupSends()`), made from the parameters its searches carry, so
   that it cannot leave one out; the counts and the filters are under "Details". Which places to look up is
   not asked until some have been. Outside a scholar-facing workflow the panel says its queries as it did.
-- **WHG is allowed with one reload and no dialog**: at the start by the card (`whg-ask.js`), or at the lookup.
+- **WHG is allowed with one reload and no dialog**, at the lookup, by the button that needs it: `whgAsk({ plain })` asks
+  nothing at the start of this workflow (the other workflows that look places up still have the card there).
+- **The columns' questions stand under the title, before the button** (`renderColumnOffers()`, `asksUnder()`): a last row that
+  reads as a total (`totalRow()` in `hermes/columns.js`) is asked about, and left out only when told to
+  (`withoutRows`, the sheet's row numbers, kept with the columns as `reading`, which `bin/plato-tools.mjs` honours); a
+  column of the table's own numbers is offered as the ids before any are made up; and the regions. Nothing is
+  left out, and no answer assumed, unasked.
+- **A pasted list is shown as names** (`drawPasted()`, `hermes/pasted.js`), its table of columns one press away: a list's
+  number before a name, and a region after a comma, are each asked about, and the list made again as answered.
+- **The user's places are the rows of the table.** The regions a lookup adds to the dataset are not counted, listed on
+  the map or written to the spreadsheet as rows; what each was matched to is in columns on the rows within it.
+- **In the list of steps a group that is done is folded to a line** where the list would not fit the window
+  (`foldDone()`), with a button to show it; the numbers of the steps after it do not change.
 - **"Scope" is said as narrowing the search** (`SCOPE_SAID`); what it is and does is `scope-page.js`'s, unchanged.
 - **At the map, looking comes first** (`lookOnly()` in `src/chora/app.js`): the count, the places without a
   location by name (`loaded.unlocated`), and each place named beside its point (up to 60 places); historical maps

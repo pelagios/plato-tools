@@ -5,8 +5,8 @@
 import { fmtBytes, formatName, progressText, summary, groups, draftNote, explainedLines } from './engine/words.js';
 import { COLUMN_CHOICES, COLUMN_WORDS, columnWarnings, columnProblem, READING_WORDS, PASTE_WORDS } from './engine/words.js';
 import { mappingToSave, levelChoices, ROW_NUMBER, ROW_NUMBER_REASON, rowNumberId, noDegrees, commaWords } from './engine/hermes/columns.js';
-import { PLAIN_COLUMNS, PLAIN_CHOICES, choiceGroups, plainReason, plainWarning, plainFile, whgMissing, regionColumns } from './engine/plain-columns.js';
-import { pastedListFile } from './engine/hermes/pasted.js';
+import { ownNumbers, PLAIN_COLUMNS, PLAIN_CHOICES, choiceGroups, plainReason, plainWarning, plainFile, whgMissing, regionColumns } from './engine/plain-columns.js';
+import { pastedListFile, pastedLines, pastedDoubts, PASTED_FILE_NAME } from './engine/hermes/pasted.js';
 // Hermes: grouping similar spellings for lookup, a panel of its own (src/hermes-spellings.js).
 import { spellingsPanel } from './hermes-spellings.js';
 import { splitMatching } from './engine/hermes/cluster.js';
@@ -34,7 +34,7 @@ import { RELOAD_LOSES } from './lib/permission-words.js';
 import { LOOKUP_WORDS, TOKEN_FIELD, SCOPE_WORDS } from './engine/words.js';
 import { createLookup, WHG_ENDPOINT, isWhg, whgLang } from './engine/gazetteer/index.js';
 import { languageCombobox } from './krisis/lang-combobox.js';
-import { showTokenView, giveToken, rememberToken, forgetToken, noteInput, tokenHelpHtml } from './lib/token-field.js';
+import { showTokenView, giveToken, rememberToken, forgetToken, noteInput, tokenHelpHtml, tokenRefused } from './lib/token-field.js';
 import { runLookup, planLookup, gazetteerPermission, permittedFetch, serviceOf, iriFromTemplate, iriVia, manifestSettings, newWork, defaultChoice, licenceOf, PLACE_CHOICES, WHG_REQUESTS_A_DAY } from './engine/krisis/lookup.js';
 import { mountWikidata } from './krisis/wikidata-panel.js';
 import { candidateSource } from './engine/krisis/identity.js';
@@ -43,7 +43,7 @@ import { runLevel, runPlaces, countryCheck } from './engine/krisis/lookup.js';
 import { seedRegions, levelsOf, regionNodes, decideRegion, settleRegion, undo as undoRegion, selectLevel, matchesOf, lastQueryOf } from './engine/krisis/regions.js';
 import { REGION_WORDS } from './engine/words.js';
 // The panels' words in a scholar-facing workflow (plain-panels.js): the tools' own outside one.
-import { REGION_SAID as RP, ONE_LEVEL, USE_BOTH, PAGE_REPORT, PLAIN_SUGGESTIONS, PLAIN_SUGGESTIONS_REPORT, plainExported } from './engine/plain-panels.js';
+import { REGION_SAID as RP, ONE_LEVEL, USE_BOTH, PAGE_REPORT, pageWords, PLAIN_SUGGESTIONS, PLAIN_SUGGESTIONS_REPORT, plainExported } from './engine/plain-panels.js';
 import { shows, regionOffer, lookUpRegions, regionsOpen, regionsLooked, regionsDecided, reviewTally, runsItself } from './engine/plain-flow.js';
 import { levelNames, levelLabel, navigator as levelNavigator, firstOpen, chainOf, placeChain, constraintLine, shownConstraint, notesOf, relaxOptions, costOf, levelRegions, unsettledOf, placesToLook, lockedPlaces, wouldClear, priorOf, restorePrior, nameOf, regionDomId, certaintyChoices, CERTAINTY_DEFAULT, regionMatchOptions, chooseRegion } from './krisis/region-page.js';
 import { tallyOf } from './engine/krisis/tally.js';
@@ -154,7 +154,8 @@ function choose(list) {
 /** The line for the file chosen: what it is; for a table of places, how many places and columns it has, once they are counted (onColumnsCount). */
 function sayChosen() {
   const counted = isTable(input) ? countedWords() : null, plain = isPlain() ? plainFile(input) : null;
-  $('chosen-line').querySelector('.chosen-what').textContent = isPlain() && (counted || plain) ? `${files.map((f) => f.name).join(', ')}: ${counted || plain}` : `${chosenWords(files)}: ${formatName(input)}${counted ? `: ${counted}` : ''}`;
+  const listed = isPlain() && isPasted() && pastedOf?.file === files[0] && pastedOf.names.length;
+  $('chosen-line').querySelector('.chosen-what').textContent = listed ? PLAIN_COLUMNS.pasted.line(listed) : isPlain() && (counted || plain) ? `${(!counted && methodos?.tableName()) || files.map((f) => f.name).join(', ')}: ${counted || plain}` : `${chosenWords(files)}: ${formatName(input)}${counted ? `: ${counted}` : ''}`;
   const p = $('chosen').querySelector('p'), said = p?.querySelector('.table-count');
   if (said) said.textContent = counted ? ` ${counted.charAt(0).toUpperCase()}${counted.slice(1)}.` : '';
 }
@@ -455,7 +456,7 @@ function reportHtml(report, action) {
     // An item whose own words name the command line (a flag the page has not) is said for the page, in a workflow or not (plain-panels.js PAGE_REPORT).
     const said = (i) => (isPlain() && (PLAIN_REPORT[i.kind] || PLAIN_SUGGESTIONS_REPORT[i.kind])) || PAGE_REPORT[i.kind] || null;
     out.push(`<div class="report-group ${sev}"><h3>${title}</h3><p>${intro}</p>` + items.map((i) =>
-      `<details class="item" data-kind="${escapeHtml(String(i.kind ?? ''))}"><summary>${escapeHtml(said(i) || i.message)}<span class="count">× ${i.count.toLocaleString('en-GB')}</span></summary>${said(i) ? `<p class="in-full">${escapeHtml(i.message)}</p>` : ''}${i.examples.length ? `<ul>${i.examples.map((e) => `<li>${escapeHtml(String(e))}${explained(i, e)}</li>`).join('')}</ul>` : ''}</details>`).join('') + '</div>');
+      `<details class="item" data-kind="${escapeHtml(String(i.kind ?? ''))}"><summary>${escapeHtml(said(i) || pageWords(i.message))}${i.count > 1 ? `<span class="count">× ${i.count.toLocaleString('en-GB')}</span>` : ''}</summary>${said(i) ? `<p class="in-full">${escapeHtml(pageWords(i.message))}</p>` : ''}${i.examples.length ? `<ul>${i.examples.map((e) => `<li>${escapeHtml(String(e))}${explained(i, e)}</li>`).join('')}</ul>` : ''}</details>`).join('') + '</div>');
   }
   return out.join('');
 }
@@ -515,7 +516,9 @@ const isTable = (inp) => inp?.format === 'csv' || inp?.format === 'geojson';
 // A workbook read as a table of places: the sheet read (the first not hidden, until another is
 // chosen), sent with every command that reads the table.
 const isSheet = (inp) => inp?.format === 'csv' && inp.container === 'workbook';
-const sheetOption = () => ({ ...(isSheet(input) && input.sheet !== undefined ? { sheet: input.sheet } : {}), ...(headingFor === input && headingRow ? { headingRow } : {}) });
+const sheetOption = () => ({ ...(isSheet(input) && input.sheet !== undefined ? { sheet: input.sheet } : {}), ...(headingFor === input && headingRow ? { headingRow } : {}), ...(totalFor === input && withoutRows.length ? { withoutRows } : {}) });
+// The rows the user says are no places (the total at the table's foot), by their numbers in the file; what they said; and whether the total found was kept.
+let totalFor = null, withoutRows = [], totalSaid = null, totalKept = false;
 // The row the headings are in, once the user has said (the engine's own reading of it otherwise: hermes/heading-row.js),
 // for the file detected and the sheet read; sent with the sheet, by every command that reads the table.
 let headingFor = null, headingRow = null, headingBefore = null, headingFault = null;
@@ -530,6 +533,7 @@ function applyReading(r) {
   if (!r) return;
   if (isSheet(input) && input.sheets.some((s) => s.name === r.sheet)) input.sheet = r.sheet;
   if (Number.isInteger(r.headingRow)) { headingFor = input; headingRow = r.headingRow; }
+  if (Array.isArray(r.withoutRows)) { totalFor = input; withoutRows = [...r.withoutRows]; totalSaid = null; totalKept = false; }
   if (typeof r.firstRowIsPlace === 'boolean') { firstRowOption(); firstRowOn = r.firstRowIsPlace; if ($('reading-firstRowIsPlace')) $('reading-firstRowIsPlace').checked = firstRowOn; }
 }
 // A table of one column that may have no heading row (input.js, headingDoubt): its first row is read as
@@ -575,7 +579,7 @@ function onColumns(d) {
     // A column of a gazetteer's ids: the pattern suggested for it, and the patterns confirmed (or saved).
     patterns: own(d.patterns || {}), suggested: own(d.suggested || {}), first: own(d.mapping),
     // The columns of values that look like dates, and the row the headings were read from.
-    dated: own(d.dated || {}), demoted: own(d.demoted || {}), heading: d.heading || null,
+    dated: own(d.dated || {}), renamed: d.renamed || [], demoted: own(d.demoted || {}), heading: d.heading || null,
     // A region's level ("within"), and a column split into levels, as the engine read them (columns.js).
     levels: own(d.levels || {}), splits: own(Object.fromEntries(Object.entries(d.splits || {}).map(([h, x]) => [h, { ...x, levels: [...x.levels] }]))) };
   // A saved matching that numbers the rows (columns.js, ROW_NUMBER): the made column is shown last, as "Number the rows" adds it.
@@ -583,7 +587,9 @@ function onColumns(d) {
   // A column the saved matching gives, and the engine took as given, says so in the page's words;
   // one it could not take keeps the engine's reason.
   if (d.saved) for (const h of d.headers) if (d.reasons[h] && d.problems.every((p) => p.example !== h && !String(p.example).startsWith(`${h}: `))) columns.reasons[h] = W.saved;
-  columns.messages = d.saved ? [W.loaded(columnsFrom || ''), ...d.problems.map(columnProblem)] : [];
+  // The same table without its total: the columns are as they were left, and nothing is said of a matching loaded.
+  if (sameColumns?.id === d.id) { Object.assign(columns, { reasons: sameColumns.was.reasons, first: sameColumns.was.first, messages: sameColumns.was.messages }); sameColumns = null; }
+  else columns.messages = d.saved ? [W.loaded(columnsFrom || ''), ...d.problems.map(columnProblem)] : [];
   renderColumns();
   spellings.columns(columns.headers, columns.headers.find((h) => columns.mapping[h] === 'name'));
   // Krisis: the matching a resumed review was made with, as read for the file chosen, is the one its Finish compares with.
@@ -594,8 +600,9 @@ function onColumns(d) {
 /** How many rows the table has (the engine counts them after the columns are shown; not for a large file). */
 function onColumnsCount(d) {
   if (d.id !== columnsAsked || !columns || d.rows === undefined) return;
-  columns.counts = { rows: d.rows, empty: d.empty, filled: Object.assign(Object.create(null), d.filled) };
+  columns.counts = { rows: d.rows, empty: d.empty, numbered: d.numbered || [], total: d.total || null, filled: Object.assign(Object.create(null), d.filled) };
   sayChosen();
+  renderColumnWarnings();   // (a total at the foot, and a column of numbers, are known once every row is read)
   state.columns.counted = countedWords();
   methodos.offerMap();
 }
@@ -620,6 +627,7 @@ function countedWords() {
 function useHeadings(row) {
   headingBefore = headingFor === input ? headingRow : null; headingFault = null;
   headingFor = input; headingRow = row;
+  totalFor = null; withoutRows = [];
   columns = null; state.columns = null;
   spellings.reset(true);
   requestColumns();
@@ -629,13 +637,25 @@ function useHeadings(row) {
 function chooseSheet(name) {
   if (!isSheet(input) || !input.sheets.some((s) => s.name === name)) return;
   input.sheet = name;
-  headingRow = null;   // another sheet's headings are its own
+  headingRow = null; totalFor = null; withoutRows = [];   // another sheet's headings, and its total, are its own
   $('chosen').querySelector('p').innerHTML = `This looks like <span class="detected">${escapeHtml(formatName(input))}</span>.`;
   columns = null; state.columns = null;
   spellings.reset(true);   // groups found in another sheet are not this one's
   requestColumns();
   gateOnColumns();
 }
+/** The total at the foot of the table left out, or put back: the table is read again, its columns as they are. */
+let sameColumns = null;
+function leaveOut(rows, said = null) {
+  if (!columns || state.columnsLocked) return;
+  if (totalFor !== input) totalFor = input;
+  withoutRows = rows; totalSaid = said; totalKept = !rows.length;
+  const was = columns;
+  requestColumns(columnOptions(), columnsFrom);
+  sameColumns = { id: columnsAsked, was };
+}
+const totalAsked = () => !!columnsStep() && !!columns?.counts?.total && !(totalFor === input && totalKept);
+const columnsStep = () => (isPlain() && workflowStep?.op === 'read.columns' && columns ? workflowStep : null);
 // ---- Hermes: "Number the rows" (D1, 13 November 2026) ---------------------------------------------
 // A table with no column of ids or addresses is offered one press that gives each row a plain id,
 // row-1, row-2… by its place in the file. It is a made column, "(row number)" in the matching (so a
@@ -645,7 +665,7 @@ function chooseSheet(name) {
 const idsBox = Object.assign(document.createElement('div'), { id: 'columns-ids', className: 'columns-ids' });
 function idsUnder(on) {
   if (on === !!idsBox.parentElement) return;
-  if (on) { idsBox.innerHTML = `<button type="button" id="columns-number"></button><p id="columns-no-ids">${escapeHtml(PLAIN_COLUMNS.noIds)}</p>`; $('step-own').prepend(idsBox); } else { idsBox.remove(); idsBox.replaceChildren(); }
+  if (on) { idsBox.innerHTML = '<p id="columns-own-ask" hidden></p><button type="button" id="columns-own" hidden></button> <button type="button" id="columns-number"></button><p id="columns-no-ids"></p>'; $('step-own').prepend(idsBox); } else { idsBox.remove(); idsBox.replaceChildren(); }
   $('step-own').hidden = !$('step-own').children.length;
   methodos?.columnsChanged();
 }
@@ -665,8 +685,16 @@ function numberRows({ goOn = false } = {}) {
   // (That button is not shown while the rows need numbers: src/methodos/page.js.)
   if (goOn && canGoOn() && done && !done.disabled) done.click();
 }
+/** The table's own column of numbers taken as its ids, and the step gone on from, as "Number the rows and continue" does. */
+function useOwnNumbers() {
+  const h = ownNumbers(columns?.mapping, columns?.counts?.numbered), go = canGoOn(), i = columns?.headers.indexOf(h);
+  if (h === null || h === undefined || state.columnsLocked) return;
+  $(`column-${i}`).value = 'id'; chooseColumn(i, 'id'); gateOnColumns();
+  const done = $('methodos-done');
+  if (go && done && !done.disabled) done.click();
+}
 /** Whether nothing but the rows' numbers stands between the columns and the next step: no other warning, and no question about regions open. */
-const canGoOn = () => !!regionStep() && !regionsAsked() && !state.columns.warnings.some((w) => w !== COLUMN_WORDS.noIds);
+const canGoOn = () => !!regionStep() && !regionsAsked() && !totalAsked() && !state.columns.warnings.some((w) => w !== COLUMN_WORDS.noIds);
 function removeRowNumbers() {
   if (!rowsNumbered()) return;
   columns.headers = columns.headers.filter((h) => h !== ROW_NUMBER);
@@ -702,7 +730,7 @@ function renderColumns() {
       + `<td id="column-why-${i}" class="why-guess">${why(h)}</td></tr>`;
   }).join('');
   $('columns').innerHTML = `<h3 id="columns-h">${W.heading}</h3>${sheetControl()}<p>${escapeHtml(plain ? W.intro : `${W.intro(geojson)} ${W.base}`)}</p>`
-    + headingControl() + '<div id="columns-regions" class="columns-offer" aria-live="polite" hidden></div>'
+    + headingControl()
     + `<p id="columns-locked" class="columns-locked" hidden>${escapeHtml(REVIEW_WORDS.columnsLocked)}</p>`
     + `<div class="columns-scroll"><table class="columns-table"><caption>${escapeHtml(W.caption(files[0]?.name || '', geojson))}</caption>`
     + `<thead><tr><th scope="col">${W.column}</th><th scope="col">${W.examples}</th><th scope="col">${W.readAs}</th><th scope="col">${W.why}</th></tr></thead><tbody>${rows}</tbody></table></div>`
@@ -771,16 +799,58 @@ function regionsOffered() {
   return { cols, on, refused: !on && regionsRefused === methodos.id() };   // open until one is pressed
 }
 const regionsAsked = () => { const o = regionsOffered(); return !!o && !o.on && !o.refused; };
+// Both questions, the total's and the regions', stand under the step's title, before its button: neither is needed to go on, and each says what follows if it is passed over.
+const asksBox = Object.assign(document.createElement('div'), { className: 'columns-asks', innerHTML: '<div id="columns-pasted" class="columns-pasted" hidden></div><div id="columns-total" class="columns-offer" aria-live="polite" hidden></div><div id="columns-regions" class="columns-offer" aria-live="polite" hidden></div>' });
 function renderColumnOffers() {
-  const box = $('columns-regions'), hint = $('columns-whg');
-  if (!box || !columns) return;
-  const o = regionsOffered(), P = PLAIN_COLUMNS;
+  const [list, sums, box] = asksBox.children, hint = $('columns-whg');
+  if (!hint || !columns) return;
+  const o = regionsOffered(), P = PLAIN_COLUMNS, step = columnsStep(), press = (act, words) => `<button type="button" data-total="${act}">${escapeHtml(words)}</button>`;
+  const left = step && totalFor === input && withoutRows.length, total = step ? columns.counts?.total : null;
+  const totals = [left ? `<p>${escapeHtml(P.totalGone(totalSaid))} ${press('back', P.totalBack)}</p>` : '',
+    !total ? '' : totalAsked() ? `<p>${escapeHtml(P.total(total.cells))}</p><p>${press('out', P.totalOut)} ${press('keep', P.totalKeep)}</p>` : `<p>${escapeHtml(P.totalKept)} ${press('out', P.totalOut)}</p>`].join('');
+  sums.hidden = !totals;
+  if (sums.innerHTML !== totals) sums.innerHTML = totals;
   box.hidden = !o;
   const html = !o ? '' : o.refused ? `<p>${escapeHtml(P.regionsNotUsed)} <button type="button" data-regions="yes">${escapeHtml(P.regionsUse)}</button></p>` : o.on ? `<p>${escapeHtml(P.regionsOn(o.cols))} <button type="button" data-regions="no">${escapeHtml(P.regionsOff)}</button></p>`
     : `<p>${escapeHtml(P.regions(o.cols))}</p><p><button type="button" data-regions="yes">${escapeHtml(P.regionsYes)}</button> <button type="button" data-regions="no">${escapeHtml(P.regionsNo)}</button></p>`;
   if (box.innerHTML !== html) box.innerHTML = html;
+  drawPasted(list, !!step);
+  asksUnder(!list.hidden || !sums.hidden || !box.hidden);
   const missing = regionStep() ? whgMissing(columns.mapping) : [];
   hint.hidden = !missing.length; hint.textContent = missing.length ? P.whg(missing) : '';
+}
+// A list pasted here has columns its user never made ("id", "name"): its names are shown in their place, with the two things
+// a list has that no name does, a number before it and a region after it, each asked about and never taken off unasked.
+const pastedKept = new Set();   // what was asked of the list and answered "Keep": for this list, until another is pasted
+let pastedOf = null, pastedTable = false;   // { file, names, regions } of the list chosen; whether its table of columns is shown
+const isPasted = () => files.length === 1 && files[0].name === PASTED_FILE_NAME && !!columns && columns.headers[0] === 'id' && columns.headers[1] === 'name';
+function drawPasted(box, step) {
+  const on = step && isPasted(), P = PLAIN_COLUMNS.pasted;
+  box.hidden = !on; $('columns').classList.toggle('is-pasted', on && !pastedTable);
+  if (!on) return;
+  if (pastedOf?.file !== files[0]) {
+    const file = files[0];
+    pastedOf = { file, names: [], regions: null };
+    file.text().then((t) => { if (pastedOf.file === file) { Object.assign(pastedOf, pastedLines(t)); renderColumnOffers(); sayChosen(); } });
+  }
+  const { names, regions } = pastedOf, doubts = pastedDoubts(names), press = (act, words) => `<button type="button" data-pasted="${act}">${escapeHtml(words)}</button>`;
+  if (!names.length) { box.innerHTML = ''; return; }
+  const asks = [doubts.listed && !pastedKept.has('listed') ? `<div class="columns-offer" data-asks="listed"><p>${escapeHtml(P.listed(doubts.listed))}</p><p>${press('unlist', P.unlist(doubts.listed.count))} ${press('keep-listed', P.keep)}</p></div>` : '',
+    doubts.followed && !regions && !pastedKept.has('followed') ? `<div class="columns-offer" data-asks="followed"><p>${escapeHtml(P.followed(doubts.followed))}</p><p>${press('apart', P.apart)} ${press('keep-followed', P.keep)}</p></div>` : ''].join('');
+  const html = `<h3>${escapeHtml(P.head(names.length))}</h3><ul class="pasted-names">${names.slice(0, 12).map((n, i) => `<li>${escapeHtml(n)}${regions?.[i] ? ` <span class="muted">(${escapeHtml(regions[i])})</span>` : ''}</li>`).join('')}${names.length > 12 ? `<li class="muted">${escapeHtml(P.more(names.length - 12))}</li>` : ''}</ul>${asks}`
+    + `<p><button type="button" class="link" data-pasted="table" aria-expanded="${pastedTable}" aria-controls="columns">${escapeHtml(pastedTable ? P.noTable : P.table)}</button></p>`;
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
+/** The list made again as the user has said its lines are to be read, and chosen in place of the one before. */
+function pastedAgain(how) {
+  const { names, regions } = pastedOf, text = names.map((n, i) => (regions?.[i] ? `${n}, ${regions[i]}` : n)).join('\n');
+  const f = pastedListFile(text, { regions: !!regions, ...how });
+  if (f) { choose([f]); keepChoice([f]); }
+}
+function asksUnder(on) {
+  const title = $('workflow-title');
+  if (on && title.nextElementSibling !== asksBox) title.after(asksBox);
+  if (!on) asksBox.remove();
 }
 // Krisis: while a review is shown, the columns are read as the review was made, and cannot be chosen
 // one by one; a saved matching can still be loaded, and Finish then sends it, and says it differs.
@@ -822,6 +892,9 @@ function extraControls(h, i) {
   const W = COLUMN_WORDS, c = columns;
   if (c.mapping[h] === 'note' && Object.hasOwn(c.dated, h) && !Object.values(c.mapping).some((f) => ['date', 'start', 'end'].includes(f))) {
     return `<small class="column-hint" data-hint="date">${escapeHtml(W.datesLook)} <button type="button" data-date-column="${i}" aria-label="${escapeHtml(W.datesUseLabel(h))}">${escapeHtml(W.datesUse)}</button></small>`;
+  }
+  if (c.mapping[h] === 'note' && c.renamed.includes(h)) {
+    return `<small class="column-hint" data-hint="names">${escapeHtml(W.namesLook)} <button type="button" data-names-column="${i}" aria-label="${escapeHtml(W.namesUseLabel(h))}">${escapeHtml(W.namesUse)}</button></small>`;
   }
   if (c.mapping[h] === 'within' && Object.hasOwn(c.levels, h)) {
     const options = levelChoices(c.levels[h], usedLevels()).map((l) => `<option value="${l}"${l === c.levels[h] ? ' selected' : ''}>${l}</option>`).join('');
@@ -910,7 +983,12 @@ function renderColumnWarnings() {
   const box = $('columns-warnings'), number = () => $('columns-number');
   if (box.dataset.drawn !== html) { box.innerHTML = html; box.dataset.drawn = html; if (plain) methodos?.columnsChanged(); }
   if (number() && plain) {
-    const go = canGoOn(), words = go ? P.numberAndGo : P.number;
+    // A column that may hold the table's own numbers is asked about first; the rows are numbered instead only if it does not.
+    const own = ownNumbers(columns.mapping, columns.counts?.numbered), ask = $('columns-own-ask'), use = $('columns-own'), said = own === null ? P.noIds : P.ownNumbersNote;
+    ask.hidden = use.hidden = own === null; use.disabled = !!state.columnsLocked;
+    if (own !== null && ask.textContent !== P.ownNumbers(own)) { ask.textContent = P.ownNumbers(own); use.textContent = P.useOwn; }
+    if ($('columns-no-ids').textContent !== said) $('columns-no-ids').textContent = said;
+    const go = canGoOn(), words = own !== null ? P.numberInstead : go ? P.numberAndGo : P.number;
     if (number().textContent !== words) number().textContent = words;
     number().toggleAttribute('data-go-on', go);
   }
@@ -950,6 +1028,7 @@ function chooseColumn(i, field) {
   if ($('reading-sameId')?.checked && !hasIdColumn()) { $('reading-sameId').checked = false; readingMessage(READING_WORDS.sameIdNoId); }
   renderColumnWarnings();
   sayChosen();
+  methodos.offerMap();   // (a table is offered to be put on a map once a column holds its places' names)
 }
 function dropPattern(h, i) {
   delete columns.patterns[h];
@@ -979,9 +1058,9 @@ function saveMatching() {
   const mapped = columns.headers.map((h) => `${JSON.stringify(h)}: ${JSON.stringify(saved[h])}`);
   // With groups of spellings ticked, the mapping and the groups side by side ({ columns, clusters },
   // src/engine/hermes/cluster.js): never inside the mapping, where any key could be a column's heading.
-  const groups = spellings.confirmed(), { headingRow: row } = sheetOption();
+  const groups = spellings.confirmed(), { sheet: _, ...rows } = sheetOption();
   // The row of the headings, where the user has said it, is saved beside them ({ columns, reading }).
-  const beside = { ...(Object.keys(groups).length ? { clusters: groups } : {}), ...(row ? { reading: { headingRow: row } } : {}) };
+  const beside = { ...(Object.keys(groups).length ? { clusters: groups } : {}), ...(Object.keys(rows).length ? { reading: rows } : {}) };
   const text = Object.keys(beside).length
     ? `{\n  "columns": {\n${mapped.map((l) => `    ${l}`).join(',\n')}\n  }${Object.entries(beside).map(([k, v]) => `,\n  "${k}": ${JSON.stringify(v, null, 2).replace(/\n/g, '\n  ')}`).join('')}\n}\n`
     : `{\n${mapped.map((l) => `  ${l}`).join(',\n')}\n}\n`;
@@ -1007,17 +1086,28 @@ async function loadMatching(file) {
   }
   requestColumns(mapping, file.name);
 }
-idsBox.addEventListener('click', (e) => { if (e.target.id === 'columns-number') numberRows({ goOn: 'goOn' in e.target.dataset }); });
+idsBox.addEventListener('click', (e) => { if (e.target.id === 'columns-number') numberRows({ goOn: 'goOn' in e.target.dataset }); else if (e.target.id === 'columns-own') useOwnNumbers(); });
+asksBox.addEventListener('click', (e) => {
+  const { regions, total, pasted } = e.target.dataset;
+  if (pasted) {
+    if (pasted === 'unlist') pastedAgain({ unlisted: true });
+    else if (pasted === 'apart') pastedAgain({ regions: true });
+    else if (pasted === 'table') { pastedTable = !pastedTable; renderColumnOffers(); asksBox.querySelector('[data-pasted="table"]')?.focus(); }
+    else { pastedKept.add(pasted.replace('keep-', '')); renderColumnOffers(); }
+  } else if (regions) {
+    const yes = regions === 'yes', s = regionStep();
+    regionsRefused = yes ? null : methodos.id();
+    if (s && s.answers['has-regions'] !== yes) methodos.answer('has-regions', yes);
+    renderColumnWarnings();   // the offer goes, or says what was chosen once the plan is made again (onStep)
+  } else if (total === 'out') leaveOut([...(totalFor === input ? withoutRows : []), columns.counts.total.row], [...(totalSaid || []), ...columns.counts.total.cells]);
+  else if (total === 'back') leaveOut([]);
+  else if (total === 'keep') { if (totalFor !== input) { totalFor = input; withoutRows = []; totalSaid = null; } totalKept = true; renderColumnWarnings(); }
+});
 $('columns').addEventListener('click', (e) => {
   if (e.target.id === 'columns-number') numberRows({ goOn: 'goOn' in e.target.dataset });
   else if (e.target.dataset.headingRow) useHeadings(Number(e.target.dataset.headingRow));
   else if (e.target.dataset.dateColumn) { const i = Number(e.target.dataset.dateColumn); $(`column-${i}`).value = 'date'; chooseColumn(i, 'date'); $(`column-${i}`).focus(); }
-  else if (e.target.dataset.regions) {
-    const yes = e.target.dataset.regions === 'yes', s = regionStep();
-    regionsRefused = yes ? null : methodos.id();
-    if (s && s.answers['has-regions'] !== yes) methodos.answer('has-regions', yes);
-    renderColumnWarnings();   // the offer goes, or says what was chosen once the plan is made again (onStep)
-  }
+  else if (e.target.dataset.namesColumn) { const i = Number(e.target.dataset.namesColumn); $(`column-${i}`).value = 'alternativeNames'; chooseColumn(i, 'alternativeNames'); $(`column-${i}`).focus(); }
   else if (e.target.id === 'columns-unnumber') removeRowNumbers();
 });
 $('columns').addEventListener('change', (e) => {
@@ -1211,6 +1301,7 @@ $('picker').onchange = (e) => { const list = [...e.target.files]; choose(list); 
   $('paste-use').onclick = () => {
     const f = pastedListFile($('paste-text').value);
     $('paste-message').textContent = f ? '' : P.empty;
+    pastedKept.clear();
     if (f) { choose([f]); keepChoice([f]); }
   };
 }
@@ -1454,7 +1545,7 @@ function expertFold() {
   if (!plain) box.open = false;
   box.querySelector('summary').textContent = EXPERT_SUMMARY; box.querySelector('.expert-note').textContent = EXPERT_NOTE;
   plainWords(plain);
-  if (!plain || op !== 'read.columns' || !columns) idsUnder(false);
+  if (!plain || op !== 'read.columns' || !columns) { idsUnder(false); asksUnder(false); $('columns').classList.remove('is-pasted'); }
   if (columns && $('columns-warnings')) renderColumnWarnings();   // what is said of the columns follows the step, and the answer on regions
   // The step is said in the centre's title: step 2's own heading ("Check it, convert it, …") is for the tools used on their own.
   $('action-h').hidden = plain;
@@ -1848,6 +1939,8 @@ methodos = mountMethodos({
     headings: () => columns?.headers || [],
     // How many places the table chosen has, once counted, where each row is one; else null (the opening's offer to put them on a map).
     placesCounted: () => columnsAsPlaces()?.places ?? null,
+    // Whether a column is read as the places' names: a table of anything else is not offered to be put on a map.
+    hasNames: () => !!columns && (Object.values(columns.mapping).includes('name') || Object.values(columns.splits).some((x) => x.firstIsName)),
     // Whether a run may begin now: nothing running, and the file chosen recognised, its columns read.
     idle: () => !busy && !looking && state.phase !== 'detecting' && !columnsPending(),
     run: (op) => { if (op === 'apply') { finishReview(); return; } if (op === 'convert') fillTargets(); start(op); },
@@ -1868,6 +1961,7 @@ methodos = mountMethodos({
     regionsBegun: () => hasRegions() && !$('review').hidden,
     regionsSettled: () => hasRegions() && !$('review').hidden && Object.values(work.regions).every((r) => r.outcome !== null),
     needsIds: () => !!idsBox.parentElement,
+    pasted: () => isPasted(),
     // Nothing is to be pressed under the title: regions are to be decided on, in their panel below.
     panelLeads: () => hasRegions() && !$('review').hidden && workflowStep?.op === 'lookup.levels' && firstOpen(work) !== 'places' && $('regions-go').hidden,
     // The project file (src/engine/methodos/project.js): where it is saved, asked at the click; what it must never hold; a review read from it.
@@ -2702,7 +2796,11 @@ function render(focus) {
   if (!$('review-who').hidden) { $('review-name').focus(); return; }   // while the name is asked, it keeps the focus
   if (notes.some((n) => n.focused) && box.contains(document.activeElement)) return;   // a note being typed keeps it
   if (focus) box.focus({ preventScroll: false });
+  // Another place come to from the foot of a long one, as on a phone: from its name down, clear of the strip (styles.css, scroll-margin-top).
+  if (focus && isPlain() && placeAt !== iri && box.getBoundingClientRect().top < (parseFloat(getComputedStyle(box).scrollMarginTop) || 0)) box.scrollIntoView({ block: 'start', behavior: 'auto' });
+  placeAt = iri;
 }
+let placeAt = null;   // the place last drawn
 /**
  * What is typed in the find form or the basis field that render() is about to draw again (each batch
  * of a lookup redraws the place): its text, where the cursor is, and whether it has the focus, kept
@@ -3282,7 +3380,7 @@ function allowShown(svc) {
   card.hidden = !on;
   if (!on) return;
   const st = permissions.state('gazetteer', 'whg'), w = ALLOW_WHG[st === 'never' ? 'never' : st === 'allowed' ? 'reload' : 'allow'];
-  $('lookup-allow').textContent = w.button; $('lookup-allow-why').textContent = w.why;
+  $('lookup-allow').textContent = w.button; $('lookup-allow-why').textContent = w.why(permissions.keepWorkingData());
   // Allowed by this click and no other, in the one place the page records it (the host's allowWhg, below).
   $('lookup-allow').onclick = () => (st === 'never' ? permissions.open({ focus: permissions.keyOf('gazetteer', 'whg') }) : methodos.allowWhgHere(st !== 'allowed'));
   methodos?.onePrimary?.();
@@ -3409,7 +3507,7 @@ async function lookUp({ only = null, query = null, allNames, variants, which, un
   if (isPlain() && only && variants && !query && result && !result.stopped) { const has = new Set(w.candidates.map((c) => c.candidate_source)); searchedAgain = { asked: only.length, found: only.filter((iri) => has.has(iri)) }; }
   show();
   const stopped = fault ? { kind: 'fault', message: null } : result.stopped;
-  const failed = stopped && isPlain() ? LOOKUP_WORDS.failure(stopped, result?.record.counts, service) : null;
+  const failed = stopped && isPlain() ? LOOKUP_WORDS.failure(stopped, result?.record.counts, service, refusedAt(stopped)) : null;
   // Methodos: the lookup's work, as a file, is the step's result; stopped part-way, it is what the step had done.
   if (!only) {
     const made = new File([serialiseWork(w)], name, { type: 'application/json' });
@@ -3624,6 +3722,11 @@ permissions.onChange(() => {
 document.querySelector('label[for="whg-token"]').textContent = TOKEN_FIELD.label;
 $('whg-remember').textContent = TOKEN_FIELD.remember; $('whg-forget').textContent = TOKEN_FIELD.forget;
 /** Under each of the page's token fields: where to get one, and how to give it (in a scholar-facing workflow, in fewer words). */
+/** A lookup that stopped because WHG refused the token: said beside the field, in place of where it is kept; and the button that sends it again, by its words. */
+function refusedAt(stopped) {
+  if (stopped.kind === 'auth') { tokenRefused(token); showTokenState(); showWhgToken(); }
+  return ['regions-go', 'regions-start', 'lookup-resume', 'lookup-send'].map($).find((b) => b?.closest('#step-own') && b.textContent.trim() && !b.hidden && !b.closest('[hidden]'))?.textContent.trim() || '';
+}
 function tokenHelp() {
   const has = token.get() !== null;
   for (const id of ['whg-token-help', 'whgp-token-help']) $(id).innerHTML = tokenHelpHtml(escapeHtml, { has, ...(isPlain() ? { help: has ? TOKEN_FIELD.revoke : tokenKept } : {}) });
@@ -3928,7 +4031,7 @@ async function regionRun(kind, { level, relax, only, unconstrained = false } = {
   const said = [];
   if (result && !result.record) said.push(REGION_WORDS.nothingReady);
   else if (result) { const sum = LOOKUP_WORDS.summary(result.record.counts, svc.service.title); if (isPlain() && kind === 'level') said.push(regionsLooked(result.looked.length)); else said.push(REGION_WORDS.ran(kind === 'places' ? 'places' : level, result.looked.length, result.record.counts.failedClosed || 0), sum.problems); }
-  const failed = stopped && isPlain() ? LOOKUP_WORDS.failure(stopped, result?.record?.counts, service) : null;
+  const failed = stopped && isPlain() ? LOOKUP_WORDS.failure(stopped, result?.record?.counts, service, refusedAt(stopped)) : null;
   if (failed) said.splice(0, said.length, failed.head, failed.rest);
   else if (stopped) said.push(LOOKUP_WORDS.stopped(stopped), LW.kept);
   regionSay(said.join(' '), !!stopped);

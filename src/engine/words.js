@@ -243,6 +243,9 @@ export const COLUMN_WORDS = {
   },
   /** Beside a column kept as a note whose values look like dates (columns.js, datedColumns): said, and one press reads it so. */
   datesLook: 'These look like dates.',
+  namesLook: 'These look like other names for the same places.',
+  namesUse: 'Read as other names',
+  namesUseLabel: (col) => `Read the column “${col}” as other names`,
   datesUse: 'Read as the date',
   datesUseLabel: (col) => `Read the column “${col}” as the date`,
   /** A column read as a latitude or longitude, not one of whose examples can be read as degrees. */
@@ -869,6 +872,8 @@ export const TOKEN_FIELD = {
   /** Beside the field once a token is given: where it is kept. */
   remembered: 'Token remembered in this browser',
   forTab: 'Token kept for this tab only',
+  /** The same place, once the gazetteer has refused it: until another is given. */
+  refused: 'This token was refused',
   /** Under the field, always: how to give it, and that forgetting it does not revoke it (never a message on Forget). */
   help: 'Press Enter to use it in this tab only, or Remember my token to keep it in this browser. Forgetting a token does not revoke it: only regenerating it in your WHG profile does.',
   /** The last of that alone, once there is a token (in a scholar-facing workflow). */
@@ -1251,12 +1256,12 @@ export const LOOKUP_WORDS = {
   refused: REFUSED_LOOKUP,
   /**
    * A lookup that stopped by a failure (`stopped`, of runLookup) with some or none of its places answered (`counts`), as the
-   * page says it: { head, rest, details }. Where nothing was answered it says that first, and what to do; never "no possible
+   * page says it: { head, rest, details }; `button`, the words of the button that sends it again. Where nothing was answered it says that first, and what to do; never "no possible
    * matches", which is a finding about the places, and there is none. `details`: what the service itself said.
    */
-  failure(stopped, counts, service = 'WHG') {
+  failure(stopped, counts, service = 'WHG', button = '') {
     const all = counts?.places || 0, answered = counts?.answered || 0, details = stopped.message || '';
-    const auth = `Check that you copied all of it from your profile on whgazetteer.org, paste it again, and press Send.${answered ? '' : " If it worked earlier today, you may have used up today's allowance: try again tomorrow."}`;
+    const auth = `Check that you copied all of it from your profile on whgazetteer.org, paste it again, and ${button ? `press “${button}”` : 'look them up again'}.${answered ? '' : " If it worked earlier today, you may have used up today's allowance: try again tomorrow."}`;
     if (answered) {
       const why = stopped.kind === 'auth' ? ` It no longer accepts your token, or today's allowance is used up: check the token, or carry on tomorrow.`
         : stopped.kind === 'quota' ? ` ${LOOKUP_WORDS.dailyLimit(stopped.resetsAt)}` : stopped.kind === 'network' ? ' Check that you are connected to the internet, then carry on.'

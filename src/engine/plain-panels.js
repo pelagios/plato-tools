@@ -174,6 +174,11 @@ export const PAGE_REPORT = {
   'site-is-base': 'The site’s address is the same as the web address of your identifiers, so the rules would send readers round in a circle. In Options, give the site’s own address (“Where the site is served”), or the GitHub repository it is published from.',
   'release-without-repo': 'A release is named in Options (“Release name”), but not the GitHub repository it is published in, so its address would lead nowhere and nothing was written. Give the repository too, or clear the release name.',
 };
+/** A report's words as the page shows them: without what they say to a user of the command line, which the page's own controls answer. */
+export const pageWords = (message) => String(message)
+  .replace(/,? or (?:give |with )?--[a-z][a-z-]*(?: [A-Z=]+)?(?=[).,:;])/g, '')
+  .replace(/\(--[a-z][a-z-]*(?: [A-Z]+)?, or /g, '(')
+  .replace(/ \((?:or )?(?:give |convert |check |with )?--[^),]*\)/g, '');
 /** In a scholar-facing workflow (plain.js PLAIN_REPORT is laid over these on the page): what saving the decisions says of the list of suggestions. */
 export const PLAIN_SUGGESTIONS_REPORT = {
   'answers-not-exported': `Some of your decisions do not say which suggestion they answer, because the list of suggestions was last saved before those suggestions were made. Your decisions are saved all the same. To have each say what it answers, press “${PLAIN_SUGGESTIONS.export}” again, under the review, and then save your decisions again.`,

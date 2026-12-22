@@ -35,12 +35,15 @@ test('the list beside Convert: the recipe\'s choices first, in plain words, then
 });
 
 test('what a format cannot hold of the decisions: Linked Places Format (both versions) and the tables keep a link alone; the flat table also who decided; PLATO JSON loses nothing', () => {
-  const lpf = lossyWords('lpf', 4);
+  // Those a dataset came with are the dataset's; those of this workflow's own review are said to be the reader's (F1).
+  assert.match(lossyWords('lpf', 4), /^Linked Places Format cannot hold everything about the 4 decisions this dataset records about which places are the same: /);
+  assert.match(lossyWords('lpf', 1), /about the decision this dataset records about which places are the same: /);
+  const lpf = lossyWords('lpf', 4, true);
   assert.equal(lpf, 'Linked Places Format cannot hold everything about the 4 decisions you made: each match is kept as a link, but not who made it or which suggestion it answered, and a place you said was different is left out. The full dataset (PLATO JSON, in the list of formats) keeps all of it.');
-  assert.equal(lossyWords('lpf-seq', 4), lpf);
-  assert.match(lossyWords('lpf2', 1), /^The file for the World Historical Gazetteer cannot hold everything about the decision you made:/);
+  assert.equal(lossyWords('lpf-seq', 4, true), lpf);
+  assert.match(lossyWords('lpf2', 1, true), /^The file for the World Historical Gazetteer cannot hold everything about the decision you made:/);
   assert.equal(lossyWords('lpf2-seq', 2), lossyWords('lpf2', 2));
-  assert.match(lossyWords('tables', 2), /^The set of spreadsheet tables cannot hold everything about the 2 decisions you made:/);
+  assert.match(lossyWords('tables', 2, true), /^The set of spreadsheet tables cannot hold everything about the 2 decisions you made:/);
   const flat = lossyWords('table-flat', 7);
   assert.match(flat, /^The spreadsheet is a summary: each match is kept with its kind, its gazetteer and who made it, but not which suggestion it answered, and a place you said was different is left out\. The full dataset/);
   assert.doesNotMatch(flat, /but not who made it/);
@@ -107,6 +110,12 @@ test('the flat table in plain words: what it is, and how many places have no mat
   assert.equal(o.head, 'Your spreadsheet has one row for each of the 6 places, with its match and its location.');
   assert.equal(o.notes[0], '2 places of 6 have “no match recorded”: never looked up, skipped, or looked up with nothing found or accepted. The table cannot say which; your review can.');
   assert.match(o.notes[1], /it cannot be read back in\. Keep the PLATO JSON as the dataset itself\.$/);
+  // A cell a spreadsheet would run is named there too, with what was done to it (N15).
+  assert.doesNotMatch(o.notes.join(' '), /apostrophe/);
+  rep.add('warning', 'flat-formula-guard', LOSS_TEXT['flat-formula-guard'], '=see f. 12', 1);
+  assert.equal(outcome(asReport(rep)).notes[1], '1 cell beginning with = has an apostrophe put before it, so that Excel does not run it.');
+  rep.add('warning', 'flat-formula-guard', LOSS_TEXT['flat-formula-guard'], '@home', 2);
+  assert.equal(outcome(asReport(rep)).notes[1], '3 cells beginning with = (or +, - or @) have an apostrophe put before them, so that Excel does not run them.');
   const plain = new Report(); plain.count('places', 6); plain.add('loss', 'dropped', 'Something left out');
   assert.equal(outcome(asReport(plain)), null);
   assert.equal(outcome(null), null);

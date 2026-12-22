@@ -19,7 +19,15 @@
     intro.hidden = hidden;
     button.setAttribute('aria-expanded', String(!hidden));
   }
+  // On a narrow screen the way in (index.html, #methodos-door) comes first, and the introduction after it: moved there, and back.
+  function place() {
+    var intro = document.getElementById('intro'), door = document.getElementById('methodos-door'), head = document.querySelector('header.top');
+    if (!intro || !door || !head) return;
+    if (narrow && narrow.matches) door.after(intro); else if (intro.parentNode !== head) head.append(intro);
+  }
+  var narrow = window.matchMedia ? window.matchMedia('(width < 60rem)') : null;
   function start() {
+    place(); if (narrow && narrow.addEventListener) narrow.addEventListener('change', place);
     sync();
     var button = document.getElementById('intro-toggle');
     if (!button) return;

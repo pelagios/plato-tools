@@ -138,6 +138,7 @@ export const GENERIC_KINDS = {
   'generic-no-location-read': 'warning',
   'generic-heading-row': 'warning',
   'generic-heading-row-doubt': 'warning',
+  'generic-row-left-out': 'warning',
   'generic-features-not-list': 'error',
   'generic-empty': 'warning',
   // A sheet of a workbook read as a table of places (generic.js, openSheet).
@@ -621,6 +622,28 @@ export function datedColumns(mapping, sampleRows = [], headerText = {}) {
     if (fit && 4 * fit >= 3 * vs.length && !running(vs)) out[h] = { fit, sampled: vs.length };
   }
   return out;
+}
+// "Modern name", "Old spellings", "Latin form": a heading of names other than the one the table gives first.
+const OTHERWISE = /(modern|present|current|today|other|old|former|earlier|later|alternat|alt|variant|histor|latin|local|native|standard|official).*(names?|spellings?|forms?|toponyms?)$/;
+/**
+ * The columns kept as notes whose headings say they hold other names of the places ("Modern name?"), as
+ * [column…], for the user to be asked, as for dates (datedColumns): never read so unasked, since a modern
+ * name may be another place's. At least half of the sampled values must have letters in them, and none a web address.
+ */
+export function renamedColumns(mapping, sampleRows = [], headerText = {}) {
+  if (!Object.values(mapping).includes('name')) return [];
+  return Object.keys(mapping).filter((h) => {
+    if (mapping[h] !== 'note' || !OTHERWISE.test(normaliseHeader(Object.hasOwn(headerText, h) ? headerText[h] : h))) return false;
+    const vs = sampleRows.map((r) => cellText(r?.[h])).filter(Boolean);
+    return vs.length > 0 && 2 * vs.filter((v) => /\p{L}/u.test(v)).length >= vs.length && !vs.some((v) => /^https?:/i.test(v));
+  });
+}
+// A row that sums the table up and is no place: "Total", "Grand total", "Total: 12", or a count of the table's own ("12 places").
+const SUMS = /^((grand |sub-? ?)?totals?|sum|summe|gesamt(summe)?|totale|totaal|somme|suma)\s*[:.]?$|^(grand )?total\s*[:=(]?\s*\d[\d,. ]*\)?$/i, COUNTS = /^\d[\d,]* (places?|rows?|records?|entries|items?|names?|sites?|settlements?)\.?$/i;
+/** Whether the last row of a table looks like its total, and no place: its cells with something in them, or null. For the user to be asked; never left out unasked. */
+export function totalRow(cells) {
+  const filled = cells.filter(Boolean);
+  return filled.length && filled.length <= Math.max(3, cells.length / 2) && (SUMS.test(filled[0]) || filled.some((v) => COUNTS.test(v))) ? filled : null;
 }
 /**
  * The years a date written as nothing but a year, two years, or a day gives: "1212" is from 1212 to 1212

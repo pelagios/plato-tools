@@ -33,9 +33,12 @@ const typedIn = (field) => (field.dataset?.typed === 'yes' ? field.value : '');
 const clear = (field) => { field.value = ''; if (field.dataset) delete field.dataset.typed; };
 
 /** What the field shows for the keeper's token now: { has, kept, placeholder, state, remember, forget }. */
+const refused = new WeakMap();   // a keeper of a token, to the token it held when it was refused
+/** The token held was refused by the gazetteer: said wherever the field is shown, until another is given. */
+export function tokenRefused(token) { refused.set(token, token.get()); }
 export function tokenView(token) {
-  const scope = token.scope(), has = scope !== null, kept = scope === 'browser';
-  return { has, kept, placeholder: has ? TF.mask : TF.placeholder, state: has ? (kept ? TF.remembered : TF.forTab) : '', remember: !kept, forget: has };
+  const scope = token.scope(), has = scope !== null, kept = scope === 'browser', no = has && refused.get(token) === token.get();
+  return { has, kept, placeholder: has ? TF.mask : TF.placeholder, ...(no ? { refused: true } : {}), state: has ? (no ? TF.refused : kept ? TF.remembered : TF.forTab) : '', remember: !kept, forget: has };
 }
 
 /** Give the keeper what was typed in `field` (for the tab, or as the keeper's choice to remember stands), and empty the field. */
@@ -72,7 +75,7 @@ export function showTokenView(token, { field, remember, forget, state }) {
   field.placeholder = v.placeholder;
   remember.hidden = !v.remember;
   forget.hidden = !v.forget;
-  state.textContent = v.state;
+  state.textContent = v.state; state.classList.toggle('is-refused', !!v.refused);
   return v;
 }
 

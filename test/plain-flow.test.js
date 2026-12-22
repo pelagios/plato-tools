@@ -78,6 +78,9 @@ test('a lookup that failed never says no matches were found, and says what to do
   assert.equal(LOOKUP_WORDS.failure({ kind: 'auth' }, none).head, 'WHG did not accept your token.');
   assert.equal(LOOKUP_WORDS.failure({ kind: 'network' }, none).head, 'WHG could not be reached.');
   assert.equal(LOOKUP_WORDS.failure({ kind: 'server' }, none).head, 'WHG is not answering properly at the moment.');
+  // The button that sends them again is named as it is on the page (N20).
+  assert.match(LOOKUP_WORDS.failure({ kind: 'auth' }, none, 'WHG', 'Look up 8 places in WHG').rest, /paste it again, and press “Look up 8 places in WHG”\./);
+  assert.doesNotMatch(LOOKUP_WORDS.failure({ kind: 'auth' }, none).rest, /press Send/);
   const part = LOOKUP_WORDS.failure({ kind: 'server' }, some);
   assert.equal(part.head, 'WHG stopped answering after 600 of your 2,000 places.');
   assert.match(part.rest, /^Those 600 are kept\./);
@@ -134,8 +137,8 @@ test('nothing it says is in an expert’s words', () => {
 test('places of one name with no match are told apart, by the region where that does it, else by the row', () => {
   const head = 'Place,County,matched to,match link,latitude,longitude\n';
   const text = `${head}Newton,Cheshire,,,,\nNewton,Lancashire,,,,\nEboracum,Yorkshire,,,,\nEboracum,Yorkshire,,,,\nBere,Dorset,,,,\n`;
-  assert.deepEqual(flatTally(text, 'Place', ['County']).unmatched, ['Newton (Cheshire)', 'Newton (Lancashire)', 'Eboracum (row 4)', 'Eboracum (row 5)', 'Bere']);   // (the rows as a spreadsheet numbers them, the headings the first)
-  assert.deepEqual(flatTally(text, 'Place').unmatched.slice(0, 2), ['Newton (row 2)', 'Newton (row 3)']);
+  assert.deepEqual(flatTally(text, 'Place', ['County']).unmatched, ['Newton (Cheshire)', 'Newton (Lancashire)', 'Eboracum (row 4 of this file)', 'Eboracum (row 5 of this file)', 'Bere']);   // (the rows as a spreadsheet numbers them, the headings the first)
+  assert.deepEqual(flatTally(text, 'Place').unmatched.slice(0, 2), ['Newton (row 2 of this file)', 'Newton (row 3 of this file)']);
   // One matched and one not: the one left is still told from its namesake.
   assert.deepEqual(flatTally(`${head}Newton,Cheshire,Newton,https://example.org/1,,\nNewton,Lancashire,,,,\n`, 'Place', ['County']).unmatched, ['Newton (Lancashire)']);
   // From the review, by its working ids and the region its card shows.

@@ -241,7 +241,7 @@ export function flatTally(text, name = null, within = []) {
     if (r.length < 2 || (region >= 0 && /^(yes|true|1)$/i.test(r[region] || ''))) continue;
     out.total++;
     if (r[status] && r[status] !== NO_MATCH) out.matched++;
-    else left.push({ name: r[label] || r[0], within: regions.map((i) => r[i]).filter(Boolean).join(', '), row: `row ${n(out.total + 1)}` });
+    else left.push({ name: r[label] || r[0], within: regions.map((i) => r[i]).filter(Boolean).join(', '), row: `row ${n(out.total + 1)} of this file` });   // (the file's own rows: an empty row of the user's table is not in it, so the review's "row 6 of the sheet" can be its row 5)
     more(seen, r[label] || r[0]);
     if (r[lat] || r[wkt]) out.located++;
   }

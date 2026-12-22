@@ -138,6 +138,34 @@ test('M8: the rows and columns are counted, with the empty rows between them and
   assert.equal(COLUMN_WORDS.counted({ places: 1, rows: 3, columns: 1, empty: 0, unnamed: 2 }), '1 place, 1 column (2 rows with no name skipped)');
   assert.equal(COLUMN_WORDS.counted({ rows: 3, columns: 2, empty: 0, unnamed: 0 }), '3 rows, 2 columns');
 });
+test('N14: a last row that looks like a total is found by its number in the file, left out only when that is asked for, and then said', async () => {
+  const rows = [['Leland', '', ''], ['', '', ''], ['No.', 'Place', 'County'], ['1', 'Newport', 'Salop'], ['2', 'Whitby', 'Yorks'], ['Total', '2 places', '']], plain = rows.map((r) => r.join(','));
+  for (const f of [csv(plain), book([['S', rows]])]) {
+    const input = await detect([f]), c = await G.tableCounts(input);
+    assert.deepEqual(c.total, { row: 6, cells: ['Total', '2 places'] }, f.name); assert.deepEqual(c.numbered, [], 'its number is none');
+    assert.deepEqual((await read(f)).places.length, 3, 'read unless it is left out');
+    const kept = await read(f, { withoutRows: [6] });
+    assert.deepEqual(labels(kept), ['Newport', 'Whitby']); assert.match(kept.of('generic-row-left-out').examples[0], /: row 6$/);
+    const after = await G.tableCounts(G.withReading(input, { withoutRows: [6] }));
+    assert.equal(after.rows, 2); assert.equal(after.total, undefined); assert.deepEqual(after.numbered, ['No.']);
+  }
+  // No total: a place of that name in a full row, and a last row like the rest.
+  for (const last of ['3,Total,Wyoming', '3,Totnes,Devon', '3,Totalán,']) assert.equal((await G.tableCounts(await detect([csv([...plain.slice(2, 5), last])]))).total, undefined, last);
+  const given = splitMatching({ columns: { Place: 'name' }, reading: { withoutRows: [6] } });
+  assert.deepEqual(given.reading, { withoutRows: [6] });
+});
+test('N12: a column of whole numbers, each once and headed as a number, may be the table’s own reference numbers; years, repeats and columns already read as something are not', () => {
+  const m = { 'No.': 'note', Place: 'name', Year: 'note', Population: 'note' };
+  assert.equal(P.ownNumbers(m, ['No.', 'Year', 'Population']), 'No.');
+  assert.equal(P.ownNumbers(m, ['Year', 'Population']), null); assert.equal(P.ownNumbers({ ...m, 'No.': 'date' }, ['No.']), null);
+  for (const h of ['Ref', 'Nr', 'number', 'Cat. no', '#', 'N°', 'Item']) assert.equal(P.ownNumbers({ [h]: 'note' }, [h]), h, h);
+  for (const h of ['Notes', 'Norfolk', 'Refuge', 'Code postal']) assert.equal(P.ownNumbers({ [h]: 'note' }, [h]), null, h);
+  assert.equal(P.PLAIN_COLUMNS.ownNumbers('No.'), 'Is “No.” your own reference number for each place?');
+});
+test('N17: a column headed as modern or other names is offered as such, unread until it is; one of notes or numbers is not', async () => {
+  const g = await guess(csv(['Place,Modern name?,Name note,Old name count', 'Barnard Castelle,Barnard Castle,x,3', 'Mulgreve,,y,4']));
+  assert.equal(g.mapping['Modern name?'], 'note'); assert.deepEqual(g.renamed, ['Modern name?']);
+});
 test('M24: a column of years is suggested as the date, one of counts is not, and none once there is a date', async () => {
   const g = await guess(csv(['name,first seen,people', 'Bath,1086,1200', 'Wells,1290,1500']));
   assert.ok(Object.hasOwn(g.dated, 'first seen')); assert.ok(!Object.hasOwn(g.dated, 'people'));

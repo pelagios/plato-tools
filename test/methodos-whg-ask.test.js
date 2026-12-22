@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { whgAsk, WHG_ASK, WHG_OPS } from '../src/methodos/whg-ask.js';
+import { ALLOW_WHG } from '../src/engine/plain.js';
 import { RECIPES } from '../src/engine/methodos/recipes/index.js';
 import { OPERATIONS } from '../src/engine/methodos/operations.js';
 import { plan } from '../src/engine/methodos/interview.js';
@@ -19,6 +20,8 @@ const MYD = { 'has-regions': false, 'will-draw': false, 'will-publish': false, '
 test('a workflow with a lookup to come asks at its start, naming the step; one with none asks nothing', () => {
   const steps = stepsOf('map-your-data', MYD);
   assert.deepEqual(whgAsk({ steps, state: 'undecided', inPolicy: false }), { kind: 'allow', n: 4, title: 'Find your places in WHG' });
+  // Not of a scholar-facing workflow (Map your data): its lookup asks, when WHG is needed, and nothing is said of it before (N18).
+  assert.equal(whgAsk({ plain: true, steps, state: 'undecided', inPolicy: false }), null); assert.equal(whgAsk({ plain: true, steps, state: 'allowed', inPolicy: true, justAllowed: true }), null);
   // With the regions looked up first, that is the first step that asks the gazetteer.
   const regions = whgAsk({ steps: stepsOf('map-your-data', { ...MYD, 'has-regions': true }), state: 'undecided', inPolicy: false });
   assert.equal(regions.kind, 'allow'); assert.equal(regions.title, 'Find the regions your places are in, the widest first');
@@ -63,15 +66,20 @@ test('the card\'s words: plain, say that nothing is sent by allowing, what the g
     const w = WHG_ASK[kind], said = [w.heading, w.why(at), w.what, w.yes, w.later].join(' ');
     assert.doesNotMatch(said, /Methodos|Krisis|Chora|Content Security|CSP|\bpolic|\borigin|connect-src|\btoken\b/i, kind);
     assert.match(w.why(at), /step 4\b/, kind);
-    assert.match(w.what, /^Nothing is sent .* in Permissions\.$/, kind);
+    assert.match(w.what, /^Nothing (from your data )?is sent .* in Permissions\.$/, kind);
     assert.ok(said.split(/\s+/).length <= 80, `${kind}: ${said.split(/\s+/).length} words, where the card had some 130`);
   }
   assert.equal(WHG_ASK.allow.heading, 'Allow the World Historical Gazetteer?');
   assert.match(WHG_ASK.allow.why(at), /another web site.* The page reloads once, with your work kept\.$/);
+  // With working data not kept, it is not said to be: the page asks before a reload that would lose anything (F6).
+  for (const w of [WHG_ASK.allow.why({ ...at, keeping: false }), WHG_ASK.reload.why({ ...at, keeping: false }), ALLOW_WHG.allow.why(false), ALLOW_WHG.reload.why(false)]) { assert.doesNotMatch(w, /work (is )?kept/); assert.match(w, /and asks you first if anything would be lost/); }
+  for (const w of [WHG_ASK.reload.why(at), ALLOW_WHG.allow.why(true), ALLOW_WHG.reload.why(true)]) assert.match(w, /with your work kept/);
+  // "Narrow the search" may ask WHG for its list of sources: what is not sent is what is in the table (F2).
+  assert.match(ALLOW_WHG.allow.why(true), /Nothing from your table is sent until you press the button/); assert.match(WHG_ASK.allow.what, /^Nothing from your data is sent now\./);
   assert.deepEqual([WHG_ASK.allow.yes, WHG_ASK.allow.later], ['Allow, and reload', 'Ask me later']);
   // Afterwards, one line: nothing to press.
   assert.equal(WHG_ASK.allowed, undefined);
-  assert.equal(WHG_ASK.allowedSaid, 'The World Historical Gazetteer is allowed. Nothing has been sent to it.');
+  assert.equal(WHG_ASK.allowedSaid, 'The World Historical Gazetteer is allowed. Nothing from your data has been sent to it.');
   assert.equal(WHG_ASK.laterSaid, 'You will be asked again at the step that looks your places up.');
 });
 

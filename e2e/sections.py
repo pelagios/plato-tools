@@ -38,7 +38,7 @@ SECTIONS = [
     ('myd-flow', 'myd_flow_checks', 130, 6),
     ('myd-columns', 'myd_columns_checks', 12, 1),
     ('myd-review', 'myd_review_checks', 40, 3),
-    ('myd-newcomer', 'myd_newcomer_checks', 60, 2),
+    ('myd-newcomer', 'myd_newcomer_checks', 70, 2),
     ('locate', 'locate_checks', 5, 1),
     ('release-workflow', 'release_workflow_checks', 4, 1),
     ('project', 'project_checks', 10, 2),
