@@ -116,7 +116,7 @@ test('a date cell is an ISO date, and a date with a time keeps its time, in any 
     const { sample } = await columnsOf(await detect([workbookFile(sheets, name)]));
     assert.deepEqual(sample.map((r) => [r.date, r.seen]), [['1990-05-06', '1990-05-06T10:30:00'], ['1950-12-31', '2001-01-01T00:01:00']], name);
     const r = await readAll(workbookFile(sheets, name));
-    assert.deepEqual(r.records[0].attestations[0].timespans, [{ sourceLabel: '1990-05-06' }]);
+    assert.deepEqual(r.records[0].attestations[0].timespans, [{ startEarliest: '1990-05-06', endLatest: '1990-05-06', sourceLabel: '1990-05-06' }]);
   }
   // Read again in time zones east and west of Greenwich, and in London in summer time: a reading in
   // local time would put midnight on 6 May 1990 on the 5th in London (UTC+1) and New York.

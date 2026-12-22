@@ -201,6 +201,8 @@
     <fieldset id="reading" class="reading" data-for="hermes-reading" hidden></fieldset>
     <!-- Hermes: "Group similar spellings…" for a table of places, nothing grouped until a group is ticked; filled by src/hermes-spellings.js, worded in src/engine/words.js (CLUSTER_WORDS). -->
     <div id="spellings" class="spellings" data-for="hermes-spellings" hidden></div>
+    <!-- In a scholar-facing workflow (Map your data) the two above, the preview, and saving the matching are put in here, folded (src/app.js, columnsFold). -->
+    <details id="columns-expert" class="expert" hidden><summary></summary><p class="expert-note"></p><div id="columns-expert-body"></div><div id="columns-expert-files"></div></details>
     <!-- data-tools: the tools (#tool=…) each part is shown for, once one is chosen; with none chosen, every part is shown. -->
     <!-- After Cancel, when the run it ended still held its files: CANCEL_RELEASING, until a run finishes. -->
     <p id="releasing" class="warn" role="status" hidden></p>

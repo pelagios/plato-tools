@@ -4920,16 +4920,19 @@ def map_your_data_checks(pw, url, tmp):
         name = d.value.suggested_filename; d.value.save_as(out / name); step_is('out', 'done', 60)
         until(page, "() => !document.getElementById('methodos-end').hidden", 15)
         flat = list(csv.DictReader((out / name).open(encoding='utf-8-sig')))
+        mine = [x for x in csv.reader(MYDATA_CSV.open(encoding='utf-8-sig')) if any(x)]
         # The dataset the spreadsheet was written from, the one chosen in step 1 (saved in Chora): what the checks below read.
         r['final'] = r['drawn']
         r['doc'] = json.loads(r['final'].read_text())
         e = mydata_ends(r['doc']); r['ends'] = e
         matched = sum(1 for x in r['doc']['spatialEntities'] if any(a.get('identities') for a in x.get('attestations') or []))
-        rows = {'rows': len(flat), 'places': len(r['doc']['spatialEntities']), 'with a match': sum(1 for x in flat if x.get('match_status') and x['match_status'] != 'no match recorded'), 'matched in the dataset': matched,
-                'located': sum(1 for x in flat if x.get('lat') and x.get('lon'))}
+        rows = {'rows': len(flat), 'places': len(r['doc']['spatialEntities']), 'with a match': sum(1 for x in flat if x.get('match link')), 'matched in the dataset': matched,
+                'located': sum(1 for x in flat if x.get('latitude') and x.get('longitude')),
+                # The table the user began with, its own columns first, in its order, and its rows as they were (M23).
+                'own columns first': bool(flat) and list(flat[0])[:len(mine[0])] == mine[0] and [list(x.values())[:len(mine[0])] for x in flat[:len(mine) - 1]] == mine[1:]}
         return (r['again'] == 'done' and offered[:2] == ['table-flat', 'lpf2'] and 'plato-json' in offered and name == MYDATA_CSV.stem + ', matched.csv' and ready['chosen'] == 'table-flat' and ready['download'] is False and ready['file'] == [r['drawn'].name]
                 and seen['link'] == 'See your places on the map' and seen['message'].startswith('9 locations are on record. ')
-                and rows['rows'] == rows['places'] > 0 and rows['with a match'] == rows['matched in the dataset'] > 0 and rows['located'] == 9
+                and rows['rows'] == rows['places'] > 0 and rows['with a match'] == rows['matched in the dataset'] > 0 and rows['located'] == 9 and rows['own columns first'] is True
                 and mydata_complete(e)), {'again': r['again'], 'seen': seen, 'offered': offered, 'at the step': ready, 'the spreadsheet': rows, 'ends': e, 'steps': track()['steps']}
     attempt('Map your data: checked again, compared with the dataset converted from the table, seen on the map (nine locations on record, said; the step done by saying so), and written as the spreadsheet, chosen in the list before the file for WHG (PLATO JSON, the dataset\'s own format, offered as well), with a row for each place, a match in each row the dataset matched and nine rows located; the dataset it was written from has its ten places ContainedIn their parishes, its identities, the eight locations taken from the matches and the one adopted citing the stub, and its identities naming their candidates', to_the_end)
 
@@ -5621,8 +5624,8 @@ def tracker_review_checks(pw, url, tmp):
             map_your_data(page)
             guessed = page.evaluate(MAPPING)
             # Two of the guesses changed: the kind of place not carried over, the description read as another name.
-            for column, label in (('type', "Don't carry over"), ('description', 'Alternative names')):
-                page.locator('#columns tbody tr:has(th code:text-is("%s")) select[data-column]' % column).select_option(label=label)
+            for column, field in (('type', 'skip'), ('description', 'alternativeNames')):   # by its value: the words are the step's (src/engine/plain-columns.js)
+                page.locator('#columns tbody tr:has(th code:text-is("%s")) select[data-column]' % column).select_option(value=field)
             mine = page.evaluate(MAPPING)
             page.click('#methodos-done'); step_is(page, 'columns', 'done', 15)
             step_is(page, 'lookup', 'current', 120)   # (checked and prepared by the workflow itself)
@@ -5774,6 +5777,162 @@ def tracker_review_checks(pw, url, tmp):
             return ok, {'at 1440': wide, 'at 390': narrow, 'steps': t['steps'], 'no such button at the lookup': gone}
         finally: ctx.close()
     attempt('Tracker: in Map your data "This step is done" is directly under the centre\'s title at a desk\'s width and at a phone\'s, the tracker folded in its strip there, and pressing it does the step', narrow_button)
+    browser.close()
+
+# ---- Map your data, the columns step (audit of December 2026: M5 to M8, M23 to M25) ----
+# The user's own table as it comes: headings under a title and a decimal comma, a sheet of notes first, a county to tell
+# places apart by, years with a heading nobody guessed, no ids. Each check has a page of its own; every absence is
+# asserted beside a presence. COLUMNS_SHOTS=<directory> keeps pictures at 1440 and 390 px.
+def myd_columns_checks(pw, url, tmp):
+    base = url.rstrip('/') + '/'
+    out = tmp / 'myd-columns'; out.mkdir(exist_ok=True)
+    shots = os.environ.get('COLUMNS_SHOTS')
+    browser = pw.chromium.launch(headless=True, args=GL)
+    def made(name, text): p = out / name; p.write_text(text, encoding='utf-8'); return p
+    TITLED = made('titled.csv', 'Places in the Coucher Book;;;\n;;;\nOrtsname;Breite;Länge;Blatt\nWhalley;53,8210;-2,4060;12r\n;;;\nClitheroe;53,8710;-2,3920;14v\n')
+    COUNTY = made('county.csv', 'Folio,Place,County,first seen\n12r,Whalley,Lancashire,1086\n14v,Clitheroe,Lancashire,1102\n15r,Newton,Cheshire,1290\n')
+    LOST = made('lost.csv', 'id,name,lat,lon\na,Bath,north,west\nb,Wells,north,west\n')
+    DOUBT = made('doubt.csv', 'Survey of 1850,\nDorf,Blatt\nWhalley,1\nClitheroe,2\n')
+    METRES = made('metres.csv', 'id,name,latitude,longitude\na,Bath,164500,375000\nb,Wells,145000,354000\n')
+    def start(width=1440):
+        ctx = browser.new_context(accept_downloads=True, viewport={'width': width, 'height': 900}, reduced_motion='reduce')
+        ctx.add_init_script('window.__plato_forceDownload = true;')
+        page = ctx.new_page(); page.set_default_timeout(T(15) * 1000)
+        page.goto(NOTOOLS if PROVE else base)
+        if wait_state(page, lambda s: s.get('phase') == 'ready', T(30), 'ready').get('phase') != 'ready': raise RuntimeError('the main page did not start')
+        return ctx, page
+    def begin(page, table):
+        page.click('#methodos-ask'); until(page, "!document.getElementById('methodos').hidden", 5)
+        page.check('input[name="methodos-have"][value="table"]'); page.check('input[name="methodos-want"][value="map"]')
+        until(page, "() => !document.getElementById('methodos-start').hidden", 5)
+        page.click('#methodos-start'); until(page, "['pending', 'idle'].includes(document.getElementById('methodos-tracker').dataset.status)", 10)
+        page.set_input_files('#picker', [str(table)])
+        until(page, "() => window.__plato?.columns?.headers && !document.getElementById('methodos-done').hidden", 30)
+    mapping = lambda page: page.evaluate('() => ({ ...window.__plato.columns.mapping })')
+    steps = lambda page: page.evaluate("() => [...document.querySelectorAll('#methodos-track li[data-step]')].map((l) => l.dataset.step)")
+    text = lambda page, sel: re.sub(r'\s+', ' ', page.inner_text(sel)).strip()
+    def shot(page, name):
+        if shots: pathlib.Path(shots).mkdir(parents=True, exist_ok=True); page.screenshot(path=str(pathlib.Path(shots) / f'{name}.png'), full_page=True)
+    def case(name, fn, width=1440):
+        def go():
+            ctx, page = start(width)
+            try: return fn(page)
+            finally: ctx.close()
+        attempt(f'Map your data (columns): {name}', go)
+
+    def titled(page):
+        begin(page, TITLED)
+        until(page, "() => /places/.test(document.querySelector('#chosen-line .chosen-what').textContent)", 15)
+        m, said, line = mapping(page), text(page, '#columns-headings'), page.evaluate("() => document.querySelector('#chosen-line .chosen-what').textContent")
+        shot(page, 'titled-1440')
+        page.click('#columns-headings [data-heading-row="1"]')
+        until(page, "() => window.__plato?.columns?.headers?.includes('Places in the Coucher Book')", 15)
+        page.click('#columns-headings [data-heading-row="3"]')
+        until(page, "() => window.__plato?.columns?.headers?.includes('Ortsname')", 15)
+        ok = (m == {'Ortsname': 'name', 'Breite': 'latitude', 'Länge': 'longitude', 'Blatt': 'note'} and 'read from row 3' in said
+              and '2 places, 4 columns (1 empty row skipped)' in line)
+        return ok, {'read as': m, 'said': said, 'the file': line}
+    case('a table under a title, with German headings and decimal commas, is read from its headings; the page says so and counts its places, and row 1 can be taken instead and back', titled)
+
+    def doubtful(page):
+        begin(page, DOUBT)
+        asked, before = text(page, '#columns-headings'), page.evaluate('() => window.__plato.columns.headers')
+        page.click('#columns-headings [data-heading-row="2"]')
+        until(page, "() => window.__plato?.columns?.headers?.includes('Dorf')", 15)
+        page.select_option('#columns select[aria-describedby="column-why-0"]', 'name')
+        page.click('#columns-expert > summary')
+        with page.expect_download() as d: page.click('#columns-save')
+        saved = json.loads(pathlib.Path(d.value.path()).read_text())
+        page.click('#columns-number')
+        until(page, "() => document.querySelector('#methodos-track li[data-step=\"columns\"]')?.dataset.state === 'done'", 15)
+        # The step after reads the same row as the headings: two places, not three.
+        if page.evaluate("() => { const b = document.getElementById('check'); return !!b.getClientRects().length && !b.disabled; }"): page.click('#check')
+        s = wait_state(page, lambda s: (s.get('report') or {}).get('counts', {}).get('places') is not None, T(60), 'the check')
+        n = s['report']['counts'].get('places')
+        return 'seem to be in row 2' in asked and 'Dorf' not in before and n == 2 and saved == {'columns': {'Dorf': 'name', 'Blatt': 'note'}, 'reading': {'headingRow': 2}}, {'asked': asked, 'saved': saved, 'headings before': before, 'places checked': n}
+    case('headings that only seem to be in row 2 are asked about; once chosen, the check after the step reads the table so too', doubtful)
+
+    def regions(page):
+        begin(page, COUNTY)
+        offer, before = text(page, '#columns-regions'), steps(page)
+        shot(page, 'county-1440')
+        number = text(page, '#columns-number')
+        page.click('#columns-regions [data-regions="yes"]')
+        until(page, "() => /inside their regions/.test(document.getElementById('columns-regions').textContent)", 15)
+        after, kept, yes = steps(page), mapping(page), text(page, '#columns-number')
+        page.click('#columns-regions [data-regions="no"]')
+        until(page, "() => /looked for everywhere/.test(document.getElementById('columns-regions').textContent) && !!document.querySelector('#columns-regions [data-regions=\"yes\"]')", 15)
+        again = steps(page)
+        ok = ('“County”' in offer and 'regions' not in before and len(after) > len(before) and again == before and kept.get('County') == 'within' and number == 'Number the rows' and yes == 'Number the rows and continue')
+        return ok, {'offer': offer, 'before': before, 'after yes': after, 'after no': again, 'numbering while the question is open': number, 'numbering after yes': yes}
+    case('a county is offered as a way to tell places apart: Yes adds the step that settles the regions, No takes it out again, and the columns stay as they were', regions)
+
+    def dates(page):
+        begin(page, COUNTY)
+        hint, whg = text(page, '#columns [data-hint="date"]'), text(page, '#columns-whg')
+        page.click('#columns [data-date-column]')
+        m, then = mapping(page), text(page, '#columns-whg')
+        return ('look like dates' in hint and 'a date and a kind of place' in whg and m.get('first seen') == 'date' and 'a kind of place' in then and 'a date' not in then), {'hint': hint, 'WHG': whg, 'read as': m, 'WHG then': then}
+    case('years under a heading nobody guessed are suggested as the date, one press reads them so, and the note of what WHG would need follows', dates)
+
+    def heading_field(page):
+        begin(page, DOUBT)
+        page.click('#columns-expert > summary')
+        page.fill('#columns-heading-row', '90'); page.click('#columns-heading-read')
+        until(page, "() => /does not reach it/.test(document.querySelector('.columns-heading [role=status]')?.textContent || '')", 15)
+        kept = page.evaluate('() => window.__plato.columns.headers')
+        page.fill('#columns-heading-row', '2'); page.press('#columns-heading-row', 'Enter')
+        until(page, "() => window.__plato?.columns?.headers?.includes('Dorf')", 15)
+        shown = page.input_value('#columns-heading-row')
+        return kept[0] == 'Survey of 1850' and shown == '2', {'after a row not there': kept, 'the row shown': shown}
+    case('the row of the headings can be given by its number: one the table does not reach is refused in words and the table kept, another is read from', heading_field)
+
+    def metres(page):
+        begin(page, METRES)
+        said = text(page, '#columns-warnings')
+        page.click('#methodos-done')
+        until(page, "() => document.querySelector('#methodos-track li[data-step=\"columns\"]')?.dataset.state === 'done'", 15)
+        if page.evaluate("() => { const b = document.getElementById('check'); return !!b.getClientRects().length && !b.disabled; }"): page.click('#check')
+        until(page, "() => /look like coordinates/.test(document.getElementById('summary').textContent)", 60)
+        after = page.evaluate("() => document.getElementById('summary').textContent")
+        return said == '“latitude” and “longitude” look like coordinates, but no place has a location from them. In “latitude”, the numbers (such as 164500) are too large to be degrees: they may be metres on a map grid.' and 'No problems found' not in after, {'at the columns': said, 'after the check': after}
+    case('a latitude and longitude that are metres are kept, and said to be, at the columns and in what the check says', metres)
+
+    def plain_words(page):
+        begin(page, COUNTY)
+        groups = page.evaluate("() => [...document.querySelectorAll('#column-0 optgroup')].map((g) => g.label)")
+        chosen = page.evaluate("() => document.querySelector('#column-3').selectedOptions[0].textContent")
+        levels = page.locator('#columns .column-level').count()   # one region: nothing to put in order
+        folded = page.evaluate("() => { const b = document.getElementById('columns-expert'); return { shown: !!b.getClientRects().length, open: b.open, holds: ['reading', 'spellings', 'columns-save'].every((id) => b.contains(document.getElementById(id))) }; }")
+        page.click('#columns-regions [data-regions="no"]')
+        go = text(page, '#columns-number')
+        page.click('#methodos-leave'); until(page, "() => document.getElementById('methodos-tracker').hidden", 10)
+        until(page, "() => !document.getElementById('columns-expert').contains(document.getElementById('spellings'))", 10)
+        outside = page.evaluate("() => ({ groups: document.querySelectorAll('#columns optgroup').length, save: !!document.querySelector('#columns #columns-save'), fold: document.getElementById('columns-expert').hidden })")
+        ok = groups == ['Common', 'More'] and chosen == 'Keep as it is' and not levels and folded == {'shown': True, 'open': False, 'holds': True} and go == 'Number the rows and continue' and outside == {'groups': 0, 'save': True, 'fold': True}
+        return ok, {'groups': groups, 'a column kept': chosen, 'levels to set': levels, 'fold': folded, 'the button': go, 'outside the workflow': outside}
+    case('the choices are the common ones first, in plain words, with the rest of the panel in a closed fold; outside the workflow the panel is as it was', plain_words)
+
+    def lost(page):
+        begin(page, LOST)
+        page.select_option('#columns select[aria-describedby="column-why-2"]', 'latitude'); page.select_option('#columns select[aria-describedby="column-why-3"]', 'longitude')
+        early = text(page, '#columns-warnings')
+        page.click('#methodos-done')
+        until(page, "() => document.querySelector('#methodos-track li[data-step=\"columns\"]')?.dataset.state === 'done'", 15)
+        if page.evaluate("() => { const b = document.getElementById('check'); return !!b.getClientRects().length && !b.disabled; }"): page.click('#check')
+        until(page, "() => /none of their coordinates/.test(document.getElementById('summary').textContent)", 60)
+        said, tone = page.evaluate("() => [document.getElementById('summary').textContent, document.querySelector('#summary span').className]")
+        return ('no place would have a location' in early and 'No problems found' not in said and tone == 'warn'), {'at the columns': early, 'after the check': said, 'tone': tone}
+    case('coordinates that cannot be read are said so at the columns, and the check then never says "No problems found"', lost)
+
+    def narrow(page):
+        begin(page, COUNTY)
+        until(page, "() => /places/.test(document.querySelector('#chosen-line .chosen-what').textContent)", 15)
+        shot(page, 'county-390')
+        got = page.evaluate('''() => { const t = document.querySelector('#columns .columns-table'), r = t.querySelector('tbody tr'), b = t.querySelector('select').getBoundingClientRect();
+          return { role: t.getAttribute('role'), row: getComputedStyle(r).display, wide: t.scrollWidth <= t.parentElement.clientWidth + 1, page: document.documentElement.scrollWidth <= innerWidth, select: b.right <= innerWidth && b.width > 250 }; }''')
+        return got == {'role': 'table', 'row': 'block', 'wide': True, 'page': True, 'select': True}, got
+    case('on a phone each column is a card, all of it in sight, and still a table to a screen reader', narrow, 390)
     browser.close()
 
 # ---- Map your data, the tracker never leaves the user with nothing to press (13 November 2026, batch 2 "TRACK") ----
@@ -6073,10 +6232,9 @@ def myd_tracker_checks(pw, url, tmp):
             page.click('#methodos-done')
             until(page, "() => /Number the rows/.test(document.getElementById('methodos-message').textContent)", 15)
             refused = track(page)['steps']
-            page.click('#columns-number')
-            wait_state(page, lambda x: ((x.get('columns') or {}).get('mapping') or {}).get('(row number)') == 'id', T(10), 'numbered')
-            page.click('#methodos-done'); step_is(page, 'columns', 'done', 15)
-            step_is(page, 'lookup', 'current', 120)
+            # One press numbers the rows and goes on (audit of December 2026, M25): nothing else on the step waits for an answer.
+            page.click('#columns-number'); step_is(page, 'columns', 'done', 15)
+            step_is(page, 'lookup', 'current', 120)   # (checked and prepared by the workflow itself)
             t = track(page)
             until(page, "() => /Would look up \\d+ places|can be looked up yet|No places to look up/.test(document.getElementById('lookup-preview').textContent)", 60)
             preview = re.sub(r'\s+', ' ', page.inner_text('#lookup-preview'))[:200]
@@ -7735,6 +7893,43 @@ def quality_checks(pw, url, tmp):
         return (out['stopped'] == 'quota' and "WHG's daily limit for this token is reached; it resets at 01:00 BST on 13 October 2026" in out['said']
                 and out['sent'] == 1 and out['token state'] == 'Token kept for this tab only' and out['session'] is True and out['focus'] != 'whg-token' and out['kept'] == 7), out
     attempt("lookup quality: WHG's daily cap (a 429 with code daily_limit_exceeded) stops the lookup at once, saying when it resets in the reader's own time; what was answered is kept, and the token is kept, not asked for again", daily)
+
+    def lost_locations():
+        # Latitudes that are metres: the check is done and says so, and the workflow waits there (nothing prepared by
+        # itself), with the way back to the columns; the one blue button goes on as it is, to the lookup.
+        metres = out / 'metres.csv'; metres.write_text('id,name,latitude,longitude\na,Bath,164500,375000\nb,Wells,145000,354000\n')
+        f = Flow()
+        try:
+            p = f.page; f.begin(metres); p.click('#methodos-done'); f.at('dataset')
+            p.wait_for_timeout(1500)   # (long enough for the next step to have run, had it been let)
+            stopped, said, seen = f.steps(), f.said(), p.is_visible('#methodos-track .track-columns')
+            blue = p.evaluate("() => [...document.querySelectorAll('button.primary, a.button.primary')].filter((b) => b.checkVisibility()).map((b) => b.id)")
+            if len(blue) != 1: return False, {'blue': blue, 'steps': stopped, 'said': said}
+            p.click('#' + blue[0]); f.at('lookup')
+            return (stopped.get('check') == 'done' and stopped.get('dataset') == 'current' and 'could not be read as degrees' in said and 'press “Change the columns” in the list of steps. Or go on as it is.' in said and seen
+                    and f.steps().get('dataset') == 'done'), {'steps': stopped, 'said': said, 'blue': blue, 'then': f.steps()}
+        finally: f.ctx.close()
+    attempt('Map your data (flow): coordinates that could not be read stop the workflow after the check, which says so and how to put it right, with nothing prepared by itself; one press goes on as it is', lost_locations)
+
+    def headings_of_its_own():
+        # The first table read from row 2, as the user said; another in its place is read from its own first row, with the choice made for a heading both have.
+        first = out / 'survey.csv'; first.write_text('Survey of 1850,,\nid,Dorf,Blatt\n1,Whalley,x\n2,Clitheroe,y\n')
+        second = out / 'second.csv'; second.write_text('id,Dorf,Blatt\n1,Alton,z\n2,Bere,w\n')
+        COLUMNS = '() => ({ headers: window.__plato?.columns?.headers, mapping: { ...window.__plato?.columns?.mapping } })'
+        f = Flow()
+        try:
+            p = f.page; f.begin(first)
+            p.click('#columns-expert > summary'); p.fill('#columns-heading-row', '2'); p.press('#columns-heading-row', 'Enter')
+            until(p, "() => window.__plato?.columns?.headers?.includes('Dorf')", 15)
+            p.locator('#columns tbody tr:has(th code:text-is("Blatt")) select[data-column]').select_option(value='alternativeNames')
+            p.click('#methodos-done'); f.at('lookup')
+            f.choose(second); until(p, "() => !!document.querySelector('#methodos-asked [data-act=\"yes\"]')", 15)
+            p.click('#methodos-asked [data-act="yes"]'); f.at('columns')
+            soon(p, "() => window.__plato?.columns?.mapping?.Blatt === 'alternativeNames'", 10)
+            got = p.evaluate(COLUMNS)
+            return got['headers'] == ['id', 'Dorf', 'Blatt'] and got['mapping'].get('Blatt') == 'alternativeNames', got
+        finally: f.ctx.close()
+    attempt('Map your data (flow): another table begun again with is read from its own headings, not the row the first one\'s were in, and keeps the choices made for the headings both have', headings_of_its_own)
     browser.close()
 
 def scope_checks(pw, url, tmp):

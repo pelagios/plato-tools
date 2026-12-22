@@ -4,6 +4,7 @@
 // forgotten. Blank nodes are labelled per record so that labels never collide.
 import { RDF, XSD, PLATO, child, expandIri, isAbsoluteIri, compileContext } from '../lib/context.js';
 import { iri, bnode, literal } from '../lib/ntriples.js';
+import { SeenSet } from '../lib/seen.js';
 
 const XSD_INTEGER = XSD + 'integer', XSD_DOUBLE = XSD + 'double', XSD_BOOLEAN = XSD + 'boolean';
 const RDF_TYPE = iri(RDF + 'type'), RDF_FIRST = iri(RDF + 'first'), RDF_REST = iri(RDF + 'rest'), RDF_NIL = iri(RDF + 'nil');
@@ -59,8 +60,11 @@ export class Json2Rdf {
     this.opt = options;
     this.issues = options.onIssue || (() => {});
     this.n = 0;
-    this.shared = new Set(); this.inShared = false; this.typedNamed = new Map();
+    this.inShared = false;
+    this.forget();
   }
+  /** Forget what has been written once for the whole output (the sources, the types of named nodes), to begin another. */
+  forget() { this.shared = new Set(); this.bodies = new SeenSet(); this.typedNamed = new Map(); }
   _emit(s, p, o) {
     // A node that appears several times in one record (a shared source or name with an @id) is
     // one node: emit each of its triples once, as jsonld.js does by merging node objects.
@@ -70,7 +74,7 @@ export class Json2Rdf {
     // A source with its own IRI is described again in every record that cites it. Across records
     // its triples are emitted once: the set grows with the number of distinct sources, not with the
     // data, and is capped, past which repeats are simply written again (still the same graph). A
-    // triple whose object is a blank node is never kept: blank nodes are labelled afresh in each
+    // triple whose object is a blank node is never kept (_describe sees to those): blank nodes are labelled afresh in each
     // record (_blank), so it cannot come again, and kept, a source's timespan filled the set with
     // one entry for every record citing it (2 million entries, some 400 MB, at 200,000 places).
     if (this.inShared && s.termType === 'NamedNode' && o.termType !== 'BlankNode') {
@@ -215,13 +219,27 @@ export class Json2Rdf {
         if (!o) continue;
         this._out(subj, p, o);
         if (o.termType !== 'Literal' && typeof v === 'object') {
-          const was = this.inShared;
-          if (SHARED_TERMS.has(key) && o.termType === 'NamedNode') this.inShared = true;
-          this._walk(v, c, o);
-          this.inShared = was;
+          if (SHARED_TERMS.has(key) && o.termType === 'NamedNode') this._describe(v, c, o);
+          else this._walk(v, c, o);
         }
       }
     }
+  }
+  /**
+   * The statements of a source with an address of its own, written once in the output however often it
+   * is cited. JSON gives it in full at each citation, and what has no address in it (its timespan) would
+   * be a new blank node each time: a source cited by a thousand places had a thousand dates, all saying
+   * the same, and every round trip through JSON added more. jsonld.js does write them all; the graph is
+   * the same but for those copies (DEVELOPERS.md, A source is described once). A description that differs is
+   * written too, so nothing said of a source is lost. Its problems are reported once, as it is.
+   */
+  _describe(source, active, node) {
+    const body = node.value + '\u0001' + jcs(source);
+    if (this.bodies.has(body)) return;
+    const was = this.inShared;
+    this.inShared = true;
+    try { this._walk(source, active, node); } finally { this.inShared = was; }
+    this.bodies.add(body);   // only once written whole
   }
   /** The values of a key that is an IRI, which has no term definition, so no coercion: as jsonld.js writes them. */
   _iriKey(p, key, val, active, subj) {
@@ -286,6 +304,7 @@ export class Json2Rdf {
       if (this.opt.typedBounds && BOUNDS.has(term.iri)) { const dt = boundDatatype(v); if (dt) return literal(v, dt); }
       return literal(v);
     }
+    if (Number.isInteger(v) && !Number.isSafeInteger(v) && Math.abs(v) < 1e21) this.issues({ kind: 'number-rounded', value: String(v), where: term.key });
     if (typeof v === 'number') return term.type && !term.type.startsWith('@') ? literal(String(v), term.type) : numberLiteral(v);
     if (typeof v === 'boolean') return literal(String(v), XSD_BOOLEAN);
     return null;

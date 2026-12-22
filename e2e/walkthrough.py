@@ -296,8 +296,10 @@ def write_out(w, expected, rows_expected):
         w.step_is('out', 'done', 60); w.until("() => !document.getElementById('methodos-end').hidden", 15)
         card = w.page.inner_text('#methodos-end')
         rows = list(csv.DictReader((w.tmp / name).open(encoding='utf-8-sig')))
-        located = sum(1 for x in rows if x.get('lat') and x.get('lon'))
-        matched = sum(1 for x in rows if x.get('match_status') and x['match_status'] != 'no match recorded')
+        # The user's own columns come first, as they were; then the match and the location (src/formats/flat.js, ownLayout).
+        added = lambda x, h: x.get(f'{h} (from PLATO tools)') or x.get(h)
+        located = sum(1 for x in rows if added(x, 'latitude') and added(x, 'longitude'))
+        matched = sum(1 for x in rows if x.get('match link'))
         w.show('#workflow-head', 'start')
         steps = w.track()['steps']
         return (chosen == 'table-flat' and len(rows) == rows_expected and located == expected() and matched > 0 and name.endswith(', matched.csv') and f'Your spreadsheet is ready: {name}' in card and all(v.startswith('done') for v in steps.values())), \

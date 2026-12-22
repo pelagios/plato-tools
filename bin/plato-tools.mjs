@@ -24,10 +24,10 @@ const { checkReviewer, isColumns } = await import('../src/engine/krisis/work.js'
 const { exportCandidates, serialiseCandidateSet } = await import('../src/engine/krisis/candidates.js');
 const { QUALIFIER_LISTS, qualifierIds } = await import('../src/engine/krisis/qualifiers.js');
 const { detect, readable, DataError } = await import('../src/engine/input.js');
-const { nodeResources, gatherInputs, openFiles, isSystemError, NodeHost } = await import('../src/node/host.js');
-const { toolsCommit } = await import('../src/node/build-info.js');
+const { nodeResources, gatherInputs, openFiles, isSystemError, writeWhole, NodeHost } = await import('../src/node/host.js');
+const { toolsCommit, atRelease } = await import('../src/node/build-info.js');
 const { fmtBytes, fmtTime, formatName, progressText, summary, groups, draftNote, explainedLines, gazetteerWarnings, LOOKUP_WORDS } = await import('../src/engine/words.js');
-const { mappingOf, withSheet } = await import('../src/engine/hermes/generic.js');
+const { mappingOf, withSheet, withReading } = await import('../src/engine/hermes/generic.js');
 const { FIELDS, FIGURE_FIELDS, mappingToSave } = await import('../src/engine/hermes/columns.js');
 const { teiReadingRefusal } = await import('../src/engine/hermes/tei.js');
 const { preview, previewRefusal, previewLine, PREVIEW_LIMIT } = await import('../src/engine/hermes/preview.js');
@@ -163,8 +163,8 @@ Each INPUT is one file, or one set of spreadsheet tables:
 A CSV (or TSV) file that is not one of the tables' sheets, a sheet of any other workbook, and
 plain GeoJSON that is not Linked Places Format, are read as a table of places: which column
 holds what (name, latitude, longitude, id, the place's web address…) is guessed from the
-column names, and printed; see --columns. Of a workbook, the first sheet that is not hidden is
-read, and the others are named in the report; see --sheet.
+column names, and printed; see --columns. Of a workbook, the first sheet that is not hidden and
+looks like a table of places is read, and the others are named in the report; see --sheet.
 Everything else is read as the format it turns out to be: PLATO JSON or JSON Lines, RDF
 (N-Triples, N-Quads, Turtle), Linked Places Format v1, W3C Web Annotations as Recogito exports
 them, or a TEI XML edition (annotations and TEI are read, not written). Gzipped files are read
@@ -228,8 +228,12 @@ Options:
   --limit N         preview: how many records to show (default ${PREVIEW_LIMIT}). Reading stops at the
                     first record past them; a file is never read to its end to count it.
   --sheet NAME      check, convert, preview: the sheet of a workbook to read as a table of places,
-                    instead of its first sheet that is not hidden. A name the workbook does
-                    not have is refused, naming the sheets it has.
+                    instead of the one these tools choose. A name the workbook does
+                    not have is refused, naming the sheets it has. Without it, the first sheet
+                    that looks like a table of places is read, before one of notes.
+  --heading-row N   check, convert, preview: the row of the table its headings are in, the first
+                    being 1. Without it, a title above the headings is passed over where a row
+                    below it has headings these tools know, and the report says so.
   --georef FILE     a Recogito export (W3C Web Annotations): the IIIF Georeference Annotation
                     (from Allmaps) of a map its regions are drawn on. Each region on that map,
                     inside the georeferenced part, becomes a point, with a radius that holds the
@@ -366,7 +370,8 @@ ${QUALIFIER_LISTS.map((l) => `                    ${l.id}: ${l.label}${l.status 
   --token-env NAME  lookup, another service: the environment variable that holds its token.
                     A token is never sent over http://, nor WHG's to another service.
   --gazetteer-iri T lookup, another service: how to make a candidate's address from its id,
-                    such as https://www.wikidata.org/entity/{{id}}; without it, the service's
+                    such as http://www.wikidata.org/entity/{{id}} (Wikidata's
+                    own form of an item's address); without it, the service's
                     own (its manifest's view.url), and without either, a candidate whose id
                     is not an address is not suggested.
   --places WHICH    lookup: unmatched (the default: places without candidates from the other
@@ -434,7 +439,8 @@ ${QUALIFIER_LISTS.map((l) => `                    ${l.id}: ${l.label}${l.status 
                     holds the --key-pattern patterns, {prefix: pattern}.
   --brief           print one line per input and the total, without the details.
   -h, --help        show this help.
-  -V, --version     show the version, and the PLATO commit the checks follow.
+  -V, --version     show the version, its commit where it is not that
+                    version's release, and the PLATO commit the checks follow.
 
 Exit status: 0 if no input has problems, 1 if any has, 2 if the command is wrong or an input
 cannot be read or written. Warnings, and what a conversion cannot carry over, do not count
@@ -512,7 +518,7 @@ async function main(argv) {
       options: {
         to: { type: 'string' }, out: { type: 'string', default: '.' }, overwrite: { type: 'boolean', default: false },
         base: { type: 'string' }, typing: { type: 'boolean', default: true }, cube: { type: 'boolean', default: false }, gzip: { type: 'boolean', default: false }, 'authority-links': { type: 'boolean', default: false }, whg: { type: 'boolean', default: false },
-        columns: { type: 'string' }, sheet: { type: 'string' }, limit: { type: 'string' }, split: { type: 'string', multiple: true, default: [] },
+        columns: { type: 'string' }, sheet: { type: 'string' }, 'heading-row': { type: 'string' }, limit: { type: 'string' }, split: { type: 'string', multiple: true, default: [] },
         clusters: { type: 'string' }, column: { type: 'string' }, method: { type: 'string' },
         'same-id': { type: 'boolean', default: false }, 'list-places': { type: 'boolean', default: false },
         'header-places': { type: 'boolean', default: false }, 'commentary-places': { type: 'boolean', default: false },
@@ -544,7 +550,11 @@ async function main(argv) {
   const resources = await nodeResources();
   if (o.version) {
     const v = resources.version;
-    process.stdout.write(`plato-tools ${PKG.version}, checking against PLATO ${v.versionInfo} at ${v.commit}${v.draft ? ` (${draftNote(v)})` : ''}\n`);
+    // The tools' own commit, unless this is the release its number names, which the number says already.
+    const own = atRelease(PKG.version) ? null : toolsCommit()?.commit;
+    // Whether PLATO's commit is a tagged release of it (vendor-plato.mjs records that; an older pin does not say).
+    const tagged = v.draft ? ` (${draftNote(v)})` : v.tag ? ` (release ${v.tag})` : v.tag === null ? ' (not a tagged release)' : '';
+    process.stdout.write(`plato-tools ${PKG.version}${own ? ` at ${own}` : ''}, checking against PLATO ${v.versionInfo} at ${v.commit}${tagged}\n`);
     return 0;
   }
   const [action, ...args] = positionals;
@@ -574,6 +584,11 @@ async function main(argv) {
   if (o.codes !== undefined) return usage('--codes is for datacube.');
   if (action === 'publish') return publishCommand(args, o, resources);
   if (o.sheet !== undefined && !reads && action !== 'revise') return usage('--sheet is for check, convert, preview and revise.');
+  if (o['heading-row'] !== undefined) {
+    if (!reads) return usage('--heading-row is for check, convert and preview.');
+    if (!/^[1-9]\d{0,5}$/.test(o['heading-row'])) return usage(`--heading-row ${o['heading-row']} is not the number of a row; the first is 1.`);
+    o.headingRow = Number(o['heading-row']);
+  }
   if (o.split.length && !reads) return usage('--split is for check, convert and preview.');
   if (o.split.length) {
     o.splits = [];
@@ -623,8 +638,12 @@ async function main(argv) {
     if (!o.savedColumns || typeof o.savedColumns !== 'object' || Array.isArray(o.savedColumns)) return usage(`--columns ${o.columns} must hold one JSON object, {"column name": "field"}.`);
     // A matching saved with groups of spellings ({ columns, clusters }): the mapping is its columns;
     // the groups are used only when given with --clusters, never because they are in the file.
-    const { columns, clusters } = splitMatching(o.savedColumns);
+    const { columns, clusters, reading } = splitMatching(o.savedColumns);
     o.savedColumns = columns;
+    // One saved with how its table is read (Map your data) gives the row of the headings, unless the command does.
+    // And its sheet, of a workbook. Neither says anything of an input it is not for, so neither is then a mistake.
+    if (reads && Number.isInteger(reading?.headingRow) && o.headingRow === undefined) { o.headingRow = reading.headingRow; o.rowSaved = true; }
+    if (reads && typeof reading?.sheet === 'string' && o.sheet === undefined) { o.sheet = reading.sheet; o.sheetSaved = true; }
     if (clusters && o.clusters === undefined) process.stderr.write(`plato-tools: ${o.columns} also holds groups of spellings; they are used only when the file is given with --clusters too.\n`);
   }
   if (o.clusters !== undefined) {
@@ -678,10 +697,18 @@ async function main(argv) {
   if (o.sheet !== undefined) {
     for (const item of items) if (!seen.has(item)) seen.set(item, await readInput(item));
     const books = [...seen].filter(([, x]) => x.input?.format === 'csv' && x.input.container === 'workbook');
-    if (!books.length) return usage('--sheet is for a workbook (.xlsx or .ods) read as a table of places, and no input is one.');
+    if (!books.length && o.sheetSaved) delete o.sheet;
+    else if (!books.length) return usage('--sheet is for a workbook (.xlsx or .ods) read as a table of places, and no input is one.');
     for (const [item, { input }] of books) {
       try { withSheet(input, o.sheet); } catch (e) { if (e?.name !== 'DataError') throw e; return usage(`${item.label}: ${e.message}`); }
     }
+  }
+  // --heading-row: for a table of places that is not GeoJSON, whose reader then takes that row (withReading).
+  if (o.headingRow !== undefined) {
+    for (const item of items) if (!seen.has(item)) seen.set(item, await readInput(item));
+    const tables = [...seen.values()].filter((x) => x.input?.format === 'csv');
+    if (!tables.length && !o.rowSaved) return usage('--heading-row is for a table of places (CSV, or a sheet of a workbook), and no input is one.');
+    for (const x of tables) x.input = withReading(x.input, { headingRow: o.headingRow });
   }
   // --split: for a table of places with that column; the mapping each such input is then read by.
   if (o.splits) {
@@ -1104,7 +1131,7 @@ async function runOne(item, action, o, resources, host, live, seen) {
 function describe(r, action, brief) {
   const head = `${r.input}${r.format ? `: ${formatName(r)}` : ''}${r.status !== 'failed' ? ` (${fmtTime(r.elapsedMs)})` : ''}\n`;
   if (r.status === 'failed') return `${head}  Could not be ${action === 'check' ? 'checked' : 'converted'}: ${r.message}\n${brief ? '' : '\n'}`;
-  const { problems, counted } = summary({ errors: r.errors, counts: r.counts });
+  const { problems, counted } = summary({ errors: r.errors, counts: r.counts, items: r.items });
   const lines = [head + `  ${problems}${counted ? ' ' + counted : ''}`];
   if (!brief && r.columns) lines.push(...columnLines(r));
   if (!brief && r.keyPatterns) lines.push('  Keys made into web addresses with the patterns given:', ...Object.entries(r.keyPatterns).map(([prefix, pattern]) => `    ${prefix ? `"${prefix}"` : '(no prefix)'}  ${pattern}`));
@@ -1589,7 +1616,7 @@ async function wikidataCommand(args, o, resources) {
   const { run } = await import('../src/engine/pipeline.js');
   const { gazetteerPermission } = await import('../src/engine/krisis/lookup.js');
   const core = await import('../src/lib/permissions-core.js');
-  const { writeFileSync, renameSync, mkdirSync, existsSync } = await import('node:fs');
+  const { writeFileSync, renameSync, existsSync } = await import('node:fs');
   const { join } = await import('node:path');
   const { createHash } = await import('node:crypto');
   const t0 = Date.now();
@@ -1739,7 +1766,7 @@ async function wikidataCommand(args, o, resources) {
     const text = W.quickStatementsV1(plan.items, { date, title: records.gazetteer?.title ?? null, statements: m.options.statements });
     const stem = (input.files[0]?.name || 'review').replace(/\.(gz)$/i, '').replace(/\.[^.]+$/, '');
     const name = W.batchName(stem), out = join(o.out, name);
-    try { mkdirSync(o.out, { recursive: true }); writeFileSync(out, text, { flag: o.overwrite ? 'w' : 'wx' }); }
+    try { writeWhole(out, text, { overwrite: o.overwrite }); }
     catch (e) { host.cleanup(); r.message = e.code === 'EEXIST' ? `${out} already exists; give --overwrite to replace it, or --out for somewhere else.` : e.message; return finishUp(); }
     r.outputs.push({ path: out, size: Buffer.byteLength(text) });
     const b = W.recordBatch(work, { items: plan.items, name, sha256: createHash('sha256').update(text).digest('hex'), statements: m.options.statements });
@@ -1809,7 +1836,7 @@ async function candidatesCommand(args, o, resources) {
   if (o.to || o.with || o.review || o.output || o.candidates || o.threshold || o['max-distance'] || o.top || o.reviewer || o.orcid || o.columns)
     return usage('candidates takes a work file, and --base, --set-iri, --previous-candidates, --out, --overwrite, --json or --brief.');
   if (args.length !== 1) return usage(`candidates takes one work file (made by match, and saved by the page); ${args.length} ${args.length === 1 ? 'was' : 'were'} given.`);
-  const { writeFileSync, renameSync, mkdirSync } = await import('node:fs');
+  const { writeFileSync, renameSync } = await import('node:fs');
   const { join, basename } = await import('node:path');
   const { readWork, serialiseWork } = await import('../src/engine/krisis/work.js');
   const t0 = Date.now();
@@ -1851,7 +1878,7 @@ async function candidatesCommand(args, o, resources) {
     const stem = (work.subjects.files[0]?.name || basename(path).replace(/\.krisis\.json$/i, '')).replace(/\.(gz)$/i, '').replace(/\.[^.]+$/, '');
     const out = join(o.out, stem + '.candidates.json');
     const text = serialiseCandidateSet(x.set);
-    try { mkdirSync(o.out, { recursive: true }); writeFileSync(out, text, { flag: o.overwrite ? 'w' : 'wx' }); }
+    try { writeWhole(out, text, { overwrite: o.overwrite }); }
     catch (e) { r.message = e.code === 'EEXIST' ? `${out} already exists; give --overwrite to replace it, or --out for somewhere else.` : e.message; return done(); }
     r.outputs.push({ path: out, size: Buffer.byteLength(text) });
   }

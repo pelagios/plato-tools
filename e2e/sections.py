@@ -36,6 +36,7 @@ SECTIONS = [
     ('tracker-review', 'tracker_review_checks', 29, 6),
     ('myd-tracker', 'myd_tracker_checks', 15, 1),
     ('myd-flow', 'myd_flow_checks', 60, 6),
+    ('myd-columns', 'myd_columns_checks', 12, 1),
     ('locate', 'locate_checks', 5, 1),
     ('release-workflow', 'release_workflow_checks', 4, 1),
     ('project', 'project_checks', 10, 2),

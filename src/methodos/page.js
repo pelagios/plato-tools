@@ -12,7 +12,8 @@ import * as runner from '../engine/methodos/runner.js';
 import { refsOf, refsDiffer } from '../engine/methodos/handoffs.js';
 import { atBoundary, reconcile, restartRemaining, recordOf } from '../engine/methodos/record.js';
 import { writeProject, readProject, projectName, ProjectError, blobSource, newerWords } from '../engine/methodos/project.js';
-import { fmtBytes, LOCATE_TEXT, locateWords } from '../engine/words.js';
+import { fmtBytes, LOCATE_TEXT, locateWords, summary } from '../engine/words.js';
+import { splitMatching } from '../engine/hermes/cluster.js';
 import { outputStore } from './outputs.js';
 import { stepAt, currentInput, startFiles, keptBy, keptFor, keptWords, distinct, projectWords, notKept } from './seams.js';
 import { regionsSettled, notReviewed, relateProblem, unexported, reviewDiffers, writesItself, columnsProblem } from '../engine/methodos/containment.js';
@@ -171,6 +172,7 @@ function stepList(list, steps, at, done, notes = [], plain = false) {
  *   pick()           open step 1's file picker;           output(name)   a File the last run wrote;
  *   ready()          a promise, settled when the engine is ready for a file;
  *   mapping()        the matching of columns shown, or null;
+ *   reading()        optional: how the table is read, where a run must be told ({ sheet, headingRow, firstRowIsPlace }), or null;
  *   numbered()       optional: whether the rows of the table are numbered for ids ("Number the rows"), no column being the id;
  *   target()         the format chosen to convert to, as a conversion's target key;
  *   compareWith(files)  run the version check of the files chosen against `files`, as "Compare with the earlier version…" does once they are chosen;
@@ -647,7 +649,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       if (!active && plainWf() && !atStep() && run.op === 'convert' && run.outputs?.length) { await deliverMore(run); return; }
       if (!active || active.op !== run.op || !wf || wf.current !== active.id) return;
       const { id } = active; active = null;
-      let clean = false, words = null;
+      let clean = false, words = null, lost = null;
       const s = wf.steps.find((x) => x.id === id);
       const partial = run.partial ? { [Object.keys(OPERATIONS[s.op].gives)[0]]: await refsHeld([run.partial], Object.values(OPERATIONS[s.op].gives)[0]) } : undefined;
       if (run.cancelled) wf = runner.cancel(wf, id, partial);
@@ -667,10 +669,12 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
             // The last step of a workflow in plain words: the file is made, and the step is done when it has been downloaded.
             if (plainWf() && writesResult(s)) { made = await madeFile(id, outputs, run.target, run.report); wf = runner.waiting(wf, id, 'the file to be downloaded.'); }
             else { wf = runner.complete(wf, id, outputs, plainWf() && runsItself(wf.recipe.key, id) ? { result: { said: words || saidOf(s.op, run.report) } } : {}); clean = true; }
+            // Locations the table gives that could not be read: the check is done, and the workflow waits, so that the columns can be put right before anything is made of them.
+            if (plainWf() && s.op === 'check') { const sum = summary(run.report, 'check'); if (sum.warn) { lost = sum.problems; clean = false; } }
           } catch (e) { wf = runner.fail(wf, id, e); }
         }
       }
-      say(words);
+      say(lost ? FLOW.lost(lost) : words, !!lost);
       if (clean) arrive();
       await keep(); render(false);
       if (made?.id === id) await deliver(); else await carryOn();
@@ -747,7 +751,10 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   /** What is in the file, counted: the spreadsheet's own rows, or else the review's decisions; null where neither can be read. */
   async function countsOf(file, target) {
     try {
-      if (target === 'table-flat' && !/\.gz$/i.test(file.name) && file.size < 40e6) return brief(flatTally(await file.text()));
+      if (target === 'table-flat' && !/\.gz$/i.test(file.name) && file.size < 40e6) {
+        const kept = (await ownTable())?.kept, of = kept && splitMatching(kept).columns;   // the heading the user's table has its names under
+        return brief(flatTally(await file.text(), of ? Object.keys(of).find((h) => of[h] === 'name') : null));
+      }
       const by = wf.steps.find((x) => x.op === 'review' && x.state === 'done'), ref = by?.outputs?.work?.[0], f = ref && (heldFor(ref) || await outs.get(ref));
       return f ? brief(reviewTally(JSON.parse(await f.text()))) : null;
     } catch { return null; }
@@ -868,11 +875,11 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     say(plainWf() ? null : `Begun with ${names(chosenRefs)}.`);
     await keep(); await store.dropPending(wf.id); await keepOwn(files);
   }
-  /** The workflow begun again with the table chosen now, in place of the one it had; `columns`: the choices made for the first are kept where the headings are the same. */
+  /** The workflow begun again with the table chosen now, in place of the one it had; `columns`: the choices made for the first are kept where the headings are the same (how the first was read, its sheet and the row of its headings, is not: this table has its own). */
   async function startAgain(words, columns) {
     const old = wf, recipe = recipeOf(old), by = old.steps.find((x) => x.op === 'read.columns' && x.state === 'done'), ref = by?.outputs?.mapping?.[0];
     let mapping = null;
-    if (columns && ref) { try { mapping = JSON.parse(await (heldFor(ref) || await outs.get(ref)).text()); } catch { mapping = null; } }
+    if (columns && ref) { try { mapping = splitMatching(JSON.parse(await (heldFor(ref) || await outs.get(ref)).text())).columns; } catch { mapping = null; } }
     wf = { ...runner.start(recipe, old.answers, { [fileKey(recipe)]: chosenRefs }), id: old.id, ...(old.created ? { created: old.created } : {}) };
     active = null; going = null; loc = null; asIs = null; made = null; extra = null; ownMissed = []; matchingDue = false; putBack = null;
     page.putAwayReview?.();
@@ -1050,7 +1057,9 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       // A table the steps after could not use is told so here, with the remedy, not three steps on (simple S1, robust R-07).
       const why = columnsProblem(m, { recipe: wf.recipe?.key, numbered: !!page.numbered?.() });
       if (why) throw new Error(why);
-      return { mapping: await refsHeld([new File([JSON.stringify(m, null, 2)], 'columns.json', { type: 'application/json' })], 'mapping') };
+      // With how the table is read (its sheet, the row of its headings), where that was not simply its first row: the steps after read it so too.
+      const reading = page.reading?.();
+      return { mapping: await refsHeld([new File([JSON.stringify(reading ? { columns: m, reading } : m, null, 2)], 'columns.json', { type: 'application/json' })], 'mapping') };
     }
     if (s.op === 'lookup.levels') {
       // The region review open on the page, of the dataset this step takes, with every region settled.
@@ -2600,7 +2609,30 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (s.op !== 'convert') return null;
     return { step: s.id, value: typeof s.options?.target === 'string' ? s.options.target : null, choices: asks(s) ? recipeOf(wf).asks?.target?.choices || [] : [] };
   };
+  /**
+   * An answer to one of the recipe's questions changed at the workflow's first step (the regions, offered at the columns
+   * once the table is seen to give them), as if it had been given at the start: the plan is made again with it. Nothing is
+   * done yet at that step, so nothing is lost; at any later step it changes nothing.
+   */
+  function answer(key, value) {
+    chain(async () => {
+      const recipe = wf && !changed && !viewing ? recipeOf(wf) : null, s = recipe && atStep();
+      if (!s || s.id !== wf.steps[0].id || !Object.hasOwn(recipe.asks || {}, key) || wf.answers[key] === value) return;
+      wf = { ...wf, ...runner.start(recipe, { ...wf.answers, [key]: value }, wf.files) };
+      say(null); await keep(); render(false);
+    });
+  }
+  /** The table the workflow began with and the columns as they were matched, for its result to give back (hermes/generic.js, ownTable); null when they are not held. */
+  async function ownTable() {
+    const made = wf && !changed && !viewing ? wf.steps.find((x) => x.op === 'read.columns' && x.state === 'done') : null, ref = made?.outputs?.mapping?.[0];
+    if (!ref) return null;
+    const held = async (r) => heldFor(r) || await outs.get(r);
+    try {
+      const files = await Promise.all(runner.inputsOf(wf, made.id).files.map(held)), kept = await held(ref);
+      return kept && files.every(Boolean) ? { files, kept: JSON.parse(await kept.text()) } : null;
+    } catch { return null; }
+  }
   const stepNow = () => { const s = wf && !changed && !viewing ? atStep() : null; return s ? { id: s.id, op: s.op, answers: { ...wf.answers } } : null; };
-  return { open, chosen, tableRead, onePrimary, reviewChanged, asIs: () => (atStep() ? downloadB : endEl.querySelector('[data-act="full"]') || endEl.querySelector('[data-act="again"]'))?.click(), carryOn: () => chain(carryOn), goBackTo: (id, more) => chain(() => goBackTo(id, more)), placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
+  return { open, chosen, tableRead, onePrimary, reviewChanged, asIs: () => (atStep() ? downloadB : endEl.querySelector('[data-act="full"]') || endEl.querySelector('[data-act="again"]'))?.click(), carryOn: () => chain(carryOn), goBackTo: (id, more) => chain(() => goBackTo(id, more)), placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
     scope: scopeNow, setScope, scoped: () => !!(wf || pending || changed), viewShared, openFromWhg, shareTokens: () => [...shareTokens], tokenGiven };
 }

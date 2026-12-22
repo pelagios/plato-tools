@@ -65,6 +65,8 @@ export const FLOW = {
     text: `Start again with it? Your column choices are kept where the headings are the same.${decided ? ' Your match decisions so far are not.' : ''}`,
     yes: 'Start again with this file', no: 'Keep the first file' }),
   startedAgain: (name) => `Started again with ${name}.`,
+  /** The check found locations the table gives that could not be read (`said`, words.js summary): the workflow waits for the user here. */
+  lost: (said) => `${said} To put this right, press “Change the columns” in the list of steps. Or go on as it is.`,
   keptFirst: (name) => `Going on with ${name}, the file you began with.`,
   /** The step's own file, made by the workflow, chosen again by hand where another file has been put in its place. */
   goOnWith: { mine: (name) => `Go on with ${name}`, made: 'Continue with your prepared places' },
@@ -174,15 +176,21 @@ function* csvRows(text) {
   }
   if (cell || row.length) { row.push(cell); yield row; }
 }
-/** What the spreadsheet holds, counted from its own text: the places, those matched, those with a location, and the names of those with no match. */
-export function flatTally(text) {
+/**
+ * What the spreadsheet holds, counted from its own text: the places, those matched, those with a location, and the names of
+ * those with no match. In the user's own columns (formats/flat.js, ownLayout) the result's columns come after theirs, told
+ * apart where theirs has the same heading, and the names are under `name`, the heading they gave them.
+ */
+export function flatTally(text, name = null) {
   const rows = csvRows(text.replace(/^\ufeff/, '')), head = rows.next().value || [], at = (h) => head.indexOf(h);
-  const status = at('match_status'), lat = at('lat'), wkt = at('geometry_wkt'), region = at('is_region'), name = at('label');
+  const after = (h) => head.findLastIndex((x) => x === h || new RegExp(`^${h.replace(/[()]/g, '\\$&')} \\(from PLATO tools\\)( 2)*$`).test(x));
+  const own = at('match_status') < 0, status = own ? after('match link') : at('match_status'), lat = own ? after('latitude') : at('lat'), wkt = own ? after('shape (WKT)') : at('geometry_wkt');
+  const region = own ? after('is a region') : at('is_region'), label = own ? at(name) : at('label');
   const out = { total: 0, matched: 0, located: 0, unmatched: [] };
   for (const r of rows) {
     if (r.length < 2 || (region >= 0 && /^(yes|true|1)$/i.test(r[region] || ''))) continue;
     out.total++;
-    if (r[status] && r[status] !== NO_MATCH) out.matched++; else out.unmatched.push(r[name] || r[0]);
+    if (r[status] && r[status] !== NO_MATCH) out.matched++; else out.unmatched.push(r[label] || r[0]);
     if (r[lat] || r[wkt]) out.located++;
   }
   return out;

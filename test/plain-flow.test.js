@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FLOW, STAGES, stagesOf, runsItself, backTo, shows, regionOffer, reviewTally, someOf, stemOf, downloadName, flatTally, brief, endCard } from '../src/engine/plain-flow.js';
 import { LOOKUP_WORDS } from '../src/engine/words.js';
-import { BOM, NO_MATCH } from '../src/formats/flat.js';
+import { BOM, NO_MATCH, FlatTable } from '../src/formats/flat.js';
 import { OPERATIONS } from '../src/engine/methodos/operations.js';
 import recipe from '../src/engine/methodos/recipes/map-your-data.js';
 
@@ -103,6 +103,14 @@ test('files are named for the user’s own, and for what each is', () => {
 test('the spreadsheet is counted from its own text, quoted cells, regions and all', () => {
   const text = `${BOM}place_id,label,match_status,lat,lon,geometry_wkt,is_region\r\n1,"Newton, Cheshire",${NO_MATCH},,,,\r\n2,"The ""Old"" Hall",same place (exact match),53.1,-2.4,,\r\n3,Bere,${NO_MATCH},,,"POINT (1 2)",\r\n4,Cheshire,${NO_MATCH},,,,yes\r\n`;
   assert.deepEqual(flatTally(text), { total: 3, matched: 1, located: 2, unmatched: ['Newton, Cheshire', 'Bere'] });
+  // In the user's own columns, written by the engine: theirs first, the result after, one of theirs headed as one of the result's.
+  const own = { headings: ['id', 'Dorf', 'latitude'], name: 'Dorf', mapping: { id: 'id', Dorf: 'name', latitude: 'note' }, loose: [], rows: new Map([['1', ['1', 'Newton', 'north']], ['2', ['2', 'Bere', 'south']]]) };
+  const t = new FlatTable({ own }), attestation = (x) => [{ names: [{ toponym: x.name }], ...x.with }];
+  t.record({ value: { '@id': 'https://example.org/1', entityIdentifier: '1', label: 'Newton', attestations: attestation({ name: 'Newton', with: {} }) } });
+  t.record({ value: { '@id': 'https://example.org/2', entityIdentifier: '2', label: 'Bere', attestations: attestation({ name: 'Bere', with: { identities: [{ identityType: 'exactMatch', object: 'https://whgazetteer.org/places/2' }], geometries: [{ geojson: { type: 'Point', coordinates: [-2, 50] } }] } }) } });
+  const made = t.csv().text;
+  assert.match(made, /^\ufeffid,Dorf,latitude,matched to,match link,latitude \(from PLATO tools\)/);
+  assert.deepEqual(flatTally(made, 'Dorf'), { total: 2, matched: 1, located: 1, unmatched: ['Newton'] });
 });
 
 test('the end says what there is, what it holds, and what may be done next', () => {
@@ -120,7 +128,7 @@ test('the end says what there is, what it holds, and what may be done next', () 
 
 test('nothing it says is in an expert’s words', () => {
   const say = (v) => (typeof v === 'function' ? [] : typeof v === 'string' ? [v] : Object.values(v).flatMap(say));
-  const said = [...say(FLOW), FLOW.checked(12), FLOW.stays, ...say(FLOW.otherTable({ name: 'a', first: 'b', decided: 1 })), ...say(FLOW.discard({ decided: 2, made: 1 })), ...say(endCard({ file: 'x', target: 'table-flat', counts: null }))];
+  const said = [...say(FLOW), FLOW.checked(12), FLOW.stays, FLOW.lost('Your places have no location.'), ...say(FLOW.otherTable({ name: 'a', first: 'b', decided: 1 })), ...say(FLOW.discard({ decided: 2, made: 1 })), ...say(endCard({ file: 'x', target: 'table-flat', counts: null }))];
   assert.ok(said.length > 25);
   for (const w of said) assert.doesNotMatch(w, EXPERT);
   assert.match('Press Convert below', EXPERT);   // the control: the words this stands in for are caught

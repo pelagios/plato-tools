@@ -7,6 +7,11 @@
 //                                              pin, which VERSION.json, the page footer and --version
 //                                              mark as not a release, so a branch cannot pass for one
 //                                              (test/pin.test.js)
+//   node scripts/vendor-plato.mjs --tag        keep the pin, and ask again whether its commit is tagged
+//
+// Whether the commit pinned is a tagged release of PLATO is kept with the pin (`tag`: its tag, or null for
+// none) and copied to VERSION.json, for --version to say. It is asked when the pin is made, or by --tag
+// once the commit has been tagged; never by the build, which must not depend on GitHub's API.
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 
 const REPO = 'pelagios/place-attestation-ontology';
@@ -25,13 +30,27 @@ async function resolve(name) {
   if (!r.ok) throw new Error(`could not resolve ${name} in ${REPO}: ${r.status}`);
   return (await r.text()).trim();
 }
+/** The version tag (v0.9.0) of `sha`, or null where it has none. */
+async function tagOf(sha) {
+  for (let page = 1; ; page++) {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/tags?per_page=100&page=${page}`);
+    if (!r.ok) throw new Error(`could not read the tags of ${REPO}: ${r.status}`);
+    const tags = await r.json();
+    const found = tags.find((t) => t.commit?.sha === sha && /^v\d/.test(t.name));
+    if (found) return found.name;
+    if (tags.length < 100) return null;
+  }
+}
 let commit = pkg.plato?.commit;
 if (argv.includes('--latest') || ref || !commit) {
   const name = ref || 'main';
   commit = await resolve(name);
   // A pin to anything but main is a draft: the ref it came from is kept beside the commit, so that the
   // prebuild vendoring (no flags) writes the same draft marking again.
-  pkg.plato = { repository: `https://github.com/${REPO}`, commit, ...(ref && ref !== 'main' ? { ref, draft: true } : {}) };
+  pkg.plato = { repository: `https://github.com/${REPO}`, commit, ...(ref && ref !== 'main' ? { ref, draft: true } : {}), tag: await tagOf(commit) };
+  await writeFile('package.json', JSON.stringify(pkg, null, 2) + '\n');
+} else if (argv.includes('--tag')) {
+  pkg.plato = { ...pkg.plato, tag: await tagOf(commit) };
   await writeFile('package.json', JSON.stringify(pkg, null, 2) + '\n');
 }
 for (const f of FILES) {
@@ -45,5 +64,5 @@ for (const f of FILES) {
 const ttl = await readFile('public/plato/ontology.ttl', 'utf8');
 const versionInfo = (ttl.match(/owl:versionInfo\s+"([^"]+)"/) || [])[1];
 const draft = pkg.plato.draft ? { ref: pkg.plato.ref, draft: true, note: `A draft: PLATO's ${pkg.plato.ref} branch, not a release of PLATO.` } : {};
-await writeFile('public/plato/VERSION.json', JSON.stringify({ repository: `https://github.com/${REPO}`, commit, versionInfo, ...draft }, null, 2) + '\n');
+await writeFile('public/plato/VERSION.json', JSON.stringify({ repository: `https://github.com/${REPO}`, commit, versionInfo, ...(pkg.plato.tag !== undefined ? { tag: pkg.plato.tag } : {}), ...draft }, null, 2) + '\n');
 console.log(`vendored PLATO ${versionInfo} at ${commit.slice(0, 7)}${draft.draft ? ` (DRAFT: branch ${draft.ref})` : ''} into public/plato/`);
