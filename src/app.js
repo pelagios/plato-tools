@@ -42,6 +42,7 @@ import { seedRegions, decideRegion, settleRegion, undo as undoRegion, selectLeve
 import { REGION_WORDS } from './engine/words.js';
 // The panels' words in a scholar-facing workflow (plain-panels.js): the tools' own outside one.
 import { REGION_SAID as RP, PAGE_REPORT, PLAIN_SUGGESTIONS, PLAIN_SUGGESTIONS_REPORT, plainExported } from './engine/plain-panels.js';
+import { shows, regionOffer, FIND_REGIONS, reviewTally } from './engine/plain-flow.js';
 import { levelNames, levelLabel, navigator as levelNavigator, firstOpen, chainOf, placeChain, constraintLine, notesOf, relaxOptions, costOf, levelRegions, unsettledOf, placesToLook, lockedPlaces, wouldClear, priorOf, restorePrior, nameOf, regionDomId, certaintyChoices, CERTAINTY_DEFAULT, regionMatchOptions } from './krisis/region-page.js';
 import { mountMethodos } from './methodos/page.js';
 import { version as TOOLS_VERSION } from '../package.json';
@@ -148,7 +149,7 @@ function onDetected({ input: inp, targets: t }) {
   input = inp; targets = t;
   const p = $('chosen').querySelector('p');
   // Not recognised, or recognised and refused with a reason (a IIIF Georeference Annotation): input.js, readable().
-  if (!inp.format || inp.reason !== undefined) { foldFiles(false); p.innerHTML = `<span class="warn">${escapeHtml(inp.reason)}</span>`; Object.assign(state, { phase: 'unrecognised', reason: inp.reason }); return; }
+  if (!inp.format || inp.reason !== undefined) { foldFiles(false); p.innerHTML = `<span class="warn">${escapeHtml(inp.reason)}</span>`; Object.assign(state, { phase: 'unrecognised', reason: inp.reason }); methodos.tableRead(false); return; }
   const what = formatName(inp);
   $('chosen-line').querySelector('.chosen-what').textContent = `${chosenWords(files)}: ${what}`;
   // Escaped: a workbook's sheet, named in it, is the file's own text.
@@ -177,6 +178,7 @@ function onDetected({ input: inp, targets: t }) {
   Object.assign(state, { phase: 'detected', format: inp.format, profile: inp.profile || null });
   storageCheck();
   if ($('lookup').open) refreshPreview();   // Krisis: gazetteer lookup
+  if (!isTable(inp)) methodos.tableRead(false);   // a workflow in plain words begins with a table; a table is told of once its columns are read (onColumns)
 }
 // The browser's private file storage, which every run writes its working files to (src/engine/worker.js),
 // asked for once as the page loads. Refused (Firefox in a private window: "Security error when calling
@@ -246,6 +248,8 @@ const columnsPending = () => isTable(input) && !columns && !state.columns?.error
 function gateOnColumns() { if (busy) return; const wait = columnsPending(); $('match').disabled = wait || noStorage; $('finish').disabled = wait || noStorage; state.columnsPending = wait; gatePreview(); }
 function start(action, earlier) {
   if (busy || looking || !input?.format || input.reason !== undefined) return;   // Krisis: nor while a lookup runs
+  // The dataset as it is, chosen among the formats of a scholar-facing workflow's last step: downloaded, not converted into itself.
+  if (action === 'convert' && isPlain() && $('target').value === INPUT_TO_TARGET[input.format]) { methodos.asIs(); return; }
   if (hermesChosen) chooseTool(null);   // a file's action chosen: Hermes has done its part, and its card is no longer marked
   // A reading option that cannot be used is said plainly, and nothing is run.
   const readingRefused = action === 'check' || action === 'convert' ? readingProblem() : null;
@@ -253,7 +257,7 @@ function start(action, earlier) {
   busy = true;
   parked = null; lingering = null; resultOf(null);   // a new run: the result of an earlier step's, kept or put away, is about to be replaced
   const target = action === 'convert' ? $('target').value : null;
-  $('progress').hidden = false; $('result').hidden = true;
+  $('progress').hidden = false; $('result').hidden = true; delete $('result').dataset.of;
   buttons(true);
   $('phase').textContent = 'Starting…';
   Object.assign(state, { phase: 'running', action, target, report: null, outputs: null, error: null, said: null });
@@ -334,7 +338,7 @@ function onProgress(p) {
 function onDone({ report, outputs, work: found, incomplete }) {
   busy = false;
   if (releasing) saysReleasing(false);
-  if (runOp) { methodos.ended({ op: runOp, report, outputs: outputs || [], incomplete: !!incomplete }); runOp = null; }
+  if (runOp) { methodos.ended({ op: runOp, report, target: state.target, outputs: outputs || [], incomplete: !!incomplete }); runOp = null; }
   buttons(false);
   $('progress').hidden = true; $('result').hidden = false;
   const { problems, counted } = (isPlain() && state.action === 'apply' && decisionsSummary(report)) || summary(report, state.action);
@@ -348,6 +352,9 @@ function onDone({ report, outputs, work: found, incomplete }) {
   }
   renderReport(report);
   Object.assign(state, { phase: 'done', report, outputs });
+  // The file a scholar-facing workflow's last step writes is downloaded by the same press (methodos/page.js), so no result is shown to save it from.
+  const last = isPlain() && state.action === 'convert' && !report.errors && !incomplete && methodos.targetAt?.();
+  if (last?.choices?.length) keepResult(last.step);
   if (state.action === 'match' && found) beginReview(found, outputs?.find((o) => /\.krisis\.json$/.test(o.name))?.name);
   // Krisis: a Finish that wrote something is recorded in the review (withdraw.js), with the choice for drafts:
   // kept in the review on the page, which asks to be saved again so that a later Finish can tell its dataset.
@@ -357,6 +364,24 @@ function onDone({ report, outputs, work: found, incomplete }) {
     unsaved++; $('summary').insertAdjacentText('beforeend', ' ' + (isPlain() ? PLAIN_RECORDED : KRISIS_WITHDRAW.recorded));
     progressChanged();
   }
+}
+// The results of the steps of a scholar-facing workflow, by step: shown again from the step's row in the rail (methodos/page.js). For this visit alone.
+const stepResults = new Map();
+/** A step's result put away in its row, as it stands (no buttons to save it: the workflow holds its files). */
+function keepResult(id) {
+  if ($('result').hidden) return;
+  if (!$('result').dataset.of && $('summary').textContent.trim()) stepResults.set(id, { summary: $('summary').innerHTML, outcome: $('outcome').hidden ? null : { html: $('outcome').innerHTML, tone: $('outcome').dataset.tone, kind: $('outcome').dataset.kind }, report: $('report').innerHTML });
+  $('result').hidden = true; delete $('result').dataset.of; lingering = parked = null; resultOf(null);
+}
+function showResult(id) {
+  const r = stepResults.get(id);
+  if (!r) return;
+  if (!$('result').hidden && $('result').dataset.of === id) { $('result').hidden = true; delete $('result').dataset.of; return; }   // pressed again: put away
+  $('summary').innerHTML = r.summary; $('saves').innerHTML = ''; $('report').innerHTML = r.report;
+  $('outcome').hidden = !r.outcome; if (r.outcome) { $('outcome').innerHTML = r.outcome.html; Object.assign($('outcome').dataset, { tone: r.outcome.tone, kind: r.outcome.kind }); }
+  $('result').dataset.of = id; $('result').hidden = false;
+  resultOf(resultLabel($('methodos-track').querySelector(`li[data-step="${CSS.escape(id)}"] .track-act`)?.textContent || ''));
+  showNext($('result-h'), { asked: true });
 }
 function renderReport(report) { $('report').innerHTML = reportHtml(report, state.action); renderOutcome(report); }
 /**
@@ -387,13 +412,15 @@ function fillTargets() {
   if (!input?.format || !targets) return;
   const at = methodos?.targetAt?.() || null, sel = $('target'), was = sel.value, own = INPUT_TO_TARGET[input.format] ?? null;
   sel.innerHTML = '';
-  for (const [k, label] of targetList(targets, at?.choices || [], own)) {
+  // (At a scholar-facing workflow's last step the dataset as it is is one of the formats: chosen, it is downloaded, not converted.)
+  const asIs = isPlain() && at?.choices?.length > 0;
+  for (const [k, label] of targetList(targets, at?.choices || [], asIs ? null : own)) {
     const o = document.createElement('option'); o.value = k; o.textContent = label; sel.appendChild(o);
   }
   const has = (k) => !!k && [...sel.options].some((o) => o.value === k);
   // The step's format; where that is the file's own (it is downloaded as it is, not converted), the format nearest it,
   // which loses nothing, so that the list does not open on one that does; else the one chosen before, if it is still offered.
-  const want = has(at?.value) ? at.value : at?.value && at.value === own ? ['plato-jsonl', 'plato-json'].find(has) : has(was) ? was : null;
+  const want = has(at?.value) ? at.value : at?.value && at.value === own && !asIs ? ['plato-jsonl', 'plato-json'].find(has) : has(was) ? was : null;
   if (want) sel.value = want;
   sel.dataset.step = at?.step || '';
   // As if chosen by hand: the page's own listeners (the N-Triples options; the tracker's words on what the format cannot hold).
@@ -421,17 +448,21 @@ function explained(item, example) {
 }
 async function save(name) {
   const root = await navigator.storage.getDirectory();
-  const file = await (await (await root.getDirectoryHandle('outputs')).getFileHandle(name)).getFile();
+  await saveFile(await (await (await root.getDirectoryHandle('outputs')).getFileHandle(name)).getFile(), name);
+}
+/** A file put on the computer under `name`: true once it is, false where the browser's save dialogue was closed without choosing. */
+async function saveFile(file, name) {
   if (window.showSaveFilePicker && !window.__plato_forceDownload) {
     try {
       const h = await window.showSaveFilePicker({ suggestedName: name });
       await file.stream().pipeTo(await h.createWritable());   // disk to disk, nothing held in memory
-      return;
-    } catch (e) { if (e.name === 'AbortError') return; }
+      return true;
+    } catch (e) { if (e.name === 'AbortError') return false; }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return true;
 }
 window.__plato_save = save;
 function fail(message, words) {
@@ -499,6 +530,7 @@ function onColumns(d) {
     $('columns').innerHTML = `<h3 id="columns-h">${W.heading}</h3>${sheetControl()}<p class="warn">${escapeHtml(W.cannotRead(d.error))}</p>`;
     state.columns = { error: d.error };
     gateOnColumns();
+    methodos.tableRead(false);
     return;
   }
   // With no prototype, so that a column called "__proto__" is a column like any other (columns.js).
@@ -519,6 +551,7 @@ function onColumns(d) {
   // Krisis: the matching a resumed review was made with, as read for the file chosen, is the one its Finish compares with.
   if (d.id === reviewColumnsAsked) { reviewMapping = mappingText(columnOptions()); state.reviewColumns = Object.assign(Object.create(null), columns.mapping); }
   gateOnColumns();
+  methodos.tableRead(true);
 }
 // Another sheet of the workbook: its columns are asked for again, and guessed afresh.
 function chooseSheet(name) {
@@ -1142,10 +1175,20 @@ const isPlain = () => document.body.dataset.plain !== undefined;
 // "More options (for experts)" (#expert) unless it is the step's own, and put back where it was when the workflow is left.
 const EXPERT_PARTS = {
   main: '#action > .actions[data-tools="check convert figures"]', cubing: '#action > .actions.cubing', candidates: '#action > .actions.candidates', versions: '#action > .actions.versions',
-  publishing: '#action > .actions.publishing', matching: '#action > .actions.matching', mapping: '#action > .actions.mapping', lookup: '#lookup',
+  publishing: '#action > .actions.publishing', matching: '#action > .actions.matching', mapping: '#action > .actions.mapping', lookup: '#lookup', options: '#options',
 };
 const expertNodes = Object.fromEntries(Object.entries(EXPERT_PARTS).map(([k, sel]) => [k, document.querySelector(sel)]));
-const expertMarks = new Map();
+const movedMarks = new Map();
+/** `node` put into `into` (a fold, the place under the step's title), or, with none, back where it was. */
+function put(node, into = null) {
+  const mark = movedMarks.get(node);
+  if (into) { if (!mark) { const m = document.createComment('moved'); node.before(m); movedMarks.set(node, m); } if (node.parentElement !== into) into.append(node); }
+  else if (mark) { mark.replaceWith(node); movedMarks.delete(node); }
+}
+// The parts of the box of step 2 that are one step's own in a scholar-facing workflow, by the keys of plain-flow.js (SHOWS): hidden at every other step.
+const STEP_PARTS = { columns: ['#columns'], reading: ['#reading'], spellings: ['#spellings'], preview: ['#action > .previewing', '#preview-result'] };
+const stepNodes = Object.entries(STEP_PARTS).map(([k, sels]) => [k, sels.map((x) => document.querySelector(x))]);
+const LOOKUP_GO = ['regions-offer', 'lookup-permission', 'lookup-go', 'lookup-progress'];   // what a lookup is run with, put under the step's title
 // The folds within a step's own panel, in a scholar-facing workflow: in the lookup, the service, the other names and spellings, the language, the
 // filters and the queries exactly as sent (which places, and the button, are the choices left); at the review's end, the two ways of treating a
 // changed decision and the candidate set (but not at the step that records the decisions with the region each place is in, which asks for the
@@ -1174,35 +1217,41 @@ function plainWords(plain) {
     box.querySelector('summary').textContent = EXPERT_SUMMARY; box.querySelector('.expert-note').textContent = f.note;
   }
   for (const [e, own] of OWN_WORDS) e.textContent = plain ? (PLAIN_FINISH[e.dataset.plainWords] ?? PLAIN_SUGGESTIONS[e.dataset.plainWords]) : own;
+  $('convert').textContent = plain && methodos?.targetAt?.()?.choices?.length ? 'Download' : 'Convert';
   for (const [o, own] of OWN_PARTS) o.textContent = plain ? PLAIN_PARTS[o.value] : own;
   // The preview puts the queries exactly as sent where they belong (the fold, or under its own words), and a review open says what saving cites in the
   // words of the page as it now is: both drawn again when that changes (once the page's own script has run to its end: this is first called before it has).
   if (plain !== plainShown) { plainShown = plain; queueMicrotask(() => { refreshPreview(); if (work) $('finish-cites').textContent = (plain ? plainCites : LW.cites)(citedSources()); regionIdentityWords(); if (!$('regions').hidden) drawRegions(); wikidata.refresh(); }); }
 }
 /**
- * In a scholar-facing workflow, step 2 shows the step's own action and nothing else: Check or Convert at a step that
- * checks or converts, Prepare at a publishing step, the lookup's panel at the steps that look up and review; the rest
- * (the Data Cube, candidate sets, the version check and revision, publishing, matching with another dataset, the map's
- * link) is in one fold, closed, "More options (for experts)". Outside such a workflow every part is where it was.
+ * In a scholar-facing workflow, step 2 shows what is the step's own and nothing else, by the list in plain-flow.js (shows):
+ * the columns at the first step alone, the token and the places at the lookup; what runs the step is under its title (#step-own).
+ * The rest (Check and Convert, which run by themselves, the Data Cube, candidate sets, the version check and revision,
+ * publishing, matching with another dataset, the options, the map's link) is in one fold, closed, "More options (for
+ * experts)". Outside such a workflow every part is where it was.
  */
 function expertFold() {
-  const plain = isPlain(), op = workflowStep?.op || '', body = $('expert-body'), box = $('expert');
-  // (Convert stays once the workflow has written its result, as its last step: the result may be wanted in another format too.)
-  const own = { main: op === 'check' || op === 'convert' || (!workflowStep && !!methodos?.targetAt?.()?.ended), publishing: op.startsWith('publish.'), lookup: workflowStep?.tool === 'match' };
+  const plain = isPlain(), op = workflowStep?.op || '', body = $('expert-body'), box = $('expert'), mine = shows(op), under = $('step-own');
+  const writing = plain && op === 'convert' && !!methodos?.targetAt?.()?.choices?.length, asks = plain && LOOKUP_STEPS[op];
+  // Under the title: the format and Download, at the step that writes the result; Prepare, at a publishing step; Send, and what is said of it, at a lookup.
+  const own = { main: writing, publishing: mine.includes('publishing'), lookup: mine.includes('lookup') || mine.includes('token'), options: mine.includes('options') || mine.includes('base') };
   for (const [key, node] of Object.entries(expertNodes)) {
     if (!node) continue;
-    const fold = plain && !own[key];
-    if (fold && node.parentElement !== body) { const mark = document.createComment(`expert: ${key}`); node.before(mark); expertMarks.set(key, mark); body.append(node); }
-    if (!fold && node.parentElement === body) { expertMarks.get(key).replaceWith(node); expertMarks.delete(key); }
+    put(node, !plain ? null : !own[key] ? body : key === 'main' || key === 'publishing' ? under : null);
   }
+  for (const id of LOOKUP_GO) put($(id), asks ? under : null);
+  $('lookup').classList.toggle('token-only', plain && op === 'lookup.levels');
+  for (const [key, nodes] of stepNodes) for (const n of nodes) n?.classList.toggle('off-step', plain && !mine.includes(key));
+  // Nothing of the box is the step's own: what is left of it is the fold.
+  $('action').classList.toggle('only-more', plain && !mine.length);
+  under.hidden = !under.children.length;
   box.hidden = !plain || !body.children.length;
   if (!plain) box.open = false;
   box.querySelector('summary').textContent = EXPERT_SUMMARY; box.querySelector('.expert-note').textContent = EXPERT_NOTE;
   plainWords(plain);
   // The step is said in the centre's title: step 2's own heading ("Check it, convert it, …") is for the tools used on their own.
   $('action-h').hidden = plain && !tool;
-  // With every step done, Convert is what is left of step 2: it stands alone, as the main button, without Check.
-  if (plain && own.main && !workflowStep) { $('check').hidden = true; for (const o of expertNodes.main.querySelectorAll('.or')) o.hidden = true; $('convert').classList.add('primary'); }
+  methodos?.onePrimary?.();
 }
 function chooseTool(key) {
   const was = tool;
@@ -1229,9 +1278,9 @@ function chooseTool(key) {
     if (a.dataset.tool === (hermesChosen ? 'read' : tool)) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
   }
   const note = $('for-tool');
-  note.hidden = !tool && !workflowStep && !hermesChosen;
+  note.hidden = !tool && !hermesChosen && !(workflowStep && (workflowStep.text || workflowStep.link));
   note.textContent = '';
-  if (workflowStep) {                     // a Methodos workflow's step, said first (src/methodos/page.js)
+  if (workflowStep?.text || workflowStep?.link) {   // a Methodos workflow's step, said first (src/methodos/page.js)
     const w = document.createElement('span');
     w.className = 'workflow-step'; w.textContent = workflowStep.text;
     if (workflowStep.link) {
@@ -1258,7 +1307,7 @@ function chooseTool(key) {
   expertFold();
   if (hermesChosen) note.insertAdjacentHTML('beforeend', HERMES);
   // In a workflow #for-tool sits under the step's title (workflowMode): the two shown or hidden together.
-  if (note.parentElement === $('workflow-head')) $('workflow-head').hidden = $('workflow-title').hidden && note.hidden;
+  if (note.parentElement === $('workflow-head')) $('workflow-head').hidden = $('workflow-title').hidden && note.hidden && !isPlain();
   Object.assign(state, { tool });
 }
 // Arithmos: Convert to N-Triples, with the Data Cube option (in Options) ticked. Applied again when a
@@ -1583,6 +1632,34 @@ methodos = mountMethodos({
     // As if typed in Options: its own listeners (the preview made under it is let go) hear 'input' and 'change'.
     setBase: (v) => setOptionsBase(v),
     parked: () => parked,
+    // ---- For a workflow in plain words (src/engine/plain-flow.js; page.js acts on it) ----
+    // What the file chosen is: 'table' once its columns are read, 'other' for data that is no table, 'none' where it cannot be read, null while it is looked at.
+    table: () => (state.phase === 'detecting' || !input ? null : !readable(input) ? 'none' : !isTable(input) ? 'other' : state.columns?.error ? 'none' : columns ? 'table' : null),
+    headings: () => columns?.headers || [],
+    // Whether a run may begin now: nothing running, and the file chosen recognised, its columns read.
+    idle: () => !busy && !looking && state.phase !== 'detecting' && !columnsPending(),
+    run: (op) => { if (op === 'apply') { $('finish').click(); return; } if (op === 'convert') fillTargets(); start(op); },
+    saveFile: (f, name) => saveFile(f, name),
+    convertTo: (target) => { $('target').value = target; start('convert'); },
+    otherFormats: () => { $('expert').open = true; showNext($('expert').querySelector('summary'), { asked: true }); $('target').focus(); },
+    resultOf: (id) => stepResults.has(id), showResult,
+    // The review: counted; put away with the table it was of; come back to, at the first place left open, or every place (`all`).
+    reviewTally: () => (work && !$('review').hidden && order.length ? reviewTally(work) : null),
+    putAwayReview: () => { if (keepTimer || keepWriting) keepProgress(true); $('review').hidden = true; stepResults.clear(); },
+    toReview: ({ all = false } = {}) => {
+      if (!work || $('review').hidden) return;
+      $('review-filter').value = all ? 'all' : 'undecided';
+      const i = order.findIndex((iri) => (all ? !candidatesOf(work, iri).some((c) => c.decision?.kind === 'match') : toDecide(iri)));
+      goTo(Math.max(0, i));
+    },
+    // How the places were last looked up: kept to a Scope, with other spellings tried; and again, with them; and the Scope, to change.
+    lookedHow: () => ({ scope: Object.values(work?.lookups?.at(-1)?.queries || {}).some((x) => x.scoped?.length), variants: $('lookup-variants').checked }),
+    lookAgain: ({ variants }) => { if (variants) $('lookup-variants').checked = true; $('lookup').open = true; lookUp({ which: 'all' }); },
+    editScope: () => scopeUi?.open(),
+    lookupSaid: () => $('lookup-progress').classList.contains('failed'),
+    regionsBegun: () => hasRegions() && !$('review').hidden,
+    // The step's own button is in the regions' panel, below: a level is still to be looked up or decided on, or its places are.
+    panelLeads: () => hasRegions() && !$('review').hidden && (workflowStep?.op === 'lookup' || (workflowStep?.op === 'lookup.levels' && firstOpen(work) !== 'places')),
     // The project file (src/engine/methodos/project.js): where it is saved, asked at the click; what it must never hold; a review read from it.
     saveTarget: projectTarget,
     secrets: projectSecrets,
@@ -1611,6 +1688,10 @@ methodos = mountMethodos({
     // The step's operation, from Methodos (step(): of a workflow followed; a plan not yet begun has none).
     const at = step ? methodos?.step() : null;
     workflowStep = step && { ...step, op: at?.id === step.id ? at.op : null };
+    document.body.dataset.stepOp = workflowStep?.op || '';
+    // A step of a scholar-facing workflow gone on from (or the last one done): its result is put away in its row at once. A publishing step's is not: its files are saved from it.
+    const onward = was?.op && isPlain() && !was.op.startsWith('publish.') && (step ? wentOn(was, step) : true);
+    if (onward) keepResult(was.id);
     // Said done, from inside the map ("See your places on a map": This step is done), and gone on to a step of one of the page's
     // own tools (Convert, in the last step of Map your data): the map is left, or the step's own button (Press Convert below)
     // stays hidden behind it. Only when said: a save in Chora also does a step, and its result (the file to download, what the
@@ -1633,7 +1714,7 @@ methodos = mountMethodos({
     // user first acts on the new step (park()); what the new step needs is brought into view, as at a file chosen.
     if (wentOn(was, step)) {
       if (!$('result').hidden && !lingering) { lingering = { step: was.id, words: $('summary').textContent.trim(), label: resultLabel(was.title) }; resultOf(lingering.label); }
-      showNext(!$('action').hidden ? $('action-h') : $('workflow-title'), { from: stepHead() });
+      showNext(!$('action').hidden && !isPlain() ? $('action-h') : $('workflow-title'), { from: stepHead() });
     }
     // Gone on from a step whose result is the review as it stands (the lookup's answers, the decisions said done, or
     // what Finish wrote): the workflow holds them now, so leaving the page loses none of them (the guard on leaving, below).
@@ -1641,10 +1722,13 @@ methodos = mountMethodos({
     // At the review step (the lookup has ended, or the step is come back to): the review is the one thing to do, so the
     // lookup's panel is closed, "Match with another dataset" and "Resume a review" are put away (src/styles.css,
     // body[data-review-step]), and the review, where it is open, is brought to the top with the focus in it.
+    // What the regions' panel offers follows the step (the places are looked up at the lookup, not while the regions are settled).
+    if (isPlain() && hasRegions() && workflowStep?.op !== was?.op && !$('review').hidden) drawRegions();
     const reviewing = workflowStep?.op === 'review';
     if (reviewing) document.body.dataset.reviewStep = ''; else delete document.body.dataset.reviewStep;
     if (reviewing && (workflowStep.id !== was?.id || !was.op)) {
       $('lookup').open = false;
+      if (!$('review').hidden && !$('review').getClientRects().length) return;   // what is said of it is shown in its place (no suggestion at all)
       if (!$('review').hidden) {
         $('review').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
         ($('review-who').hidden ? $('review-place') : $('review-name')).focus({ preventScroll: true });
@@ -1670,14 +1754,14 @@ function workflowMode(step) {
   if (!on && note.parentElement === head) $('files-h').after(note);
   $('workflow-title').textContent = on && step ? step.title : '';
   $('workflow-title').hidden = !(on && step);
-  head.hidden = !on || ($('workflow-title').hidden && note.hidden);
+  head.hidden = !on || ($('workflow-title').hidden && note.hidden && !isPlain());
   // A workflow followed with its file already chosen and recognised (dropped first, then followed): step 1 folds at once.
   if (began && files.length && input?.format && input.reason === undefined && state.phase !== 'detecting') foldFiles(true);
   if (!on) {
     // Left: step 1 open again, and a result put away shown again, as the page's own.
     foldFiles(false);
     if (parked) $('result').hidden = false;
-    lingering = parked = null; resultOf(null); railAt = null;
+    lingering = parked = null; resultOf(null); railAt = null; stepResults.clear();
   }
   // The list of steps scrolls on its own in the rail when it is longer than the room: the step at hand is
   // brought into sight in it when the workflow comes to another step (the list alone, never the page).
@@ -2123,6 +2207,7 @@ function render(focus) {
   Object.assign(state, { phase: 'reviewing', work, review: { cursor, subject: order[cursor] || null, current, filter: $('review-filter').value, ...p } });
   $('finish-cites').textContent = (isPlain() ? plainCites : LW.cites)(citedSources());   // Krisis: gazetteer lookup, one attestation per source
   progressChanged();   // kept in this browser, if it has changed (review-progress.js)
+  if (isPlain()) queueMicrotask(() => methodos.reviewChanged?.());   // what a scholar-facing workflow says of it
   drawBulk();   // Krisis × Methodos
   drawRegions();   // Krisis: region review
   wikidata.refresh();   // Krisis: Wikidata items (#36)
@@ -2217,7 +2302,7 @@ $('review-place').addEventListener('submit', (e) => {
 $('review-place').addEventListener('keydown', (e) => { if (e.key === 'Escape' && basisFor) { basisFor = null; render(true); } else if (e.key === 'Escape' && findFor) { findFor = null; render(true); } });
 // The keys act only while the review is shown, and never while typing (or choosing from a list).
 document.addEventListener('keydown', (e) => {
-  if ($('review').hidden || busy || !work || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($('review').hidden || !$('review').getClientRects().length || busy || !work || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
   if (e.target.closest?.('#lookup, form.find-form, #regions')) return;   // Krisis: nor in the lookup panel, token field and all, nor in the region review
   const cands = order.length ? candidatesOf(work, order[cursor]) : [], c = cands[current];
@@ -2238,6 +2323,7 @@ $('review-who').onsubmit = (e) => {
   e.preventDefault();
   const name = $('review-name').value.trim(); if (!name) return;
   $('reviewer').value = name; remember(); askName(false); showWarning(''); render(true);
+  if (isPlain() && workflowStep?.op === 'apply') $('finish').click();   // asked for by the saving, which goes on with it
 };
 for (const id of ['reviewer', 'orcid']) $(id).addEventListener('change', remember);
 { const r = remembered(); $('reviewer').value = r.name || ''; $('orcid').value = r.orcid || '';
@@ -2446,7 +2532,16 @@ const manifests = new Map();
 const token = permissions.token;
 /** The fetch every lookup is made with, the same function for all (the shared lookup keeps its first): Krisis's and Chora's adoption's. */
 const refusedToo = new Set();   // what else stops when a request is refused for want of permission (Chora's adoption: onRefused)
-const gazetteerFetch = permittedFetch(permissions.fetch, (e) => { looking?.abort(e); for (const f of refusedToo) f(e); });
+// A request with no answer is sent again by the lookup (gazetteer.js): the same body twice running, which is said while it waits.
+let lastSent = null;
+const gazetteerFetch = permittedFetch(async (url, init) => {
+  const body = init?.body ? String(init.body) : null;
+  if (looking && body && body === lastSent && isPlain()) lookupSay(LOOKUP_WORDS.retrying);
+  lastSent = body;
+  const r = await permissions.fetch(url, init);
+  if (r.ok) lastSent = null;
+  return r;
+}, (e) => { looking?.abort(e); for (const f of refusedToo) f(e); });
 /** WHG's lookup: the one shared in the page (one request in flight, whoever asks). */
 const whgLookup = () => createLookup({ endpoint: WHG_ENDPOINT, fetch: gazetteerFetch });
 /** Whether the permissions module allows a lookup of this service now (allowed, and in this load's policy). */
@@ -2480,7 +2575,7 @@ let tokenAsked = false;
 /** The token field and its buttons are shown only while WHG is the service (or the region review asks for the token). */
 function showTokenBox() { $('lookup-token').hidden = !(whgChosen() || tokenAsked); }
 /** Open the panel at the token field, shown, with the focus in it. */
-function focusToken() { $('lookup').open = true; tokenAsked = !whgChosen(); showTokenBox(); $('whg-token').focus(); }
+function focusToken() { if ($('expert').contains($('lookup'))) $('expert').open = true; $('lookup').open = true; tokenAsked = !whgChosen(); showTokenBox(); $('whg-token').focus(); }
 /** The review on screen, which a lookup adds to; null when none is (a lookup then begins one). */
 const reviewWork = () => (work && !$('review').hidden ? work : null);
 const hasLookups = () => !!work && ((work.lookups || []).length > 0 || work.others === null);
@@ -2488,7 +2583,17 @@ const shortName = (service) => (isWhg(service.endpoint) ? LW.whg : service.title
 const lookupOf = (id) => (work.lookups || []).find((l) => l.id === id);
 /** Text cleaned of the token, for what the gazetteer module does not word itself (a fault's stack). The module cleans its own errors and a query's. */
 const scrub = (text) => { const t = token.get(); return t ? String(text).split(t).join('[token]') : String(text); };
-function lookupSay(text, warn = false) { const p = $('lookup-progress'); p.textContent = text; p.classList.toggle('warn', warn); }
+function lookupSay(text, warn = false) { const p = $('lookup-progress'); p.textContent = text; p.classList.toggle('warn', warn); p.classList.remove('failed'); }
+/** A lookup that failed, in a scholar-facing workflow: what happened, what to do, and what the service said of it, folded. */
+function lookupFailed({ head, rest, details }) {
+  const p = $('lookup-progress'), el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  p.replaceChildren(el('strong', head), ` ${rest}`);
+  if (details) { const d = document.createElement('details'); d.append(el('summary', LOOKUP_WORDS.details), el('p', details)); p.append(d); }
+  p.classList.add('warn', 'failed');
+  methodos.reviewChanged?.();
+}
+/** Whether a lookup of this review has had any answer. */
+const anyAnswer = (w) => (w.lookups || []).some((l) => Object.values(l.queries || {}).some((x) => x.state === 'answered'));
 function lookupState(more) { state.lookup = { ...(state.lookup || {}), ...more }; }
 
 // Krisis: Wikidata items for the places no gazetteer knows (Issue #36; src/krisis/wikidata-panel.js). The panel
@@ -2631,7 +2736,9 @@ async function refreshPreview() {
   send.disabled = true;
   // Send is offered once the permission allows it; until then, the module's one line in its place.
   needsLine($('lookup-permission'), svc);
-  send.hidden = !mayLookUp(svc);
+  // (In a scholar-facing workflow one button is offered: not Send beside the one that looks up the rest, nor before the regions are settled, nor beside theirs.)
+  send.hidden = !mayLookUp(svc) || (isPlain() && (!$('lookup-resume').hidden || workflowStep?.op === 'lookup.levels' || (hasRegions() && !$('review').hidden)));
+  methodos?.onePrimary?.();
   if (svc.problem) { const w = document.createElement('p'); w.className = 'warn'; withCodes(w, svc.problem); box.replaceChildren(w); $('lookup-expert-sent').replaceChildren(); return; }
   if (!readable(input) && !reviewWork()) { box.innerHTML = `<p>${escapeHtml(LW.noDataset)}</p>`; $('lookup-expert-sent').replaceChildren(); return; }
   const g = await gatherPlaces();
@@ -2708,7 +2815,10 @@ async function lookUp({ only = null, query = null, allNames, which, unscoped = f
   buttons(true);   // as while the worker runs: Match, Check, Resume and the rest would take the review away under the lookup
   lookupSay(LW.sending(service));
   lookupState({ running: true, done: 0, total: null, stopped: null, summary: null, single: !!only });
-  const show = () => { bulkPlan = null; if (work !== w || $('review').hidden) beginReview(w, name, { focus: false }); else { reorder(); render(false); } };
+  const show = () => {
+    if (isPlain() && !only && !existing && !anyAnswer(w)) return;   // nothing answered: there is nothing to review, and no review is opened
+    bulkPlan = null; if (work !== w || $('review').hidden) beginReview(w, name, { focus: false }); else { reorder(); render(false); }
+  };
   let result = null, fault = false, settings = null;
   if (!svc.whg) {
     // Its type, and its address template unless one was given, from its manifest (asked for without a token).
@@ -2729,23 +2839,26 @@ async function lookUp({ only = null, query = null, allNames, which, unscoped = f
   }
   show();
   const stopped = fault ? { kind: 'fault', message: null } : result.stopped;
+  const failed = stopped && isPlain() ? LOOKUP_WORDS.failure(stopped, result?.record.counts, service) : null;
   // Methodos: the lookup's work, as a file, is the step's result; stopped part-way, it is what the step had done.
   if (!only) {
     const made = new File([serialiseWork(w)], name, { type: 'application/json' });
+    const partial = failed && !anyAnswer(w) ? undefined : made;   // (nothing answered: nothing done to begin from)
     if (!stopped) methodos.ended({ op: 'lookup', work: made, report: { errors: 0, items: [] } });
-    else if (stopped.kind === 'stopped') methodos.ended({ op: 'lookup', cancelled: true, partial: made });
+    else if (stopped.kind === 'stopped') methodos.ended({ op: 'lookup', cancelled: true, partial });
     else if (stopped.kind === 'permission') methodos.ended({ op: 'lookup', waiting: 'the gazetteer to be allowed in the Permissions panel; then look the places up again.' });
-    else methodos.ended({ op: 'lookup', error: LOOKUP_WORDS.stopped(stopped), partial: made });
+    else methodos.ended({ op: 'lookup', error: failed?.head || LOOKUP_WORDS.stopped(stopped), partial });
   }
   const said = [];
   if (settings && !settings.read) said.push(LOOKUP_WORDS.noManifest);
   if (result) { const sum = LOOKUP_WORDS.summary(result.record.counts, svc.service.title); said.push(sum.problems, sum.counted); }
   // A stop's message is the gazetteer module's, which it has cleaned of the token.
   if (stopped) said.push(LOOKUP_WORDS.stopped(stopped), LW.kept);
-  lookupSay(said.join(' '), !!stopped);
-  lookupState({ running: false, stopped: stopped?.kind || null, summary: said.join(' '), counts: result?.record.counts || null });
+  if (failed) lookupFailed(failed); else lookupSay(said.join(' '), !!stopped);
+  lookupState({ running: false, stopped: stopped?.kind || null, summary: failed ? `${failed.head} ${failed.rest}` : said.join(' '), counts: result?.record.counts || null });
   fillChoices();
-  if (stopped && stopped.kind !== 'fault') offerResume(svc);
+  // One button to go on with: the places not answered, where some were; else Send, as it was.
+  if (stopped && stopped.kind !== 'fault' && !(failed && !anyAnswer(w))) await offerResume(svc);
   await refreshPreview();
   if (stopped?.kind === 'auth') focusToken();   // a field in a closed panel cannot take the focus
   // After one place's lookup, the focus goes to the first new candidate, if any.
@@ -2766,7 +2879,7 @@ async function offerResume(svc) {
   const b = $('lookup-resume');
   if (!p.queries) { b.hidden = true; return; }
   afterStop = true;
-  b.textContent = LW.resume(p.queries); b.hidden = !mayLookUp(svc);
+  b.textContent = isPlain() ? LOOKUP_WORDS.others(p.places) : LW.resume(p.queries); b.hidden = !mayLookUp(svc);
 }
 /** Give what was typed in the token field (never what a browser filled in: token-field.js), for the tab. */
 function commitToken() { giveToken(token, $('whg-token')); }
@@ -2906,6 +3019,8 @@ $('lookup-only-unlinked').textContent = LW.onlyUnlinked;
 $('lookup-only-unlinked').onclick = () => { $('lookup-places').value = 'nolink'; refreshPreview(); };
 $('lookup').addEventListener('change', (e) => {
   if (e.target.id === 'whg-token') return commitToken();
+  // Another choice than the one that stopped: Send takes it, and "Look up the other …" goes.
+  if (isPlain() && e.target.id !== 'whg-token') { afterStop = null; $('lookup-resume').hidden = true; }
   if (e.target.name === 'lookup-service') { document.querySelector('.lookup-other').hidden = e.target.value !== 'other'; tokenAsked = false; showTokenBox(); }
   refreshPreview();
 });
@@ -2976,15 +3091,18 @@ function regionSay(text, warn = false) { regionStatus = text ? { text, warn } : 
 /** The lookup panel's offer of a region review, once the dataset is read and gives regions. */
 function showRegionOffer(g) {
   const box = $('regions-offer'), n = g?.regions?.length || 0;
-  box.hidden = !n || (hasRegions() && !$('review').hidden);
+  // (In a scholar-facing workflow the regions have a step of their own, and are offered there alone.)
+  box.hidden = !n || (hasRegions() && !$('review').hidden) || (isPlain() && workflowStep?.op !== 'lookup.levels');
+  methodos?.onePrimary?.();
   if (box.hidden) return;
   const levels = new Set(g.regions.map((r) => r.level)).size;
-  $('regions-offer-text').textContent = RP.offer(n, levels);
-  $('regions-start').textContent = RP.start;
+  const names = regionNames();
+  $('regions-offer-text').textContent = isPlain() ? regionOffer(n, [...new Set(g.regions.map((r) => r.level))].sort((a, b) => a - b).map((l) => levelLabel(l, names))) : RP.offer(n, levels);
+  $('regions-start').textContent = isPlain() ? FIND_REGIONS : RP.start;
   // At a workflow's regions step this is the one thing to press: the primary button, brought into view once as the step is come to.
   const here = workflowStep?.op === 'lookup.levels' ? workflowStep.id : null;
   $('regions-start').classList.toggle('primary', !!here);
-  if (here && regionOfferShown !== here) box.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center' });
+  if (here && !isPlain() && regionOfferShown !== here) box.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center' });
   regionOfferShown = here;
 }
 let regionOfferShown = null;   // the regions step the offer was last brought into view for
@@ -3003,6 +3121,7 @@ async function startRegions() {
   if (existing) render(false);
   else beginReview(w, `${(files[0]?.name || 'review').replace(/\.gz$/i, '').replace(/\.[^.]+$/, '')}.krisis.json`, { focus: false });
   $('regions-offer').hidden = true;
+  methodos.reviewChanged?.();
   $('regions-h').focus();
 }
 
@@ -3078,6 +3197,8 @@ function regionHtml(n, may) {
   return out + '</article>';
 }
 function placesLevelHtml(may) {
+  // Every region settled, at the regions' own step of a scholar-facing workflow: the places are looked up at the next.
+  if (isPlain() && workflowStep?.op === 'lookup.levels') return `<h4 class="region-level-name">${escapeHtml(RP.placesHeading)}</h4><p class="note">Your places are looked up inside their regions at the next step.</p>`;
   const places = freshPlaces(), ready = placesToLook(work, { places }), locked = lockedPlaces(work), names = regionNames();
   let out = `<h4 class="region-level-name">${escapeHtml(RP.placesHeading)}</h4><p class="note">${escapeHtml(RP.placesHow)}</p>`;
   if (may) out += ready.length ? `<p><button type="button" class="primary" data-rgo="places"${off()}>${escapeHtml(costed(RP.lookPlaces(ready.length), ready, { places }))}</button></p>` : `<p class="note">${escapeHtml(RP.noPlacesReady)}</p>`;
@@ -3166,14 +3287,17 @@ async function regionRun(kind, { level, relax, only, unconstrained = false } = {
   const said = [];
   if (result && !result.record) said.push(REGION_WORDS.nothingReady);
   else if (result) { const sum = LOOKUP_WORDS.summary(result.record.counts, svc.service.title); said.push(REGION_WORDS.ran(kind === 'places' ? 'places' : level, result.looked.length, result.record.counts.failedClosed || 0), sum.problems); }
-  if (stopped) said.push(LOOKUP_WORDS.stopped(stopped), LW.kept);
-  regionSay(said.join(' '), !!stopped); lookupSay(said.join(' '), !!stopped);
+  const failed = stopped && isPlain() ? LOOKUP_WORDS.failure(stopped, result?.record?.counts, service) : null;
+  if (failed) said.splice(0, said.length, failed.head, failed.rest);
+  else if (stopped) said.push(LOOKUP_WORDS.stopped(stopped), LW.kept);
+  regionSay(said.join(' '), !!stopped);
+  if (failed) lookupFailed(failed); else lookupSay(isPlain() ? '' : said.join(' '), !!stopped);   // (in a scholar-facing workflow what was found is said in the panel, once)
   if (whole) {
     const made = new File([serialiseWork(w)], workName, { type: 'application/json' });
     if (!stopped) methodos.ended({ op: 'lookup', work: made, report: { errors: 0, items: [] } });
     else if (stopped.kind === 'stopped') methodos.ended({ op: 'lookup', cancelled: true, partial: made });
     else if (stopped.kind === 'permission') methodos.ended({ op: 'lookup', waiting: 'the gazetteer to be allowed in the Permissions panel; then look the places up again.' });
-    else methodos.ended({ op: 'lookup', error: LOOKUP_WORDS.stopped(stopped), partial: made });
+    else methodos.ended({ op: 'lookup', error: failed?.head || LOOKUP_WORDS.stopped(stopped), partial: made });
   }
   lookupState({ running: false, stopped: stopped?.kind || null, summary: said.join(' '), counts: result?.record?.counts || null, looked: result?.looked || [] });
   if (work === w) { reorder(); render(false); }

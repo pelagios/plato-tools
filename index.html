@@ -124,7 +124,10 @@
   </section>
   <!-- A workflow followed: the step it is at, as the centre's title ("Step n of N: Tool, what it does"); #for-tool is moved in below it
        while the workflow is followed (src/app.js, onStep). -->
-  <div id="workflow-head" class="workflow-head" hidden><h2 id="workflow-title" tabindex="-1"></h2></div>
+  <div id="workflow-head" class="workflow-head" hidden><h2 id="workflow-title" tabindex="-1"></h2>
+    <!-- In a scholar-facing workflow (Map your data) the step's one button is under its title: what the page itself runs the step with (the lookup's Send, the
+         regions' offer, the format and Download, Prepare) is put in here while the step is at hand (src/app.js, expertFold); empty outside one. -->
+    <div id="step-own" class="step-own" hidden></div></div>
   <!-- Scope's editor, in the centre column (the area drawn needs the width): while it is open the rest of the centre is
        hidden (body.scope-editing), and Done goes back to the step. Filled by src/scope-page.js. -->
   <section id="scope-editor" class="scope-editor" aria-labelledby="scope-editor-h" hidden></section>
@@ -315,12 +318,12 @@
       <div id="lookup-scope" class="lookup-scope"></div>
       <div id="lookup-preview"></div>
       <p id="lookup-permission" hidden></p>
-      <div class="lookup-go">
+      <div id="lookup-go" class="lookup-go">
         <button id="lookup-send" type="button" class="primary" disabled>Send to WHG</button>
         <button id="lookup-stop" type="button" hidden>Stop</button>
         <button id="lookup-resume" type="button" hidden>Resume</button>
       </div>
-      <p id="lookup-progress" aria-live="polite"></p>
+      <div id="lookup-progress" class="lookup-progress" aria-live="polite"></div>
       <div id="regions-offer" class="regions-offer" hidden><p id="regions-offer-text"></p><button id="regions-start" type="button"></button></div>
     </details>
     <!-- In a scholar-facing workflow (Map your data), what is not the step's own is put in here, folded (src/app.js, expertFold):

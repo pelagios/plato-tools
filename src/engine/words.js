@@ -1207,6 +1207,32 @@ export const LOOKUP_WORDS = {
   /** The same, for each kind of refusal by the permissions module. */
   refused: REFUSED_LOOKUP,
   /**
+   * A lookup that stopped by a failure (`stopped`, of runLookup) with some or none of its places answered (`counts`), as the
+   * page says it: { head, rest, details }. Where nothing was answered it says that first, and what to do; never "no possible
+   * matches", which is a finding about the places, and there is none. `details`: what the service itself said.
+   */
+  failure(stopped, counts, service = 'WHG') {
+    const all = counts?.places || 0, answered = counts?.answered || 0, details = stopped.message || '';
+    const auth = `Check that you copied all of it from your profile on whgazetteer.org, paste it again, and press Send.${answered ? '' : " If it worked earlier today, you may have used up today's allowance: try again tomorrow."}`;
+    if (answered) {
+      const why = stopped.kind === 'auth' ? ` It no longer accepts your token, or today's allowance is used up: check the token, or carry on tomorrow.`
+        : stopped.kind === 'quota' ? ` ${LOOKUP_WORDS.dailyLimit(stopped.resetsAt)}` : stopped.kind === 'network' ? ' Check that you are connected to the internet, then carry on.'
+          : ['stopped', 'permission', 'suspect', 'fault'].includes(stopped.kind) ? ` ${LOOKUP_WORDS.stopped({ ...stopped, message: null })}` : ' Your work is safe; carry on in a few minutes.';
+      return { head: `${stopped.kind === 'stopped' ? 'The lookup was stopped' : `${service} stopped answering`} after ${answered.toLocaleString('en-GB')} of your ${plural(all, 'place')}.`,
+        rest: `${answered === 1 ? 'That one is' : `Those ${answered.toLocaleString('en-GB')} are`} kept.${stopped.kind === 'stopped' ? '' : why}`, details };
+    }
+    if (stopped.kind === 'auth') return { head: `${service} did not accept your token.`, rest: auth, details };
+    if (stopped.kind === 'network' || (stopped.kind === 'permission' && stopped.refused === 'network')) return { head: `${service} could not be reached.`, rest: 'Are you connected to the internet? None of your places were looked up. Your work is safe.', details };
+    if (stopped.kind === 'server') return { head: `${service} is not answering properly at the moment.`, rest: 'None of your places were looked up. Your work is safe; try again in a few minutes.', details };
+    return { head: 'None of your places were looked up.', rest: LOOKUP_WORDS.stopped({ ...stopped, message: null }), details };
+  },
+  /** While a request that had no answer is tried again. */
+  retrying: 'No answer yet. Trying again…',
+  /** The button that looks up the places not yet answered. */
+  others: (n) => (n === 1 ? 'Look up the other one' : `Look up the other ${n.toLocaleString('en-GB')}`),
+  /** The fold that holds what the service said of a failure. */
+  details: 'Details',
+  /**
    * The day's allowance of requests spent (whg.js dailyLimit, A15): when it resets (an ISO date-time; WHG's is
    * always the next midnight UTC), said in the reader's own time and zone ("01:00 BST on 13 October 2026"),
    * or "tomorrow" when the service did not say. `timeZone` is for the tests. The token is not at fault, and is kept.
@@ -1278,7 +1304,7 @@ export const LOOKUP_WORDS = {
       c.refsDisagree ? `${plural(c.refsDisagree, 'place has its', 'places have their')} own gazetteer link far from WHG's best candidate, flagged for you` : '',
       c.refsUnresolved ? `for ${plural(c.refsUnresolved, 'place')} the record its own gazetteer link names was not among WHG's answers, or has no point, so it could not be checked` : ''].filter(Boolean);
     return {
-      problems: c.added ? `${plural(c.added, 'possible match', 'possible matches')} to review${c.far ? `, ${c.far.toLocaleString('en-GB')} of them far away` : ''}.` : 'No possible matches found.',
+      problems: c.added ? `${plural(c.added, 'possible match', 'possible matches')} to review${c.far ? `, ${c.far.toLocaleString('en-GB')} of them far away` : ''}.` : c.answered === 0 && c.places ? 'None of your places were looked up.' : 'No possible matches found.',
       counted: `Looked up ${plural(c.places, 'place')} in ${service}, with ${plural(c.queries, 'query', 'queries')}; ${plural(c.answered, 'place was', 'places were')} answered, ${c.notFound.toLocaleString('en-GB')} with no candidates.`
         + (rest.length ? ` ${rest.join('; ')}.` : '') + (skipped.length ? ` Not suggested: ${skipped.join('; ')}.` : ''),
     };
