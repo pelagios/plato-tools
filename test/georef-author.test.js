@@ -315,3 +315,12 @@ test('nothing is written from a fit that is not the fit of the points given: a p
   assert.equal(r.controlPoints.length, 6); assert.ok(r.controlPoints[2].residualMetres > 100);
   assert.equal((await assess(GRID, OPTS)).of, f.of, 'assess() carries it too');
 });
+
+test('a name that a spreadsheet would run as a formula is written to the CSV with an apostrophe before it, and is read back as it was', () => {
+  const names = ['=1+1', '+cmd', '-x', '@SUM(A1)', "'=quoted", "'tis Ware", '-5', '−', 'Ware'];
+  const pts = names.map((label, i) => controlPoint({ pixel: [i, i], geo: [-i - 0.5, -i], label }));
+  const rows = pointsCsv(pts).trim().split('\n').slice(1).map((r) => r.split(','));
+  assert.deepEqual(rows.map((r) => r[4]), ["'=1+1", "'+cmd", "'-x", "'@SUM(A1)", "''=quoted", "'tis Ware", '-5', '−', 'Ware']);
+  assert.equal(rows[0][2], '-0.5', 'a number is not touched');
+  assert.deepEqual(readPointsCsv(pointsCsv(pts)).map((p) => p.label), names);
+});

@@ -323,6 +323,9 @@ export function cornersOf(f) {
   return [[0, 0], [w, 0], [w, h], [0, h]].map((p) => f.forward(p));
 }
 
+/** Whether a corner lies past 180 degrees east or west: its longitude is then no longitude, and is not written. */
+export const pastTheDateLine = (corners) => corners.some(([lon]) => !(Math.abs(Number(lon.toFixed(8))) <= 180));
+
 /**
  * A map small enough that a gazetteer point (often a few hundred metres from where a map draws a
  * place) is a large part of it. The gate named in the plan: under about 20 km across.
@@ -365,14 +368,22 @@ export function projectionFile() {
 
 /**
  * The four corners as the snippet MapLibre GL takes for an image source (a JSON object), top left,
- * top right, bottom right, bottom left, each [longitude, latitude]. `url` is the image's address.
+ * top right, bottom right, bottom left, each [longitude, latitude]. `url` is the image's address. A map with a
+ * corner past 180 degrees is refused: no longitude says that corner (brought back into -180 to 180, it would
+ * stretch the image across the whole world).
  */
 export function cornerSnippet(f, url = 'MAP-IMAGE-ADDRESS') {
   if (!f.affine) throw notStraight('Four corners');
-  return JSON.stringify({ type: 'image', url, coordinates: cornersOf(f).map((c) => c.map((v) => Number(v.toFixed(8)))) }, null, 2) + '\n';
+  const corners = cornersOf(f);
+  if (pastTheDateLine(corners)) throw new DataError('A corner of this map lies past 180°, where there is no longitude to write for it. Nothing was written.');
+  return JSON.stringify({ type: 'image', url, coordinates: corners.map((c) => c.map((v) => Number(v.toFixed(8)))) }, null, 2) + '\n';
 }
 
 const CSV_HEAD = ['pixel_x', 'pixel_y', 'longitude', 'latitude', 'label', 'name', 'identifier', 'source', 'origin', 'note'];
+// Text a spreadsheet would run as a formula is given a leading apostrophe, as in the flat table (src/formats/flat.js); and text that already
+// begins with apostrophes before such a start is given one more, so that readPointsCsv takes off exactly what was put on.
+const csvText = (v) => (typeof v === 'string' && /^'*(?:[=@\t\r]|[+-](?![\d.]))/.test(v) ? `'${v}` : v);
+const csvUntext = (v) => (/^'+(?:[=@\t\r]|[+-](?![\d.]))/.test(v) ? v.slice(1) : v);
 const csvCell = (v) => { const s = v === undefined || v === null ? '' : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 /**
  * The control points as CSV (a header, then one row each), the form this tool reads back. EVERY point is written,
@@ -382,7 +393,7 @@ const csvCell = (v) => { const s = v === undefined || v === null ? '' : String(v
  */
 export function pointsCsv(points, f = null) {
   const out = f?.omitted?.length && fitIsOf(f, points) ? new Set(f.omitted) : null;
-  const rows = points.map((p, i) => [num(p.pixel[0]), num(p.pixel[1]), num(p.geo[0]), num(p.geo[1]), p.label, p.name, p.id, p.source, p.origin, p.note, ...(out ? [out.has(i) ? 'no' : 'yes'] : [])].map(csvCell).join(','));
+  const rows = points.map((p, i) => [num(p.pixel[0]), num(p.pixel[1]), num(p.geo[0]), num(p.geo[1]), ...[p.label, p.name, p.id, p.source, p.origin, p.note].map(csvText), ...(out ? [out.has(i) ? 'no' : 'yes'] : [])].map(csvCell).join(','));
   return [[...CSV_HEAD, ...(out ? ['used_in_fit'] : [])].join(','), ...rows].join('\n') + '\n';
 }
 function csvRows(text) {
@@ -424,7 +435,7 @@ export function readPointsCsv(text, size = {}) {
     const notNumber = needed.filter(([i]) => !Number.isFinite(Number(get(i)))).map(([i, what]) => `${what} (“${get(i)}”)`);
     if (notNumber.length) throw new DataError(`${row}: its ${notNumber.join(' and its ')} ${notNumber.length === 1 ? 'is' : 'are'} not a number.`);
     const o = { pixel: [Number(get(ix)), Number(get(iy))], geo: [Number(get(ilon)), Number(get(ilat))] };
-    for (const k of Object.keys(opt)) { const v = get(opt[k]); if (v) o[k] = v; }
+    for (const k of Object.keys(opt)) { const v = csvUntext(get(opt[k])); if (v) o[k] = v; }
     try { return controlPoint(o, size); } catch (e) { throw new DataError(`${row}: ${e.message}`); }
   });
 }
@@ -436,7 +447,7 @@ export function readPointsCsv(text, size = {}) {
  */
 export function georeferenceRecord(points, f, { image, licence, licenceUrl = null, attribution, when = new Date().toISOString(), version = '' } = {}) {
   if (!fitIsOf(f, points)) throw notOfThese();
-  const corners = cornersOf(f);
+  const corners = cornersOf(f), past = pastTheDateLine(corners);
   // Control points left out of the fit (omit.js): every point is still written, each saying whether the fit uses it.
   const out = f.omitted?.length ? new Set(f.omitted) : null;
   return {
@@ -459,13 +470,13 @@ export function georeferenceRecord(points, f, { image, licence, licenceUrl = nul
     ...(out ? { controlPointsUsed: points.length - out.size, controlPointsLeftOut: f.omitted.map((i) => i + 1), leftOutBecause: f.omittedWhy === 'short' ? 'With every control point the thin plate spline bent the map too sharply to be drawn truly.' : 'With every control point the thin plate spline folded the map over on itself.' } : {}),
     affine: f.affine,
     looRmsMetres: round1(f.looRms ?? null),
-    corners,
+    corners: past ? null : corners,
     // How to read the numbers above, so that nobody has to guess.
     conventions: {
       affine: 'affine is [a, b, c, d, e, f]: x = a*px + b*py + c and y = d*px + e*py + f, where x, y are EPSG:3857 metres and px, py a pixel position. It is null for a thin plate spline, which is not an affine map: that fit is said by its control points alone, and passes through each of them.',
       pixels: 'Pixel positions are measured from the top left CORNER of the image (0, 0), px across and py down; the centre of the top left pixel is 0.5, 0.5.',
       worldFile: 'A world file counts from pixel CENTRES: its six lines are a, d, b, e, then x and y at px = 0.5, py = 0.5 (c + a/2 + b/2 and f + d/2 + e/2).',
-      corners: 'corners are the image’s four corners as [longitude, latitude] (WGS84), clockwise from the top left. Under a thin plate spline the image’s edges between them are curved.',
+      corners: 'corners are the image’s four corners as [longitude, latitude] (WGS84), clockwise from the top left. Under a thin plate spline the image’s edges between them are curved.' + (past ? ' They are null here: a corner lies past 180°, where there is no longitude to give.' : ''),
       residuals: 'residualMetres is how far the fit puts each control point from where it was placed. A thin plate spline passes through every point, so its residuals are 0 and say nothing; looRmsMetres (each point left out in turn, the root mean square of how far the others then miss it) is the figure to read, and is null when too few points remain to fit.',
       ...(out ? { leftOut: 'controlPointsLeftOut are the control points (counted from 1, in the order of controlPoints) that the fit does not use: with them it folded the map over on itself, or bent it too sharply to be drawn, so the tool left them out. They are kept here, each with usedInFit false; the fit (transformation, corners, rmsMetres, maxMetres, looRmsMetres) is of the controlPointsUsed others alone. For a point left out, residualMetres is how far that fit puts it from where it was placed.' } : {}),
     },
@@ -479,9 +490,10 @@ const round1 = (v) => (v === null || v === undefined ? null : Math.round(v * 10)
  * The metadata of the web map tiles (a PMTiles archive) made from this fit: PMTiles' own keys (name, description,
  * attribution, type, version, format) and, under `georeference`, what the tiles are of. `f` must be the fit of
  * exactly these points (fitIsOf), as for the record. Plain data: the licence and the credit are the ones the
- * person gave for the image, and nothing else of the person is written.
+ * person gave for the image, and nothing else of the person is written. `beyond`: in words, how much of the image
+ * lies past the edge of the world and so is not in the tiles, or null.
  */
-export function tilesMetadata(points, f, { image, licence, attribution, version = '', when = new Date().toISOString(), format = 'png', minZoom, maxZoom, mesh, meshTriangles, meshWithin } = {}) {
+export function tilesMetadata(points, f, { image, licence, attribution, version = '', when = new Date().toISOString(), format = 'png', minZoom, maxZoom, mesh, meshTriangles, meshWithin, beyond = null } = {}) {
   if (!fitIsOf(f, points)) throw notOfThese();
   const tool = `${TOOL_NAME}${version ? ` (PLATO Tools ${version})` : ''}`;
   const credit = [attribution, licence].filter(Boolean).join(', ');
@@ -490,7 +502,7 @@ export function tilesMetadata(points, f, { image, licence, attribution, version 
   const leftWords = left.length ? `; ${left.length === 1 ? `point ${left[0]}` : `points ${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}`} of the ${points.length} left out of the fit` : '';
   return {
     name: image?.name ?? 'map',
-    description: `The map image “${image?.name ?? 'map'}” placed on the world map by ${used} control point${used === 1 ? '' : 's'} (${FIT_CHOICES[f.fit].words.split(' (')[0]}${leftWords}), as web map tiles in Web Mercator. Made in a browser with ${tool}.`,
+    description: `The map image “${image?.name ?? 'map'}” placed on the world map by ${used} control point${used === 1 ? '' : 's'} (${FIT_CHOICES[f.fit].words.split(' (')[0]}${leftWords}), as web map tiles in Web Mercator.${beyond ? ` ${beyond}` : ''} Made in a browser with ${tool}.`,
     attribution: credit,
     type: 'overlay',
     version: '1',
@@ -500,6 +512,7 @@ export function tilesMetadata(points, f, { image, licence, attribution, version 
       image: { name: image?.name ?? null, sha256: image?.sha256 ?? null, width: f.width, height: f.height },
       licence: licence ?? null, attribution: attribution ?? null,
       transformation: f.fit, controlPoints: used,
+      ...(beyond ? { notInTheTiles: beyond } : {}),
       ...(left.length ? { controlPointsLeftOut: left, leftOutNote: `Of ${points.length} control points, ${left.length} ${left.length === 1 ? 'was' : 'were'} left out of the fit (numbered from 1 in the control points file and the record): with ${left.length === 1 ? 'it' : 'them'} the thin plate spline ${f.omittedWhy === 'short' ? 'bent the map too sharply to be drawn truly' : 'folded the map over on itself'}. controlPoints, rmsMetres, maxMetres and looRmsMetres are of the points used.` } : {}),
       rmsMetres: round1(f.rmsMetres), maxMetres: round1(f.maxMetres), looRmsMetres: round1(f.looRms ?? null),
       mesh: mesh ?? null, meshTriangles: meshTriangles ?? null, meshWithinPixels: meshWithin === null || meshWithin === undefined ? null : Math.round(meshWithin * 100) / 100,
