@@ -1,0 +1,13 @@
+id,name,county,country,date,source,remarks
+r01,Ludlow,Shropshire,England,1291,A list of markets (made up),
+r02,Newport,Shropshire,England,1291,A list of markets (made up),two places called Newport: the county tells them apart
+r03,Newport,Isle of Wight,England,1291,A list of markets (made up),
+r04,Whitby,Yorkshire,England,1291,A list of markets (made up),
+r05,Selby,Yorkshire,England,1291,A list of markets (made up),
+r06,Beverley,Yorkshire,England,1300,A list of markets (made up),
+r07,Wells,Somerset,England,1300,A list of markets (made up),
+r08,Glastonbury,Somerset,England,1300,A list of markets (made up),
+r09,Launceston,Cornwall,England,1300,A list of markets (made up),
+r10,Bodmin,Cornwall,England,1300,A list of markets (made up),
+r11,Wem,Shropshire,England,1300,A list of markets (made up),
+r12,Nowhereton,Shropshire,England,1300,A list of markets (made up),made up: expect no match
