@@ -228,7 +228,8 @@ out: a second location or date of one place, relations and property values, and 
 description.
 
 The file is UTF-8 with a byte-order mark, so that Excel reads accents and other scripts, and a
-cell a spreadsheet would run as a formula (one beginning `=` or `@`) is written with an apostrophe
+cell a spreadsheet would run as a formula (one beginning `=` or `@`, or `+` or `-` where it is
+not simply a number, as `-1+1`) is written with an apostrophe
 before it, and counted in the report.
 
 ### Tables of figures (a census, a return)

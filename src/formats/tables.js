@@ -108,8 +108,8 @@ const num = (v) => (v === '' || v === undefined ? undefined : Number(v));
 // turn what a source denies into an assertion.
 const denied = (v) => (v === undefined || v === '' ? undefined : !['no', 'false', '0'].includes(String(v).trim().toLowerCase()));
 
-/** True of a cell a spreadsheet runs as a formula: one that begins = or @ (or a tab or return), or + or - before anything but a number. */
-export const runsAsFormula = (c) => typeof c === 'string' && /^[=@\t\r]|^[+-](?![\d.])/.test(c);
+/** True of a cell a spreadsheet runs as a formula: one that begins = or @ (or a tab or return), or + or - where the whole cell is not a plain number ("-1+cmd" begins as one, and is run). */
+export const runsAsFormula = (c) => typeof c === 'string' && /^(?:[=@\t\r]|[+-](?!(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$))/.test(c);
 
 // The date column is required, so where a source gives no date the tables' own word stands in it
 // ("Write 'undated' if the source gives no date"). Alone, it is not the source's words and dates
