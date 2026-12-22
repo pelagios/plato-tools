@@ -162,7 +162,7 @@ jobs:
           cat site/tools/deployed.json
           for f in index.html 404.html guide/index.html index-en.html ontology.ttl tools/index.html tools/spike/index.html tools/plato/VERSION.json; do test -s "site/$f" || { echo "::error::The site has no $f."; exit 1; }; done
           rm -rf dist
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
   deploy:
@@ -176,4 +176,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
