@@ -223,14 +223,14 @@ test('a deep-time year is typed as xsd:gYear in typed N-Triples, and kept by LPF
   assert.match(nt, /plato#start_earliest> "-12000"\^\^<http:\/\/www\.w3\.org\/2001\/XMLSchema#gYear>/);
   const fc = JSON.parse(outText((await go([file(JUDGEMENTS)], 'convert', 'lpf')).e, 'place-centric-judgements.geojson'));
   const cave = fc.features.find((f) => f['@id'].endsWith('/cave-site'));
-  assert.deepEqual(cave.types[0].when.timespans, [{ start: { in: '-12000' }, end: { in: '-10000' } }]);
+  assert.deepEqual(cave.types[0].when.timespans, [{ start: { earliest: '-12000' }, end: { latest: '-10000' } }]);
   const back = featureToRecord(cave);
-  assert.deepEqual(back.attestations.find((a) => a.types?.[0]?.label === 'rock shelter').timespans[0], { startEarliest: '-12000', startLatest: '-12000', endEarliest: '-10000', endLatest: '-10000', label: 'c. 12,000–10,000 BCE' });
+  assert.deepEqual(back.attestations.find((a) => a.types?.[0]?.label === 'rock shelter').timespans[0], { startEarliest: '-12000', endLatest: '-10000', label: 'c. 12,000–10,000 BCE' });
   // An LPF year written as a number becomes a string, padded as before when short.
   const n = featureToRecord({ '@id': 'https://example.org/p', type: 'Feature', properties: { title: 'P' }, names: [{ toponym: 'P', when: { timespans: [{ start: { in: -12000 }, end: { in: 921 } }] } }] });
   assert.deepEqual(n.attestations[0].timespans[0], { startEarliest: '-12000', startLatest: '-12000', endEarliest: '0921', endLatest: '0921' });
   // A source dated to a deep-time year gives LPF citation its year.
-  const f = recordToFeature({ '@id': 'https://example.org/p', label: 'P', attestations: [{ names: [{ toponym: 'P' }], sources: [{ title: 'S', timespan: { startEarliest: '-12000' } }] }] });
+  const f = recordToFeature({ '@id': 'https://example.org/p', label: 'P', attestations: [{ names: [{ toponym: 'P' }], sources: [{ title: 'S', timespan: { startEarliest: '-12000', endLatest: '-12000' } }] }] });
   assert.equal(f.names[0].citations[0].year, -12000);
 });
 

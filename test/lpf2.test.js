@@ -71,7 +71,7 @@ for (const target of ['lpf2', 'lpf2-seq']) {
     assert.equal(LPF2_CONTEXT, SCHEMA['@context'], "the context is the one WHG's schema names");
     assert.deepEqual(f.properties, { title: 'Emesa', fclasses: ['P'] });
     assert.deepEqual(f.types.map((t) => t.identifier), [AAT]);
-    assert.deepEqual(f.when, { timespans: [{ start: { in: '1200' }, end: { in: '1300' } }] });
+    assert.deepEqual(f.when, { timespans: [{ start: { earliest: '1200' }, end: { latest: '1300' } }] });
     assert.deepEqual(f.geometry.coordinates, [36.72, 34.73]);
     // The report says so: a note, and no warning of anything WHG would refuse.
     const verdict = item(r, 'whg-verdict');

@@ -6,6 +6,7 @@
 // Writing LPF from PLATO is lossy by design (bundling, locators, form status, numeric certainty
 // and more have no LPF slot); every loss is reported, with counts.
 import { PLATO, isAbsoluteIri } from '../lib/context.js';
+import { canonicalAddress } from '../engine/hermes/addresses.js';
 import { list, isDenial, isAlternative, qualificationLosses, currentAttestations, isFigure, dropKeys, dropKey, isComputed, isComputedFacet, identityBundleLosses, acceptedMatches, matchProvenanceLoss, evidenceSpanLosses, isContainedIn } from './shared.js';
 
 // The README's alias table, plus the vocabulary prefixes its own examples use.
@@ -17,11 +18,22 @@ export const LPF_PREFIXES = {
   aat: 'http://vocab.getty.edu/aat/', gvp: 'http://vocab.getty.edu/ontology#', periodo: 'http://n2t.net/ark:/99152/',
   cc: 'https://creativecommons.org/licenses/',
 };
+// A GeoNames or Wikidata record (gn:2643743, wd:Q84) gets the one address its gazetteer gives it, as in
+// every other reader (addresses.js), not that of the web page the alias table expands to: an address is
+// permanent once a dataset is published with it. An address written in full is kept as it is.
 export const expandLpf = (v) => {
   if (typeof v !== 'string') return v;
   const m = v.match(/^([a-z]+):(?!\/\/)(.*)$/);
-  return m && LPF_PREFIXES[m[1]] ? LPF_PREFIXES[m[1]] + m[2] : v;
+  return m && Object.hasOwn(LPF_PREFIXES, m[1]) ? canonicalAddress(LPF_PREFIXES[m[1]] + m[2]).iri : v;
 };
+// Schemes of addresses that have no "//": what begins with one is a whole address, not a prefixed name.
+const SCHEMES = new Set(['urn', 'tag', 'mailto', 'doi', 'info', 'ark', 'geo', 'data', 'tel', 'did']);
+/** expandLpf for the reader: a prefix that is neither LPF's nor a scheme is kept as written, and reported. */
+function expand(v, loss) {
+  const m = typeof v === 'string' ? /^([A-Za-z][\w.-]*):(?!\/\/)\S+$/.exec(v) : null;
+  if (m && !Object.hasOwn(LPF_PREFIXES, m[1]) && !SCHEMES.has(m[1].toLowerCase())) loss({ kind: 'lpf-prefix-unknown', value: v });
+  return expandLpf(v);
+}
 export const FCLASS = { A: 'Administrative entities', H: 'Water bodies', L: 'Regions, landscape areas', P: 'Populated places', R: 'Roads, routes, rail', S: 'Sites', T: 'Terrestrial landforms' };
 export const GN_CLASS = 'http://www.geonames.org/ontology#';
 /** The property a description of a place is written with (an LPF feature's `descriptions`; a table's description column, hermes/columns.js). */
@@ -65,23 +77,67 @@ function many(x, key, loss) {
   return [];
 }
 
+// The members of each LPF object that the reader reads, or reports in words of its own. Any other that
+// holds something is reported by its name (unread), so that nothing is dropped silently.
+const READS = {
+  feature: new Set(['@context', '@id', 'type', 'properties', 'geometry', 'when', 'names', 'types', 'relations', 'links', 'descriptions', 'depictions']),
+  properties: new Set(['title', 'ccodes', 'fclasses']),
+  when: new Set(['timespans', 'periods', 'label', 'duration', 'certainty']),
+  timespan: new Set(['start', 'end']),
+  period: new Set(['name', 'uri', '@id']),
+  citation: new Set(['@id', 'label', 'year']),
+  name: new Set(['toponym', 'lang', 'when', 'citations']),
+  type: new Set(['identifier', 'label', 'sourceLabels', 'when', 'citations']),
+  sourceLabel: new Set(['label']),
+  geometry: new Set(['type', 'coordinates', 'geowkt', 'when', 'citations', 'certainty']),
+  collection: new Set(['type', 'geometries']),
+  relation: new Set(['relationType', 'relationTo', 'label', 'when', 'citations', 'certainty', 'whg_match_score']),
+  link: new Set(['type', 'identifier']),
+  description: new Set(['value', 'lang', 'source', '@id']),
+  depiction: new Set(['@id', 'title', 'license']),
+};
+const holds = (v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length);
+/** The members of `x` that hold something and are not read. */
+const others = (x, kind) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).filter((k) => !READS[kind].has(k) && holds(x[k])) : []);
+/** Report them, in one line for the object, by where it stands (`path`: names, geometry.when). */
+function unread(x, kind, path, loss) {
+  const keys = others(x, kind);
+  if (keys.length) loss({ kind: 'lpf-member', value: keys.map((k) => (path ? `${path}.${k}` : k)).join(', ') });
+}
+
 /** LPF when -> PLATO timespans; the when's certainty qualifies each of its timespans. */
 function whenToPlato(when, loss) {
   if (!when) return {};
+  unread(when, 'when', 'when', loss);
+  for (const t of list(when.timespans)) unread(t, 'timespan', 'when.timespans', loss);
+  for (const p of list(when.periods)) unread(p, 'period', 'when.periods', loss);
   const spans = many(when.timespans, 'when.timespans', loss).map((t) => {
-    const end = t.end ?? t.start;   // "if end is omitted, the timespan is interpreted as the interval described by the start"
-    return clean({ startEarliest: bound(t.start, 'earliest'), startLatest: bound(t.start, 'latest'), endEarliest: bound(end, 'earliest'), endLatest: bound(end, 'latest') });
+    // "If end is omitted, the timespan is interpreted as the interval described by the start": a start in one
+    // year is that year, and one between two dates is between them. A start with only one of its dates (no
+    // earlier than, or no later than) describes no interval, and says nothing of the end.
+    const has = (k) => t.start?.[k] !== undefined && t.start?.[k] !== null;
+    const interval = typeof t.start === 'string' || typeof t.start === 'number' || has('in') || (has('earliest') && has('latest'));
+    const end = t.end ?? (interval ? t.start : undefined);
+    const d = clean({ startEarliest: bound(t.start, 'earliest'), startLatest: bound(t.start, 'latest'), endEarliest: bound(end, 'earliest'), endLatest: bound(end, 'latest') });
+    // What only follows from the other dates (a start no later than the end's latest, an end no earlier than
+    // the start's earliest), as timespanToLpf writes it where the data has no such date, is not a date given.
+    if (d.startEarliest === undefined && d.startLatest === d.endLatest) delete d.startLatest;
+    if (d.endLatest === undefined && d.endEarliest === d.startEarliest) delete d.endEarliest;
+    return d;
   });
-  for (const p of many(when.periods, 'when.periods', loss)) spans.push(clean({ label: p.name, periodoUri: expandLpf(p.uri || p['@id']) }));
-  if (when.label && spans.length) spans[0].label = spans[0].label ? spans[0].label + '; ' + when.label : when.label;
+  for (const p of many(when.periods, 'when.periods', loss)) spans.push(clean({ label: p.name, periodoUri: expand(p.uri || p['@id'], loss) }));
+  // A when that is a label alone ("Roman period") is a date in words: a timespan with that label.
+  if (when.label && !spans.length) spans.push({ label: when.label });
+  else if (when.label) spans[0].label = spans[0].label ? spans[0].label + '; ' + when.label : when.label;
   if (when.duration) loss({ kind: 'lpf-duration', value: when.duration });
   const c = level(when.certainty);
   if (c.certaintyLevel && spans.length) { for (const t of spans) t.qualification = { certaintyLevel: c.certaintyLevel }; return { timespans: spans }; }
   return { timespans: spans, ...c };
 }
 function citationsToSources(cits, loss) {
+  for (const c of list(cits)) unread(c, 'citation', 'citations', loss);
   return many(cits, 'citations', loss).map((c) => clean({
-    ...(c['@id'] ? { '@id': expandLpf(c['@id']) } : {}), title: c.label || c['@id'] || 'untitled', authorityType: 'source',
+    ...(c['@id'] ? { '@id': expand(c['@id'], loss) } : {}), title: c.label || c['@id'] || 'untitled', authorityType: 'source',
     timespan: c.year !== undefined ? { sourceLabel: String(c.year), startEarliest: pad(String(c.year)), endLatest: pad(String(c.year)) } : undefined,
   }));
 }
@@ -92,21 +148,34 @@ function attestation(facets, when, cits, loss, extra = {}) {
 }
 
 /** LPF Feature -> PLATO place-centric record. `loss(l)` receives what PLATO JSON cannot hold. */
-export function featureToRecord(f, loss = () => {}) {
+export function featureToRecord(f, report = () => {}) {
+  // What is reported by a member's name says which feature it is in.
+  const loss = (l) => report(l.kind === 'lpf-member' ? { ...l, value: `${f['@id'] ?? f.properties?.title ?? 'a feature with no @id'}: ${l.value}` } : l);
+  unread(f, 'feature', '', loss);
+  unread(f.properties, 'properties', 'properties', loss);
   const rec = { '@id': f['@id'], label: f.properties?.title, ccodes: many(f.properties?.ccodes, 'properties.ccodes', loss), attestations: [], identityRelations: [] };
   if (rec['@id'] === undefined) delete rec['@id'];
   if (!rec.ccodes?.length) delete rec.ccodes;
   const A = rec.attestations;
   for (const c of many(f.properties?.fclasses, 'properties.fclasses', loss)) A.push({ types: [{ identifier: GN_CLASS + c, label: FCLASS[c] || c }] });
   if (f.when) A.push(attestation({}, f.when, [], loss));
-  for (const n of many(f.names, 'names', loss)) A.push(attestation({ names: [clean({ toponym: n.toponym, language: n.lang })] }, n.when, n.citations, loss));
+  for (const n of many(f.names, 'names', loss)) {
+    unread(n, 'name', 'names', loss);
+    A.push(attestation({ names: [clean({ toponym: n.toponym, language: n.lang })] }, n.when, n.citations, loss));
+  }
   for (const t of many(f.types, 'types', loss)) {
+    unread(t, 'type', 'types', loss);
     const labels = many(t.sourceLabels, 'types.sourceLabels', loss);
+    unread(labels[0], 'sourceLabel', 'types.sourceLabels', loss);
     if (labels.length > 1) loss({ kind: 'lpf-extra-source-labels', value: labels.length - 1 });
-    A.push(attestation({ types: [clean({ identifier: expandLpf(t.identifier), label: t.label, sourceLabel: labels[0]?.label })] }, t.when, t.citations, loss));
+    A.push(attestation({ types: [clean({ identifier: expand(t.identifier, loss), label: t.label, sourceLabel: labels[0]?.label })] }, t.when, t.citations, loss));
   }
   const geoms = !f.geometry ? [] : f.geometry.type === 'GeometryCollection' ? many(f.geometry.geometries, 'geometry.geometries', loss) : [f.geometry];
+  // A collection's own when or citations are of the shapes together, which PLATO has no place for: each
+  // shape has its own attestation, and one may give another date.
+  if (f.geometry?.type === 'GeometryCollection') unread(f.geometry, 'collection', 'geometry', loss);
   for (const g of geoms) {
+    unread(g, 'geometry', f.geometry.type === 'GeometryCollection' ? 'geometry.geometries' : 'geometry', loss);
     const geom = clean({
       geojson: g.coordinates ? { type: g.type, coordinates: g.coordinates } : undefined,
       wkt: g.geowkt,
@@ -118,27 +187,31 @@ export function featureToRecord(f, loss = () => {}) {
     A.push(attestation({ geometries: [geom] }, g.when, g.citations, loss, { certaintyNote: gc.certaintyNote }));
   }
   for (const r of many(f.relations, 'relations', loss)) {
+    unread(r, 'relation', 'relations', loss);
     // gvp:broaderPartitive is the authority plato:ContainedIn declares, and what the writer makes of it
     // (PLATO 1d2cf6e, #23); a gazetteer match's score has no place on a relation, and is reported.
-    const type = expandLpf(r.relationType) === GVP_BROADER_PARTITIVE ? PLATO + 'ContainedIn' : expandLpf(r.relationType);
+    const given = expand(r.relationType, loss), type = given === GVP_BROADER_PARTITIVE ? PLATO + 'ContainedIn' : given;
     if (r.whg_match_score !== undefined && r.whg_match_score !== null) loss({ kind: 'lpf-match-score', value: expandLpf(r.relationTo) });
-    A.push(attestation({ relations: [clean({ relatesTo: expandLpf(r.relationTo), relationType: type, relationLabel: r.label })] }, r.when, r.citations, loss,
+    A.push(attestation({ relations: [clean({ relatesTo: expand(r.relationTo, loss), relationType: type, relationLabel: r.label })] }, r.when, r.citations, loss,
       level(r.certainty)));
   }
   for (const l of many(f.links, 'links', loss)) {
-    if (l.type === 'closeMatch' || l.type === 'exactMatch') rec.identityRelations.push({ subject: f['@id'], object: expandLpf(l.identifier), identityType: l.type });
-    else if (LINK_PROPERTY[l.type]) A.push({ properties: [{ property: LINK_PROPERTY[l.type], label: l.type, value: expandLpf(l.identifier) }] });
+    unread(l, 'link', 'links', loss);
+    if (l.type === 'closeMatch' || l.type === 'exactMatch') rec.identityRelations.push({ subject: f['@id'], object: expand(l.identifier, loss), identityType: l.type });
+    else if (LINK_PROPERTY[l.type]) A.push({ properties: [{ property: LINK_PROPERTY[l.type], label: l.type, value: expand(l.identifier, loss) }] });
     else loss({ kind: 'lpf-link-type', value: l.type });
   }
   for (const d of many(f.descriptions, 'descriptions', loss)) {
+    unread(d, 'description', 'descriptions', loss);
     const a = { properties: [clean({ property: DCT_DESCRIPTION, label: 'description', value: d.value })] };
     if (d.lang) loss({ kind: 'lpf-description-language', value: d.lang });
     const src = d.source || d['@id'];
-    if (src) a.sources = [{ '@id': expandLpf(src), title: expandLpf(src), authorityType: 'source' }];
+    if (src) { const iri = expand(src, loss); a.sources = [{ '@id': iri, title: iri, authorityType: 'source' }]; }
     A.push(a);
   }
   for (const d of many(f.depictions, 'depictions', loss)) {
-    A.push({ properties: [clean({ property: FOAF_DEPICTION, label: d.title || 'depiction', value: expandLpf(d['@id']) })] });
+    unread(d, 'depiction', 'depictions', loss);
+    A.push({ properties: [clean({ property: FOAF_DEPICTION, label: d.title || 'depiction', value: expand(d['@id'], loss) })] });
     if (d.license) loss({ kind: 'lpf-depiction-licence', value: d.license });
   }
   if (!rec.identityRelations.length) delete rec.identityRelations;
@@ -168,33 +241,64 @@ const KEEPS = {
 };
 export { KEEPS as LPF_KEEPS };
 
+// Both dates of a bound as LPF writes them: `in` where they are one, else what is given of the two.
+const dates = (earliest, latest) => (earliest === undefined && latest === undefined ? undefined : earliest === latest ? { in: earliest } : clean({ earliest, latest }));
+/**
+ * The four dates of a PLATO timespan as an LPF timespan that says as much, and never more; null for no
+ * date at all, and 'open' for what LPF cannot say.
+ *   - Each date is written as what it is: a start with only its earliest is { earliest }, not { in },
+ *     which would say that it began in that very year. A single date is where the earliest start and the
+ *     latest end are one ("for a single year, put it in both": the tables' from and to), or a bound's two are.
+ *   - LPF reads a timespan with no end as the interval of its start, so an unknown end is written: it is no
+ *     earlier than the start ({ earliest }).
+ *   - LPF requires a start, so an unknown start is written as no later than the end's latest date.
+ *   - A start known only to be no later than a date, with no end, has nothing true to say of the end, nor an
+ *     end known only to be no earlier than a date, of the start: 'open'.
+ */
+export function timespanToLpf(t) {
+  const [se, sl, ee, el] = ['startEarliest', 'startLatest', 'endEarliest', 'endLatest'].map((k) => t[k] ?? undefined);
+  // (A latest start or earliest end that contradicts the single date is written, not passed over.)
+  if (se !== undefined && se === el && [sl, ee].every((d) => d === undefined || d === se)) return { start: { in: se } };
+  const start = dates(se, sl), end = dates(ee, el);
+  if (!start && !end) return null;
+  if (!start) return el === undefined ? 'open' : { start: { latest: el }, end };
+  if (!end) return se === undefined ? 'open' : sl === undefined ? { start } : { start, end: { earliest: se } };
+  return start.in !== undefined && start.in === end.in ? { start } : { start, end };
+}
 /** PLATO timespans -> an LPF when; `loss` receives what the when cannot hold. */
 function platoToWhen(spans, note, loss = () => {}) {
-  const ts = [], periods = [], labels = [];
-  let lvl;
+  const ts = [], periods = [], labels = [], levels = new Set();
   for (const t of list(spans)) {
     dropKeys(t, 'timespan', KEEPS.timespan, loss);
-    const start = t.startEarliest === t.startLatest || t.startLatest === undefined ? (t.startEarliest !== undefined ? { in: t.startEarliest } : undefined) : clean({ earliest: t.startEarliest, latest: t.startLatest });
-    const end = t.endEarliest === t.endLatest || t.endEarliest === undefined ? (t.endLatest !== undefined ? { in: t.endLatest } : undefined) : clean({ earliest: t.endEarliest, latest: t.endLatest });
-    const dated = !!(start || end);
-    if (dated) ts.push(clean({ start: start || end, end: start && end && JSON.stringify(start) !== JSON.stringify(end) ? end : undefined }));
+    const span = timespanToLpf(t), open = span === 'open', dated = !!span && !open;
+    const words = t.sourceLabel || t.label;
+    if (open) loss({ kind: 'lpf-date-open', value: `${words && !t.periodoUri ? `${words}: ` : ''}${t.startLatest !== undefined && t.startLatest !== null ? `start no later than ${t.startLatest}` : `end no earlier than ${t.endEarliest}`}` });
+    if (dated) ts.push(span);
     // A PeriodO period is one of the when's periods, dated or not.
     if (t.periodoUri) periods.push(clean({ name: t.label, uri: t.periodoUri }));
-    else if (!dated) { if (t.sourceLabel || t.label || t.qualification?.certaintyLevel) loss({ kind: 'lpf-undated', value: t.sourceLabel || t.label || t.qualification.certaintyLevel }); continue; }
+    else if (!dated) { if (!open && (words || t.qualification?.certaintyLevel)) loss({ kind: 'lpf-undated', value: words || t.qualification.certaintyLevel }); continue; }
     // The when has one label: the date as the source wrote it, and any period's name, joined.
     for (const l of [t.sourceLabel, t.periodoUri ? undefined : t.label]) if (l && !labels.includes(l)) labels.push(l);
-    const l = t.qualification?.certaintyLevel;
-    if (l && lvl && l !== lvl) dropKey('timespan', 'certaintyLevel', loss);
-    lvl = lvl || l;
+    levels.add(t.qualification?.certaintyLevel ?? undefined);
   }
   if (!ts.length && !periods.length) return undefined;
-  return clean({ timespans: ts.length ? ts : undefined, periods: periods.length ? periods : undefined, label: labels.join('; ') || undefined, certainty: certaintyWord(lvl, note) });
+  // The when has one certainty, of all its dates: where they differ (or some have none), none is written.
+  if (levels.size > 1) loss({ kind: 'lpf-when-certainty', value: labels.join('; ') || undefined });
+  return clean({ timespans: ts, periods, label: labels.join('; ') || undefined, certainty: levels.size > 1 ? undefined : certaintyWord([...levels][0], note) });
+}
+/** The whens of several attestations that date the place itself, as the one a feature has: every date, period and label, and the certainty where all agree on it. */
+function joinWhens(whens, loss) {
+  if (whens.length === 1) return whens[0];
+  const labels = [...new Set(whens.map((w) => w.label).filter(Boolean))].join('; ') || undefined, levels = new Set(whens.map((w) => w.certainty));
+  if (levels.size > 1) loss({ kind: 'lpf-when-certainty', value: labels });
+  return clean({ timespans: whens.flatMap((w) => w.timespans || []), periods: whens.flatMap((w) => w.periods || []), label: labels, certainty: levels.size > 1 ? undefined : whens[0].certainty });
 }
 /** A cited source's date as LPF's one citation year; the rest of the date is reported. */
 function citationYear(ts, loss) {
   if (!ts || typeof ts !== 'object') return undefined;
   const year = (d) => (typeof d === 'string' ? /^(-?\d{4,})(?:-|$)/.exec(d)?.[1] : undefined);
-  const y = year(ts.startEarliest);
+  // One year only where the source gives one: its earliest and latest dates are both in it.
+  const from = year(ts.startEarliest), y = from !== undefined && from === year(ts.endLatest) ? from : undefined;
   for (const k of Object.keys(ts)) {
     if (ts[k] === undefined || ts[k] === null) continue;
     if (k === 'startEarliest' && y && y === ts.startEarliest) continue;
@@ -532,7 +636,15 @@ export function recordToFeature(rec, idrs = [], loss = () => {}, withdrawn = nul
     // and said so in its own words, since it changes what the output claims.
     if (a.meta) loss(isAlternative(a.meta) ? { kind: 'alternative-readings', value: a['@id'] } : { kind: 'meta-attestation' });
     for (const t of list(a.timespans)) qualificationLosses(t.qualification, ['certaintyLevel'], loss);
-    if (!facets.length && when) { whens.push(when); continue; }
+    // What has neither a when nor citations in LPF loses the date and the sources its attestation gives it,
+    // unless a name, type, location or relation of the same attestation carries them.
+    const carried = !!(a.names?.length || a.geometries?.length || list(a.types).some((t) => !t.identifier?.startsWith(GN_CLASS)) || list(a.relations).some((r) => typeof r?.relatesTo === 'string' && r.relatesTo));
+    const undatedPart = (part, kept = 0) => {
+      if (carried) return;
+      if (when) loss({ kind: 'lpf-part-date', value: `${rec['@id'] ?? rec.label}: ${part}` });
+      if (cits.length > kept) loss({ kind: 'lpf-part-source', value: `${rec['@id'] ?? rec.label}: ${part}` });
+    };
+    if (!facets.length && when) { whens.push(when); if (cits.length) loss({ kind: 'lpf-part-source', value: `${rec['@id'] ?? rec.label}: when` }); continue; }
     for (const n of list(a.names)) {
       qualificationLosses(n.qualification, [], loss);
       if (n.sourceLabel) loss({ kind: 'source-label' });
@@ -543,7 +655,7 @@ export function recordToFeature(rec, idrs = [], loss = () => {}, withdrawn = nul
     for (const t of list(a.types)) {
       qualificationLosses(t.qualification, [], loss);
       dropKeys(t, 'type', KEEPS.type, loss);
-      if (t.identifier?.startsWith(GN_CLASS)) { fclasses.push(t.identifier.slice(GN_CLASS.length)); continue; }
+      if (t.identifier?.startsWith(GN_CLASS)) { fclasses.push(t.identifier.slice(GN_CLASS.length)); undatedPart('fclasses'); continue; }
       f.types.push(clean({ identifier: t.identifier, label: t.label, sourceLabels: t.sourceLabel ? [{ label: t.sourceLabel }] : undefined, when, citations: cits.length ? cits : undefined }));
     }
     for (const g of list(a.geometries)) {
@@ -579,6 +691,9 @@ export function recordToFeature(rec, idrs = [], loss = () => {}, withdrawn = nul
       dropKeys(p, 'propertyValue', KEEPS.propertyValue, loss);
       // A label is a depiction's title; on a description or a link it is only the property's name.
       if (p.label && lpfKind !== 'depiction' && p.label !== lpfKind) dropKey('propertyValue', 'label', loss);
+      // A description names one source, by its address alone.
+      const named = lpfKind === 'description' && cits.length === 1 && cits[0]['@id'] && cits[0].year === undefined && (cits[0].label === undefined || cits[0].label === cits[0]['@id']);
+      undatedPart(lpfKind === 'description' ? 'descriptions' : lpfKind === 'depiction' ? 'depictions' : 'links', named ? 1 : 0);
       if (lpfKind === 'description') f.descriptions.push(clean({ value: String(p.value), source: cits[0]?.['@id'] }));
       else if (lpfKind === 'depiction') f.depictions.push(clean({ '@id': String(p.value), title: p.label !== 'depiction' ? p.label : undefined }));
       else f.links.push({ type: lpfKind, identifier: String(p.value) });
@@ -604,7 +719,7 @@ export function recordToFeature(rec, idrs = [], loss = () => {}, withdrawn = nul
   }
   if (fclasses.length) f.properties.fclasses = [...new Set(fclasses)];
   else loss({ kind: 'lpf-fclasses-missing' });
-  if (whens.length) f.when = whens.length === 1 ? whens[0] : { timespans: whens.flatMap((w) => w.timespans || []), periods: whens.flatMap((w) => w.periods || []) };
+  if (whens.length) f.when = joinWhens(whens, loss);
   f.geometry = !geoms.length ? null : geoms.length === 1 ? geoms[0] : { type: 'GeometryCollection', geometries: geoms };
   for (const k of ['names', 'types', 'relations', 'links', 'descriptions', 'depictions']) if (!f[k].length) delete f[k];
   return f;

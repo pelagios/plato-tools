@@ -10,7 +10,7 @@
 // alone), so a place with no match says only that: "no match recorded".
 import Papa from 'papaparse';
 import { list, isDenial, isComputed, isComputedFacet, currentAttestations, acceptedMatches, identityBundleLosses, datesTheEvidence, isContainedIn } from './shared.js';
-import { geojsonToWkt } from './tables.js';
+import { geojsonToWkt, runsAsFormula } from './tables.js';
 import { DCT_DESCRIPTION } from './lpf.js';
 import { reprPointOf } from '../engine/chora/geo.js';
 import { AUTHORITIES, authorityOf } from '../engine/hermes/addresses.js';
@@ -135,6 +135,15 @@ function located(g) {
 }
 
 const sourceWords = (s) => (typeof s === 'string' ? s : isObject(s) ? text(s.citation) || text(s.title) || text(s['@id']) : '');
+/** The sources in words, each once: one given in full in one place and by its address alone in another is one source, in its words. */
+function sourcesNamed(sources) {
+  const words = new Map();
+  for (const s of sources) {
+    const w = sourceWords(s), iri = typeof s === 'string' ? s : isObject(s) ? text(s['@id']) : '', key = iri || `\u0001${w}`;
+    if (!words.has(key) || words.get(key) === iri) words.set(key, w);
+  }
+  return unique([...words.values()]);
+}
 
 /**
  * The flat table of a dataset, made as its records pass: record(ev) for each place, identity(ir) for
@@ -196,7 +205,7 @@ export class FlatTable {
       if (evidence) {
         if (datesTheEvidence(a)) { if (list(a.timespans).length) loss({ kind: 'evidence-span', value: a['@id'] || where }); }
         else for (const t of facet('timespans')) spans.push(t);
-        for (const s of [...list(a.sources), ...list(a.citations).map((c) => (isObject(c) ? c.source : null))]) sources.push(sourceWords(s));
+        for (const s of [...list(a.sources), ...list(a.citations).map((c) => (isObject(c) ? c.source : null))]) sources.push(s);
       }
       const noted = typeof a.notes === 'string' && a.notes.trim() ? a.notes : null;
       // The table's own notes are its columns; a reviewer's, or a tool's, stay as they were written.
@@ -212,15 +221,19 @@ export class FlatTable {
     }
     for (const ir of list(rec.identityRelations)) if (isObject(ir)) this.match(typeof ir.subject === 'string' && ir.subject ? ir.subject : id, ir, null);
 
-    const row = { place_id: own || id || '', label: text(rec.label), kind: unique(kinds).join('; '), notes: unique(notes).join('\n'), source: unique(sources).join('; ') };
+    const row = { place_id: own || id || '', label: text(rec.label), kind: unique(kinds).join('; '), notes: unique(notes).join('\n'), source: sourcesNamed(sources).join('; ') };
     row.alternative_names = unique(names).filter((n) => n !== row.label).join('; ');
     row.columns = new Map([...columns].map(([h, vs]) => [h, vs.join('; ')]));
     // The dates of the first dated attestation, as the dataset writes them.
     const t = spans[0];
     if (t) {
-      row.start = text(t.startEarliest) || text(t.startLatest); row.end = text(t.endLatest) || text(t.endEarliest);
+      // start is the earliest start and end the latest end: "no later than 1250" is not a start of 1250,
+      // so a start with only its latest date, or an end with only its earliest, leaves the cell empty.
+      row.start = text(t.startEarliest); row.end = text(t.endLatest);
+      const open = [!row.start && text(t.startLatest) && `start no later than ${text(t.startLatest)}`, !row.end && text(t.endEarliest) && `end no earlier than ${text(t.endEarliest)}`].filter(Boolean);
+      if (open.length) loss({ kind: 'flat-date-open', value: `${where}: ${open.join(', ')}` });
       if ((t.startLatest && t.startEarliest && t.startLatest !== t.startEarliest) || (t.endEarliest && t.endLatest && t.endEarliest !== t.endLatest)) loss({ kind: 'four-date-bounds' });
-      if (!row.start && !row.end) loss({ kind: 'flat-date-in-words', value: `${where}: ${text(t.sourceLabel) || text(t.label) || 'a date with no years'}` });
+      if (!row.start && !row.end && !open.length) loss({ kind: 'flat-date-in-words', value: `${where}: ${text(t.sourceLabel) || text(t.label) || 'a date with no years'}` });
       if (new Set(spans.map((s) => JSON.stringify(s))).size > 1) loss({ kind: 'flat-more-dates', value: where });
     }
     // The first location the dataset gives the place, and where it came from.
@@ -320,7 +333,7 @@ export class FlatTable {
   csv() {
     const { header, rows } = this.table();
     let guarded = 0, example;
-    const safe = (c) => { if (!/^[=@\t\r]|^[+-](?![\d.])/.test(c)) return c; guarded++; example ??= c.slice(0, 60); return "'" + c; };
+    const safe = (c) => { if (!runsAsFormula(c)) return c; guarded++; example ??= c.slice(0, 60); return "'" + c; };
     const data = rows.map((r) => r.map(safe));
     if (guarded) this.note('flat-formula-guard', example, guarded);
     return { text: BOM + Papa.unparse({ fields: header, data }, { newline: '\r\n' }) + '\r\n', rows: rows.length, columns: header.length };

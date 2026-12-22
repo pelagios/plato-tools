@@ -229,6 +229,19 @@ Object.assign(LOSS_TEXT, {
   'flat-denied': 'A statement the source denies (that a place did not have a name, a location or a type) has no column here, so it is left out: written here, it would say the opposite. The example names it.',
   'flat-match-without-place': 'An identity match whose place is not in the file has no row to go on in the flat table, so it is left out. The example gives the place and the record.',
 });
+// Dates and other things that reading or writing Linked Places Format, the flat table and the ten
+// spreadsheet tables used to change or leave out without saying so (src/formats/lpf.js, flat.js, tables.js).
+Object.assign(LOSS_TEXT, {
+  'lpf-date-open': "A date that says only that something began no later than a year, or ended no earlier than one, cannot be written in Linked Places Format, which needs a start and reads a missing end as the start's own date: it would say more than the data does, so it is left out. The example gives the date. Give the start's earliest date, or the end's latest, to keep it.",
+  'lpf-when-certainty': "A date in Linked Places Format has one certainty for all the years in it. These dates of one place differ in how certain they are (or some do not say), so they are written with none. The example gives the dates in the source's words, where it has them.",
+  'lpf-part-date': "Linked Places Format has no date on a place's descriptions, depictions, links or feature classes (fclasses), so the date given for one is left out where nothing else from the same statement carries it; the thing itself is kept. The example names the place and which.",
+  'lpf-part-source': "Linked Places Format has no citations on a place's own dates (when), depictions, links or feature classes (fclasses), and on a description only the address of one source; so the rest of what the data says of the sources of these (their titles and dates, where in them, and any further source) is left out. The example names the place and which.",
+  'lpf-member': "The Linked Places Format file holds something these tools have no place for (a property of your own, such as a population; a member the format does not define; or a date on a whole collection of geometries), so it is not read. The example names the feature and what was left out. To keep a column of your own, convert the table it came from.",
+  'lpf-prefix-unknown': "An identifier is written with a prefix that Linked Places Format does not define, so the web address it stands for is not known: it is kept as it is written, and leads nowhere. Write the full web address in the file to mend it. The example gives the identifier.",
+  'flat-date-open': "A date that says only that something began no later than a year, or ended no earlier than one, has no place in the flat table, where start is the earliest start and end the latest end: the cell is left empty. The example names the place and the date.",
+  'tables-date-exact': "A start or an end that is known exactly keeps its date in the from or to column, but not that it is exact: from is the earliest the start can be, and to the latest the end can be. Read back, it is no longer exact. The example names the place.",
+  'tables-formula': "A cell that begins with =, @, or + or - before anything but a number is run as a formula by a spreadsheet. Nothing is lost: it is written as it stands, since the tables are read back as the dataset. But open the file by importing it, with its columns as text, and do not open one you do not trust. The example names the sheet, the column and the cell.",
+});
 // A table of places, CSV or plain GeoJSON (src/engine/hermes/columns.js, generic.js): what a row holds
 // that is not carried, and what is carried but worth a look. The severity of each is GENERIC_KINDS's.
 Object.assign(LOSS_TEXT, {
