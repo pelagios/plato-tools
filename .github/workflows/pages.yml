@@ -96,11 +96,18 @@ jobs:
           ref: ${{ steps.plato.outputs.commit }}
           path: plato-repo
       - run: npm ci
+      # The runner's image lists a Microsoft repository that nothing here is installed from. It once answered 403, and "apt-get update" and the job
+      # failed with it (December 2026): left out, and an install that fails is tried once more.
+      - name: apt without the repository nothing here comes from
+        if: needs.plan.outputs.tested != 'true'
+        run: ls /etc/apt/sources.list.d && sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
       # librsvg's rsvg-convert and the fonts Wikimedia Commons draws a map's labels in (DejaVu Sans, Noto Sans), for
       # the test that renders a map made in Chora as Commons would (test/chora-export-rsvg.test.js): absent, it fails.
       - name: rsvg-convert and the fonts Commons has
         if: needs.plan.outputs.tested != 'true'
-        run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends librsvg2-bin fontconfig fonts-dejavu-core fonts-noto-core
+        run: |
+          install() { sudo apt-get update -q && sudo apt-get install -y --no-install-recommends librsvg2-bin fontconfig fonts-dejavu-core fonts-noto-core; }
+          install || { sleep 20; install; }
       - name: Unit and conversion tests
         if: needs.plan.outputs.tested != 'true'
         run: npm test

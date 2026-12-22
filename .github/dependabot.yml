@@ -1,0 +1,22 @@
+# What is newer, or known to be at fault, proposed once a week or a month as a branch of its own, which the gates (gates.yml) test as
+# any other. Nothing is merged by itself.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '@allmaps/*'      # betas, each version chosen by hand to work with the others
+  - package-ecosystem: pip                 # the browser checks' own (e2e/requirements.txt)
+    directory: /e2e
+    schedule: { interval: monthly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ['*']

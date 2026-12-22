@@ -1,0 +1,4 @@
+# What the browser checks (e2e/app_test.py and the scripts beside it) need, for gates.yml and the local .venv alike.
+playwright==1.59.0
+pillow==12.3.0
+numpy==2.2.6
