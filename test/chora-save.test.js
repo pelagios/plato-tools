@@ -172,6 +172,8 @@ async function storeKeys(files) {
 test("the keys Chora's store gives places are the keys a save finds them by: places without @id, and tables' encoded addresses", async () => {
   const doc = JSON.parse(await file(JUDGEMENTS).text());
   const { '@id': _, ...nameless } = doc.spatialEntities[2];
+  // Its attestations without theirs too: an address given twice is an error of its own (duplicate-attestation-id).
+  nameless.attestations = nameless.attestations.map(({ '@id': _id, ...a }) => a);
   doc.spatialEntities.splice(1, 0, { ...nameless, label: 'Nowhere in particular' });
   doc.spatialEntities.push({ label: 'Also unnamed', attestations: [] });
   const json = () => textFile(JSON.stringify(doc), 'nameless.json');
