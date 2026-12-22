@@ -84,8 +84,8 @@ const enc = new TextEncoder();
 const hex = (bytes) => new Sha256().update(bytes).hex();
 const MB = (n) => (n >= 1 << 30 ? `${Math.round(n / (1 << 30))} GiB` : `${Math.round(n / 1048576)} MB`);
 
-/** Every file a record names: the files it began with, and every step's outputs and partial results. */
-export const refsIn = (record) => [...Object.values(record?.files || {}).flat(), ...(record?.steps || []).flatMap((s) => [...Object.values(s.outputs || {}), ...Object.values(s.partial || {})].flat())];
+/** Every file a record names: the files it began with, every step's outputs and partial results, and the review of a lookup gone back to (`earlier`: src/methodos/page.js, goBackTo). */
+export const refsIn = (record) => [...Object.values(record?.files || {}).flat(), ...(record?.steps || []).flatMap((s) => [...Object.values(s.outputs || {}), ...Object.values(s.partial || {})].flat()), ...(Array.isArray(record?.earlier?.work) ? record.earlier.work : [])];
 /** The files the workflow began with: the user's own. */
 export const ownIn = (record) => Object.values(record?.files || {}).flat();
 /** The step a record is at (as src/methodos/seams.js stepAt): running or waiting, else stopped, failed or cancelled, else the next to do; null when completed. */

@@ -1008,7 +1008,55 @@ h2 .greek-name { margin-left: .45rem; }
 .lookup-expert[open], .finish-expert[open] { border-left: 2px solid var(--line); padding-left: .7rem; }
 .finish-expert { align-self: stretch; }
 /* At a publishing step of a scholar-facing workflow the list and its button are the step's own: not "or, to publish it,". */
-body[data-plain] #action > .actions.publishing > .or { display: none; }
+body[data-plain] .actions.publishing > .or { display: none; }
+/* ---- The flow of a scholar-facing workflow (src/engine/plain-flow.js): the step's one button under its title, at every width; the box of step 2 with
+   the step's own parts alone, or, where it has none, only the fold; one button in blue. ---- */
+.off-step { display: none !important; }
+body[data-plain] .workflow-head .step-actions:not([hidden]) { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0 0; }
+.step-own:not([hidden]) { margin: .6rem 0 0; }
+.step-own.asked { display: none; }
+.step-own .actions { margin: 0; }
+.step-own .actions .or, .step-own #check { display: none; }
+.step-own .lookup-go { margin-top: .6rem; }
+.step-own .lookup-go:not(:has(> button:not([hidden]))) { display: none; }
+.step-own:has(> .lookup-allow:not([hidden])) > #lookup-permission { display: none; }
+.step-own .lookup-allow p, .step-own .columns-ids p { margin: .6rem 0 0; max-width: 46rem; }
+.step-own .regions-offer { margin: 0; padding: 0; border: 0; background: none; }
+.step-own .regions-offer p { margin: 0 0 .6rem; }
+.lookup-progress details { margin-top: .3rem; color: var(--muted); font-size: .92rem; }
+body[data-plain] .workflow-head .track-message { font-size: 1rem; max-width: 46rem; }
+body[data-plain] .workflow-head .methodos-locate { margin-top: .6rem; }
+body[data-plain] #action.only-more { border: 0; background: none; box-shadow: none; padding: 0; }
+body[data-plain] #action.only-more > .expert { border-top: 0; margin-top: 0; }
+body[data-plain] #action > #lookup { border: 0; padding: 0; margin: 0; }
+body[data-plain] #action > #lookup > :is(summary, .lookup-how) { display: none; }
+body[data-plain] .workflow-head a.button.primary, body[data-plain] .workflow-head a.button.primary:visited { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+#lookup.token-only > :not(#lookup-token) { display: none; }
+/* Every other button of the centre is a plain one (the panel of the regions has the step's own, and keeps its colour). */
+body[data-plain] main.layout > :is(#action, #review, #result) button.primary { background: var(--card); color: var(--fg); border-color: var(--line); }
+body[data-plain]:is([data-step-op="lookup"], [data-step-op="lookup.levels"]) main.layout > #review #regions button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+body[data-plain] main.layout > #review :is(#bulk-accept.primary, .review-zero button.primary) { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+/* What the review shows: while the places are looked up, the regions alone; at the review, the places, and what is done with the decisions at the step after. */
+body[data-plain]:is([data-step-op="lookup"], [data-step-op="lookup.levels"]) #review > :not(#regions, #review-who) { display: none; }
+body[data-plain]:is([data-step-op="lookup"], [data-step-op="lookup.levels"]) #review:has(#regions[hidden]) { display: none; }
+body[data-plain]:not([data-step-op="lookup"], [data-step-op="lookup.levels"], [data-step-op="review"], [data-step-op="wikidata.items"], [data-step-op="apply"], [data-step-op="relate.containment"]) #review { display: none; }
+.flow-asked { margin: .8rem 0 0; padding: .7rem .9rem; border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--accent) 8%, var(--card)); max-width: 46rem; }
+.flow-asked h3 { margin: 0 0 .3rem; font-size: 1.1rem; }
+.flow-asked p { margin: 0 0 .5rem; }
+.flow-asked .methodos-buttons { margin: .5rem 0 0; }
+.track-stage { list-style: none; margin: .55rem 0 .15rem; font-family: var(--font-headings); font-weight: 700; font-size: .92rem; color: var(--muted); }
+.track-stage:first-child { margin-top: 0; }
+.track-stage.is-cut { visibility: hidden; }
+.track-foot { margin-top: .8rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+.track-foot:not(:has(> :not([hidden]))) { display: none; }
+.track-foot #methodos-leave { margin-top: .3rem; }
+.flow-end h2 { margin: 0 0 .5rem; }
+.flow-end h3 { margin: 1rem 0 .4rem; font-size: 1.02rem; }
+.flow-end p { margin: .5rem 0 0; max-width: 46rem; }
+.flow-end .methodos-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.end-counted { font-weight: 700; }
+.end-leaves { margin-top: 1rem; }
+.end-leaves > summary { cursor: pointer; color: var(--accent); }
 .finish-expert .draft-answers { margin: .4rem 0 .7rem; border: 1px solid var(--line); border-radius: 8px; padding: .3rem .8rem .6rem; }
 .finish-expert .draft-answers label { display: block; margin-top: .3rem; }
 .finish-expert .draft-answers legend { font-family: var(--font-text); font-size: .98rem; }

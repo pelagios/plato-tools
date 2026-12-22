@@ -374,6 +374,7 @@ export function deserialise(text) {
     for (const refs of Object.values({ ...x.outputs, ...x.partial })) if (!refsOk(refs)) no(`This workflow record is damaged: an output of the step "${x.id}" is not a reference to a file.`);
   }
   for (const refs of Object.values(s.files || {})) if (!refsOk(refs)) no('This workflow record is damaged: a file chosen is not a reference to a file.');
+  if (s.earlier !== undefined && !refsOk(s.earlier?.work)) no('This workflow record is damaged: the review kept with it is not a reference to a file.');
   const cur = s.current === null ? null : s.steps.find((x) => x.id === s.current);
   if (s.current !== null && !(cur && ['running', 'waiting'].includes(cur.state))) no('This workflow record is damaged: the step it is at is not running or waiting.');
   return s;

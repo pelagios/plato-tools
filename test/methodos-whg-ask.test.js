@@ -75,12 +75,15 @@ test('the card\'s words: plain, say that nothing is sent by allowing, what the g
   assert.match(WHG_ASK.laterSaid, /^You will be asked at the step that looks your places up\./);
 });
 
-test('nothing is allowed without the click: the page records the permission in one place, the card\'s own button, and the card is on the page', () => {
-  // The only place the page itself allows the gazetteer is the host function the card's button calls.
+test('nothing is allowed without the click: the page records the permission in one place, for the card\'s own button and the lookup step\'s, and the card is on the page', () => {
+  // The only place the page itself allows the gazetteer is the host function the card's button calls, and the one button of a lookup it is not allowed at yet.
   const sets = APP.match(/permissions\.set\('gazetteer', 'whg', 'allowed'\)/g) || [];
   assert.equal(sets.length, 1);
   assert.ok(APP.includes("allowWhg: () => { permissions.set('gazetteer', 'whg', 'allowed'); return permissions.reload(); },"));
-  assert.equal((PAGE.match(/page\.allowWhg\(\)/g) || []).length, 1);
+  assert.equal((PAGE.match(/page\.allowWhg\(\)/g) || []).length, 2);
+  assert.ok(PAGE.includes('allowWhgHere: (first) => (first ? page.allowWhg() : page.reloadPage())'));
+  assert.equal((APP.match(/allowWhgHere\(/g) || []).length, 1);
+  assert.match(APP, /\$\('lookup-allow'\)\.onclick = \(\) => \(st === 'never' \? permissions\.open\([^)]*\)[^:]*: methodos\.allowWhgHere\(st !== 'allowed'\)\);/);
   assert.match(PAGE, /askEl\?\.querySelector\('#whg-ask-yes'\)\.addEventListener\('click', async \(\) => \{[^]*?asked\.kind === 'allow' \? page\.allowWhg\(\) : page\.reloadPage\(\)/);
   for (const id of ['whg-ask', 'whg-ask-h', 'whg-ask-why', 'whg-ask-what', 'whg-ask-yes', 'whg-ask-later', 'whg-ask-said']) assert.ok(HTML.includes(`id="${id}"`), id);
   assert.ok(/<aside id="whg-ask" class="offer-card whg-ask" aria-labelledby="whg-ask-h" hidden>/.test(HTML), 'hidden until asked');

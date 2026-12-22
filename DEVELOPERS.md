@@ -2084,10 +2084,11 @@ others), and records the reviewer's judgements as PLATO attestations. `src/engin
   - **Nothing found**: named above the review when it is some places, and in place of the review when it
     is all, with a search again under every form of the names (`variants` and `allNames`), whose cost is
     on the button, and "Go on without matches".
-  - **One button** (`saveAndGoOn`): at the review step `#finish` says the step done in the tracker and,
-    once the workflow has come to the step that saves the decisions, presses that too, if there is
-    anything to save and the review has not changed. Where the next step is another (the regions,
-    Wikidata), it only goes on. The tracker offers no "This step is done" of its own there. A review a reload put away is opened again by itself, once, through the
+  - **One button** (`saveAndGoOn`): at the review step `#finish`, put under the step's title as every step's
+    button is once there is a decision to save (`finishWords`; until then it is at the review's end), says the review done in the workflow, which saves the decisions by itself
+    ("Map your data: how it flows"), once: the review presses nothing of its own. Places still open are
+    asked about first. Where the next step is another (the regions, Wikidata), it only goes on. The
+    tracker offers no "This step is done" of its own there. A review a reload put away is opened again by itself, once, through the
     tracker's own "Open the review" (`reopenReview`), as the page opens and not later: a project
     opened brings its own review.
   - Unit tests: `test/krisis-evidence.test.js`, `test/plain-review.test.js`; in the browser,
@@ -6181,13 +6182,55 @@ CORS or refusing the pixels (403).
 A check that finds nothing is worth something only if it could have found something: each test of
 an absence has a presence beside it, or a control that finds the same thing when it is there.
 
+### Map your data: how it flows
+
+A recipe marked `plain` ("Map your data" alone) is followed as one thing to do at a time. What is
+decided and said is in `src/engine/plain-flow.js`, pure and tested by `test/plain-flow.test.js`; what is
+done with it is in `src/methodos/page.js` and `src/app.js`, each place asking `plainWf()` or `isPlain()`.
+The recipe's steps, ids and version are as they were, so a workflow begun before is taken up as it is,
+and every other workflow and tool behaves as before.
+
+- **It begins with a table.** The page says when a file's columns are read (`methodos.tableRead()`); a
+  file that is no table is refused, and nothing begun. At the columns another table takes the place of
+  the first without a word only where nothing later was ever done (`wf.further`) and no review is
+  held; else it is asked whether to start again with it, and "Keep the first file" puts the first back
+  with its columns as they were chosen. A table whose rows need numbers has that as the columns' one
+  button (`#columns-ids`), and no "This step is done" until then.
+- **What needs nobody runs by itself** (`runsItself`: check, dataset, apply, again, compare), once the
+  step before has ended cleanly and the workflow has come to the step by going on: not after a reload,
+  nor after "Back a step", which goes to the last step with a decision (`backTo`). A problem stops it,
+  with the step's own button. The file a step takes is chosen for it (`bring()`). The locations' step
+  goes on by itself only where there is nothing to take, and no licence to ask about.
+- **Going back keeps the review** (`goBackTo()`). Back at a lookup, the review its answers were in, with
+  the decisions made, is kept as a file of the workflow (the record's `earlier`: `{ work, answered }`,
+  held, saved in a project and let go with the steps' files: `keptBy`, `refsIn`) and opened again after
+  a reload (`openEarlier()`); "Go on to your suggestions" goes on with it, and a lookup adds to it. Back
+  before the lookup its answers cannot stand, so it is asked first, with the decisions counted
+  (`decisionsMade()`: from the review open, else from the file kept, as a record begun under an earlier
+  version has no count).
+- **Nothing is lost without asking.** Places still open when the review is said done, a lookup that found
+  nothing, another table and "Stop and discard…" each ask (`#methodos-asked`, `#methodos-discard`).
+- **A lookup that failed** says why by its cause (`LOOKUP_WORDS.failure`: the token, the limit, the
+  service, the connection), with the raw reason under "Details"; "no matches" is said only of places the
+  gazetteer answered for, and the review opens once one was.
+- **What is on the screen** is a list of what each operation shows (`SHOWS`): anything not in it is in the
+  one fold "More options (for experts)" (the lookup and the saving of decisions have one more within them, each named for what it holds). Exactly one button is marked as the one to press, directly under
+  the title (`onePrimary()`), and it is one that can be pressed: where WHG is not allowed yet it is the one
+  that allows it (`allowShown()`), "This step is done" is not shown at the regions until each is settled,
+  and "Go on without matches" is below the places until there is a decision to save (`finishWords()`). A finished step's result is in its row in the rail.
+- **The end** is the download: one press makes the file and downloads it under a name of the user's
+  (`downloadName`), and only then is the step done; the card after it counts what is in the file.
+
+`myd_flow_checks` in `e2e/app_test.py` walks all of it; `FLOW_SHOTS=<dir>` saves each step at 1440 and
+390 pixels wide.
+
 ### The walkthrough: Map your data, shown and recorded
 
 `e2e/walkthrough.py` follows "Map your data" on the real page as a visitor does, from the interview to
 the file downloaded, twice: **places** (WHG's own twelve-place sample, `test/fixtures/generic/whg-lp7-12.tsv`:
-its columns read by their LP-TSV roles, checked, converted, looked up, reviewed with one decision by
-hand, three accepted in bulk and one tie left to the reviewer, the decisions recorded, the matched
-places' locations taken through the licence gate, the map, the spreadsheet) and **regions** (ten farms
+its columns read by their LP-TSV roles, looked up, reviewed with one decision by hand, three accepted
+in bulk and one tie left to the reviewer, the matched places' locations taken through the licence gate,
+the map, the spreadsheet; the checks, the conversion and the saving run by themselves) and **regions** (ten farms
 with a parish and a county, `test/fixtures/methodos/parishes.csv`: counties, then parishes within
 them, then the places within their parishes, reviewed, recorded, located, the map, the spreadsheet).
 Fourteen steps each. WHG is never called: every request to it is answered by the script, so a walk is

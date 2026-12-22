@@ -261,7 +261,7 @@ def begin(w, table, regions, reviewer):
     def choose():
         w.click('#methodos-start'); w.until("['pending', 'idle'].includes(document.getElementById('methodos-tracker').dataset.status)", 10)
         w.page.set_input_files('#picker', [str(table)])
-        w.until("() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && !document.getElementById('methodos-done').hidden", 30)
+        w.until("() => window.__plato?.columns?.headers && document.getElementById('methodos-tracker').dataset.status === 'idle' && (!document.getElementById('methodos-done').hidden || !!document.getElementById('columns-number'))", 30)
         w.show('#methodos-tracker', 'start')
         t = w.track()
         return t['steps'].get('columns') == 'current', {'steps': t['steps'], 'columns': w.page.evaluate('() => window.__plato.columns')}
@@ -269,13 +269,11 @@ def begin(w, table, regions, reviewer):
 
 def write_out(w, expected, rows_expected):
     def see():
-        s = w.run('#check'); w.step_is('again', 'done')
-        w.until("() => !document.getElementById('methodos-compare').hidden", 30)
-        w.click('#methodos-compare'); w.step_is('compare', 'done', 120)
+        w.step_is('compare', 'done', 180); w.step_is('see', 'current')
         w.until("() => /locations? (are|is) on record/.test(document.getElementById('methodos-message').textContent)", 30)
-        seen = w.track()['message']
-        return s.get('phase') == 'done' and f'{expected()} locations are on record' in seen, {'seen': seen, 'expected': expected()}
-    w.step('checked-again', 'The dataset is checked again and compared with the one first made: nothing lost, the matches and locations added.', see)
+        seen, steps = w.track()['message'], w.track()['steps']
+        return steps.get('again') == 'done' and f'{expected()} locations are on record' in seen, {'seen': seen, 'steps': steps, 'expected': expected()}
+    w.step('checked-again', 'By itself, the result is checked again and compared with the places first made: nothing lost, the matches and locations added.', see)
 
     def on_the_map():
         w.click('#methodos-chora')
@@ -290,20 +288,22 @@ def write_out(w, expected, rows_expected):
         w.click('#chora-leave')
         w.until("() => !document.getElementById('methodos-done').hidden && !!document.getElementById('methodos-done').offsetParent", 30)
         w.click('#methodos-done'); w.step_is('see', 'done', 15)
-        w.until("() => document.getElementById('target').dataset.step === 'out' && /^Press Convert below\\./.test(document.getElementById('methodos-message').textContent)", 30)
+        w.until("() => document.getElementById('target').dataset.step === 'out' && !!document.getElementById('convert').offsetParent", 30)
         chosen = w.page.input_value('#target')
-        s = w.run('#convert'); w.step_is('out', 'done', 60)
-        name = next((o['name'] for o in (s.get('outputs') or []) if o['name'].endswith('.flat.csv')), None)
-        if not name: return False, {'outputs': [o['name'] for o in s.get('outputs') or []]}
-        rows = list(csv.DictReader(w.download(name).open(encoding='utf-8-sig')))
+        # One press: the file is made and downloaded, and the step is done by the download.
+        with w.page.expect_download(timeout=T(60) * 1000) as d: w.click('#convert')
+        name = d.value.suggested_filename; d.value.save_as(w.tmp / name)
+        w.step_is('out', 'done', 60); w.until("() => !document.getElementById('methodos-end').hidden", 15)
+        card = w.page.inner_text('#methodos-end')
+        rows = list(csv.DictReader((w.tmp / name).open(encoding='utf-8-sig')))
         # The user's own columns come first, as they were; then the match and the location (src/formats/flat.js, ownLayout).
         added = lambda x, h: x.get(f'{h} (from PLATO tools)') or x.get(h)
         located = sum(1 for x in rows if added(x, 'latitude') and added(x, 'longitude'))
         matched = sum(1 for x in rows if x.get('match link'))
-        w.show('#methodos-tracker', 'start')
+        w.show('#workflow-head', 'start')
         steps = w.track()['steps']
-        return (chosen == 'table-flat' and len(rows) == rows_expected and located == expected() and matched > 0 and all(v.startswith('done') for v in steps.values())), \
-            {'chosen': chosen, 'rows': len(rows), 'located': located, 'matched': matched, 'steps': steps}
+        return (chosen == 'table-flat' and len(rows) == rows_expected and located == expected() and matched > 0 and name.endswith(', matched.csv') and f'Your spreadsheet is ready: {name}' in card and all(v.startswith('done') for v in steps.values())), \
+            {'chosen': chosen, 'rows': len(rows), 'located': located, 'matched': matched, 'file': name, 'card': card, 'steps': steps}
     w.step('export', 'Download your results: one spreadsheet, a row for each place, with its match and its location.', out)
 
 LOCATE = A.LOCATE_STATE
@@ -322,16 +322,13 @@ def places_walk(w):
     w.step('columns', 'Its columns are read by what they hold: title is the name, lon and lat the location, matches the links. Change any, or go on.', columns)
 
     def check_convert():
-        c = w.run('#check'); w.step_is('check', 'done')
-        w.page.select_option('#target', 'plato-json')
-        s = w.run('#convert'); w.step_is('dataset', 'done')
-        return c.get('phase') == 'done' and s.get('phase') == 'done', {'check': c.get('phase'), 'report': c.get('report'), 'convert': s.get('phase')}
-    w.step('dataset', 'Checked, and made into a dataset: every place, name and link in it, each with where it came from.', check_convert)
+        w.step_is('dataset', 'done', 120); w.step_is('lookup', 'current')
+        rows = w.page.eval_on_selector_all('#methodos-track .track-result', 'els => els.map((e) => e.textContent)')
+        return any('Checked: 12 places' in x for x in rows), {'rows': rows}
+    w.step('dataset', 'By itself, the table is checked and prepared: every place, name and link in it, each with where it came from.', check_convert)
 
     def lookup():
-        w.click('#methodos-use')
-        w.state(lambda s: s.get('phase') == 'detected' and s.get('format') == 'plato-json', 60, 'the converted dataset chosen')
-        if not w.page.evaluate("() => document.getElementById('lookup').open"): w.click('#lookup > summary')
+        w.state(lambda s: s.get('phase') == 'detected' and s.get('format') == 'plato-json', 60, 'the prepared places in place')
         w.page.fill('#whg-token', A.LOOKUP_TOKEN); w.page.press('#whg-token', 'Tab')
         w.until("() => /^Send \\d+ quer(y|ies) to WHG$/.test(document.getElementById('lookup-send').textContent) && !document.getElementById('lookup-send').disabled", 60)
         r['send'] = w.page.inner_text('#lookup-send')
@@ -388,10 +385,9 @@ def places_walk(w):
 
     def record():
         r['button'] = w.page.inner_text('#finish')
-        w.click('#finish'); w.step_is('review', 'done', 15); w.step_is('apply', 'done', 60)   # one press: the review is done, and its decisions are saved
-        s = w.state(lambda s: s.get('phase') in ('done', 'error'), 30, 'the decisions saved')
-        name = next(o['name'] for o in (s.get('outputs') or []) if o['name'].endswith('.krisis-dataset.json'))
-        r['applied'] = w.download(name)
+        w.click('#finish'); w.step_is('review', 'done', 15)
+        w.step_is('apply', 'done', 60); w.step_is('locate', 'current', 15)
+        r['applied'] = A.kept_of(w.page, 'apply', w.tmp)
         doc = json.loads(r['applied'].read_text())
         ids = sum(len(a.get('identities') or []) for e in doc['spatialEntities'] for a in e.get('attestations') or [])
         w.step_is('locate', 'current', 15)
@@ -408,7 +404,7 @@ def places_walk(w):
         except Exception: pass
         b['list of steps'] = w.page.evaluate(IN_SIGHT)
         # The presence beside the absence: the licensed locations are offered, and the one of no stated licence is not, until the box is ticked.
-        return (b['list of steps'] == {'scrolls': True, 'inSight': True} and b['step'] == 'current' and b['box'] is True and b['ticked'] is False and '1 left out because its licence is not stated' in b['message']
+        return ((b['list of steps'] or {}).get('inSight') is True and b['step'] == 'current' and b['box'] is True and b['ticked'] is False and '1 left out because its licence is not stated' in b['message']
                 and '1 has no location on record' in b['message'] and b['message'].endswith('Nothing is taken until you press the button.')
                 and b['go'] == 'Use the locations of 2 places' and b['message'].startswith('Use the locations of 2 of 5 matched places; 1 already has a location;')), b
     w.step('licence', 'Use the locations of the matches? Only where the source says they may be reused: one has no licence stated, and is left out.', gate)
@@ -421,11 +417,10 @@ def places_walk(w):
         w.page.uncheck('#methodos-locate-unknown')
         w.until("(t) => document.getElementById('methodos-locate-go').textContent === t", 15, f'Use the locations of {n} places')
         w.click('#methodos-locate-go')
-        w.until(f"() => document.getElementById('methodos-message').textContent.startsWith('The locations of {n} place')", 60)
-        w.step_is('locate', 'done', 15)
-        w.until("() => /\\.located\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '') && window.__plato.phase === 'detected'", 60)
+        w.step_is('locate', 'done', 60)
+        w.until(f"() => (document.querySelector('#methodos-track li[data-step=\"locate\"] .track-result') || {{}}).textContent?.startsWith('{n} locations added from your matches.')", 15)
         s = w.page.evaluate(LOCATE)
-        e = A.locate_ends(json.loads(w.download(s['chosen'][0]).read_text()))
+        e = A.locate_ends(json.loads(A.kept_of(w.page, 'locate', w.tmp).read_text()))
         took = {k: v for k, v in e.items() if any('place:' in x['note'] for x in v)}
         r['located'] = sum(1 for v in e.values() if v)
         harran = [x for x in e.get('Ḥarrān', []) if 'place:' in x['note']]
@@ -450,19 +445,16 @@ def regions_walk(w):
     w.step('columns', 'Ten farms, each with its parish and its county: the two columns are read as the regions the places are in, the county above the parish.', columns)
 
     def check_convert():
-        c = w.run('#check'); w.step_is('check', 'done')
-        w.page.select_option('#target', 'plato-json')
-        s = w.run('#convert'); w.step_is('dataset', 'done')
-        t = w.track()
-        return c.get('phase') == 'done' and s.get('phase') == 'done' and t['steps'].get('regions') == 'current', {'check': c.get('phase'), 'convert': s.get('phase'), 'steps': t['steps']}
-    w.step('dataset', 'Checked, and made into a dataset: ten places and the six regions they are in.', check_convert)
+        w.step_is('dataset', 'done', 120); w.step_is('regions', 'current')
+        w.until("() => !document.getElementById('regions-offer').hidden", 60)
+        offer = w.page.inner_text('#regions-offer-text')
+        return offer.startswith('Your places lie in 6 regions at 2 levels (county, then parish).'), {'offer': offer}
+    w.step('dataset', 'By itself, the table is checked and prepared: ten places and the six regions they are in.', check_convert)
 
     def level(n, expected):
         def go():
             if n == 1:
-                w.click('#methodos-use')
-                w.state(lambda s: s.get('phase') == 'detected' and s.get('format') == 'plato-json', 60, 'the converted dataset chosen')
-                if not w.page.evaluate("() => document.getElementById('lookup').open"): w.click('#lookup > summary')
+                w.state(lambda s: s.get('phase') == 'detected' and s.get('format') == 'plato-json', 60, 'the prepared places in place')
                 w.page.fill('#whg-token', A.LOOKUP_TOKEN); w.page.press('#whg-token', 'Tab')
                 w.page.wait_for_function("() => !document.getElementById('regions-offer').hidden", timeout=T(60) * 1000)
                 w.click('#regions-start')
@@ -517,7 +509,9 @@ def regions_walk(w):
     w.step('review', 'Eight are clear matches, and are accepted at once. Wood Lane has two places of its name in its parish: left for you, and the page says why.', review)
 
     def record():
-        w.click('#finish'); w.step_is('review', 'done', 15); w.pause(0.9); w.page.wait_for_timeout(900)   # "Go on", to the step that saves them with the regions
+        # Wood Lane is still open: asked about, and left without a match.
+        w.click('#finish'); w.until("() => document.getElementById('methodos-asked').dataset.kind === 'still-open'", 10)
+        w.click('#methodos-asked [data-act="yes"]'); w.step_is('review', 'done', 15); w.page.wait_for_timeout(900)
         w.page.check('input[name="review-output"][value="dataset"]')
         w.click('#export-candidates')
         w.until("() => !!window.__plato.candidates && !!window.__plato.candidates.setIri", 15)
@@ -534,9 +528,8 @@ def regions_walk(w):
         b = w.page.evaluate(LOCATE)
         w.show('#methodos-message'); w.pause(1.2)
         w.click('#methodos-locate-go'); w.step_is('locate', 'done', 60)
-        w.until("() => /\\.located\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '') && window.__plato.phase === 'detected'", 60)
         s = w.page.evaluate(LOCATE)
-        e = A.mydata_ends(json.loads(w.download(s['chosen'][0]).read_text()))
+        e = A.mydata_ends(json.loads(A.kept_of(w.page, 'locate', w.tmp).read_text()))
         return (b['go'] == 'Use the locations of 8 places' and b['box'] is False and b['message'].startswith('Use the locations of 8 of 8 matched places.')
                 and e['geometries from the stub'] == ['1', '2', '3', '5', '6', '7', '8', '9'] and e['contained'] == 10), {'before': b['message'], 'after': s['message'], 'ends': e}
     w.step('locate', 'The eight matched places take the locations of their gazetteer records: every source here states its licence, so nothing is left out.', locate)

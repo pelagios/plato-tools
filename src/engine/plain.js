@@ -134,8 +134,16 @@ export function decisionsSummary(report) {
   return { problems, counted: `${made} Your ${many(c.places, 'place', 'places')} had ${many(v.earlier, 'statement', 'statements')} about them, and now have ${n(v.later)}, with ${n(v.added)} added; ${kept}.` };
 }
 
-/** At the review: its own last button does the step (src/app.js, goOnLabel), so none is offered in the tracker. */
-export const PLAIN_REVIEW_NEXT = 'Decide on each suggestion in the review below, then press the button at its end.';
+/** A lookup whose gazetteer is not allowed yet: the step's one button, by what stands in the way, and what pressing it does (src/app.js, allowShown). */
+export const ALLOW_WHG = {
+  allow: { button: 'Allow WHG, and load the page again', why: 'The World Historical Gazetteer (WHG) is another site, so this page may reach it only if you allow it. Nothing is sent by allowing it: you see what would be sent, and send it yourself. Your work is kept.' },
+  reload: { button: 'Load the page again', why: 'The World Historical Gazetteer (WHG) is allowed. This page can reach it once it has loaded again. Your work is kept.' },
+  never: { button: 'Open Permissions', why: 'You set the World Historical Gazetteer (WHG) to Never, so nothing can be looked up there. Change it in Permissions to go on.' },
+};
+/** At the review: its own button, under the step's title, does the step (src/app.js, goOnLabel), so none is offered beside it. */
+export const PLAIN_REVIEW_NEXT = 'Decide on each suggestion below, then press the button above.';
+/** The same while there is nothing to save yet: the button is then at the review's end, as a way on without matches. */
+export const PLAIN_REVIEW_FIRST = 'Decide on each suggestion below. The button to save them comes here with your first decision.';
 /**
  * What a step that is the scholar's own waits for, in plain words, by its operation, where the tools' own words
  * (operations.js, waitsFor) are an expert's: completes "This step is yours: it waits for …".
@@ -143,7 +151,7 @@ export const PLAIN_REVIEW_NEXT = 'Decide on each suggestion in the review below,
 export const PLAIN_WAITS = {
   review: 'you to decide on each suggested match, in the review below',
   // The optional steps: the regions (asked for with "the table says which region each place is in"), the Wikidata items, and the places put on the map by hand.
-  'lookup.levels': 'you to settle the regions your places are in, the widest first: press “Review the regions level by level” below, and decide on each region',
+  'lookup.levels': 'you to settle the regions your places are in, the widest first: press “Find the regions”, and decide on each region',
   'wikidata.items': 'you to create the Wikidata items, in the panel “Wikidata items” below the review: search Wikidata for the places with no match, run the batch yourself in QuickStatements, then check and record the new items there',
   place: 'you to put the places still without a location on the map, by drawing or tracing them, and to save there (saving on the map does this step)',
 };
@@ -212,7 +220,9 @@ export const PLAIN_RECORDED = 'What was saved is noted in your review too, which
 export const PRESS_SAVE = `“${PLAIN_FINISH.button}”, below the review`;
 /** "Only my decisions" chosen in a workflow whose later steps read the places: the run is not the step's (`title`), and why (the step's own message, which follows it, says what to press). */
 export const onlyDecisions = (title) => `This run is not counted as the step “${title}”: it saved only your decisions, as a file of their own, and the steps that follow need your places with the decisions added. Choose “${PLAIN_FINISH.dataset.split('.')[0]}”.`;
-/** The fold within the review's end, and within the lookup: what each holds. */
+/** The fold within the review's end, and within the lookup: what each holds, by a name of its own (the fold under the step has EXPERT_SUMMARY, and two of one name on a screen say nothing). */
+export const FINISH_EXPERT_SUMMARY = 'More about saving (for experts)';
+export const LOOKUP_EXPERT_SUMMARY = 'More ways to look up (for experts)';
 export const FINISH_EXPERT_NOTE = 'A copy of the review as a file, what happens to an answer you change later, and the list of suggestions for publishing. None of it is needed to save your decisions.';
 export const LOOKUP_EXPERT_NOTE = 'Another service, each place’s other names and spellings, the language of the names, filters, and the first queries exactly as they would be sent. None of it is needed to look your places up.';
 export const LOOKUP_SENT = 'The first queries, exactly as they would be sent:';

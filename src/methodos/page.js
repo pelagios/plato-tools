@@ -12,13 +12,15 @@ import * as runner from '../engine/methodos/runner.js';
 import { refsOf, refsDiffer } from '../engine/methodos/handoffs.js';
 import { atBoundary, reconcile, restartRemaining, recordOf } from '../engine/methodos/record.js';
 import { writeProject, readProject, projectName, ProjectError, blobSource, newerWords } from '../engine/methodos/project.js';
-import { fmtBytes, LOCATE_TEXT, locateWords } from '../engine/words.js';
+import { fmtBytes, LOCATE_TEXT, locateWords, summary } from '../engine/words.js';
+import { splitMatching } from '../engine/hermes/cluster.js';
 import { outputStore } from './outputs.js';
 import { stepAt, currentInput, startFiles, keptBy, keptFor, keptWords, distinct, projectWords, notKept } from './seams.js';
 import { regionsSettled, notReviewed, relateProblem, unexported, reviewDiffers, writesItself, columnsProblem } from '../engine/methodos/containment.js';
 import { stepMark, whereWords, lower } from './layout.js';
 import { whgAsk as whgUpFront, WHG_ASK, WHG_OPS } from './whg-ask.js';
-import { lossyWords, toolTip, PLAIN_WAITS, PLAIN_REVIEW_NEXT, PLAIN_MAP, PLAIN_PUBLISH, plainPart, publishNext, PRESS_SAVE, onlyDecisions } from '../engine/plain.js';
+import { lossyWords, toolTip, PLAIN_WAITS, PLAIN_REVIEW_NEXT, PLAIN_REVIEW_FIRST, PLAIN_MAP, PLAIN_PUBLISH, plainPart, publishNext, PRESS_SAVE, onlyDecisions, decisionsSummary, outcome } from '../engine/plain.js';
+import { FLOW, STAGES, stagesOf, runsItself, backTo as lastOwn, reviewTally, downloadName, flatTally, brief, endCard, anyAnswer, faultyRows } from '../engine/plain-flow.js';
 import { whyWords, shareLink, ENROL, WorkbenchError, WORDS, capWords } from '../engine/workbench.js';
 import { stateOf, fromSnapshot } from './whg.js';
 
@@ -129,6 +131,11 @@ function stepRow(id, st, ...body) {
     el('span', { className: 'track-body' }, el('span', { className: 'track-state visually-hidden', textContent: m.words }), ' ', ...body)));
   return li;
 }
+/** The heading a workflow in plain words lists its next steps under (plain-flow.js, STAGES), before the row `n` of `rows` where it changes; or null. */
+function stageRow(rows, n) {
+  const at = stagesOf(rows.map((r) => r.op));
+  return n && at[n] === at[n - 1] ? null : el('li', { className: 'track-stage', textContent: STAGES[at[n]] });
+}
 /** What a workflow cannot carry (its recipe's `cannot`), each sentence a list item. */
 const cannotItems = (cannot) => cannot.map((c) => el('li', { textContent: c }));
 // The steps that are followed: a step not yet available is shown, and skipped.
@@ -146,6 +153,7 @@ function stepList(list, steps, at, done, notes = [], plain = false) {
   list.classList.toggle('plain', plain);
   for (const [n, s] of steps.entries()) {
     const st = s.available !== true ? 'unavailable' : done.includes(s.id) ? 'done' : s.id === at ? 'current' : 'todo';
+    if (plain) list.append(...[stageRow(steps, n)].filter(Boolean));
     list.append(stepRow(s.id, st, ...stepWords(s, plain, st === 'current'),
       st === 'unavailable' ? el('span', { className: 'track-why', textContent: s.available }) : null,
       n === steps.length - 1 && notes.length ? el('span', { className: 'track-end', textContent: notes.join(' ') }) : null));
@@ -417,6 +425,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   // runner's state, kept as a record (src/engine/methodos/record.js) at every step boundary.
   const tList = q(tracker, '#methodos-track'), tTitle = q(tracker, '#methodos-tracker-title'), tWhere = q(tracker, '#methodos-tracker-where');
   const tSaid = q(tracker, '#methodos-said'), tMsg = q(tracker, '#methodos-message');
+  const endEl = el('section', { id: 'methodos-end', className: 'flow-end', hidden: true });
+  endEl.setAttribute('aria-labelledby', 'methodos-end-h');
   const doneB = q(tracker, '#methodos-done'), backB = q(tracker, '#methodos-back'), pickB = q(tracker, '#methodos-pick');
   // The project file's (below, "The project file"): looked up here, as render() draws them.
   const projectEl = q(tracker, '#methodos-project'), projectWhat = q(tracker, '#methodos-project-what');
@@ -430,7 +440,12 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   // Opened, it is closed again when the workflow comes to another step, or the tracker goes, so that it does not stay over the step.
   const closeStrip = () => { tracker.classList.remove('open'); strip.setAttribute('aria-expanded', 'false'); };
   let stripAt = null;   // the step the strip was last said for
-  tList.addEventListener('click', (e) => { if (e.target.closest('.track-reopen')) page.reopenResult?.(); });
+  tList.addEventListener('click', (e) => {
+    if (e.target.closest('.track-reopen')) page.reopenResult?.();
+    const see = e.target.closest('.track-see');
+    if (see) page.showResult?.(see.dataset.step);
+    if (e.target.closest('.track-columns')) chain(() => goBackTo(wf.steps.find((x) => x.op === 'read.columns').id));
+  });
   const downloadB = q(tracker, '#methodos-download');
   const choraB = q(tracker, '#methodos-chora');   // Chora's step: "Open Chora" (#chora), in the tracker as under the centre's title
   const cannotEl = q(tracker, '#methodos-cannot');
@@ -458,6 +473,10 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   // The comparison a step asks for, with the file an earlier step made, which the workflow holds: one press, no file to find (simple S5).
   const compareB = el('button', { type: 'button', id: 'methodos-compare', className: 'primary', hidden: true });
   useB.after(' ', compareB);
+  // In a workflow in plain words, a step that runs by itself and is not running (it stopped, the page was loaded again, it was gone back to): the button that runs it.
+  const runB = el('button', { type: 'button', id: 'methodos-run', className: 'primary', hidden: true });
+  const onB = el('button', { type: 'button', id: 'methodos-go-on', hidden: true });   // at a lookup gone back to: on to the review as it was (goBackTo)
+  compareB.after(' ', runB, ' ', onB);
   /** The file(s) the compare step at hand compares with, when an earlier step made them and this browser holds every one; or null. */
   function compareInput(s) {
     if (!s || s.op !== 'compare' || !wf || changed || viewing || s.state === 'running') return null;
@@ -627,8 +646,11 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   /** The run under way has ended: its outputs and report are the step's result; or it waits, found a problem, failed, or was stopped. */
   function ended(run) {
     chain(async () => {
+      // Every step done: the result written in another format too, and put on the computer in the same press.
+      if (!active && plainWf() && !atStep() && run.op === 'convert' && run.outputs?.length) { await deliverMore(run); return; }
       if (!active || active.op !== run.op || !wf || wf.current !== active.id) return;
       const { id } = active; active = null;
+      let clean = false, words = null, lost = null;
       const s = wf.steps.find((x) => x.id === id);
       const partial = run.partial ? { [Object.keys(OPERATIONS[s.op].gives)[0]]: await refsHeld([run.partial], Object.values(OPERATIONS[s.op].gives)[0]) } : undefined;
       if (run.cancelled) wf = runner.cancel(wf, id, partial);
@@ -641,12 +663,275 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
           try { wf = runner.complete(wf, id, await outputsOf(s.op, run), { findings: problem }); } catch (e) { wf = runner.fail(wf, id, e); }
         } else if (problem) wf = runner.stop(wf, id, problem);
         else {
-          try { wf = runner.complete(wf, id, await outputsOf(s.op, run)); } catch (e) { wf = runner.fail(wf, id, e); }
+          try {
+            const outputs = await outputsOf(s.op, run, s);
+            // Decisions that write nothing (none made, or suggestions only set aside): the dataset goes on as it was, and the workflow with it.
+            if (runOf(s.op) === 'apply' && outputs.dataset?.length && !run.outputs?.length) words = FLOW.nothingToSave;
+            // The last step of a workflow in plain words: the file is made, and the step is done when it has been downloaded.
+            if (plainWf() && writesResult(s)) { made = await madeFile(id, outputs, run.target, run.report); wf = runner.waiting(wf, id, 'the file to be downloaded.'); }
+            else { wf = runner.complete(wf, id, outputs, plainWf() && runsItself(wf.recipe.key, id) ? { result: { said: words || saidOf(s.op, run.report) } } : {}); clean = true; if (s.op === 'lookup') delete wf.earlier; }
+            // Locations the table gives that could not be read: the check is done, and the workflow waits, so that the columns can be put right before anything is made of them.
+            if (plainWf() && s.op === 'check') { const sum = summary(run.report, 'check'); if (sum.warn) { lost = [sum.problems, run.report.counts['locations lost'] < run.report.counts['locations given'] ? faultyRows(run.report) : '']; clean = false; } }
+          } catch (e) { wf = runner.fail(wf, id, e); }
         }
       }
-      say(null);
+      say(lost ? FLOW.lost(...lost, atStep()?.title) : words, !!lost);
+      if (clean) arrive();
       await keep(); render(false);
+      if (made?.id === id) await deliver(); else await carryOn();
     });
+  }
+  /** Whether step `s` writes the workflow's result, in the format chosen beside its button. */
+  const writesResult = (s) => s.op === 'convert' && recipeOf(wf)?.steps.find((r) => r.id === s.id)?.options?.target === '$target';
+  /** A step that ran by itself, in one line for its row: what was checked, and whether there is anything in its report to look at. */
+  function saidOf(op, report) {
+    const look = (report?.items || []).filter((i) => ['warning', 'loss'].includes(i.severity)).length, more = look ? FLOW.toLookAt(look) : '';
+    if (op === 'apply') return [decisionsSummary(report)?.counted.split(/(?<=\.) /)[0], more].filter(Boolean).join(' ');
+    if (op !== 'check') return '';   // (what a conversion or a comparison has to say is in its result, behind its button)
+    return look ? `${FLOW.checked(report.counts?.places || 0).replace(/, nothing lost|: nothing lost/, '')} ${more}` : FLOW.checked(report?.counts?.places || 0);
+  }
+
+  // ---- A workflow in plain words carries on by itself (src/engine/plain-flow.js) ----------------------------
+  // Come to a step from one that ended cleanly (`going`, that step's id), the file the step takes is chosen for it where
+  // this browser holds it, and a step that asks nothing of anybody is run. A step gone back to, taken up after a reload,
+  // or stopped, is not `going`: its button waits to be pressed, so that nothing runs over and over.
+  let going = null, bringing = null, waitingTo = null;
+  let cameTo = null;   // the step come to by going on (not back, nor after a reload), for the locations' step, which counts before it knows whether it asks anything
+  const arrive = () => { going = cameTo = plainWf() ? atStep()?.id ?? null : null; };
+  /** The file(s) step `s` works on chosen in step 1, where they are held and another is chosen: true once they are on their way (detected() then carries on). */
+  function bring(s) {
+    const main = currentInput(wf, s);
+    if (!main || sameRefs(main, chosenRefs) || !main.every((r) => !!heldFor(r))) return false;
+    if (bringing !== s.id) { bringing = s.id; page.choose(main.map(heldFor)); }
+    return true;
+  }
+  async function carryOn() {
+    clearTimeout(waitingTo);
+    if (!plainWf() || changed || viewing || active) return;
+    const s = atStep();
+    if (!s || going !== s.id) return;
+    if (bring(s)) return;
+    bringing = null;
+    if (!runsItself(wf.recipe.key, s.id)) { going = null; return; }
+    const main = currentInput(wf, s);
+    if (!main || !sameRefs(main, chosenRefs)) { going = null; render(false); return; }   // not held here any more: asked for by its button
+    // The decisions, where saving them would write nothing: not run, and no name is asked for them.
+    if (s.op === 'apply') {
+      let tally = null;
+      try { const [ref] = runner.inputsOf(wf, s.id).work, f = heldFor(ref) || await outs.get(ref); tally = f ? reviewTally(JSON.parse(await f.text())) : null; } catch { tally = null; }
+      if (tally && !tally.toSave) {
+        wf = runner.complete(locateTake(s), s.id, { dataset: main }, { result: { said: FLOW.nothingToSave } });
+        say(FLOW.nothingToSave); arrive(); await keep(); render(false); await carryOn(); return;
+      }
+    }
+    // Still looking at the file, or at work: tried again when it is recognised, and after a moment.
+    if (page.idle?.() === false) { waitingTo = setTimeout(() => chain(carryOn), 150); return; }
+    going = null;
+    await runStep(s);
+  }
+  /** Step `s` run as its own button would run it. */
+  async function runStep(s) {
+    if (s.op === 'compare') { const refs = compareInput(s); if (refs) page.compareWith?.(refs.map(heldFor)); else render(false); return; }
+    // The review the decisions are in, open again first where it was put away.
+    if (RECORDS.has(s.op) && !page.reviewShown?.()) { const ref = reviewInput(s); if (ref) await openKept(heldFor(ref)); }
+    page.run?.(runOf(s.op));
+    render(false);
+  }
+  runB.addEventListener('click', () => chain(async () => {
+    const s = atStep();
+    if (!plainWf() || !s || active || changed || viewing) return;
+    say(null);
+    if (RECORDS.has(s.op) && s.op !== 'apply') { await runStep(s); return; }
+    going = s.id; await carryOn();
+  }));
+
+  // ---- What it made, put on the computer: the last step's one press ------------------------------------------
+  let made = null;    // the result made and not yet downloaded: { id, outputs, file, name, target, counts }
+  let extra = null, wanted = null;   // the last file written after every step was done: { name, target }; the format asked for of a dataset still being looked at
+  const tableName = () => wf?.files[fileKey(recipeOf(wf))]?.[0]?.name;
+  /** What is in the file, counted: the spreadsheet's own rows, or else the review's decisions; null where neither can be read. */
+  async function countsOf(file, target) {
+    try {
+      if (target === 'table-flat' && !/\.gz$/i.test(file.name) && file.size < 40e6) {
+        const kept = (await ownTable())?.kept, of = kept && splitMatching(kept).columns;   // the heading the user's table has its names under
+        return brief(flatTally(await file.text(), of ? Object.keys(of).find((h) => of[h] === 'name') : null, of ? Object.keys(of).filter((h) => of[h] === 'within') : []));
+      }
+      const by = wf.steps.find((x) => x.op === 'review' && x.state === 'done'), ref = by?.outputs?.work?.[0], f = ref && (heldFor(ref) || await outs.get(ref));
+      return f ? brief(reviewTally(JSON.parse(await f.text()))) : null;
+    } catch { return null; }
+  }
+  /** What format `target` cannot hold (lossyWords): in plain words the button beside the list is Download, so the list is not said to be beside Convert. */
+  const lossWords = (target, n) => (plainWf() ? lossyWords(target, n).replace(/, (?:the format )?chosen beside Convert,/, (_, at, all) => (all.slice(0, at).includes(',') ? ',' : '')) : lossyWords(target, n));
+  /** What a file made leaves out, or what WHG would say of it (outcome, plain.js), in sentences. */
+  const leavesOut = (target, report) => {
+    const o = report && outcome(report);
+    return o ? [...(o.kind === 'whg' ? [o.head, ...o.reasons.map((r) => `${r.words}${r.remedy ? ` ${r.remedy}` : ''}`)] : []), ...o.notes, o.scope].filter(Boolean) : [lossWords(target, 1)].filter(Boolean);
+  };
+  async function madeFile(id, outputs, target, report = null) {
+    const ref = Object.values(outputs).flat()[0], file = heldFor(ref), leaves = leavesOut(target, report);
+    return { id, outputs, file, target, leaves, name: downloadName(tableName(), ref.name, target), counts: await countsOf(file, target) };
+  }
+  async function deliver() {
+    const s = atStep();
+    if (!made || !s || s.id !== made.id) { made = null; return; }
+    if (!await page.saveFile(made.file, made.name)) { say(FLOW.download.notYet(made.name), true); render(false); return; }
+    const { outputs, name, target, counts, leaves } = made;
+    made = null; extra = null;
+    wf = runner.complete(wf.status === 'waiting' ? runner.resume(wf, s.id) : wf, s.id, outputs, { result: { file: name, target: target || '', ...(counts ? { counts } : {}), ...(leaves.length ? { leaves } : {}) } });
+    say(null); arrive(); await keep(); render(false); await carryOn();
+  }
+  async function deliverMore(run) {
+    const f = await page.output(run.outputs[0].name), name = downloadName(tableName(), f.name, run.target);
+    if (await page.saveFile(f, name)) extra = { name, target: run.target, leaves: leavesOut(run.target, run.report) };
+    render(false);
+  }
+
+  /** Every step done: the result in another format, `target`, from the dataset the last step took (chosen again first, where another is). */
+  function writeToo(target) {
+    const last = lastWritten(), main = last && runner.inputsOf(wf, last.id).files;
+    if (!main?.every((r) => !!heldFor(r))) { say(`Choose ${names(main || [])} again first, in “Choose your data”.`, true); render(false); return; }
+    if (sameRefs(main, chosenRefs)) { wanted = null; page.convertTo?.(target); return; }
+    wanted = target; page.choose(main.map(heldFor));
+  }
+  const lastWritten = () => followed(wf).find((x) => writesResult(x) && x.state === 'done') || null;
+  const nameOnly = (r) => ({ file: r?.name, target: wf.answers?.target });
+  /** The card a workflow in plain words ends on: what was downloaded and what is in it, and what may be done next (plain-flow.js, endCard). */
+  function drawEnd(on) {
+    const last = on && wf && !atStep() ? lastWritten() : null;
+    endEl.hidden = !last;
+    if (!last) { endEl.replaceChildren(); delete endEl.dataset.key; return; }
+    const out = last.outputs && Object.values(last.outputs).flat()[0], r = last.result?.file ? last.result : nameOnly(out), c = endCard(r), key = JSON.stringify([r, extra]);
+    if (endEl.dataset.key === key) return;   // as it is: the focus, and the fold, stay
+    endEl.dataset.key = key;
+    const b = (act, textContent, className = '') => { const x = el('button', { type: 'button', textContent, className }); x.dataset.act = act; return x; };
+    const isFull = /^plato-json/.test(r.target || '');
+    const also = [...(isFull ? [] : [b('full', c.also.full)]), ...(r.target === 'table-flat' ? [] : [b('sheet', c.also.sheet)]), b('map', c.also.map), ...(/^lpf2/.test(r.target || '') ? [] : [b('whg', c.also.whg)]), b('other', c.also.other)];
+    endEl.replaceChildren(el('h2', { id: 'methodos-end-h', tabIndex: -1, textContent: c.head }),
+      el('p', { className: 'end-main methodos-buttons' }, b('again', c.again, 'primary')),
+      ...(c.counted ? [el('p', { className: 'end-counted', textContent: c.counted })] : []), ...(c.missed ? [el('p', { className: 'end-missed', textContent: c.missed })] : []),
+      ...(extra ? [el('p', { className: 'end-extra good', role: 'status', textContent: `Downloaded too: ${extra.name}.` }), ...(extra.leaves?.length ? [el('ul', { className: 'end-extra-leaves' }, ...extra.leaves.map((w) => el('li', { textContent: w })))] : [])] : []),
+      el('h3', { textContent: 'Also' }), el('p', { className: 'end-also methodos-buttons' }, ...also.flatMap((x) => [x, ' '])), ...(isFull ? [] : [el('p', { className: 'track-note', textContent: c.also.fullNote })]),
+      el('h3', { textContent: 'Next' }), el('p', { className: 'end-next methodos-buttons' }, ...(c.back ? [b('back', c.back), ' '] : []), b('save', c.save), ' ', b('another', c.another)), el('p', { className: 'track-note', textContent: `${c.save}: ${lower(c.saveNote)}` }),
+      ...(r.leaves?.length ? [el('details', { className: 'end-leaves', open: /^lpf2/.test(r.target || '') }, el('summary', { textContent: c.leaves }), el('ul', {}, ...r.leaves.map((w) => el('li', { textContent: w }))))] : []));
+  }
+  endEl.addEventListener('click', (e) => {
+    const act = e.target.closest('button[data-act]')?.dataset.act;
+    if (!act || !wf) return;
+    if (act === 'save') { saveP.click(); return; }
+    if (act === 'map') { location.hash = '#chora'; return; }
+    if (act === 'other') { page.otherFormats?.(); return; }
+    if (act === 'another') { const again = () => banner.querySelector('#methodos-quick')?.click(); chain(async () => { if (!await askDiscard(again)) leave(again); }); return; }
+    chain(async () => {
+      const last = lastWritten();
+      if (!last) return;
+      if (act === 'whg') { writeToo('lpf2'); return; }
+      if (act === 'sheet') { writeToo('table-flat'); return; }
+      if (act === 'back') { await goBackTo('review', { then: () => page.toReview?.({ all: true }) }); return; }
+      const ref = act === 'full' ? runner.inputsOf(wf, last.id).files[0] : Object.values(last.outputs).flat()[0], f = heldFor(ref) || await outs.get(ref);
+      if (!f) { say(`${ref.name} is no longer kept in this browser: go back a step to make it again.`, true); render(false); return; }
+      const name = act === 'full' ? downloadName(tableName(), ref.name) : last.result?.file || ref.name;
+      if (await page.saveFile(f, name) && act === 'full') extra = { name, target: 'plato-json' };
+      render(false);
+    });
+  });
+
+  // ---- Another table chosen (M1) ------------------------------------------------------------------------------
+  /**
+   * The file chosen in step 1 is recognised, for a workflow in plain words: `table`, its columns are read; else it is no table.
+   * The workflow begins with a table and with nothing else; at the columns another table takes the place of the first
+   * without a word where nothing has been made yet, nor ever was (`further`); else it is asked whether to start again with it.
+   */
+  function tableRead(table) {
+    return chain(async () => {
+      if (viewing || changed || !chosenRefs) return;
+      if (pending && RECIPES[pending.key]?.plain) {
+        if (!table) say(FLOW.notATable, true);
+        else await beginWith(page.files());
+        render(false); return;
+      }
+      if (!plainWf()) return;
+      const s = atStep(), first = wf.files[fileKey(recipeOf(wf))] || [], ours = keptBy(wf);
+      if (chosenRefs.every((r) => ours.some((x) => x.sha256 === r.sha256))) return;   // the workflow's own
+      if (!table) {
+        // (A dataset saved from the map, or chosen for the step that sees or draws the places there, is no table, and is that step's.)
+        if (s?.op === 'read.columns' || page.table?.() !== 'other') { say(FLOW.notATable, true); render(false); }
+        else if (s && !onMap(s.op)) { say(FLOW.keptFirst(names(first)), false); going = null; render(false); bring(s); }
+        return;
+      }
+      if (s?.op === 'read.columns' && !wf.further && !lookedUp()) { await startAgain(FLOW.nowUsing(names(chosenRefs)), false); return; }
+      const was = leftAs, decided = await decisionsMade() || 0, same = names(chosenRefs) === names(first);
+      const w = FLOW.otherTable({ name: names(chosenRefs), first: names(first), same, decided });
+      ask({ kind: 'other-table', head: w.head, text: w.text, acts: [
+        { act: 'yes', words: w.yes, primary: true, run: () => startAgain(FLOW.startedAgain(names(chosenRefs)), true) },
+        { act: 'no', words: w.no, run: async () => { const step = atStep(); bringing = null; if (step?.op === 'read.columns') putBack = was; if (step && !bring(step) && first.every((r) => !!heldFor(r))) page.choose(first.map(heldFor)); say(FLOW.keptFirst(names(first))); render(false); } }] });
+    });
+  }
+  /** Begun with the files chosen: the workflow pending becomes the runner's state. */
+  async function beginWith(files) {
+    const recipe = RECIPES[pending.key];
+    // Its Scope, if one was given before the file (src/engine/krisis/scope.js), goes into the record.
+    wf = { ...runner.start(recipe, pending.answers, { [fileKey(recipe)]: chosenRefs }), id: pending.id };
+    wfScope = pending.scope ?? null;
+    pending = null;
+    say(plainWf() ? null : `Begun with ${names(chosenRefs)}.`);
+    await keep(); await store.dropPending(wf.id); await keepOwn(files);
+  }
+  /** The workflow begun again with the table chosen now, in place of the one it had; `columns`: the choices made for the first are kept where the headings are the same (how the first was read, its sheet and the row of its headings, is not: this table has its own). */
+  async function startAgain(words, columns) {
+    const old = wf, recipe = recipeOf(old), by = old.steps.find((x) => x.op === 'read.columns' && x.state === 'done'), ref = by?.outputs?.mapping?.[0];
+    let mapping = null;
+    if (columns && ref) { try { mapping = splitMatching(JSON.parse(await (heldFor(ref) || await outs.get(ref)).text())).columns; } catch { mapping = null; } }
+    wf = { ...runner.start(recipe, old.answers, { [fileKey(recipe)]: chosenRefs }), id: old.id, ...(old.created ? { created: old.created } : {}) };
+    active = null; going = null; loc = null; asIs = null; made = null; extra = null; ownMissed = []; matchingDue = false; putBack = null;
+    page.putAwayReview?.();
+    const now = new Set(chosenRefs.map((r) => r.sha256));
+    await outs.drop(keptBy(old).filter((r) => !now.has(r.sha256)));
+    say(words); await keep(); await keepOwn(page.files()); render(false);
+    if (mapping) {
+      const here = new Set(page.headings?.() || []), kept = Object.fromEntries(Object.entries(mapping).filter(([h]) => here.has(h)));
+      if (Object.keys(kept).length) page.applyMapping?.(kept, ref.name);
+    }
+  }
+  /** Whether anything was looked up in this workflow, or a review of it is open: what going back past the lookup, or another table, would lose. */
+  const lookedUp = () => !!wf && (!!page.reviewShown?.() || !!wf.earlier || wf.steps.some((x) => (WHG_STEPS.has(x.op) || x.op === 'review') && (x.state === 'done' || !!x.partial)));
+  /**
+   * How many decisions the review of this workflow holds: the one open; else counted from the one kept (a workflow begun
+   * under an earlier version has no count of its own). Null where there is a review and its decisions cannot be told: the
+   * lookup's own file, as the decisions made since are in the review alone.
+   */
+  async function decisionsMade() {
+    const open = page.reviewTally?.();
+    if (open) return open.decided;
+    const done = wf?.steps.find((x) => x.op === 'review' && x.state === 'done');
+    if (Number.isInteger(done?.result?.decided)) return done.result.decided;
+    const ref = done?.outputs?.work?.[0] || wf?.earlier?.work?.[0];
+    try { const f = ref && (heldFor(ref) || await outs.get(ref)); if (f) return reviewTally(JSON.parse(await f.text())).decided; } catch { /* not to be read: not known */ }
+    return lookedUp() ? null : 0;
+  }
+
+  // ---- Something asked, in the centre, in place of the step's buttons until it is answered ---------------------
+  let quest = null;   // { kind, head, text, acts: [{ act, words, primary, run }] }
+  const questEl = el('div', { id: 'methodos-asked', className: 'flow-asked', role: 'group', hidden: true });
+  questEl.setAttribute('aria-labelledby', 'methodos-asked-h');
+  function ask(q) { quest = q; closeStrip(); render(false); questEl.querySelector('button')?.focus({ preventScroll: true }); questEl.scrollIntoView({ block: 'nearest', behavior: 'auto' }); }
+  questEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-act]'), now = quest || shownQuest;
+    const a = b && now?.acts.find((x) => x.act === b.dataset.act);
+    if (!a) return;
+    quest = null;
+    chain(async () => { await a.run?.(); render(false); });
+  });
+  let shownQuest = null;
+  function drawQuest() {
+    const now = shownQuest = quest;
+    questEl.hidden = !now;
+    if (now) document.body.dataset.asked = now.kind; else delete document.body.dataset.asked;
+    if (!now) { delete questEl.dataset.kind; questEl.replaceChildren(); return; }
+    const key = JSON.stringify([now.kind, now.head, now.text, now.acts.map((a) => a.words)]);
+    if (questEl.dataset.kind === now.kind && questEl.dataset.key === key) return;   // as it is: the focus stays
+    questEl.dataset.kind = now.kind; questEl.dataset.key = key;
+    questEl.replaceChildren(el('h3', { id: 'methodos-asked-h', textContent: now.head }), el('p', { textContent: now.text }),
+      el('p', { className: 'methodos-buttons' }, ...now.acts.flatMap((a) => { const b = el('button', { type: 'button', className: a.primary ? 'primary' : '', textContent: a.words }); b.dataset.act = a.act; return [b, ' ']; })));
   }
   /**
    * `files` as references of `type`, each kept for the steps after it (the page's outputs folder is
@@ -659,13 +944,15 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     showKept();
     return refs;
   }
-  async function outputsOf(op, run) {
+  async function outputsOf(op, run, s = null) {
     const gives = Object.entries(OPERATIONS[op].gives);
     if (!gives.length) return {};
     const [[slot, type]] = gives;
     // Mneme's revision writes its release report (<stem>.release.json) beside the dataset: the dataset alone is the step's result.
     const outputs = (run.outputs || []).filter((o) => !(op === 'revise' && o.name.endsWith('.release.json')));
     const files = run.work ? [run.work] : await Promise.all(outputs.map((o) => page.output(o.name)));
+    // A Finish that had nothing to write wrote no file: what it was given is what goes on.
+    if (!files.length && s && runOf(op) === 'apply' && slot === 'dataset' && s.options?.intoDataset !== false) return { [slot]: runner.inputsOf(wf, s.id).subjects };
     return { [slot]: files.length ? await refsHeld(files, type) : [] };
   }
   const names = (refs) => refs.map((r) => r.name).join(', ');
@@ -677,25 +964,26 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
 
   /** Files chosen in step 1: they begin a workflow that is pending, and are checked against the step's file in one under way. */
   function chosen(files) {
+    // At the columns, the matching shown is held as another file takes its place: "Keep the first file" puts it back.
+    if (plainWf() && atStep()?.op === 'read.columns' && sameRefs(currentInput(wf, atStep()), chosenRefs)) { const m = matchingNow(); leftAs = m ? { mapping: JSON.parse(JSON.stringify(m)), name: 'columns.json' } : null; }
     chain(async () => {
       files = [...(files || [])];
       if (!files.length) return;
       if (handleFile && files[0] !== handleFile) { handle = null; handleFile = null; }
       chosenRefs = await refsOf(files, 'files');
       matchingDue = true;   // once they are recognised (detected()), a matching of columns a step kept for them is shown again
+      quest = null;   // what was asked of the file chosen before is not asked of this one
       if (pending && !wf && fileKey(RECIPES[pending.key])) {
-        const recipe = RECIPES[pending.key];
-        // Its Scope, if one was given before the file (src/engine/krisis/scope.js), goes into the record.
-        wf = { ...runner.start(recipe, pending.answers, { [fileKey(recipe)]: chosenRefs }), id: pending.id };
-        wfScope = pending.scope ?? null;
-        pending = null;
-        say(`Begun with ${names(chosenRefs)}.`);
-        await keep(); await store.dropPending(wf.id); await keepOwn(files); render(false); return;
+        // In plain words the workflow begins with a table, once it is known to be one (tableRead); a file already looked at is known now.
+        if (RECIPES[pending.key].plain) { const known = page.table?.(); if (known) tableRead(known === 'table'); return; }
+        await beginWith(files); render(false); return;
       }
       if (!wf || changed) return;
       await keepOwn(files);
       const s = atStep();
       if (!s) return;
+      // In plain words, the step's own file needs no word said of it, and another is spoken of once it is known what it is (tableRead).
+      if (plainWf()) { if (note?.warn && sameRefs(currentInput(wf, s), chosenRefs)) { say(null); render(false); } return; }
       let main = null;
       try { main = s.op === 'read.columns' ? runner.inputsOf(wf, s.id).files : mainInput(wf, s); } catch { main = null; }
       if (!main) return;
@@ -735,8 +1023,10 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
    * recognised; said in the tracker. Where the matching is no longer held (working data not kept, and the tab reloaded),
    * that is said instead, as a warning: the columns shown are then guesses, and a run takes the matching shown.
    */
-  let matchingDue = false;
+  let matchingDue = false, leftAs = null;
   async function restoreMatching() {
+    // Gone back to the columns: shown as they were matched, the step not being done any more.
+    if (putBack && atStep()?.op === 'read.columns' && sameRefs(currentInput(wf, atStep()), chosenRefs)) { if (page.applyMapping?.(putBack.mapping, putBack.name)) putBack = null; matchingDue = false; return; }
     if (!matchingDue || !wf || changed || viewing) return;
     const made = wf.steps.find((x) => x.op === 'read.columns' && x.state === 'done');
     let table = null;
@@ -750,6 +1040,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     // Not yet (the file is still being looked at): tried again when it is recognised. Never, for a file that is no table.
     if (!page.applyMapping?.(kept, ref.name)) return;
     matchingDue = false;
+    if (plainWf() && atStep()?.op !== 'check') return;   // not a word of columns at a step that has none on it
     say([note?.words, `The columns are matched as you left them at the step “${made.title}” (${ref.name}, kept with the workflow), not guessed afresh.`].filter(Boolean).join(' '), !!note?.warn);
   }
 
@@ -765,6 +1056,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   }
 
   // ---- What only the user can say: an interactive step's result, taken from the page as it stands.
+  /** The columns as they are matched on the page, with how the table is read where that is not simply; or null. */
+  function matchingNow() { const m = page.mapping(), reading = m && page.reading?.(); return m ? (reading ? { columns: m, reading } : m) : null; }
   async function resultOf(s) {
     if (s.op === 'read.columns') {
       const m = page.mapping();
@@ -773,13 +1066,12 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       const why = columnsProblem(m, { recipe: wf.recipe?.key, numbered: !!page.numbered?.() });
       if (why) throw new Error(why);
       // With how the table is read (its sheet, the row of its headings), where that was not simply its first row: the steps after read it so too.
-      const reading = page.reading?.();
-      return { mapping: await refsHeld([new File([JSON.stringify(reading ? { columns: m, reading } : m, null, 2)], 'columns.json', { type: 'application/json' })], 'mapping') };
+      return { mapping: await refsHeld([new File([JSON.stringify(matchingNow(), null, 2)], 'columns.json', { type: 'application/json' })], 'mapping') };
     }
     if (s.op === 'lookup.levels') {
       // The region review open on the page, of the dataset this step takes, with every region settled.
       const r = page.review();
-      if (!r) throw new Error('There is no review open: begin the region review (press "Review the regions level by level", below) on the dataset, and settle every region first.');
+      if (!r) throw new Error(`There is no review open: begin the region review (press "${plainWf() ? 'Find the regions' : 'Review the regions level by level'}", below) on the dataset, and settle every region first.`);
       const work = JSON.parse(r.text);
       const other = notReviewed(work, runner.inputsOf(wf, s.id).subjects || []);
       if (other.length) throw new Error(`The review open was not made of ${other.join(', ')}, the dataset this step takes: choose it in step 1, and begin the region review on it.`);
@@ -847,11 +1139,13 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     throw new Error(`The step “${s.title}” is done by the tools, when its run finishes.`);
   }
   async function finishInteractive(s, outputs) {
+    const tally = plainWf() && s.op === 'review' ? page.reviewTally?.() : null;
     let w = wf.status === 'idle' ? runner.next(wf) : wf;
     if (w.current !== s.id) throw new Error(`The workflow is not at the step “${s.title}”.`);
-    wf = runner.complete(w, s.id, outputs);
+    wf = runner.complete(w, s.id, outputs, tally ? { result: { decided: tally.decided, matched: tally.matched } } : {});
     asIs = null;
     if (s.op !== 'wikidata.items') say(null);   // its result says what it recorded (resultOf)
+    arrive();
     await keep(); render(false);
   }
   /**
@@ -880,6 +1174,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
         resolve(why); return;
       }
       try { await finishInteractive(s, { dataset: await refsHeld([...files], 'dataset') }); } catch (e) { say(e.message, true); render(false); resolve(null); return; }
+      chain(carryOn);
       const next = atStep();
       say(plainWf() ? PLAIN_MAP.saved(names(files), s.title) : `${names(files)}, saved in Chora: the step “${s.title}” is done with it.`); render(false);
       resolve(`The workflow's step “${s.title}” is done with it${next ? `, and the workflow goes on to “${next.title}”: leave the map to carry on` : ''}.`);
@@ -940,13 +1235,26 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     if (!went) return;
     await finishInteractive(s, { dataset: went });
     say(plainWf() ? PLAIN_MAP.nothingDrawn(names(went)) : `Nothing drawn in Chora: the workflow goes on with ${names(went)}, as it went there.`); render(false);
+    await carryOn();
   }));
-  doneB.addEventListener('click', () => chain(async () => {
+  /** The step at hand said done. `sure`: the places still open in the review have been asked about. */
+  async function sayDone(sure = false) {
     const s = atStep();
     if (!s || OPERATIONS[s.op].kind !== 'interactive') return;
-    try { await finishInteractive(s, await resultOf(s)); } catch (e) { say(e.message, true); render(false); return; }
+    const open = !sure && plainWf() && s.op === 'review' ? page.reviewTally?.()?.open || 0 : 0;
+    if (open) {
+      const w = FLOW.stillOpen(open);
+      ask({ kind: 'still-open', head: w.head, text: w.text, acts: [{ act: 'yes', words: w.yes, primary: true, run: () => sayDone(true) }, { act: 'no', words: w.no, run: () => page.toReview?.() }] });
+      return;
+    }
+    try { await finishInteractive(s, await resultOf(s)); } catch (e) { say(e.message, true); if (s.op === 'read.columns' && note) note.columns = true; render(false); return; }
+    if (wf.earlier && s.op === 'lookup.levels') { wf.earlier.work = wf.steps.find((x) => x.id === s.id).outputs.work; await keep(); }
     if (!atStep()) q(tracker, '#methodos-leave').focus();
-  }));
+    await carryOn();
+  }
+  doneB.addEventListener('click', () => chain(() => sayDone()));
+  /** The columns are not as they were (one chosen, the rows numbered): what was said of them when the step was refused is said no more. */
+  const columnsChanged = () => { if (!centred || atStep()?.op !== 'read.columns') return; if (note?.columns) say(null); reviewChanged(); };
   // ---- The matched places' locations, taken together (the step "Use the locations of the places you matched";
   // src/engine/chora/locate.js). The tracker first says what would be done, in counts (asked of the engine once for the
   // dataset and the review the step takes, both the workflow's own, held in this browser: nothing is chosen in step 1, and
@@ -990,6 +1298,8 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       if (problem || !r.plan) Object.assign(mine, { state: 'failed', words: `The locations could not be counted: ${problem?.words || 'the engine gave no answer.'}` });
       else Object.assign(mine, { state: 'ready', plan: r.plan, withUnknown: r.withUnknown, withUnknownPlan: r.withUnknownPlan || { leftWhy: {}, unknownUsed: 0 }, reviewer: r.reviewer || null });
       render(false);
+      // No location to take, and none that a tick would add: there is nothing to ask, and a workflow in plain words goes on.
+      if (plainWf() && cameTo === s.id && mine.state === 'ready' && !mine.plan.counts.use && !(mine.withUnknownPlan.unknownUsed > 0)) locSkip();
     }, (e) => {
       if (loc !== mine) return;
       Object.assign(mine, { state: 'failed', words: e?.kind === 'busy' ? 'Another run is under way, so the locations are not counted yet: press “Count again” when it has ended.' : `The locations could not be counted: ${e?.message || e}` });
@@ -1010,16 +1320,17 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   locUnknown.addEventListener('change', () => render(false));
   locAgainB.addEventListener('click', () => { loc = null; render(false); });
   // Declined, or nothing to use: the dataset is handed on as it was.
-  locSkipB.addEventListener('click', () => chain(async () => {
+  const locSkip = () => chain(async () => {
     const s = atLocate();
     if (!s || active) return;
     const went = loc?.refs || locateInputs(s)?.refs;
     if (!went) return;
-    wf = runner.complete(locateTake(s), s.id, { dataset: went }, { result: { locate: { taken: 0, why: 'declined' } } });
+    wf = runner.complete(locateTake(s), s.id, { dataset: went }, { result: { locate: { taken: 0, why: 'declined' }, ...(plainWf() ? { said: FLOW.located(0) } : {}) } });
     loc = null;
-    say(`No location was taken from the matches: the workflow goes on with ${names(went)}, as it was.`);
-    await keep(); render(false);
-  }));
+    say(plainWf() ? null : `No location was taken from the matches: the workflow goes on with ${names(went)}, as it was.`);
+    arrive(); await keep(); render(false); await carryOn();
+  });
+  locSkipB.addEventListener('click', locSkip);
   // The one press: the locations counted are taken, in the name the page holds for the reviewer (asked once, for the review:
   // not asked again here); with none held, the engine takes the review's own reviewer, and with neither stops, saying so.
   // Not so with the box ticked: using a source with no licence stated is recorded in the name held on this page at this
@@ -1046,13 +1357,15 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       // What was chosen is kept with the step, in the workflow's record (and so in a project file): whether a source with no
       // licence stated was used, how many, and in whose name; beside the note on each such location in the dataset itself.
       const b = r.batch;
-      wf = runner.complete(wf, s.id, { dataset: made }, { result: { locate: b ? { taken: b.used.length, batch: b.id, by: b.contributor.name, allowUnknown: b.allowUnknown, unknown: b.unknown } : { taken: 0, why: 'nothing-usable' } } });
+      wf = runner.complete(wf, s.id, { dataset: made }, { result: { locate: b ? { taken: b.used.length, batch: b.id, by: b.contributor.name, allowUnknown: b.allowUnknown, unknown: b.unknown } : { taken: 0, why: 'nothing-usable' }, ...(plainWf() ? { said: FLOW.located(b?.used.length || 0) } : {}) } });
       const done = files.length ? LOCATE_TEXT.done(r.batch?.used?.length ?? counts.use, names(files), r.batch?.unknown || 0) : LOCATE_TEXT.nothing;
-      say(done);
+      say(plainWf() ? null : done);
       // Chosen in step 1, so that the next step takes it and the map, opened, shows it; what the tracker says of the file
       // chosen (chosen(), next in the queue) is said after what was done here, not in place of it. The copy kept for the
       // workflow is the one chosen, not the run's own file, which the next run (Check) removes before it reads it (keptFor).
-      if (files.length) { page.choose(keptFor(made, files, heldFor)); chain(async () => { if (!wf) return; say(`${done}${note?.words && note.words !== done ? ` ${note.words}` : ''}`, !!note?.warn); render(false); }); }
+      arrive(); bringing = going;   // (the file is chosen here; what comes next carries on once it is recognised)
+      if (files.length) { page.choose(keptFor(made, files, heldFor)); chain(async () => { if (!wf || plainWf()) return; say(`${done}${note?.words && note.words !== done ? ` ${note.words}` : ''}`, !!note?.warn); render(false); }); }
+      else chain(carryOn);
     }), (e) => end(async () => { wf = runner.fail(wf, s.id, e); }));
   }));
   /** The locate step, when it is the last step done and it added locations: it can be undone. Else null. */
@@ -1087,7 +1400,43 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   const hereEl = el('p', { id: 'methodos-here', className: 'methodos-buttons step-actions', hidden: true });
   head?.append(hereEl);
   hereEl.addEventListener('click', (e) => { const b = e.target.closest('button[data-presses]'); if (b) q(tracker, `#${CSS.escape(b.dataset.presses)}`)?.click(); });
+  // In a workflow in plain words the centre says what to do, once, and holds the step's own buttons, at every width: the
+  // tracker's message, its buttons and the locations' controls are themselves put there (not copied), and the rail keeps the
+  // list of steps, "Back a step", and, at its foot, what is kept and the way to stop. Put back for any other workflow.
+  const footEl = el('div', { className: 'track-foot' });
+  const discardEl = el('div', { id: 'methodos-discard', className: 'flow-asked', role: 'group', hidden: true });
+  discardEl.setAttribute('aria-labelledby', 'methodos-discard-h');
+  q(tracker, '#methodos-said').before(discardEl, footEl);
+  const CENTRE = [questEl, tMsg, locEl], IN_HERE = [pickB, useB, compareB, runB, onB, downloadB, choraB, reopenB, reviewB, restartB, doneB, asIsB];
+  const placesOf = new Map();
+  let centred = false;
+  const own = document.getElementById('step-own');   // the step's own controls, put there by the host (src/app.js, stepParts)
+  function centre(on) {
+    if (!head || on === centred) return;
+    centred = on;
+    if (!on) { for (const [node, mark] of placesOf) mark.replaceWith(node); placesOf.clear(); return; }
+    const move = (node, into) => { const mark = document.createComment('plain'); if (node.isConnected) node.before(mark); else tMsg.after(mark); placesOf.set(node, mark); into.append(node); };
+    hereEl.replaceChildren();
+    for (const node of IN_HERE) { move(node, hereEl); hereEl.append(' '); }
+    for (const node of CENTRE) move(node, head);
+    for (const node of [keptEl, leaveB]) move(node, footEl);
+    // Under the title: what is asked, else the step's one button; then what to do, in words.
+    document.getElementById('workflow-title').after(questEl, hereEl, ...(own ? [own] : []), locEl, tMsg, endEl);
+  }
+  /**
+   * In a workflow in plain words one button is marked as the one to press, the first of these that is shown; every
+   * other is as plain as the rest. Called as the tracker is drawn, and by the host when its own of them change (src/app.js).
+   */
+  function onePrimary() {
+    if (!centred) return;
+    const lead = [questEl.querySelector('button.primary'), pickB, useB, compareB, runB, onB, reviewB, downloadB, locGoB, locSkipB, ...['columns-number', 'lookup-allow', 'regions-start', 'lookup-resume', 'lookup-send', 'convert', 'publish'].map((id) => document.getElementById(id)).filter((b) => own?.contains(b)), choraB, doneB, reopenB, restartB].filter(Boolean);
+    const shown = (b) => !b.hidden && !b.closest('[hidden]');
+    // Where the step's own button is in a panel below the title (the regions being settled), none of these is marked.
+    const first = page.panelLeads?.() ? null : lead.find(shown);
+    for (const b of lead) if (b.closest('#methodos-asked') === null) b.classList.toggle('primary', b === first);
+  }
   function stepButtons() {
+    if (centred) { hereEl.hidden = !IN_HERE.some((b) => !b.hidden) || !questEl.hidden; if (own) own.classList.toggle('asked', !questEl.hidden); onePrimary(); return; }
     const focused = hereEl.contains(document.activeElement) ? document.activeElement.dataset.presses : null;
     const now = tracker.hidden ? [] : [pickB, useB, compareB, downloadB, reviewB, locGoB, locSkipB, locAgainB, locUndoB, asIsB, doneB].filter((b) => !b.hidden);
     hereEl.replaceChildren(...now.flatMap((b) => { const c = el('button', { type: 'button', className: b.className, textContent: b.textContent }); c.dataset.presses = b.id; return [c, ' ']; }));
@@ -1102,10 +1451,13 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     outs.kept().then(({ files }) => {
       if (n !== keptAsked) return;
       const keeping = outs.keeping ? outs.keeping() : true;
-      const words = keptWords({ files, own: startFiles(wf || changed?.record), keeping, workflow: !!(wf || changed || pending), missed: wf ? ownMissed : [] });
+      const mine = new Set(startFiles(wf || changed?.record).map((r) => r.sha256)), own = files.filter((f) => mine.has(f.sha256)).length;
+      const plain = centred && keeping && files.length && !(wf ? ownMissed : []).length;
+      // (In plain words: what the person wants to know, that the page can be closed; and, at the end, what is still here.)
+      const words = plain ? (wf && !atStep() ? `${FLOW.stillKept(own, files.length - own, files.reduce((k, f) => k + (f.size || 0), 0))} ` : `${FLOW.stays} `) : keptWords({ files, own: startFiles(wf || changed?.record), keeping, workflow: !!(wf || changed || pending), missed: wf ? ownMissed : [] });
       keptEl.hidden = !words || tracker.hidden || !!viewing;
       keptEl.firstChild.textContent = words;
-      clearB.hidden = !keeping;
+      clearB.hidden = !keeping || centred;   // (cleared from Permissions, or with "Stop and discard…")
       tracker.dataset.keptOwn = String(keeping && files.some((f) => startFiles(wf || changed?.record).some((r) => r.sha256 === f.sha256)));
     }).catch(() => { keptEl.hidden = true; });
   }
@@ -1118,9 +1470,11 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   downloadB.addEventListener('click', () => chain(async () => {
     const s = atStep();
     const files = page.files();
+    if (wf && s && made?.id === s.id) { await deliver(); return; }
     if (!wf || !s || !files.length || !writesItself(s, page.ownTarget?.())) return;
     const main = mainInput(wf, s);
     if (!main || !sameRefs(main, chosenRefs)) return;
+    if (plainWf()) { made = await madeFile(s.id, { dataset: await refsHeld(files, 'dataset', { own: true }) }, page.ownTarget?.()); wf = runner.waiting(locateTake(s), s.id, 'the file to be downloaded.'); await keep(); await deliver(); return; }
     const url = URL.createObjectURL(files[0]);
     const a = el('a', { href: url, download: files[0].name });
     document.body.append(a); a.click(); a.remove();
@@ -1134,11 +1488,94 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   backB.addEventListener('click', () => chain(async () => {
     const last = wf && [...wf.steps].reverse().find((s) => s.state === 'done');
     if (!last) return;
+    // In plain words, back to the last step that was the user's own: the ones that ran by themselves run again when it is done.
+    if (plainWf()) { await goBackTo(lastOwn(wf.recipe.key, wf.steps.filter((x) => x.state === 'done').map((x) => x.id)) || last.id); return; }
     wf = runner.invalidate(wf, last.id); active = null; asIs = null;
     say(null); await keep(); render(false);
     if (backB.disabled) doneB.focus();
   }));
-  q(tracker, '#methodos-leave').addEventListener('click', () => chain(async () => {
+  let putBack = null;   // a matching of columns to be shown again once its table is recognised: { mapping, name }
+  /**
+   * Back to the step `id`, in a workflow in plain words: it and what followed it are to be done again, with what the user
+   * chose there as it was (the columns as they were matched; the review with its decisions), and its file chosen.
+   * Back at a lookup, the review its answers were in is kept with the workflow (`earlier`), so that nothing decided is
+   * lost: "Go on to your suggestions" goes on with it, and a lookup adds to it. Back before the lookup its answers
+   * cannot stand, as they are of the places made from the columns: that is asked first (`sure`: it was).
+   */
+  async function goBackTo(id, { then = null, sure = false } = {}) {
+    const to = wf?.steps.find((x) => x.id === id && x.state === 'done');
+    if (!to || active) return;
+    const loses = lookedUp() && wf.steps.indexOf(to) < wf.steps.findIndex((x) => WHG_STEPS.has(x.op) || x.op === 'review');
+    if (loses && !sure) {
+      const w = FLOW.goBack({ decided: await decisionsMade() });
+      ask({ kind: 'go-back', head: w.head, text: w.text, acts: [{ act: 'no', words: w.no, primary: true }, { act: 'yes', words: w.yes, run: () => goBackTo(id, { then, sure: true }) }] });
+      return;
+    }
+    const earlier = !loses && WHG_STEPS.has(to.op) ? await reviewNow(to) : null;
+    const [ref] = to.op === 'read.columns' ? to.outputs?.mapping || [] : to.op === 'review' ? to.outputs?.work || [] : [], f = ref && (heldFor(ref) || await outs.get(ref));
+    if (wf.status === 'waiting') wf = runner.cancel(wf, wf.current);
+    wf = runner.invalidate(wf, id);
+    if (earlier) wf.earlier = earlier; else delete wf.earlier;
+    if (to.op === 'read.columns') wf.further = true;   // (no longer the beginning: another table here is asked about)
+    if (loses) page.putAwayReview?.();
+    going = null; cameTo = null; bringing = null; asIs = null; loc = null; made = null; extra = null; quest = null;
+    say(null); await keep(); render(false);
+    if (to.op === 'read.columns') {
+      if (f && !sameRefs(currentInput(wf, to), chosenRefs)) { try { putBack = { mapping: JSON.parse(await f.text()), name: ref.name }; } catch { putBack = null; } }
+      bring(atStep());
+    } else if (to.op === 'review') { if (f && !page.reviewShown?.()) await openKept(f); }
+    else if (!bring(atStep())) await openEarlier();
+    bringing = null;
+    render(false); then?.();
+    if (backB.disabled) doneB.focus();
+  }
+  /** The review as it now is, to be kept with the workflow while the lookup `to` is gone back to: { work: references, answered: whether any place has an answer in it }; or null. */
+  async function reviewNow(to) {
+    const r = page.reviewShown?.() ? page.review() : null, done = wf.steps.find((x) => x.op === 'review' && x.state === 'done');
+    const work = r ? await refsHeld([new File([r.text], r.name, { type: 'application/json' })], 'work.krisis') : done?.outputs?.work || wf.earlier?.work || to?.outputs?.work;
+    const f = work?.[0] && (heldFor(work[0]) || await outs.get(work[0]));
+    if (!f) return null;
+    try { return { work, answered: anyAnswer(JSON.parse(await f.text())) }; } catch { return null; }
+  }
+  /** At a lookup gone back to: the review kept is open, so that what is looked up is added to it (after a reload too: src/app.js, reopenReview). */
+  async function openEarlier() {
+    const s = atStep(), ref = wf && !changed && !viewing && s && WHG_STEPS.has(s.op) ? wf.earlier?.work?.[0] : null, f = ref && heldFor(ref);
+    if (f && !page.reviewShown?.()) await openKept(f);
+  }
+  onB.addEventListener('click', () => chain(async () => {
+    const s = atStep();
+    if (!plainWf() || s?.op !== 'lookup' || active || changed || viewing) return;
+    const now = await reviewNow();
+    if (!now) return;
+    wf = runner.complete(locateTake(s), s.id, { work: now.work });
+    delete wf.earlier;
+    say(null); await keep();
+    if (!page.reviewShown?.()) await openKept(heldFor(now.work[0]));
+    render(false);
+  }));
+  // In a workflow in plain words, "Stop and discard…", at the foot of the rail: asked first, wherever anything would be lost, with a way to keep a copy.
+  let afterDiscard = null;
+  async function askDiscard(then = null) {
+    const steps = wf ? wf.steps.filter((x) => x.state === 'done').length : 0, decided = plainWf() ? await decisionsMade() || 0 : 0;
+    if (!plainWf() || (!steps && !decided)) return false;
+    const mine = new Set(startFiles(wf).map((r) => r.sha256)), w = FLOW.discard({ decided, made: distinct(keptBy(wf)).filter((r) => !mine.has(r.sha256)).length });
+    afterDiscard = then;
+    const button = (act, words) => { const b = el('button', { type: 'button', textContent: words }); b.dataset.act = act; return b; };
+    discardEl.replaceChildren(el('h3', { id: 'methodos-discard-h', textContent: w.head }), el('p', { textContent: w.text }), el('p', { className: 'methodos-buttons' }, button('save', w.save), ' ', button('yes', w.yes), ' ', button('no', w.no)));
+    // Asked where it was pressed: under the card the workflow ends on, or at the foot of the rail (which is folded away at a phone's width).
+    if (then) endEl.after(discardEl); else footEl.before(discardEl);
+    discardEl.hidden = false; discardEl.scrollIntoView({ block: 'nearest', behavior: 'auto' }); discardEl.querySelector('[data-act="no"]').focus({ preventScroll: true });
+    return true;
+  }
+  discardEl.addEventListener('click', (e) => {
+    const act = e.target.closest('button[data-act]')?.dataset.act;
+    if (!act) return;
+    if (act === 'save') { saveP.click(); return; }   // asked still: the copy first, then the choice
+    discardEl.hidden = true;
+    if (act === 'yes') leave(afterDiscard); else (afterDiscard ? endEl.querySelector('[data-act="another"]') : leaveB)?.focus();
+  });
+  leaveB.addEventListener('click', () => chain(async () => { if (!await askDiscard()) leave(); }));
+  const leave = (then = null) => chain(async () => {
     const id = wf?.id || changed?.record.id, was = pending?.id;
     if (wf || changed) await handOver(wf || changed.record);
     await outs.drop(keptBy(wf || changed?.record));
@@ -1146,8 +1583,10 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     whgLink = null; whgLinkFor = null; whgReset();
     if (id) await store.remove(id);
     if (was) await store.dropPending(was);
+    going = null; made = null; extra = null; quest = null; putBack = null; discardEl.hidden = true;
     render(false); backTo();
-  }));
+    then?.();
+  });
   restartB.addEventListener('click', () => chain(async () => {
     if (!changed || changed.action !== 'changed') return;
     wf = restartRemaining(changed.record, recipeOf(changed.record)); wfScope = wf.scope ?? null; changed = null;
@@ -1202,16 +1641,20 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     try { [ref] = runner.inputsOf(wf, s.id).work; } catch { return null; }
     return ref && heldFor(ref) ? ref : null;
   }
-  reviewB.addEventListener('click', () => chain(async () => {
-    const ref = reviewInput();
-    if (!ref) return;
-    const f = heldFor(ref);
+  /** The review kept as the file `f` opened, on the dataset it was made of (chosen first, where it is held): that dataset's references, or none. */
+  async function openKept(f) {
     let made = [];
     try { made = JSON.parse(await f.text()).subjects?.files || []; } catch { /* opened as it is: Krisis says what is wrong */ }
     const subjects = made.map((r) => heldFor(r)).filter(Boolean);
     const all = subjects.length === made.length ? subjects : [];
     if (all.length && !sameRefs(chosenRefs, made)) page.choose(all);
     await page.openReview?.(f, all);
+    return { made, all };
+  }
+  reviewB.addEventListener('click', () => chain(async () => {
+    const ref = reviewInput();
+    if (!ref) return;
+    const f = heldFor(ref), { made, all } = await openKept(f);
     const records = RECORDS.has(atStep()?.op);
     if (plainWf()) say(records ? 'Your review is open again, with the decisions you made.' : 'Your review is open again.');   // what to press comes after it, as the step's own words
     else say(`${f.name} is open again${all.length ? `, on ${names(made)}` : ''}${records ? `, with the decisions you made: press Finish, below the review, to record them.` : ': decide on the candidates, and say when the step is done.'}`); render(false);
@@ -1290,7 +1733,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     // The confirmation is shown once, for the workflow it was allowed in: with nothing to say of it any more, it is forgotten.
     if (just && asked?.kind !== 'allowed' && steps && page.whg?.().inPolicy) tabSet(ASK_ALLOWED, null);
     askEl.hidden = !asked;
-    if (askSaid && (asked || !steps)) { askSaid.hidden = true; askSaid.textContent = ''; }
+    if (askSaid && (asked || !steps || steps.some((x) => WHG_STEPS.has(x.op) && x.st !== 'todo'))) { askSaid.hidden = true; askSaid.textContent = ''; }
     if (!asked) { delete askEl.dataset.kind; return; }
     const w = WHG_ASK[asked.kind];
     askEl.dataset.kind = asked.kind;
@@ -1321,22 +1764,25 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     // A workflow shared from WHG (viewShared) is shown in place of this browser's own, read-only, until closed or copied.
     const shown = viewing ? viewing.read.record : wf || changed?.record;
     const own = viewing ? null : changed;   // what the version rule said of this browser's own workflow, if it is shown
-    if (!pending && !shown) { tracker.hidden = true; delete tracker.dataset.status; delete tracker.dataset.plain; closeStrip(); stripAt = null; onStep(null); sharedEl.hidden = true; stepButtons(); drawWhgAsk(null); return; }
+    if (!pending && !shown) { tracker.hidden = true; delete tracker.dataset.status; delete tracker.dataset.plain; closeStrip(); stripAt = null; quest = null; centre(false); questEl.hidden = true; drawEnd(false); delete document.body.dataset.asked; onStep(null); sharedEl.hidden = true; stepButtons(); drawWhgAsk(null); return; }
     tracker.hidden = false;
+    // The last step of a workflow in plain words is named for what is done at it (its title in the recipe stays as it is).
+    const heads = shown ? recipeOf(shown) : RECIPES[pending.key];
+    const titled = (x) => (heads?.plain && x.op === 'convert' && heads.steps.find((r) => r.id === x.id)?.options?.target === '$target' ? { ...x, title: FLOW.download.heading } : x);
     let steps, at, rows;
     if (!shown) {
       const p = plan(pending.key, pending.answers);
       tracker.dataset.recipe = p.key; tTitle.textContent = p.title;
-      steps = runs(p); at = steps[0];
-      rows = p.steps.map((s) => ({ ...s, st: s.available !== true ? 'unavailable' : s.id === at.id ? 'current' : 'todo' }));
+      steps = runs(p).map(titled); at = steps[0];
+      rows = p.steps.map(titled).map((s) => ({ ...s, st: s.available !== true ? 'unavailable' : s.id === at.id ? 'current' : 'todo' }));
       tracker.dataset.status = 'pending';
     } else {
       const recipe = recipeOf(shown);
       tracker.dataset.recipe = shown.recipe.key; tTitle.textContent = recipe?.title || shown.recipe.key;
-      steps = followed(shown); at = own ? null : atStep(shown);
-      rows = shown.steps.filter((s) => s.state !== 'skipped' || s.unavailable).map((s) => {
+      steps = followed(shown).map(titled); at = own ? null : atStep(shown);
+      rows = shown.steps.filter((s) => s.state !== 'skipped' || s.unavailable).map(titled).map((s) => {
         const op = OPERATIONS[s.op];
-        return { id: s.id, tool: op.tool, title: s.title, available: s.unavailable || true, findings: s.findings || null,
+        return { id: s.id, op: s.op, said: s.state === 'done' ? s.result?.said || '' : '', tool: op.tool, title: s.title, available: s.unavailable || true, findings: s.findings || null,
           st: s.unavailable ? 'unavailable' : s.state === 'done' ? 'done' : at && s.id === at.id ? 'current' : 'todo', run: at && s.id === at.id ? s : null };
       });
       tracker.dataset.status = viewing ? 'shared' : own ? 'changed' : shown.status;
@@ -1346,6 +1792,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     // In plain words (a recipe's `plain`, Map your data): no tool's name in the headline, the act first in each row.
     const plain = !!(shown ? recipeOf(shown) : RECIPES[pending.key])?.plain;
     if (plain) tracker.dataset.plain = ''; else delete tracker.dataset.plain;
+    centre(plain && !viewing && !own);
     trackList(tList, rows, pendingNotes(shown), plain);
     lateEl.replaceChildren(...lateRows(shown, pending));
     lateEl.hidden = !lateEl.childNodes.length;
@@ -1408,17 +1855,24 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     // Written out in a format that cannot hold all the review decided: said before the run, with what does (rich R1).
     // (src/engine/plain.js, lossyWords: Linked Places Format and the tables keep each match as a link; the flat table also who decided it.)
     const lossy = s && wf && !changed && !run && s.op === 'convert' && main?.every((r) => r.type === 'dataset') && lossyWords(page.target?.(), 1) ? page.target() : null;
-    const lost = lossy ? lossyWords(lossy, identitiesOf(main)) : '';
+    const lost = lossy ? lossWords(lossy, identitiesOf(main)) : '';
     tracker.dataset.lossy = String(!!lost);
+    if (centred) next = plainNext({ s, op, run, next, shown });
     const message = [note?.words, next, lost].filter(Boolean).join(' ');
     tMsg.textContent = message; tMsg.hidden = !message; tMsg.classList.toggle('warn', !!note?.warn);
     tSaid.textContent = [where, run, message].filter(Boolean).join(' ');
     // Not for the map's step: its download in Chora does it (mapped), and nothing chosen here could.
     doneB.hidden = !(s && op.kind === 'interactive' && s.op !== 'map.export' && !(plain && s.op === 'review') && !changed && wf);   // (in plain words the review has one button at its end, which does this step too: src/app.js, saveAndGoOn)
+    if (plain && s) {
+      // Not before it could be said: while the rows need numbers (that button goes on by itself), and until every region is settled.
+      if (s.op === 'read.columns' && page.needsIds?.()) doneB.hidden = true;
+      if (s.op === 'lookup.levels' && !page.regionsSettled?.()) doneB.hidden = true;
+    }
     asIsB.hidden = !(s && s.op === 'place' && asIs === s.id && wf && !changed);
     backB.disabled = !wf || changed || !wf.steps.some((x) => x.state === 'done');
     restartB.hidden = changed?.action !== 'changed';
-    leaveB.textContent = !shown ? 'Discard this workflow' : 'Leave the workflow';
+    leaveB.textContent = centred ? FLOW.leave : !shown ? 'Discard this workflow' : 'Leave the workflow';
+    leaveB.classList.toggle('link', centred);
     downloadB.hidden = !ready;
     // The one link to where the step is done: Chora's map, or the map-image tool (hidden while that is shown: styles.css).
     const inGeoref = !!s && GEOREF_STEPS.has(s.op);
@@ -1447,7 +1901,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     locAgainB.hidden = !(atLoc && loc.state === 'failed' && !!loc.files);
     locUndoB.hidden = !locateUndoable();
     locEl.hidden = locUnknownP.hidden && locGoB.hidden && locSkipB.hidden && locAgainB.hidden && locUndoB.hidden;
-    if (ready) {
+    if (ready && !centred) {
       downloadB.textContent = `Download ${names(main)}`;
       tList.querySelector('li.is-current .track-body')?.append(el('span', { className: 'track-run', textContent: 'Ready to download' }));
     }
@@ -1462,32 +1916,77 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     compareB.hidden = !toCompare || needStart || !!usable;
     if (toCompare) compareB.textContent = `Compare with ${names(toCompare)}${fromWhere(wf, s, toCompare)}`;
     if (toReview) reviewB.textContent = `Open the review (${toReview.name})`;
+    if (centred && s) {
+      // A step that is about to run by itself, or is running, has no button; its file is put in place without a word.
+      const mine = usable && startFiles(wf).some((r) => usable.some((u) => u.sha256 === r.sha256)), moving = going === s.id || s.state === 'running';
+      const ready_ = !!wf && !changed && !moving && !needStart && !usable && !toCompare;
+      if (usable) useB.textContent = mine ? FLOW.goOnWith.mine(names(usable)) : FLOW.goOnWith.made;
+      if (toCompare) compareB.textContent = FLOW.compareAgain;
+      if (moving) for (const b of [useB, compareB, reviewB]) b.hidden = true;
+      runB.hidden = !(ready_ && (runsItself(wf.recipe.key, s.id) || RECORDS.has(s.op)));
+      runB.textContent = s.title;
+      if (!runB.hidden) reviewB.hidden = true;
+      onB.hidden = !(ready_ && s.op === 'lookup' && wf.earlier?.answered && heldFor(wf.earlier.work[0]));
+      onB.textContent = FLOW.goOnToReview;
+      // The file made and not yet on the computer: the same press again, and the list of formats beside it.
+      downloadB.hidden = made?.id !== s.id;
+      if (!downloadB.hidden) downloadB.textContent = FLOW.download.again(made.name);
+      if (s.op === 'review' && toReview) doneB.hidden = true;   // nothing is decided on a review that is not open
+    } else runB.hidden = onB.hidden = true;
     if (partial) reopenB.textContent = heldFor(partial) ? `Reopen ${partial.name}` : `Choose ${partial.name} again`;
     if (s && !changed && !viewing) {
       const p = wf ? { title: recipeOf(wf)?.title } : plan(pending.key, pending.answers);
       // The locate step has no tool of its own in the centre: what it would do is said there too, as in the tracker.
-      onStep({ id: s.id, n: i, title, tool: PAGE_TOOL[s.op] ?? null, text: `${plain ? '' : 'Methodos, '}${p.title}.${op.kind === 'interactive' && op.waitsFor ? ` This step is yours: it waits for ${(plain && PLAIN_WAITS[s.op]) || op.waitsFor}.` : ''}${(s.op === 'locate' || (plain && PLAIN_PUBLISH[s.op] && !run)) && next ? ` ${next}` : ''}`,   // (and a publishing step in plain words: which entry of the list to choose is said where the list is, at any width)
-        link: onMap(s.op) ? { href: '#chora', words: mapWords(s.op, plain) } : GEOREF_STEPS.has(s.op) ? { href: '#georef', words: georefOpen() } : null });
+      onStep({ id: s.id, n: i, title, tool: PAGE_TOOL[s.op] ?? null,
+        // (In plain words nothing is said twice: what to do is in the tracker's own message, which is in the centre too.)
+        text: centred ? '' : `Methodos, ${p.title}.${op.kind === 'interactive' && op.waitsFor ? ` This step is yours: it waits for ${op.waitsFor}.` : ''}${s.op === 'locate' && next ? ` ${next}` : ''}`,
+        link: centred ? null : onMap(s.op) ? { href: '#chora', words: mapWords(s.op, plain) } : GEOREF_STEPS.has(s.op) ? { href: '#georef', words: georefOpen() } : null });
     } else onStep(null);
     // Ready to download as it is: Download is the one primary action, so Convert, beside it in the centre, is not marked as one (simple S12).
-    if (ready) document.getElementById('convert')?.classList.remove('primary');
+    if (ready && !centred) document.getElementById('convert')?.classList.remove('primary');
     // The result of an earlier step's run, put away by the host as the workflow went on (src/app.js), is
     // summed up in that step's row, with a way to show it again.
     const parked = page.parked?.();
     const row = parked && tList.querySelector(`li[data-step="${CSS.escape(parked.step)}"][data-state="done"]`);
-    if (row) row.append(el('span', { className: 'track-result' }, `${parked.words} `, el('button', { type: 'button', className: 'link track-reopen', textContent: 'Show its result' })));
+    if (row && !row.querySelector('.track-result')) row.append(el('span', { className: 'track-result' }, `${parked.words} `, el('button', { type: 'button', className: 'link track-reopen', textContent: 'Show its result' })));
     // Read-only: nothing of it can be done here; only copied, downloaded, or closed.
     sharedEl.hidden = !viewing;
     projectEl.hidden = !!viewing; backB.hidden = !!viewing; leaveB.hidden = !!viewing;
     if (viewing) {
-      for (const b of [doneB, asIsB, pickB, useB, compareB, reopenB, reviewB, restartB, downloadB, choraB, locEl]) b.hidden = true;
+      for (const b of [doneB, asIsB, pickB, useB, compareB, reopenB, reviewB, restartB, downloadB, choraB, locEl, runB, onB]) b.hidden = true;
       q(sharedEl, '#methodos-shared-words').textContent = `Read-only: “${viewing.title || shown.name || tTitle.textContent}”, shared with you through the World Historical Gazetteer, as it was last saved there (version ${viewing.version}). Nothing in it can be changed or run here: make your own copy to carry on with it, or download it as a project file.`;
     }
+    drawQuest(); drawEnd(centred);
+    requestAnimationFrame(headings);
     showKept();
     projectShow();
     stepButtons();
     // Focus on the tracker's heading, or, at a phone's width, where the heading is not shown, on its strip.
     if (focus) show(strip.offsetParent ? strip : q(tracker, 'h2'));
+  }
+  /**
+   * What to do at the step at hand, in plain words, in the centre; '' where the step's button says it all. A step that
+   * stopped says why, unless the page has said so itself where the lookup is (page.lookupSaid).
+   */
+  function plainNext({ s, op, run, next, shown }) {
+    if (!shown) return note?.warn ? '' : 'Choose your table to begin (or paste a list of names).';
+    if (!s) return '';
+    if (made?.id === s.id || quest) return '';
+    if (run && s.state !== 'waiting') return s.state === 'running' || (WHG_STEPS.has(s.op) && page.lookupSaid?.()) ? '' : run;
+    if (s.op === 'read.columns') return page.table?.() === 'table' ? `Check what each column of your table holds, below.${page.needsIds?.() ? '' : ' Then say this step is done.'}` : '';
+    if (s.op === 'lookup.levels') return page.regionsSettled?.() ? 'Every region is settled: say this step is done.' : page.reviewShown?.() ? 'Decide on each region below, the widest first.' : '';
+    if (s.op === 'review') {
+      const t = page.reviewTally?.();
+      if (!t) return 'Your suggestions are ready to decide on.';
+      return t.none.length === t.total && !t.decided ? '' : t.open && !t.toSave ? PLAIN_REVIEW_FIRST : PLAIN_REVIEW_NEXT;   // (nothing found for any: the review says so, with the ways on)
+    }
+    if (s.op === 'lookup' && !onB.hidden) return FLOW.stillThere;
+    if (s.op === 'lookup') return page.regionsBegun?.() ? 'Look your places up inside the regions you settled, below.' : 'WHG is sent the names of your places, and nothing else of your table unless you say so below.';
+    if (s.op === VIEW) { const went = currentInput(wf, s), n = went ? locationsOf(went) : null;
+      return n === 0 ? 'None of your places has a location yet, so there is nothing to see: say this step is done, or put them on the map by hand and save there.' 
+        : `${n ? `${n.toLocaleString('en-GB')} ${n === 1 ? 'location is' : 'locations are'} on record. ` : ''}Look at your places on the map. You can put more there by hand: save on the map to keep them. Then say this step is done.`; }
+    if (runsItself(wf.recipe.key, s.id) || (s.op === 'convert' && writesResult(s))) return '';
+    return next;
   }
   const sameRefs = (a, b) => !!a && !!b && a.length === b.length && a.every((r) => b.some((x) => x.sha256 === r.sha256 && x.size === r.size));
   // The files a step takes that are chosen at it (a recipe's `late` files, by its slot and the files' key): [[slot, key]].
@@ -1520,18 +2019,35 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
   const pendingNotes = (state) => (state ? (!RECIPES[state.recipe.key] ? [] : state.steps.filter((s) => s.unavailable).map((s) => plan(state.recipe.key, state.answers).notes[plan(state.recipe.key, state.answers).unavailable.indexOf(s.id)]).filter(Boolean))
     : plan(pending.key, pending.answers).notes);
 
+  /** In the rail the list scrolls where it is longer than the room: a heading whose first step is below the edge would head nothing, and is not shown until it does. */
+  function headings() {
+    const edge = tList.getBoundingClientRect().bottom, all = [...tList.querySelectorAll('.track-stage')];
+    const cut = all.map((h) => !!h.nextElementSibling && h.nextElementSibling.getBoundingClientRect().top + 12 > edge && tList.scrollHeight > tList.clientHeight + 1);
+    all.forEach((h, i) => h.classList.toggle('is-cut', cut[i]));
+  }
+  tList.addEventListener('scroll', headings, { passive: true });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(headings).observe(tList);
+
   /** The tracker's list: each step with its checkbox and its state in words, and the step at hand with how its run went. */
   function trackList(list, rows, notes, plain = false) {
     list.replaceChildren();
     list.classList.toggle('plain', plain);
     for (const [n, s] of rows.entries()) {
-      const words = s.run && RUN_WORDS[s.run.state] ? RUN_WORDS[s.run.state](s.run) : '';
+      const words = s.run && RUN_WORDS[s.run.state] ? (plain && centred ? FLOW.state[s.run.state] : RUN_WORDS[s.run.state](s.run)) : '';
+      if (plain) list.append(...[stageRow(rows, n)].filter(Boolean));
       const li = stepRow(s.id, s.st, ...stepWords(s, plain, s.st === 'current'),
         s.st === 'unavailable' ? el('span', { className: 'track-why', textContent: s.available }) : null,
         words ? el('span', { className: `track-run${['stopped', 'failed'].includes(s.run.state) ? ' warn' : ''}`, textContent: words }) : null,
         s.findings ? el('span', { className: 'track-findings warn', textContent: findingsWords(s.findings) }) : null,
         n === rows.length - 1 && notes.length ? el('span', { className: 'track-end', textContent: notes.join(' ') }) : null);
       if (s.run && s.run.state !== 'pending') li.dataset.run = s.run.state;
+      // In plain words a step done is summed up in its row, with its result behind a button; and the columns may be gone back to (asked first, once anything was looked up: goBackTo).
+      if (plain && centred && s.st === 'done' && s.op) {
+        const kept = page.resultOf?.(s.id), acts = [];
+        if (kept) { const b = el('button', { type: 'button', className: 'link track-see', textContent: FLOW.seeResult }); b.dataset.step = s.id; acts.push(b); }
+        if (s.op === 'read.columns' && wf?.status !== 'running' && !active) { const b = el('button', { type: 'button', className: 'link track-columns', textContent: FLOW.changeColumns }); acts.push(b); }
+        if (s.said || acts.length) li.append(el('span', { className: 'track-result' }, ...(s.said ? [`${s.said} `] : []), ...acts.flatMap((b) => [b, ' '])));
+      }
       list.append(li);
     }
   }
@@ -1576,6 +2092,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     else say([first, main ? `Taken up where it was left. Choose ${names(main)} again in step 1 to carry on: the file is checked to be the one the workflow recorded.` : 'Taken up where it was left.'].filter(Boolean).join(' '));
     if (!ready) return false;
     render(false);
+    if (plainWf()) say(opened || null);   // where it was left is where it is: said by the list, and by the step (what was opened, and that it was whole, is said)
     // Chosen for the step once the engine is ready, unless the user has chosen a file meanwhile.
     const ok = await page.ready?.();
     if (ok !== false && !chosenRefs && !page.files().length) {
@@ -1583,12 +2100,20 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       // its place. A project opened said that every part was checked, and what was left out of it, for a quarter of a second.
       const taken = note;
       page.choose(ready);
-      chain(async () => { if (!wf || !taken?.words || !note || note.words === taken.words) return; say(`${taken.words} ${note.words}`, taken.warn || note.warn); render(false); });
+      chain(async () => { if (!wf || !taken?.words || note?.words === taken.words || (!note && !plainWf())) return; say([taken.words, note?.words].filter(Boolean).join(' '), taken.warn || note?.warn); render(false); });
     }
     return true;
   }
   // The files chosen are recognised (their format known): what the step at hand offers may change with it.
-  const detected = () => chain(async () => { if (wf) { await restoreMatching(); render(false); } });
+  // The review changed (a decision, a lookup's batch): what is said of it is drawn again, once for as many changes as come together.
+  let redraw = null;
+  const reviewChanged = () => { if (centred) redraw ??= setTimeout(() => { redraw = null; if (centred && !active) render(false); }, 0); };
+  const detected = () => chain(async () => {
+    if (!wf) return;
+    await restoreMatching(); render(false);
+    if (wanted && !atStep()) { const t = wanted; wanted = null; page.convertTo?.(t); return; }
+    await carryOn();
+  });
   // following(): a workflow is followed, begun or about to begin with the files chosen (pending): what is
   // chosen is the workflow's, so the main page does not choose its kept file over it on a return (src/app.js, keptAtStart).
   // takenUp(): settled once a workflow kept from before is taken up (and its file chosen again), or found to be none.
@@ -2177,6 +2702,6 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     } catch { return null; }
   }
   const stepNow = () => { const s = wf && !changed && !viewing ? atStep() : null; return s ? { id: s.id, op: s.op, next: followed(wf)[followed(wf).indexOf(s) + 1]?.op ?? null, answers: { ...wf.answers } } : null; };
-  return { open, chosen, placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
+  return { open, chosen, tableRead, onePrimary, reviewChanged, columnsChanged, allowWhgHere: (first) => (first ? page.allowWhg() : page.reloadPage()), openEarlier: () => chain(openEarlier), asIs: () => (atStep() ? downloadB : endEl.querySelector('[data-act="full"]') || endEl.querySelector('[data-act="again"]'))?.click(), carryOn: () => chain(carryOn), goBackTo: (id, more) => chain(() => goBackTo(id, more)), placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(wf || pending || changed), takenUp: () => takenUp,
     scope: scopeNow, setScope, scoped: () => !!(wf || pending || changed), viewShared, openFromWhg, shareTokens: () => [...shareTokens], tokenGiven };
 }

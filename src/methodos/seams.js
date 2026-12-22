@@ -7,7 +7,7 @@ import { fmtBytes } from '../engine/words.js';
 // The input of each automatic operation that the page's run takes from the files chosen in step 1 (as
 // page.js's MAIN, which judges whether a run is the step's): the file to choose again for that step.
 const MAIN = { check: 'files', 'check.cube': 'dataset', convert: 'files', compare: 'later', 'publish.report': 'dataset', 'publish.mint': 'dataset', 'publish.site': 'dataset',
-  'publish.w3id': 'dataset', match: 'subjects', lookup: 'subjects', apply: 'subjects', 'relate.containment': 'subjects' };
+  'publish.w3id': 'dataset', match: 'subjects', lookup: 'subjects', 'lookup.levels': 'subjects', apply: 'subjects', 'relate.containment': 'subjects' };
 // And of the interactive steps whose work is on a file shown in step 1: the table whose columns are
 // matched, and the dataset drawn on in Chora (chosen again, so that Chora shows it).
 // So is the dataset seen on the map before it is written out ("See your places on a map").
@@ -42,8 +42,8 @@ export const startFiles = (state) => (state?.files ? Object.values(state.files).
 export const notKept = (notes, refs, missed) => [...(notes || []).filter((m) => !refs.some((r) => r.sha256 === m.sha256)), ...missed];
 /** Every file the workflow's steps made, as references. */
 export const madeBy = (state) => (state?.steps ? state.steps.flatMap((x) => [...Object.values(x.outputs || {}), ...Object.values(x.partial || {})].flat()) : []);
-/** Everything a workflow keeps in this browser: the user's own files it began with, and what its steps made. Let go together. */
-export const keptBy = (state) => [...startFiles(state), ...madeBy(state)];
+/** Everything a workflow keeps in this browser: the user's own files it began with, what its steps made, and the review of a lookup gone back to (`earlier`: page.js, goBackTo). Let go together. */
+export const keptBy = (state) => [...startFiles(state), ...madeBy(state), ...(state?.earlier?.work || [])];
 /**
  * The files to choose in step 1 for what a step made (`refs`, each kept already: outputs.js put()): the copies kept
  * for the workflow (`held(ref)`), not the run's own files (`made`), which are in the engine's outputs folder, cleared

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PLAIN_TOOLS, toolTip, PLAIN_REPORT, decisionsSummary, DECISION_HINT, SAME_PLACE_LABEL, COUNTRY_HINT, EXPERT_SUMMARY,
+import { PLAIN_TOOLS, toolTip, PLAIN_REPORT, decisionsSummary, DECISION_HINT, SAME_PLACE_LABEL, COUNTRY_HINT, EXPERT_SUMMARY, FINISH_EXPERT_SUMMARY, LOOKUP_EXPERT_SUMMARY,
   PLAIN_WAITS, PLAIN_MAP, PLAIN_PARTS, PLAIN_PUBLISH, plainPart, publishNext, PLAIN_FINISH, PRESS_SAVE, plainCites, PLAIN_RECORDED, FINISH_EXPERT_NOTE, LOOKUP_EXPERT_NOTE } from '../src/engine/plain.js';
 import { lookupPage } from '../src/engine/words.js';
 import { OPERATIONS } from '../src/engine/methodos/operations.js';
@@ -109,6 +109,8 @@ test('the plain sentences say what they stand for, in no expert\'s word', () => 
   assert.match(DECISION_HINT, /“Not this one” sets this suggestion aside and writes nothing to your data\. “Different places” records, with your reason, that the two are known to be different places\./);
   assert.match(COUNTRY_HINT, /^Also a hint when your places are looked up in a gazetteer: candidates in this country are listed first, and none is left out\.$/);
   assert.equal(EXPERT_SUMMARY, 'More options (for experts)');
+  // No two folds that can be on one screen have one name.
+  assert.equal(new Set([EXPERT_SUMMARY, FINISH_EXPERT_SUMMARY, LOOKUP_EXPERT_SUMMARY]).size, 3);
   // The fold is on the page, closed and empty until a scholar-facing workflow fills it.
   assert.ok(HTML.includes('<details id="expert" class="expert" hidden><summary></summary><p class="expert-note"></p><div id="expert-body"></div></details>'));
 });
@@ -130,7 +132,7 @@ test('the optional steps wait in plain words: the regions, the Wikidata items an
   }
   // The tools' own words for the step on the map do name it (what the plain ones stand in for).
   assert.match(OPERATIONS.place.waitsFor, /in Chora/);
-  assert.match(PLAIN_WAITS['lookup.levels'], /press “Review the regions level by level” below/);
+  assert.match(PLAIN_WAITS['lookup.levels'], /press “Find the regions”/);
   assert.match(PLAIN_WAITS['wikidata.items'], /in the panel “Wikidata items” below the review/);
 });
 
