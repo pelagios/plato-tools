@@ -24,6 +24,7 @@ import { WORK_VERSION, MATCH_DEFAULTS, fileRecords, serialiseWork, checkReviewer
 import { KRISIS_TEXT } from '../words.js';
 import { DataError } from '../input.js';
 import { createIdentityCollector } from './identities.js';
+import { FACTS, givenOf } from './evidence.js';
 import { CONTAINED_IN, containerKey, withinOf, withinLevels } from '../hermes/within.js';
 
 export const ALGORITHM = 'krisis-names 7';
@@ -190,6 +191,11 @@ function reader(side, rep, word, standIns = new Set()) {
     // Hermes), else what its PLATO says (its ContainedIn, read back once the regions are known). A record
     // whose entityIdentifier is a containerKey may be a region itself: it is one if a place lies in it.
     if (!side.chains.has(iri) && Array.isArray(ev?.within) && ev.within.length) side.chains.set(iri, ev.within.map((c) => ({ level: c.level, value: c.value })));
+    // What the place's own row says of it (evidence.js), for the review to show: gather() asks for it, a match of two datasets does not.
+    if (side.given) {
+      const had = side.given.get(iri) || [], more = givenOf(rec, { chain: side.chains.get(iri) }).filter(([k, v]) => !had.some((f) => f[0] === k && f[1] === v));
+      if (more.length) side.given.set(iri, [...had, ...more].slice(0, FACTS));
+    }
     // The country a table's country column names for the place (hermes/columns.js, countryHint): a lookup's
     // hint (lookup.js rankGazetteer), not the place's `ccodes`. Rows of one place that name two countries give none.
     if (typeof ev?.countryHint?.code === 'string') {
@@ -301,9 +307,9 @@ export function regionsOf(places, chains, minted = new Map()) {
   return { regions: out, placeWithin };
 }
 
-async function readSide(input, word, options, env, rep, progress, tap) {
+async function readSide(input, word, options, env, rep, progress, tap, { given = false } = {}) {
   const side = { title: input.files[0]?.name || 'Untitled dataset', titleFrom: 'file-name', uri: undefined, places: new Map(), links: [], withdrawals: new Map(), unaddressed: 0,
-    regions: new Map(), chains: new Map(), hints: new Map(), containedIn: new Map(), maybeRegions: new Map() };
+    regions: new Map(), chains: new Map(), hints: new Map(), containedIn: new Map(), maybeRegions: new Map(), given: given ? new Map() : null };
   // A table of places (CSV, plain GeoJSON) is read by the mapping of its columns chosen for it (Hermes),
   // given for the subjects, the dataset chosen first; the other dataset's columns are guessed.
   const columns = word === 'subjects' ? options.columns : undefined;
@@ -489,7 +495,7 @@ async function gathering({ subjects, options }, env) {
   if (options.columns !== undefined && options.columns !== null && !isColumns(options.columns)) throw new DataError(KRISIS_TEXT.columnsNotAMapping);
   const ids = createIdentityCollector();
   const tap = (ev) => { if (ev.type === 'record' && ev.value) ids.add(ev.value); else if (ev.type === 'idr' && ev.value) ids.addRelation(ev.value.subject, ev.value.object, false, null, ev.value.identityType); };
-  const { side, failed } = await readSide(subjects, 'subjects', options, env, rep, progress, tap);
+  const { side, failed } = await readSide(subjects, 'subjects', options, env, rep, progress, tap, { given: true });
   if (failed !== undefined || !side.files) {
     rep.error('unreadable', TEXT.unreadable(words('subjects')), failed);
     return { report: rep.toJSON(), subjects: null, places: [], incomplete: true };
@@ -499,7 +505,7 @@ async function gathering({ subjects, options }, env) {
   // Krisis: region review. Each place's chain and narrowest region; the regions, level by level.
   const { regions, placeWithin } = regionsOf(side.places, side.chains, side.regions);
   const places = [...side.places].map(([iri, p]) => ({ iri, ...p, ...(side.chains.has(iri) ? { chain: side.chains.get(iri), ...placeWithin.get(iri) } : {}),
-    ...(side.hints.get(iri) ? { countryHint: side.hints.get(iri) } : {}),
+    ...(side.hints.get(iri) ? { countryHint: side.hints.get(iri) } : {}), ...(side.given.get(iri) ? { given: side.given.get(iri) } : {}),
     identities: { linked: [...(known.get(iri)?.linked || [])], denied: [...(known.get(iri)?.denied || [])] } }));
   rep.counts = { subjects: places.length, unaddressed: side.unaddressed, ...(regions.length ? { regions: regions.length } : {}) };
   progress({ phase: 'done', places: places.length, elapsedMs: Date.now() - t0 });
