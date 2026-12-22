@@ -23,9 +23,10 @@ const README = JSON.parse(readFileSync('test/fixtures/lpf-readme-example.json', 
 
 test('LPF README example -> valid PLATO, with only the reported losses', () => {
   const losses = [];
-  const rec = featureToRecord(README, (l) => losses.push(l.kind));
+  const rec = featureToRecord(README, (l) => losses.push(l));
   assert.equal(validDoc([rec]), null);
-  assert.deepEqual([...new Set(losses)].sort(), ['lpf-depiction-licence', 'lpf-description-language', 'lpf-duration'].sort());
+  assert.deepEqual([...new Set(losses.map((l) => l.kind))].sort(), ['lpf-depiction-licence', 'lpf-description-language', 'lpf-duration', 'lpf-member']);
+  assert.deepEqual(losses.filter((l) => l.kind === 'lpf-member').map((l) => l.value), [`${README['@id']}: types.sourceLabels.lang`], 'the language of a type as the source wrote it');
   assert.equal(rec.identityRelations.length, 3);
   assert.deepEqual(rec.ccodes, README.properties.ccodes);
 });
