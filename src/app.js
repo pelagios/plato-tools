@@ -245,7 +245,7 @@ const buttons = (disabled) => { for (const id of ['check', 'check-candidates', '
 // Krisis: a table of places is matched, and its review finished, by the matching of its columns: until
 // the worker's answer about them arrives, Match and Finish wait, or the table would be read by the guess.
 const columnsPending = () => isTable(input) && !columns && !state.columns?.error;
-function gateOnColumns() { if (busy) return; const wait = columnsPending(); $('match').disabled = wait || noStorage; $('finish').disabled = wait || noStorage; state.columnsPending = wait; gatePreview(); }
+function gateOnColumns() { regionNames(); if (busy) return; const wait = columnsPending(); $('match').disabled = wait || noStorage; $('finish').disabled = wait || noStorage; state.columnsPending = wait; gatePreview(); }
 function start(action, earlier) {
   if (busy || looking || !input?.format || input.reason !== undefined) return;   // Krisis: nor while a lookup runs
   // The dataset as it is, chosen among the formats of a scholar-facing workflow's last step: downloaded, not converted into itself.
@@ -3086,7 +3086,9 @@ const regionShown = new Map();   // how many regions of each level are shown
 const REGION_PAGE_SIZE = 25;
 const whgService = () => ({ service: serviceOf(WHG_ENDPOINT), whg: true });
 const hasRegions = () => !!work && Object.keys(work.regions || {}).length > 0;
-const regionNames = () => levelNames(columns?.levels || {});
+// The levels by the names of the table's columns; in a scholar-facing workflow still by them once the places made from the table are the file chosen.
+let namesHeld = null;
+const regionNames = () => { if (columns) namesHeld = columns.levels; return levelNames((columns || !isPlain() ? columns?.levels : namesHeld) || {}); };
 const freshPlaces = () => (gathered && gathered.files === files ? gathered.places : null);
 const batchSize = () => whgLookup().batchSize ?? 25;
 function regionSay(text, warn = false) { regionStatus = text ? { text, warn } : null; }

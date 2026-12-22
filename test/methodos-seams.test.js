@@ -43,6 +43,11 @@ test('the step a workflow is at, and the file chosen again for it: the user\'s o
   for (const id of ['again', 'compare']) v = runner.complete(runner.next(v), id, {});
   assert.equal(stepAt(v).id, 'see');
   assert.deepEqual(currentInput(v), [ref('dataset', 'applied.chora.json', '9')]);
+  // The regions step works on the dataset made from the table, as the lookup does.
+  let g = runner.start(MAP, { 'has-regions': true, 'will-draw': false, 'will-publish': false, target: 'lpf' }, { files: [OWN] });
+  for (const [id, out] of [['columns', { mapping: [ref('mapping', 'columns.json', 'b')] }], ['check', {}], ['dataset', { dataset: [ref('dataset', 'places.json', 'c')] }]]) g = runner.complete(runner.next(g), id, out);
+  assert.equal(stepAt(g).id, 'regions');
+  assert.deepEqual(currentInput(g), [ref('dataset', 'places.json', 'c')]);
   // A review's work file is not chosen in step 1: nothing to choose again (the control: a step that has one, above).
   let r = runner.complete(runner.next(checking), 'check', {});
   r = runner.complete(runner.next(r), 'dataset', { dataset: [ref('dataset', 'places.json', 'c')] });

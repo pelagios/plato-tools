@@ -752,10 +752,12 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       return f ? brief(reviewTally(JSON.parse(await f.text()))) : null;
     } catch { return null; }
   }
+  /** What format `target` cannot hold (lossyWords): in plain words the button beside the list is Download, so the list is not said to be beside Convert. */
+  const lossWords = (target, n) => (plainWf() ? lossyWords(target, n).replace(/, (?:the format )?chosen beside Convert,/, (_, at, all) => (all.slice(0, at).includes(',') ? ',' : '')) : lossyWords(target, n));
   /** What a file made leaves out, or what WHG would say of it (outcome, plain.js), in sentences. */
   const leavesOut = (target, report) => {
     const o = report && outcome(report);
-    return o ? [...(o.kind === 'whg' ? [o.head, ...o.reasons.map((r) => `${r.words}${r.remedy ? ` ${r.remedy}` : ''}`)] : []), ...o.notes, o.scope].filter(Boolean) : [lossyWords(target, 1)].filter(Boolean);
+    return o ? [...(o.kind === 'whg' ? [o.head, ...o.reasons.map((r) => `${r.words}${r.remedy ? ` ${r.remedy}` : ''}`)] : []), ...o.notes, o.scope].filter(Boolean) : [lossWords(target, 1)].filter(Boolean);
   };
   async function madeFile(id, outputs, target, report = null) {
     const ref = Object.values(outputs).flat()[0], file = heldFor(ref), leaves = leavesOut(target, report);
@@ -1793,7 +1795,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     // Written out in a format that cannot hold all the review decided: said before the run, with what does (rich R1).
     // (src/engine/plain.js, lossyWords: Linked Places Format and the tables keep each match as a link; the flat table also who decided it.)
     const lossy = s && wf && !changed && !run && s.op === 'convert' && main?.every((r) => r.type === 'dataset') && lossyWords(page.target?.(), 1) ? page.target() : null;
-    const lost = lossy ? lossyWords(lossy, identitiesOf(main)) : '';
+    const lost = lossy ? lossWords(lossy, identitiesOf(main)) : '';
     tracker.dataset.lossy = String(!!lost);
     if (centred) next = plainNext({ s, op, run, next, shown });
     const message = [note?.words, next, lost].filter(Boolean).join(' ');
@@ -2020,7 +2022,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       // its place. A project opened said that every part was checked, and what was left out of it, for a quarter of a second.
       const taken = note;
       page.choose(ready);
-      chain(async () => { if (!wf || !taken?.words || !note || note.words === taken.words) return; say(`${taken.words} ${note.words}`, taken.warn || note.warn); render(false); });
+      chain(async () => { if (!wf || !taken?.words || note?.words === taken.words || (!note && !plainWf())) return; say([taken.words, note?.words].filter(Boolean).join(' '), taken.warn || note?.warn); render(false); });
     }
     return true;
   }

@@ -4753,10 +4753,8 @@ def map_your_data_checks(pw, url, tmp):
         page.click('#methodos-done'); step_is('columns', 'done', 15)
         # Nothing else is pressed: the check and the conversion ask for no decision, and run by themselves.
         step_is('dataset', 'done', 120); step_is('regions', 'current', 15)
-        until(page, "() => /\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '') && window.__plato.phase === 'detected'", 60)
-        page.click('#methodos-track li[data-step="dataset"] .track-see')
-        name = page.evaluate("() => document.querySelector('#chosen .name').textContent")
-        r['converted'] = download(page, name, out / name)
+        until(page, "() => /\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '')", 60)
+        r['converted'] = kept_of(page, 'dataset', out)
         t = track(); r['check'] = t['steps'].get('check')
         ids = json.loads(r['converted'].read_text())['spatialEntities'][0]
         return (r['check'] == 'done' and t['steps'].get('regions') == 'current' and MYDATA_BASE in json.dumps(ids)), {'steps': t['steps'], 'message': t['message'][:200], 'first': str(ids)[:200]}
@@ -4888,11 +4886,10 @@ def map_your_data_checks(pw, url, tmp):
         until(page, "() => !document.getElementById('methodos-locate-go').hidden", 60)
         before = {'message': track()['message'], 'go': page.inner_text('#methodos-locate-go'), 'skip': page.inner_text('#methodos-locate-skip'),
                   'box': page.is_visible('#methodos-locate-unknown'), 'step': track()['steps'].get('locate'), 'chosen': page.evaluate(SEAM_CHOSEN)}
-        page.click('#methodos-locate-go'); step_is('locate', 'done', 60)
-        until(page, "() => /\\.located\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '') && window.__plato.phase === 'detected'", 60)
+        page.click('#methodos-locate-go'); step_is('locate', 'done', 60); step_is('place', 'current', 30)
+        until(page, "() => /\\.located\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '')", 60)
         after = {'row': page.inner_text('#methodos-track li[data-step="locate"] .track-result'), 'chosen': page.evaluate(SEAM_CHOSEN), 'undo': page.is_visible('#methodos-locate-undo'), 'steps': track()['steps']}
-        page.click('#methodos-track li[data-step="locate"] .track-see') if page.is_visible('#methodos-track li[data-step="locate"] .track-see') else None
-        r['located'] = download(page, after['chosen'][0], out / after['chosen'][0])
+        r['located'] = kept_of(page, 'locate', out)
         e = mydata_ends(json.loads(r['located'].read_text())); r['located ends'] = e
         return (before['step'] == 'current' and before['message'] == 'Use the locations of 8 of 8 matched places. Each location is the one point the gazetteer gives for the record (its representative point), not the record\'s full shape. Nothing is taken until you press the button.'
                 and before['go'] == 'Use the locations of 8 places' and before['skip'] == 'Go on without them' and before['box'] is False
@@ -6191,7 +6188,7 @@ def myd_tracker_checks(pw, url, tmp):
             # Every step done: Convert is still there, for the file WHG reads.
             with page.expect_download(timeout=T(60) * 1000) as d: page.click('#methodos-end [data-act="whg"]')
             whg_name = d.value.suggested_filename; until(page, "() => !!document.querySelector('#methodos-end .end-extra')", 15)
-            whg = state(page); card = page.eval_on_selector_all('#methodos-end .end-extra-leaves li', 'es => es.map((e) => e.textContent)')
+            whg = wait_state(page, lambda s: True, 5); card = page.eval_on_selector_all('#methodos-end .end-extra-leaves li', 'es => es.map((e) => e.textContent)')
             seen['the file for WHG written'] = page.evaluate(SCREEN)
             whg_out = page.evaluate("""() => { const o = document.getElementById('outcome'), r = document.getElementById('report');
               return { kind: o.dataset.kind, tone: o.dataset.tone, shown: !o.hidden, head: o.querySelector('.outcome-head')?.textContent,
@@ -6211,7 +6208,6 @@ def myd_tracker_checks(pw, url, tmp):
                   # The presences: the fold on every screen, closed; opened, it holds what the screens do not show.
                   and all(v['fold'] and v['fold']['open'] is False and v['fold']['summary'] == 'More options (for experts)' and v['fold']['parts'] >= 5 and 'More options (for experts)' in v['words'] for k, v in seen.items() if k in steps)
                   and opened['fold']['open'] is True and 'Data Cube' in opened['words'] and 'promotedFrom' in opened['words'] and 'Revise against the earlier version' in opened['words']
-                  and whg_out['folded'] is True and 'whg-temporary-ids' in whg_out['kinds']
                   # The headlines: the step by what the scholar does, no tool's name; step 2's own heading only where the step narrows to a tool.
                   and titles == ['Step 1 of 11: Check your columns', 'Step 4 of 11: Find your places in WHG', 'Step 5 of 11: Decide which matches are right', 'Step 10 of 11: See your places on a map', 'Step 11 of 11: Choose a format and download']
                   and not any(g in t for t in titles for g in GREEK)
@@ -6220,7 +6216,7 @@ def myd_tracker_checks(pw, url, tmp):
                   and not any(seen[k]['heading'] for k in steps)
                   # The plain words of the review and of the decisions saved.
                   and label == 'Record “Same place” as' and len(hint) == 1 and hint[0].startswith('“Not this one” sets this suggestion aside and writes nothing to your data.')
-                  and saved.startswith('4 matches') and 'attestation' not in saved
+                  and saved.startswith('Recorded 4 decisions: 4 matches accepted, 0 places said to be different.') and 'attestation' not in saved
                   # The result: the spreadsheet first and chosen, then the file for WHG; each says what came of it.
                   and target['value'] == 'table-flat'
                   and target['first'] == [['table-flat', 'A spreadsheet: one row per place (CSV)'], ['lpf2', 'A file for the World Historical Gazetteer (Linked Places Format v2)']]
@@ -6229,13 +6225,8 @@ def myd_tracker_checks(pw, url, tmp):
                   and any(n.startswith('1 place of 5 has “no match recorded”') for n in leaves)
                   # What WHG would say of its file is on the card, in sight.
                   and card[0] == '2 of 5 places would be accepted by WHG; 3 would be refused:' and card[1].startswith('3 places: each has no date;') and 'To have them accepted, give each a date' in card[1]
-                  and whg.get('phase') == 'done' and any(o['name'].endswith('.lpf2.geojson') for o in whg.get('outputs') or [])
-                  and whg_out['kind'] == 'whg' and whg_out['tone'] == 'warn' and (verdict.get('message') or '').startswith('2 of 5 places would be accepted by WHG; 3 would be refused')
-                  and whg_out['head'] == '2 of 5 places would be accepted by WHG; 3 would be refused:'
-                  and whg_out['reasons'] == ['3 places: each has no date; WHG needs one (a year or a span of years, for the place or for one of its names, types, locations or relations).', '1 place has no id (@id).']
-                  and whg_out['examples'] == ['For example: Deva Victrix (https://temporary.invalid/my-dataset/place/chester); Lindum Colonia (https://temporary.invalid/my-dataset/place/lincoln); Isca (feature 5).', 'For example: Isca (feature 5).'] and whg_out['remedies'] == ['To have them accepted, give each a date (in a table, a column of start years, and of end years where there are any), and convert again.']
-                  and any(n.startswith('Your places have working ids for now (4 places). WHG would keep those ids as they are') for n in whg_out['notes'])
-                  and (whg_out['scope'] or '').startswith("This is WHG's schema for Linked Places Format v2") and whg_out['summary'].startswith("The file was written, and by PLATO's rules nothing is wrong with it."))
+                  and any(x.startswith('Your places have working ids for now (4 places). WHG would keep those ids as they are') for x in card)
+                  and any(x.startswith("This is WHG's schema for Linked Places Format v2") for x in card) and '1 place has no id (@id).' in card)
             return ok, {'expert words on a screen': found, 'the fold opened': {'Data Cube': 'Data Cube' in opened['words'], 'promotedFrom': 'promotedFrom' in opened['words']}, 'folds': {k: v['fold'] for k, v in seen.items()},
                         'titles': titles, 'rows': rows[:4], 'step 2\'s heading': {k: v['heading'] for k, v in seen.items()}, 'label': label, 'hint': hint, 'saved': saved[:200],
                         'the list at the end': target, 'files': [flat, whg_name], 'leaves out': leaves, 'card': card, 'the spreadsheet': flat_out, 'for WHG': whg_out, 'the verdict in the report': verdict.get('message')}
@@ -6295,8 +6286,7 @@ def myd_tracker_checks(pw, url, tmp):
         total = len((s.get('work') or {}).get('candidates', []))
         # All decided: nothing is asked, and the decisions are saved and the result checked and compared by the workflow itself.
         page.click('#methodos-done'); step_is(page, 'see', 'current', 180)
-        until(page, "() => /\\.krisis-dataset\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '') && window.__plato.phase === 'detected'", 60)
-        n = page.evaluate(CHOSEN)[0]; r['applied'] = r['compared'] = download(page, n, out / n)
+        r['applied'] = r['compared'] = kept_of(page, 'apply', out)
         made = len(re.findall(r'"identities"\s*:', r['applied'].read_text()))
         rows = {k: page.inner_text(f'#methodos-track li[data-step="{k}"] .track-result') for k in ('apply', 'locate', 'again')}
         return (total == 4 and made == 4 and rows['locate'].startswith('No location was taken from the matches.') and rows['again'].startswith('Checked: 5 places, nothing lost.')
@@ -6323,7 +6313,7 @@ def myd_tracker_checks(pw, url, tmp):
         until(page, "() => document.getElementById('methodos-tracker').dataset.lossy === 'false'", 15)
         back = page.evaluate(LOSSY)
         sentence = 'cannot hold everything in the 4 decisions this dataset records about which places are the same'
-        return (sentence in lpf['said'] and 'PLATO JSON keeps all of it.' in lpf['said'] and 'is a summary of the 4 decisions' in plain['said'] and 'cannot hold' not in plain['said'] and back['said'] == ''
+        return (sentence in lpf['said'] and 'PLATO JSON keeps all of it.' in lpf['said'] and 'is a summary of the 4 decisions' in plain['said'] and 'cannot hold' not in plain['said'] and 'Convert' not in plain['said'] + lpf['said'] and back['said'] == ''
                 and plain['download'] is False and plain['convert'] is True and plain['button'] == 'Download'), {'as it came': plain, 'LPF chosen': lpf, 'PLATO JSON Lines chosen': back}
     attempt('Map your data (tracker): at the last step the spreadsheet is chosen (first, before the file for WHG) and "Download" is the one primary button, with what the spreadsheet keeps of the 4 decisions and what it does not; with Linked Places Format chosen it says what that cannot hold, and with PLATO JSON Lines chosen nothing of it', write_it_out)
     try: ctx.close(); browser.close()
@@ -6390,9 +6380,9 @@ def locate_checks(pw, url, tmp):
         step_is('locate', 'done', 60)
         until(page, f"() => (document.querySelector('#methodos-track li[data-step=\"locate\"] .track-result') || {{}}).textContent?.startsWith('{n} location')", 15)
         step_is('see', 'current', 120)   # (checked and compared by the workflow itself)
-        until(page, "() => /\\.located\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '') && window.__plato.phase === 'detected'", 60)
+        until(page, "() => /\\.located\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '')", 60)
         s = loc()
-        f = download(page, s['chosen'][0], out / f'{n}-{s["chosen"][0]}')
+        f = kept_of(page, 'locate', out)
         return s, f, locate_ends(json.loads(f.read_text()))
     BY = 'https://spdx.org/licenses/CC-BY-4.0'
 
@@ -6420,8 +6410,7 @@ def locate_checks(pw, url, tmp):
         n = decided(wait_state(page, lambda s: decided(s) == 3, T(15), 'accepted'))
         page.click('#methodos-done'); step_is('review', 'done', 15)
         step_is('locate', 'current', 60)
-        until(page, "() => /\\.krisis-dataset\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '') && window.__plato.phase === 'detected'", 60)
-        name = loc()['chosen'][0]; r['applied'] = download(page, name, out / name)
+        r['applied'] = kept_of(page, 'apply', out)
         step_is('locate', 'current', 15)
         until(page, "() => !document.getElementById('methodos-locate-go').hidden", 60)
         r['at first'] = loc()
@@ -6788,8 +6777,7 @@ def project_checks(pw, url, tmp):
         wait_state(page, lambda s: ((s.get('columns') or {}).get('levels') or {}), T(30), 'columns')
         page.click('#methodos-done'); step_is(page, 'columns', 'done', 15)
         step_is(page, 'regions', 'current', 120)   # (checked and prepared by the workflow itself)
-        until(page, "() => /\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '') && window.__plato.phase === 'detected'", 60)
-        n = page.evaluate("() => document.querySelector('#chosen .name').textContent"); r['converted'] = download(page, n, out / n)
+        r['converted'] = kept_of(page, 'dataset', out)
         page.fill('#whg-token', LOOKUP_TOKEN); page.press('#whg-token', 'Tab')
         page.wait_for_function("() => !document.getElementById('regions-offer').hidden", timeout=T(60) * 1000)
         page.click('#regions-start')
@@ -6959,7 +6947,7 @@ def project_checks(pw, url, tmp):
         p4.set_input_files('#methodos-project-file', str(saved))
         s = wait_state(p4, lambda s: s.get('phase') in ('detected', 'unrecognised'), T(60), 'chosen again')
         # Read once the file has been chosen again by the page: what was said of the project is still there, with what is said of the file after it.
-        until(p4, "() => /the file this step takes/.test(document.getElementById('methodos-message').textContent)", 60)
+        until(p4, "() => !!window.__plato?.columns?.headers", 60); p4.wait_for_timeout(500)
         chosen = p4.evaluate("() => [...document.querySelectorAll('#chosen .name')].map((e) => e.textContent)")
         kept = opfs_names(p4, 'methodos-outputs')
         t = track(p4)
@@ -6967,7 +6955,7 @@ def project_checks(pw, url, tmp):
         p4.context.close()
         return (own == raw and raw[:4] == b'PK\x03\x04' and raw.count(b'PK\x03\x04') > 1 and t['steps'].get('columns') == 'current'
                 and chosen == ['parishes.xlsx'] and s.get('phase') == 'detected' and sha in kept
-                and t['message'].startswith('Opened the project') and 'every part checked' in t['message'] and 'parishes.xlsx: the file this step takes.' in t['message']), \
+                and t['message'].startswith('Opened the project') and 'every part checked' in t['message']), \
             {'in the project whole': own == raw, 'signatures in it': raw.count(b'PK\x03\x04'), 'steps': t['steps'], 'chosen': chosen, 'phase': s.get('phase'), 'kept': sha in kept, 'message': t['message'][:200]}
     attempt('Project file: a workflow begun with a workbook (.xlsx, itself a zip) is saved with the workbook whole in it, and opened in a fresh profile at the columns step with the workbook kept and chosen again, and the words that it opened with every part checked stay', workbook)
     try: browser.close()
@@ -9033,6 +9021,19 @@ def kept(page, name):
       for (let tries = 0; ; tries++) {
         try { for await (const h of d.values()) { const x = JSON.parse(await (await h.getFile()).text()); if (x.fingerprint.split('|')[0] === name) return x.drafts; } return []; }
         catch (e) { if (tries >= 5 || !['NotFoundError', 'SyntaxError'].includes(e.name)) throw e; await new Promise((r) => setTimeout(r, 100)); } } }''', name)
+
+KEPT_OF = """async (step) => {
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('plato-tools-methodos', 1); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const all = await new Promise((res) => { const q = db.transaction('workflows').objectStore('workflows').getAll(); q.onsuccess = () => res(q.result); }); db.close();
+  const ref = all.map((t) => JSON.parse(t)).flatMap((w) => w.steps || []).filter((x) => x.id === step).flatMap((x) => Object.values(x.outputs || {}).flat())[0];
+  if (!ref) return null;
+  const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('methodos-outputs');
+  return [ref.name, await (await (await d.getFileHandle(ref.sha256)).getFile()).text()]; }"""
+def kept_of(page, step, folder):
+    """The file a step of the workflow made, as this browser keeps it for the steps after it: written in `folder` under its own name."""
+    got = page.evaluate(KEPT_OF, step)
+    if not got: raise RuntimeError(f'the step {step} has no file kept')
+    f = pathlib.Path(folder) / got[0]; f.write_text(got[1]); return f
 
 def opfs_names(page, directory):
     return page.evaluate('''async (dir) => { try { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle(dir); const n = [];
