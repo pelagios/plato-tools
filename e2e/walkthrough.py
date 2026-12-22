@@ -384,9 +384,7 @@ def places_walk(w):
     def record():
         w.click('#methodos-done'); w.step_is('review', 'done', 15)
         w.step_is('apply', 'done', 60); w.step_is('locate', 'current', 15)
-        w.until("() => /\\.krisis-dataset\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '')", 60)
-        name = w.page.inner_text('#chosen .name') or w.page.evaluate("() => document.querySelector('#chosen .name').textContent")
-        r['applied'] = w.download(name)
+        r['applied'] = A.kept_of(w.page, 'apply', w.tmp)
         doc = json.loads(r['applied'].read_text())
         ids = sum(len(a.get('identities') or []) for e in doc['spatialEntities'] for a in e.get('attestations') or [])
         w.step_is('locate', 'current', 15)
@@ -418,9 +416,8 @@ def places_walk(w):
         w.click('#methodos-locate-go')
         w.step_is('locate', 'done', 60)
         w.until(f"() => (document.querySelector('#methodos-track li[data-step=\"locate\"] .track-result') || {{}}).textContent?.startsWith('{n} locations added from your matches.')", 15)
-        w.until("() => /\\.located\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '') && window.__plato.phase === 'detected'", 60)
         s = w.page.evaluate(LOCATE)
-        e = A.locate_ends(json.loads(w.download(s['chosen'][0]).read_text()))
+        e = A.locate_ends(json.loads(A.kept_of(w.page, 'locate', w.tmp).read_text()))
         took = {k: v for k, v in e.items() if any('place:' in x['note'] for x in v)}
         r['located'] = sum(1 for v in e.values() if v)
         harran = [x for x in e.get('Ḥarrān', []) if 'place:' in x['note']]
@@ -528,9 +525,8 @@ def regions_walk(w):
         b = w.page.evaluate(LOCATE)
         w.show('#methodos-message'); w.pause(1.2)
         w.click('#methodos-locate-go'); w.step_is('locate', 'done', 60)
-        w.until("() => /\\.located\\.json$/.test((document.querySelector('#chosen .name') || {}).textContent || '') && window.__plato.phase === 'detected'", 60)
         s = w.page.evaluate(LOCATE)
-        e = A.mydata_ends(json.loads(w.download(s['chosen'][0]).read_text()))
+        e = A.mydata_ends(json.loads(A.kept_of(w.page, 'locate', w.tmp).read_text()))
         return (b['go'] == 'Use the locations of 8 places' and b['box'] is False and b['message'].startswith('Use the locations of 8 of 8 matched places.')
                 and e['geometries from the stub'] == ['1', '2', '3', '5', '6', '7', '8', '9'] and e['contained'] == 10), {'before': b['message'], 'after': s['message'], 'ends': e}
     w.step('locate', 'The eight matched places take the locations of their gazetteer records: every source here states its licence, so nothing is left out.', locate)

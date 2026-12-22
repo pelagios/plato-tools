@@ -54,7 +54,7 @@ import { whgProjects } from './methodos/whg.js';
 import { workbench, sharedToken, isId } from './engine/workbench.js';
 import { chosenWords, wentOn, resultLabel } from './methodos/layout.js';
 import { outcome, targetList, PLAIN_TOOLS, PLAIN_REPORT, decisionsSummary, DECISION_HINT, COUNTRY_HINT, TYPE_CODE, EXPERT_SUMMARY, EXPERT_NOTE,
-  PLAIN_FINISH, PLAIN_PARTS, FINISH_EXPERT_NOTE, LOOKUP_EXPERT_NOTE, LOOKUP_SENT, plainCites, PLAIN_RECORDED } from './engine/plain.js';
+  PLAIN_FINISH, PLAIN_PARTS, FINISH_EXPERT_SUMMARY, FINISH_EXPERT_NOTE, LOOKUP_EXPERT_SUMMARY, LOOKUP_EXPERT_NOTE, LOOKUP_SENT, plainCites, PLAIN_RECORDED } from './engine/plain.js';
 import { isCountryHeading } from './engine/hermes/columns.js';
 const $ = (id) => document.getElementById(id);
 const state = (window.__plato = { phase: 'loading' });
@@ -380,7 +380,8 @@ function showResult(id) {
   $('summary').innerHTML = r.summary; $('saves').innerHTML = ''; $('report').innerHTML = r.report;
   $('outcome').hidden = !r.outcome; if (r.outcome) { $('outcome').innerHTML = r.outcome.html; Object.assign($('outcome').dataset, { tone: r.outcome.tone, kind: r.outcome.kind }); }
   $('result').dataset.of = id; $('result').hidden = false;
-  resultOf(resultLabel($('methodos-track').querySelector(`li[data-step="${CSS.escape(id)}"] .track-act`)?.textContent || ''));
+  const rows = [...$('methodos-track').querySelectorAll('li.track-step')], at = rows.findIndex((li) => li.dataset.step === id);
+  resultOf(at < 0 ? '' : resultLabel(`Step ${at + 1} of ${rows.length}: ${rows[at].querySelector('.track-act')?.textContent || ''}`));
   showNext($('result-h'), { asked: true });
 }
 function renderReport(report) { $('report').innerHTML = reportHtml(report, state.action); renderOutcome(report); }
@@ -1195,8 +1196,8 @@ const LOOKUP_GO = ['regions-offer', 'lookup-permission', 'lookup-go', 'lookup-pr
 // suggestions to be exported first: there the candidate set is the step's own, and stays in sight). Each part is put into its fold, closed, and
 // put back where it was when the workflow is left.
 const INNER_FOLDS = [
-  { box: 'lookup-expert', body: 'lookup-expert-body', note: LOOKUP_EXPERT_NOTE, parts: ['#lookup .lookup-service', '#lookup-advanced'] },
-  { box: 'finish-expert', body: 'finish-expert-body', note: FINISH_EXPERT_NOTE, parts: ['.review-end .draft-answers', '.review-end .candidate-export'] },
+  { box: 'lookup-expert', body: 'lookup-expert-body', summary: LOOKUP_EXPERT_SUMMARY, note: LOOKUP_EXPERT_NOTE, parts: ['#lookup .lookup-service', '#lookup-advanced'] },
+  { box: 'finish-expert', body: 'finish-expert-body', summary: FINISH_EXPERT_SUMMARY, note: FINISH_EXPERT_NOTE, parts: ['.review-end .draft-answers', '.review-end .candidate-export'] },
 ].map((f) => ({ ...f, nodes: f.parts.map((sel) => document.querySelector(sel)) }));
 const innerMarks = new Map();
 // The page's own words for what a scholar-facing workflow says in plain ones (index.html, data-plain-words; the list beside "Prepare").
@@ -1214,7 +1215,7 @@ function plainWords(plain) {
     }
     box.hidden = !plain;
     if (!plain) box.open = false;
-    box.querySelector('summary').textContent = EXPERT_SUMMARY; box.querySelector('.expert-note').textContent = f.note;
+    box.querySelector('summary').textContent = f.summary; box.querySelector('.expert-note').textContent = f.note;
   }
   for (const [e, own] of OWN_WORDS) e.textContent = plain ? (PLAIN_FINISH[e.dataset.plainWords] ?? PLAIN_SUGGESTIONS[e.dataset.plainWords]) : own;
   $('convert').textContent = plain && methodos?.targetAt?.()?.choices?.length ? 'Download' : 'Convert';

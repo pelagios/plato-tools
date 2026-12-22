@@ -2014,7 +2014,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
     else say([first, main ? `Taken up where it was left. Choose ${names(main)} again in step 1 to carry on: the file is checked to be the one the workflow recorded.` : 'Taken up where it was left.'].filter(Boolean).join(' '));
     if (!ready) return false;
     render(false);
-    if (plainWf()) say(null);   // where it was left is where it is: said by the list, and by the step
+    if (plainWf()) say(opened || null);   // where it was left is where it is: said by the list, and by the step (what was opened, and that it was whole, is said)
     // Chosen for the step once the engine is ready, unless the user has chosen a file meanwhile.
     const ok = await page.ready?.();
     if (ok !== false && !chosenRefs && !page.files().length) {

@@ -6037,7 +6037,7 @@ and every other workflow and tool behaves as before.
   service, the connection), with the raw reason under "Details"; "no matches" is said only of places the
   gazetteer answered for, and the review opens once one was.
 - **What is on the screen** is a list of what each operation shows (`SHOWS`): anything not in it is in the
-  one fold "More options (for experts)". Exactly one button is marked as the one to press, directly under
+  one fold "More options (for experts)" (the lookup and the saving of decisions have one more within them, each named for what it holds). Exactly one button is marked as the one to press, directly under
   the title (`onePrimary()`). A finished step's result is in its row in the rail.
 - **The end** is the download: one press makes the file and downloads it under a name of the user's
   (`downloadName`), and only then is the step done; the card after it counts what is in the file.
