@@ -55,6 +55,7 @@ SECTIONS = [
     ('georef-warp', 'georef_warp_checks', 88, 12),
     ('georef-gt', 'georef_gt_checks', 36, 12),
     ('georef-frame', 'georef_frame_checks', 12, 15),
+    ('georef-safety', 'georef_safety_checks', 30, 15),
     ('open-map-basemap', 'open_map_basemap_checks', 52, 4),
     ('open-map-compose', 'open_map_compose_checks', 14, 5),
     ('open-map-export', 'open_map_export_checks', 65, 6),

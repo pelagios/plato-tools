@@ -19,6 +19,7 @@
 //
 //   forwardMesh(f, n?)     { n, width, height, sx, sy, mx, my, tris, … }: the triangles' corners on the image and in Web Mercator
 //   foldOver(mesh)         null, or where the fit folds the image over on itself (the triangles turned over, and the fit's own turning near its control points)
+//   beyondWorld(mesh)      null, or how much of the image the fit puts past the edge of the Web Mercator world, and on which sides
 //   zoomChoice(mesh)       the zoom that matches the image's own detail, and the most that may be asked
 //   tilePlan(mesh, z)      the 256-pixel tiles the image covers at zoom z and at every zoom below, counted
 //   estimate(plan, format) roughly how large and how long
@@ -314,6 +315,40 @@ export function boundsOf(mesh) {
   const [w, s, e, n] = footprint(mesh), a = lonLat([w, s]), b = lonLat([e, n]);
   const lat = (v) => Math.max(-85.0511287, Math.min(85.0511287, v)), lon = (v) => Math.max(-180, Math.min(180, v));
   return [lon(a[0]), lat(a[1]), lon(b[0]), lat(b[1])];
+}
+const beyondOf = new WeakMap();
+/**
+ * How much of the image lies past the edge of the Web Mercator world (180 degrees east and west, 85.05 north and south), where no tile and no
+ * north-up raster can hold it: { share (of the image, by its own area), sides: some of 'west', 'east', 'south', 'north' }, or null when nothing
+ * does, or less than a pixel. Worked out once for a mesh.
+ */
+export function beyondWorld(mesh) {
+  if (beyondOf.has(mesh)) return beyondOf.get(mesh);
+  const { sx, sy, mx, my, tris, width, height } = mesh, [w, s, e, n] = footprint(mesh), slack = metresPerPixel(mesh);
+  const sides = [w < -EXT - slack && 'west', e > EXT + slack && 'east', s < -EXT - slack && 'south', n > EXT + slack && 'north'].filter(Boolean);
+  let out = null;
+  if (sides.length) {
+    const areaOf = (ps) => { let a = 0; for (let i = 0; i < ps.length; i++) { const p = ps[i], q = ps[(i + 1) % ps.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
+    let inside = 0;
+    for (let t = 0; t < tris.length; t += 3) {
+      const k = [tris[t], tris[t + 1], tris[t + 2]], own = areaOf(k.map((i) => [sx[i], sy[i]])), whole = k.map((i) => [mx[i], my[i]]), all = areaOf(whole);
+      // The triangle where it lands, cut at each edge of the world in turn; what is left of it is as much of its part of the image.
+      let ps = whole;
+      for (const [axis, sign] of [[0, 1], [0, -1], [1, 1], [1, -1]]) {
+        const kept = [], d = (p) => EXT - sign * p[axis];
+        for (let i = 0; i < ps.length; i++) {
+          const p = ps[i], q = ps[(i + 1) % ps.length], a = d(p), b = d(q);
+          if (a >= 0) kept.push(p);
+          if ((a < 0) !== (b < 0)) kept.push([p[0] + (a / (a - b)) * (q[0] - p[0]), p[1] + (a / (a - b)) * (q[1] - p[1])]);
+        }
+        ps = kept;
+      }
+      if (all > 0) inside += own * (areaOf(ps) / all);
+    }
+    out = { share: Math.min(1, Math.max(0, 1 - inside / (width * height))), sides };
+  }
+  beyondOf.set(mesh, out);
+  return out;
 }
 /** Web Mercator metres to an image pixel, over the whole image: the square root of the ground the mesh covers over the pixels it is made from. */
 export function metresPerPixel(mesh) {
