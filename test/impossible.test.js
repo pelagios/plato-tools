@@ -24,7 +24,7 @@ const check = (f) => go([f], 'check');
 test('the data these tests change is clean, so what each reports is its change', async () => {
   for (const f of [json([place(1), place(2)]), jsonl([place(1), place(2)])]) assert.deepEqual((await check(f)).report.items, []);
 });
-test('two attestations with one address are an error, and two places a warning, in JSON and JSON Lines, checked or converted', async () => {
+test('two attestations or two places with one address are an error, in JSON and JSON Lines, checked or converted', async () => {
   const places = [place(1), place(2, [att(2), att(2, { names: [{ toponym: 'Another' }] })]), place(1, [att(3)]), place(1, [att(1)])];
   for (const f of [json(places), jsonl(places)]) {
     for (const r of [await check(f), await go([f], 'convert', 'ntriples')]) {
@@ -32,8 +32,8 @@ test('two attestations with one address are an error, and two places a warning, 
       assert.deepEqual(items(r, 'duplicate-place-id')[0].examples, ['https://ex.org/place/1', 'https://ex.org/place/1']);
       assert.equal(count(r, 'duplicate-attestation-id'), 2);
       assert.equal(items(r, 'duplicate-attestation-id')[0].severity, 'error');
-      assert.equal(items(r, 'duplicate-place-id')[0].severity, 'warning');
-      assert.equal(r.report.errors, 2);
+      assert.equal(items(r, 'duplicate-place-id')[0].severity, 'error');
+      assert.equal(r.report.errors, 4);
     }
   }
 });
@@ -43,11 +43,11 @@ test('an attestation-centric document, whose graph would have merged them, is to
   assert.equal(count(await check(doc(1)), 'duplicate-attestation-id'), 1);
   assert.equal(count(await check(doc(2)), 'duplicate-attestation-id'), 0);   // two attestations about one place are not a repeat
 });
-test('two features of Linked Places Format with one @id are warned of', async () => {
+test('two features of Linked Places Format with one @id are an error', async () => {
   const feature = (id, title) => ({ '@id': id, type: 'Feature', properties: { title }, geometry: { type: 'Point', coordinates: [1, 51] }, names: [{ toponym: title, citations: [{ label: 'S', '@id': 'https://ex.org/s' }] }] });
   const lpf = (b) => textFile(JSON.stringify({ type: 'FeatureCollection', '@context': 'https://raw.githubusercontent.com/LinkedPasts/linked-places-format/main/linkedplaces-context-v1.1.jsonld', features: [feature('https://ex.org/1', 'A'), feature(b, 'B')] }), 'f.geojson');
   const r = await check(lpf('https://ex.org/1'));
-  assert.equal(count(r, 'duplicate-place-id'), 1, JSON.stringify(r.report.items));
+  assert.deepEqual(items(r, 'duplicate-place-id').map((i) => [i.severity, i.count]), [['error', 1]], JSON.stringify(r.report.items));
   assert.equal(count(await check(lpf('https://ex.org/2')), 'duplicate-place-id'), 0);
 });
 test('the version check says that a version with a repeated address has problems of its own', async () => {
@@ -58,13 +58,14 @@ test('the version check says that a version with a repeated address has problems
   assert.equal(await problems(1), 2);   // one in each version
   assert.equal(await problems(2), 0);
 });
-test('a repeated address stops publishing a draft whose attestations share it, and never a published dataset, whose addresses are frozen', async () => {
+test('a repeated address stops publishing a draft whose attestations or places share it, and never a published dataset, whose addresses are frozen', async () => {
   const twice = (status) => detect([json([place(1, [att(1), att(1, { names: [{ toponym: 'Other' }] })]), place(2), place(2, [att(3)])], { gazetteer: { ...HEAD.gazetteer, status, licence: 'https://creativecommons.org/licenses/by/4.0/', uriSpace: 'https://ex.org/' } })]);
   const mint = async (status) => publish({ part: 'mint', input: await twice(status), options: {} }, env());
   const draft = await mint('draft'), published = await mint('published');
-  assert.equal(items(draft, 'dataset-has-problems')[0]?.count, 1, JSON.stringify(draft.report.items));
+  assert.equal(items(draft, 'dataset-has-problems')[0]?.count, 2, JSON.stringify(draft.report.items));   // the attestations' and the places'
   assert.deepEqual(items(published, 'dataset-has-problems'), []);
-  assert.deepEqual(items(published, 'duplicate-attestation-id').map((i) => [i.severity, i.count]), [['warning', 1]]);
+  for (const kind of ['duplicate-attestation-id', 'duplicate-place-id']) assert.deepEqual(items(published, kind).map((i) => [i.severity, i.count]), [['warning', 1]], kind);
+  assert.equal(published.report.errors, 0, JSON.stringify(published.report.items));
 });
 test('past its limit the check of repeated addresses says so, and accuses nothing wrongly', () => {
   const rep = new Report(), c = new RecordCheck(rep);

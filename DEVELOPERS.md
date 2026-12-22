@@ -1227,14 +1227,17 @@ the page uses them yet (no page, no CLI, `text.find` and `text.review` still dec
 `RecordCheck` (`src/engine/impossible.js`) looks at each record as it is read, in every check and
 conversion, for what the JSON Schema cannot say. Its words are in `CHECK_TEXT` (`report.js`).
 
-- **An address given to two things**: two attestations with one `@id` are an error
-  (`duplicate-attestation-id`), two places a warning (`duplicate-place-id`), since the tools work with a
-  place given twice (Chora draws on the first) and what both say stays true of it. RDF makes one node of them, so it is looked for
+- **An address given to two things** is an error: two attestations with one `@id`
+  (`duplicate-attestation-id`), or two places (`duplicate-place-id`; Stephen, 22 December 2026), as it is in the
+  tables. A conversion still writes its output and reports the error. RDF makes one node of them, so it is looked for
   while the records are apart; in RDF input they are merged already, and nothing can be said. One
   address for a place and an attestation is not judged. The spreadsheet tables' own check says of a
-  repeated `place_id`. Publishing (`src/engine/agora/index.js`) is stopped by two attestations with one
-  address only in a draft: a published dataset's addresses cannot change, so there it is a warning. A place
-  given twice the site says in its own words (`duplicate-place`).
+  repeated `place_id`. Publishing (`src/engine/agora/index.js`) is stopped by either only in a draft: a published
+  dataset's addresses cannot change, so there it is a warning. A place given twice that the site has a page for it
+  says in its own words (`duplicate-place`), an error in a draft, not said twice (`ctx.repeatsSaid`). What takes a
+  dataset further does not answer for its faults: Krisis's Finish, a revision and the version check say once that
+  it has problems of its own, and Chora's save (`save.js`), whose drawings go to the first of the two, makes this
+  one a warning, or its file would be refused by the locating of places and by the workflow's step.
 - **The rest are warnings**: a date no calendar has (29 February is allowed in a Julian leap year up
   to 1923, and in any year before the common era), a start after its end (1300 is not after
   1300-05-01) or bounds out of order (only a start's latest and an end's earliest may cross), a position off the earth, one that would be on it the other way round, a `reprPoint`

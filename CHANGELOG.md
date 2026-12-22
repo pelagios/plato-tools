@@ -32,6 +32,11 @@ the commit of PLATO the tools are checked against is pinned in `package.json`.
 
 ### Changed
 
+- **Two places with the same address (`@id`) in PLATO JSON or Linked Places Format are now an error in `check`**,
+  not a warning, as two attestations already were and as a repeated `place_id` in the tables is. A conversion still
+  writes its output, and reports the error. A dataset already published, whose addresses cannot change, can still
+  be published again: there it is a warning.
+- **Map your data no longer shows the tools' Greek names** beside its steps or under them; the list of tools has them, and the other workflows are as they were.
 - Libraries updated, among them the map renderer (MapLibre GL 6.23) and the RDF library (N3 2.13): RDF output is unchanged; compressed downloads differ by a few bytes, their contents do not.
 
 - Of a workbook with several sheets, the first that looks like a table of places is read, no longer

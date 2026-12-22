@@ -552,6 +552,20 @@ test('a place given twice in a published dataset: a warning, the first page, lis
   }
 });
 
+test('a place given twice outside the base, which the site has no page for and so says nothing of, stops a draft as the check\'s error, and is a warning when published', async () => {
+  const away = (status, n) => {
+    const doc = kingJohn({ status });
+    for (let i = 0; i < n; i++) doc.spatialEntities.push({ '@id': 'https://elsewhere.example/p/1', label: `Away ${i}`, attestations: [{ '@id': `https://elsewhere.example/p/1#a-0000000${i}`, names: [{ toponym: 'Away' }] }] });
+    return site([jsonFile(doc)]);
+  };
+  const draft = await away('draft', 2), once = await away('draft', 1), pub = await away('published', 2);
+  assert.equal(draft.item('dataset-has-problems')?.count, 1, draft.kinds.join());
+  assert.ok(!draft.kinds.includes('duplicate-place'), 'the site itself says nothing of it');
+  assert.ok(!once.kinds.includes('dataset-has-problems') && once.has('index.html'), once.kinds.join());
+  assert.deepEqual([pub.item('duplicate-place-id')?.severity, pub.item('duplicate-place-id')?.count], ['warning', 1], pub.kinds.join());
+  assert.ok(pub.has('index.html') && !pub.r.report.errors);
+});
+
 test("an attestation's anchor is kept when its place's address has a fragment of its own", async () => {
   const doc = kingJohn({ retract: false });
   const place = KJ_BASE + 'place/frag-town';

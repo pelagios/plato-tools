@@ -259,6 +259,8 @@ export function create(ctx) {
         say('duplicate-place', rec['@id']);
         // Listed once for each place, however many records repeat it, by the first record's address.
         const first = seenPlace.get(key);
+        // Of these, the ones the check reports too, by their whole address (agora/index.js).
+        if ((first.iris ??= new Set([first.iri])).has(rec['@id'])) ctx.repeatsSaid++; else first.iris.add(rec['@id']);
         if (!first.listed) {
           first.listed = true; duplicated.n++;
           if (duplicated.list.length < UNSERVABLE_SHOWN) duplicated.list.push({ iri: first.iri, label: first.label, key: served.has(key) ? key : null });
