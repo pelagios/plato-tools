@@ -557,3 +557,46 @@ test('a reviewer named by an address with @ in it is refused, in words that do n
   assert.ok(!JSON.stringify(x.r.report).includes(email), 'the address is not in the report');
   assert.ok(!JSON.stringify(x.r.report).includes('@example'), 'nor any part of it');
 });
+
+// ---- A place, or an attestation, given twice (22 December 2026): what a published dataset with repeats is revised to ----
+/** v1() with the place A in two records, one attestation in each, and (atts) one attestation address used for two of C's. */
+const repeated = ({ alfa = 'Alfa', gamma = false, draft = false } = {}) => {
+  const d = v1(draft ? { '@id': X, version: undefined, status: 'draft' } : {});
+  d.spatialEntities.splice(0, 1, place('a', 'A', [att('a:11111111', 'Alpha')]), place('a', 'A again', [att('a:22222222', alfa)]));
+  if (gamma) d.spatialEntities.at(-1).attestations.push(att('c:44444444', 'Gamma, otherwise'));
+  return d;
+};
+const copies = (doc, k) => doc.spatialEntities.filter((p) => p['@id'] === P(k));
+test('a place given twice in both versions and not changed is kept in its two records: nothing of it is retracted', async () => {
+  const { r, doc } = await revised(repeated(), repeated({ draft: true }), { release: 'v2' });
+  assert.equal(r.report.errors, 0, JSON.stringify(r.report.items));
+  assert.deepEqual([r.report.counts.kept, r.report.counts.retracted, r.report.counts.superseded, r.report.counts.attestations], [4, 0, 0, 4]);
+  assert.deepEqual(copies(doc, 'a'), repeated().spatialEntities.slice(0, 2));
+});
+test('a change, and a deletion, in the second record of a place given twice are answered as in any other; a place given once and now twice, or twice and now once, loses nothing', async () => {
+  const changed = await revised(repeated(), repeated({ draft: true, alfa: 'Alfa respelt' }), { release: 'v2' });
+  assert.equal(changed.r.report.errors, 0, JSON.stringify(changed.r.report.items));
+  assert.deepEqual([changed.r.report.counts.kept, changed.r.report.counts.superseded, changed.r.report.counts.retracted], [3, 1, 0]);
+  assert.deepEqual(status(changed.doc), { 'place/a#a-22222222': 'superseded' });
+  assert.deepEqual(copies(changed.doc, 'a').map((p) => p.attestations.length), [1, 2], 'the new form is in the record it was changed in');
+  const less = repeated({ draft: true }); less.spatialEntities[1].attestations = [];
+  const deleted = await revised(repeated(), less, { release: 'v2' });
+  assert.equal(deleted.r.report.errors, 0, JSON.stringify(deleted.r.report.items));
+  assert.deepEqual(status(deleted.doc), { 'place/a#a-22222222': 'retracted' });
+  const once = v1({ '@id': X, version: undefined, status: 'draft' });
+  for (const [a, b] of [[repeated(), once], [v1(), repeated({ draft: true })]]) {
+    const { r } = await revised(a, b, { release: 'v2' });
+    assert.equal(r.report.errors, 0, JSON.stringify(r.report.items));
+    assert.deepEqual([r.report.counts.kept, r.report.counts.retracted, r.report.counts.superseded, r.report.counts.placesAdded], [4, 0, 0, 0]);
+  }
+  // Dropped whole: every attestation of its two records retracted.
+  const gone = v1({ '@id': X, version: undefined, status: 'draft' }); gone.spatialEntities.shift();
+  assert.deepEqual(status((await revised(repeated(), gone, { release: 'v2' })).doc), { 'place/a#a-11111111': 'retracted', 'place/a#a-22222222': 'retracted' });
+});
+test('two attestations published under one address, and not changed, are kept as they are', async () => {
+  const { r, doc, kinds } = await revised(repeated({ gamma: true }), repeated({ gamma: true, draft: true }), { release: 'v2' });
+  assert.equal(r.report.errors, 0, JSON.stringify(r.report.items));
+  assert.deepEqual([r.report.counts.kept, r.report.counts.retracted, r.report.counts.superseded], [5, 0, 0]);
+  assert.ok(!kinds.includes('address-twice'));
+  assert.deepEqual(atts(doc, 'c'), repeated({ gamma: true }).spatialEntities.at(-1).attestations);
+});

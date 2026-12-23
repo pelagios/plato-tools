@@ -1234,7 +1234,12 @@ conversion, for what the JSON Schema cannot say. Its words are in `CHECK_TEXT` (
   address for a place and an attestation is not judged. The spreadsheet tables' own check says of a
   repeated `place_id`. Publishing (`src/engine/agora/index.js`) is stopped by either only in a draft: a published
   dataset's addresses cannot change, so there it is a warning. A place given twice that the site has a page for it
-  says in its own words (`duplicate-place`), an error in a draft, not said twice (`ctx.repeatsSaid`). What takes a
+  says in its own words (`duplicate-place`), an error in a draft, not said twice (`ctx.repeatsSaid`). The check in
+  the workflows that publish such a dataset again warns too (`repeatsAt` in `methodos/operations.js`, `run()`'s
+  `options.repeats`): in *Publish a dataset* where the dataset says it is published; in *Release a new version*
+  whatever it says, a new version being a draft until it is revised, and in that workflow's writing out. The Check
+  tool and the `check` command say error. A revision (`revise.js`) takes the records of a repeated place together, each written
+  back with its own attestations, so that none is taken for deleted; it reads the new version once more to find them. What takes a
   dataset further does not answer for its faults: Krisis's Finish, a revision and the version check say once that
   it has problems of its own, and Chora's save (`save.js`), whose drawings go to the first of the two, makes this
   one a warning, or its file would be refused by the locating of places and by the workflow's step.

@@ -188,23 +188,24 @@ async function revising({ earlier, later, options }, env) {
     db.exec(`CREATE TABLE prevrec(place TEXT PRIMARY KEY, json TEXT NOT NULL, met INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
       CREATE TABLE prev(place TEXT NOT NULL, i INTEGER NOT NULL, id TEXT NOT NULL, d TEXT NOT NULL, PRIMARY KEY(place, i)) WITHOUT ROWID;`);
     const prev = { header: null, withdrawals: new Map(), atts: 0, unaddressed: 0 };
+    const prevRecOf = prepare('SELECT json FROM prevrec WHERE place=?');
+    const recOf = (place) => { prevRecOf.bind([place]); const j = prevRecOf.step() ? prevRecOf.get(0) : null; prevRecOf.reset(); return j ? JSON.parse(j) : null; };
     {
       const putRec = prepare('INSERT OR REPLACE INTO prevrec(place, json) VALUES (?,?)');
-      const delAtts = prepare('DELETE FROM prev WHERE place=?');
       const putAtt = prepare('INSERT INTO prev(place, i, id, d) VALUES (?,?,?,?)');
       db.exec('BEGIN');
       const sink = digester(context, sha256, (rec, digests) => {
         if (typeof rec['@id'] !== 'string') return;
         const place = rec['@id'];
         collectWithdrawn(rec.attestations, prev.withdrawals);
-        // The same place twice: the last copy is the one put back.
-        putRec.bind([place, JSON.stringify(rec)]).stepReset();
-        delAtts.bind([place]).stepReset();
+        // The same place twice (a release may have been published so): one place, with the attestations of every record of it.
+        const had = recOf(place), before = had ? had.attestations.length : 0;
+        putRec.bind([place, JSON.stringify(had ? { ...had, attestations: [...had.attestations, ...rec.attestations] } : rec)]).stepReset();
         rec.attestations.forEach((a, i) => {
           if (!isObject(a)) return;
           prev.atts++;
           if (!hasId(a) || !digests[i]) { prev.unaddressed++; return; }
-          putAtt.bind([place, i, a['@id'], digests[i]]).stepReset();
+          putAtt.bind([place, before + i, a['@id'], digests[i]]).stepReset();
         });
       }, (ev) => { if (ev.type === 'attestation') { prev.atts++; prev.unaddressed++; } });
       const own = sink.header.bind(sink);
@@ -247,6 +248,19 @@ async function revising({ earlier, later, options }, env) {
     const base = baseOf(header.head, options.base);
     if (!base) { rep.error('no-base', TEXT['no-base']); return fail(); }
     if (prevBase && prevBase !== base) { rep.error('base-differs', TEXT['base-differs'], `${prevBase} and ${base}`); return fail(); }
+    // The places the new version gives again, with the attestations of each further record: found by a reading of their own,
+    // as a place is revised, and written, when its first record is met. Only the formats that give one record at a time
+    // can; the others are read by place, or refuse a repeated id.
+    const again = new Map();
+    if (['plato-json', 'plato-jsonl', 'lpf', 'lpf-seq'].includes(later.format) && later.profile !== 'attestation-centric') {
+      const met = new Set();
+      await run({ input: later, action: 'check', options: { base: options.base, columns: options.columns, signal: options.signal, sink: { header() {}, event({ type, value }) {
+        if (type !== 'record' || !isObject(value) || typeof value['@id'] !== 'string') return;
+        const P = value['@id'];
+        if (!met.has(P)) met.add(P); else (again.get(P) || again.set(P, []).get(P)).push(list(value.attestations).filter(isObject));
+      }, async close() {} } } }, { ...env, progress: () => {} });
+      if (options.signal?.aborted) throw new Aborted();
+    }
     const counts = { kept: 0, inherited: 0, changed: 0, removed: 0, paired: 0, added: 0, readdressed: 0, tombstones: 0, chainClosed: 0, alreadyWithdrawn: 0, withdrawnByYou: 0, stamped: 0, unaddressed: 0, places: 0, placesAdded: 0 };
     // Named in the release report written beside the dataset: every chain closed (the attestation retracted), every tombstone (the place).
     const named = { chainsClosed: [], tombstones: [] };
@@ -264,27 +278,34 @@ async function revising({ earlier, later, options }, env) {
     // Retractions owed to places not yet written (a chain that crosses places), by place.
     const owed = new Map();
     const streamed = new Set();
+    const further = new Map();   // what is to be written in the further records of a place given again, by place
     const prevIdsOf = prepare('SELECT i, id, d FROM prev WHERE place=? ORDER BY i');
-    const prevRecOf = prepare('SELECT json FROM prevrec WHERE place=?');
     const placeOfId = prepare('SELECT place FROM prev WHERE id=? LIMIT 1');
     const markMet = prepare('UPDATE prevrec SET met=1 WHERE place=?');
     const rowsOf = (place) => { const rows = []; prevIdsOf.bind([place]); while (prevIdsOf.step()) rows.push({ i: prevIdsOf.get(0), id: prevIdsOf.get(1), d: prevIdsOf.get(2) }); prevIdsOf.reset(); return rows; };
-    const recOf = (place) => { prevRecOf.bind([place]); const j = prevRecOf.step() ? prevRecOf.get(0) : null; prevRecOf.reset(); return j ? JSON.parse(j) : null; };
     const placeOf = (id) => { placeOfId.bind([id]); const p = placeOfId.step() ? placeOfId.get(0) : null; placeOfId.reset(); return p; };
     const under = (P) => P.startsWith(base);
     const withdrawn = (target, kind) => { if (!prevStatus.has(target)) ours.set(target, kind === 'retracted' || ours.get(target) === 'retracted' ? 'retracted' : 'superseded'); };
 
     /**
      * One place: its record in the new version (`rec`, or null for a tombstone), set against the previous
-     * release's record of it (`old`, or null for a place added). Returns the record to write.
+     * release's record of it (`old`, or null for a place added). Where the new version gives the place again,
+     * `more` has the attestations of each further record: they are revised with the first's, and what is to be
+     * written in each of those records is left in `further`. Returns the record to write.
      */
-    function revisePlace(P, rec, old) {
+    function revisePlace(P, rec, old, more = []) {
       const rows = old ? rowsOf(P) : [];
       const oldAtts = old ? list(old.attestations) : [];
       const byId = new Map(rows.map((r) => [r.id, r]));
-      const atts = rec ? list(rec.attestations).filter(isObject) : [];
+      const records = rec ? [list(rec.attestations).filter(isObject), ...more] : [];
+      const atts = records.flat(), recordOf = records.flatMap((l, k) => l.map(() => k));
       const digests = rec ? digestsOf(context, P, atts, header.head) : [];
       const taken = new Set();
+      // The attestations that say what the previous release said under their address, each matched with one of its:
+      // two published under one address are each kept.
+      const asPublished = new Set(), unmatched = new Map();
+      for (const r of rows) unmatched.set(`${r.id} ${r.d}`, (unmatched.get(`${r.id} ${r.d}`) || 0) + 1);
+      atts.forEach((a, j) => { const k = hasId(a) ? `${a['@id']} ${digests[j]}` : null; if (unmatched.get(k) > 0) { unmatched.set(k, unmatched.get(k) - 1); asPublished.add(j); } });
       // The withdrawals this place's new attestations make by hand, by target: the attestations that make each. One
       // holds unless it is the previous release's own, kept as it was (its address and digest), and withdrawn: a new
       // form keeps a meta it was copied with, and holds under its new address.
@@ -336,7 +357,7 @@ async function revising({ earlier, later, options }, env) {
       for (const a of atts) if (hasId(a)) idCount.set(a['@id'], (idCount.get(a['@id']) || 0) + 1);
       const keeper = new Map();
       for (const [id, k] of idCount) {
-        if (k < 2) continue;
+        if (k < 2 || atts.every((a, j) => a['@id'] !== id || asPublished.has(j))) continue;
         rep.warning('address-twice', TEXT['address-twice'], id);
         const r = byId.get(id);
         let at = r ? atts.findIndex((a, i) => a['@id'] === id && digests[i] === r.d) : -1;
@@ -344,10 +365,11 @@ async function revising({ earlier, later, options }, env) {
         keeper.set(id, at);
       }
       const added = [];   // indexes into `out` of attestations added plain (for the pairing)
-      atts.forEach((a0, j) => {
+      const revise1 = (a0, j) => {
         let a = a0;
         const d = digests[j];
         let id = hasId(a) ? a['@id'] : null;
+        if (asPublished.has(j)) { taken.add(id); counts.kept++; out.push({ a, how: 'kept' }); return; }
         if (id !== null && keeper.has(id) && keeper.get(id) !== j) {
           // The second use of an address the previous release knows: the keeper is the original, and
           // this one replaces it; else the keeper replaced it already, and this one is added.
@@ -356,7 +378,6 @@ async function revising({ earlier, later, options }, env) {
           a = without(a); id = null;
         }
         const r = id !== null ? byId.get(id) : null;
-        if (r && d === r.d) { taken.add(id); counts.kept++; out.push({ a, how: 'kept' }); return; }
         if (r) {
           // Changed: the old form back under its address, the new form beside it, replacing it.
           const old = oldAtts[r.i];
@@ -394,7 +415,9 @@ async function revising({ earlier, later, options }, env) {
         // Added (an address of the user's own is kept, as minting keeps any).
         out.push({ a: stamp(a), how: 'new' }); counts.added++;
         if (!hasMeta(a)) added.push(out.length - 1);
-      });
+      };
+      // What an attestation becomes is written in the record it was given in; what is put back or retracted besides, in the first.
+      atts.forEach((a, j) => { const at = out.length; revise1(a, j); for (let k = at; k < out.length; k++) out[k].record = recordOf[j]; });
       // What the previous release had of this place that the new version has not.
       const removed = [];
       for (const r of rows) {
@@ -455,7 +478,8 @@ async function revising({ earlier, later, options }, env) {
       }
       for (const x of out) if (x.how === 'retraction' || (x.how === 'new' && x.a.meta)) valid(P, x.a);
       written += out.length;
-      return { ...(rec || old), attestations: out.map((x) => x.a) };
+      if (more.length) further.set(P, more.map((_, k) => out.filter((x) => x.record === k + 1).map((x) => x.a)));
+      return { ...(rec || old), attestations: out.filter((x) => !x.record).map((x) => x.a) };
     };
 
     // options.tamper (the tests only): each record written is given to it, and what it returns is written instead
@@ -466,10 +490,10 @@ async function revising({ earlier, later, options }, env) {
       const P = rec['@id'];
       counts.places++;
       const old = recOf(P);
+      if (streamed.has(P)) return tamper({ ...rec, attestations: further.get(P).shift() });   // the same place again: revised with its first record
       if (old) markMet.bind([P]).stepReset(); else counts.placesAdded++;
-      if (streamed.has(P)) { written += list(rec.attestations).filter(isObject).length; return rec; }   // the same place twice in the new version: the first copy is revised
       streamed.add(P);
-      return tamper(revisePlace(P, rec, old));
+      return tamper(revisePlace(P, rec, old, again.get(P)));
     };
     // The places of the previous release the new version has not: each a tombstone, after the records read.
     function* tombstones() {
