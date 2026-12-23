@@ -3,6 +3,7 @@ import { formatName, COLUMN_CHOICES, COLUMN_WORDS, columnWarnings, columnProblem
 import { mappingToSave, ROW_NUMBER, noDegrees, commaWords } from '../engine/hermes/columns.js';
 import { ownNumbers, PLAIN_COLUMNS, choiceGroups, plainReason, plainWarning } from '../engine/plain-columns.js';
 import { splitMatching } from '../engine/hermes/cluster.js';
+import { label } from '../lib/press.js';
 import { $, state, table, escapeHtml, isPlain } from './shared.js';
 import { worker, gateOnColumns } from './run.js';
 import { sayChosen, files, input } from './files.js';
@@ -264,11 +265,14 @@ export function renderColumnWarnings() {
     // A column that may hold the table's own numbers is asked about first; the rows are numbered instead only if it does not.
     const own = ownNumbers(table.columns.mapping, table.columns.counts?.numbered), ask = $('columns-own-ask'), use = $('columns-own'), said = own === null ? P.noIds : P.ownNumbersNote;
     ask.hidden = use.hidden = own === null; use.disabled = !!state.columnsLocked;
-    if (own !== null && ask.textContent !== P.ownNumbers(own)) { ask.textContent = P.ownNumbers(own); use.textContent = P.useOwn; }
+    if (own !== null && ask.textContent !== P.ownNumbers(own)) { ask.textContent = P.ownNumbers(own); label(use, P.useOwn); }
     if ($('columns-no-ids').textContent !== said) $('columns-no-ids').textContent = said;
     const go = canGoOn(), words = own !== null ? P.numberInstead : go ? P.numberAndGo : P.number;
-    if (number().textContent !== words) number().textContent = words;
+    label(number(), words);
     number().toggleAttribute('data-go-on', go);
+    // The one button marked is worked out again now that these are as they stand: the question about the table's own numbers
+    // may come later than the words above it (the rows are counted after the columns are read), with nothing else drawn again.
+    methodos?.onePrimary();
   }
   if (number()) number().disabled = !!state.columnsLocked;
   renderColumnOffers();

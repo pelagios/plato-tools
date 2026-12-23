@@ -6,6 +6,7 @@ import { $, state, page, review } from './shared.js';
 import { whenReady } from './run.js';
 import { methodos } from './methodos-host.js';
 import { workName, saves, resume, reviewAgainstFiles, beginReview } from './review.js';
+import { label } from '../lib/press.js';
 
 export let reviewOffered = null;   // the review kept in this browser that is offered as the page opens (reviewOffer), or null
 // The review's progress, kept in this browser as it is made (src/lib/review-progress.js), so that a reload or a
@@ -114,7 +115,7 @@ export function reviewOffer(record, said = '') {
   state.reviewOfferSaid = said || null;
   if (!record) return;
   $('review-offer-h').textContent = O.heading; $('review-offer-what').textContent = O.what(record);
-  $('review-offer-open').textContent = O.open; $('review-offer-later').textContent = O.later; $('review-offer-discard').textContent = O.discard;
+  label($('review-offer-open'), O.open); label($('review-offer-later'), O.later); label($('review-offer-discard'), O.discard);
 }
 export async function reviewOfferAtStart() {
   try {

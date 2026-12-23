@@ -10,6 +10,7 @@ import { $, state, page, review, escapeHtml, isPlain } from './shared.js';
 import { methodos } from './methodos-host.js';
 import { render } from './review-place.js';
 import { afterStop, lookupService, refreshPreview, offerResume, commitToken } from './lookup.js';
+import { label, whenReleased } from '../lib/press.js';
 
 // What another service's manifest said (manifestSettings), by its address, once a lookup has read it: the preview then shows its type.
 export const manifests = new Map();
@@ -101,28 +102,31 @@ export function wireToken() {
   // state says it, and the advice on revoking a token is in the panel's help, not a message on Forget.
   $('whg-forget').onclick = () => { forgetToken(token, whgLookup(), $('whg-token')); $('whg-token').focus(); };
   // A token given or forgotten (here, in the Permissions panel, or in another tab) goes to the shared lookup.
-  token.onChange(() => { showTokenState(); passToken(); });
+  // (What is drawn of it waits for a button held down, whose press is what took the focus from the field: press.js.)
+  token.onChange(() => { passToken(); whenReleased(showTokenState); });
   // A permission allowed or withdrawn (in the panel, or another tab): Send, and the review screen's buttons, follow.
-  permissions.onChange(() => {
+  permissions.onChange(() => whenReleased(permissionsShown));
+  function permissionsShown() {
     showTokenState();   // remembering the token (here or in the Permissions panel) is a change of permissions, not of the token
     if (page.looking) return;
     refreshPreview();
     if (afterStop) { const svc = lookupService(); if (mayLookUp(svc)) offerResume(svc); else $('lookup-resume').hidden = true; }
     if (review.work && !$('review').hidden && review.order.length) render(false);
-  });
+  }
   // The token field's words, from the one place Chora's are from too.
   document.querySelector('label[for="whg-token"]').textContent = TOKEN_FIELD.label;
-  $('whg-remember').textContent = TOKEN_FIELD.remember; $('whg-forget').textContent = TOKEN_FIELD.forget;
+  label($('whg-remember'), TOKEN_FIELD.remember); label($('whg-forget'), TOKEN_FIELD.forget);
   tokenHelp();
-  token.onChange(tokenHelp);
+  token.onChange(() => whenReleased(tokenHelp));
   document.querySelector('label[for="whgp-token"]').textContent = TOKEN_FIELD.label;
-  $('whgp-token-remember').textContent = TOKEN_FIELD.remember; $('whgp-token-forget').textContent = TOKEN_FIELD.forget;
+  label($('whgp-token-remember'), TOKEN_FIELD.remember); label($('whgp-token-forget'), TOKEN_FIELD.forget);
   $('whgp-token').addEventListener('input', noteInput);
   $('whgp-token').addEventListener('change', () => giveToken(token, $('whgp-token')));
   $('whgp-token').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); giveToken(token, $('whgp-token')); } });
   $('whgp-token-remember').onclick = () => { rememberToken(token, $('whgp-token')); $('whgp-token').focus(); };
   $('whgp-token-forget').onclick = () => { forgetToken(token, whgLookup(), $('whgp-token')); $('whgp-token').focus(); };
-  token.onChange(() => { showWhgToken(); methodos.tokenGiven(); });
+  const drawGiven = () => { showWhgToken(); methodos.tokenGiven(); };
+  token.onChange(() => whenReleased(drawGiven));
   showWhgToken();
   showTokenState();
   showTokenBox();

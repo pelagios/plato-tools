@@ -19,6 +19,7 @@
 // cut (a TIFF, or a picture its note turns).
 import { READING_MODEL, readTensors, load } from './read.js';
 import { cutOf, drawSize, tensorOf, joinLines, lineBoxOf, frameOf, levelMatrix, nearestOnBox, LINE_MIN, READ_MAX_LINES } from '../engine/georef/read-box.js';
+import { label } from '../lib/press.js';
 
 export function readPanel({ $, W, esc, state, image, view, toView, toImage, scales, naming, pending, nameInputs, fillName, say, publish, imageShown, mode = () => 'point', gated = () => false, kept = () => false, reads = () => false, readStarted = () => {}, searched = () => {}, imageView = () => $('image-view') }) {
   const R = W.boxRead, D = W.frame.draw;
@@ -136,7 +137,7 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
   function bar() {
     const b = s.mode !== 'off' && !kept(), busy = s.mode === 'reading';
     $('read-bar').hidden = !b;
-    $('read-go').textContent = R.go(s.boxes.length); $('read-go').disabled = busy || !!s.marking || !s.boxes.length;
+    label($('read-go'), R.go(s.boxes.length)); $('read-go').disabled = busy || !!s.marking || !s.boxes.length;
     $('read-add').disabled = busy || !!s.marking || !s.boxes.length || s.boxes.length >= READ_MAX_LINES; $('read-drop').disabled = busy || !!s.marking || s.boxes.length < 2;
     $('read-under').disabled = busy || !!s.marking;
   }

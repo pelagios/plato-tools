@@ -14,6 +14,7 @@ import { renderTraced } from './naming.js';
 import { showSaving } from './saving.js';
 import { storageCheck } from './storage.js';
 import { layers, renderMaps } from './maps-panel.js';
+import { label } from '../lib/press.js';
 
 // ---- Opening a dataset ---------------------------------------------------------------------------
 export let files = [], fp = null, dataset = null;
@@ -42,7 +43,7 @@ export async function open(list, { traceKey: carried = null } = {}) {
   $('phase').textContent = '';
   $('dataset').innerHTML = `<p class="dataset-title">${esc(h.title || dataset.input?.name || files[0].name)}</p>`
     + `<p><span class="dataset-count"></span>${problems}</p>`;
-  $('save').textContent = `Save as ${choraSavedFormat(dataset.input).words}`;
+  label($('save'), `Save as ${choraSavedFormat(dataset.input).words}`);
   fp = fingerprint(files);
   chora.drafts = await loadDrafts(fp);
   // Traced from a map (a dataset made from it, or one it was saved as): the map's key, kept by the files' fingerprint.

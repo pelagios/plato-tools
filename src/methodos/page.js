@@ -31,6 +31,7 @@ import { mountProjectFile } from './project-file.js';
 import { mountWhgPanel } from './whg-panel.js';
 import { mountSharedView } from './shared-view.js';
 import { sharedContext } from './context.js';
+import { label } from '../lib/press.js';
 
 /**
  * Mount Methodos: `banner` is the one line that opens the interview, hidden while the interview is
@@ -156,7 +157,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
 
   const stepNow = () => { const s = ctx.wf && !ctx.changed && !ctx.viewing ? atStep() : null; return s ? { id: s.id, op: s.op, repeats: repeatsAt(ctx.wf.recipe.key, s.op), next: followed(ctx.wf)[followed(ctx.wf).indexOf(s) + 1]?.op ?? null, answers: { ...ctx.wf.answers } } : null; };
   /** The map opened, or left: the step's own button is said, and marked, as it now stands. */
-  const mapShown = () => { if (ctx.centred) { doneB.textContent = doneWords(atStep()?.op, onMapNow()); onePrimary(); } };
+  const mapShown = () => { if (ctx.centred) { label(doneB, doneWords(atStep()?.op, onMapNow())); onePrimary(); } };
   return { open, chosen, tableName, tableRead, offerMap, mapShown, onePrimary, reviewChanged, columnsChanged, allowWhgHere: (first) => (first ? page.allowWhg() : page.reloadPage()), openEarlier: () => chain(openEarlier), holdReview, asIs: () => (atStep() ? downloadB : endEl.querySelector('[data-act="full"]') || endEl.querySelector('[data-act="again"]'))?.click(), carryOn: () => chain(carryOn), goBackTo: (id, more) => chain(() => goBackTo(id, more)), placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => ctx.wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(ctx.wf || ctx.pending || ctx.changed), takenUp: () => takenUp,
     scope: scopeNow, setScope, scoped: () => !!(ctx.wf || ctx.pending || ctx.changed), viewShared, openFromWhg, shareTokens: () => [...shareTokens], tokenGiven };
 }

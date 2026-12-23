@@ -77,6 +77,7 @@ import { tilesPanel } from './tiles-panel.js';
 import { geotiffPanel } from './geotiff-panel.js';
 import { fallbackOf, detailZoom, showZoom, creditOf, aboveBasemap, VILLAGE_ZOOM } from './basemap-choice.js';
 import { RELOADING, CHANNEL, takeReloadFlag } from '../lib/georef-kept.js';   // sessionStorage: this load follows a reload for a permission (read by the page as it starts, or here)
+import { label, whenReleased } from '../lib/press.js';
 
 const REQUESTS = 'plato-tools.georef.requests';
 const SHOW_TABS = ['image', 'world', 'both'];   // the tabs, in their order (store.js keeps the one chosen as `show`)
@@ -475,8 +476,8 @@ function drawKept() {
   box.hidden = !why; box.classList.toggle('warn', !quiet); box.classList.toggle('georef-quiet', quiet);
   if (line.textContent !== words) line.textContent = words;   // (an alert is read out each time it is written)
   $('unkept-csv').hidden = quiet;
-  $('unkept-earlier').hidden = !earlier; $('unkept-earlier').textContent = earlier ? W.unkept.earlier(unread) : '';
-  $('unkept-go').hidden = !W.unkept.go[why]; $('unkept-go').textContent = W.unkept.go[why] ?? '';
+  $('unkept-earlier').hidden = !earlier; label($('unkept-earlier'), earlier ? W.unkept.earlier(unread) : '');
+  $('unkept-go').hidden = !W.unkept.go[why]; label($('unkept-go'), W.unkept.go[why] ?? '');
   state.unkept = why ? { why, lost: why === 'off' || !!unkept?.lost, quiet, words } : null;
 }
 /** Keep the map in hand after all, as the button says: over another tab's when that is what has its place. */
@@ -1187,7 +1188,7 @@ function renderName() {
   // (styles.css): beside them it is in sight already.
   const came = nearVisible() && ['found', 'none', 'capped', 'problem'].includes(near.phase), go = $('near-go');
   go.hidden = !came;
-  go.textContent = !came ? '' : near.phase === 'found' && near.places.length ? W.name.near.go(filterNear(near.places, $('name-label').value, $('name-modern').value).length || near.places.length) : W.name.near.goOther;
+  label(go, !came ? '' : near.phase === 'found' && near.places.length ? W.name.near.go(filterNear(near.places, $('name-label').value, $('name-modern').value).length || near.places.length) : W.name.near.goOther);
   // The reader's buttons are in the form; with a name kept (the form closed, the position still to be clicked) they are below it, so that the box can be drawn again.
   if (reader) { const slot = $(naming.open ? 'read-slot' : 'read-kept'), r = $('read'); if (r.parentNode !== slot) slot.append(r); }
   reader?.update();   // (before the form's early return: a box goes with the form, the point and the image)
@@ -1199,7 +1200,7 @@ function renderName() {
   const gated = !hasToken();
   $('name-tokengate').hidden = !gated;
   $('name-scope').textContent = where ? W.name.scopeLine(SW.line(scope)) : '';
-  $('scope-edit').textContent = where ? W.name.scopeEdit : W.name.scopeSet;
+  label($('scope-edit'), where ? W.name.scopeEdit : W.name.scopeSet);
   $('scope-edit').classList.toggle('link', where);
   // The permission's one line (the module's, which opens Permissions); nothing once it is allowed.
   const line = $('name-permission');
@@ -1216,9 +1217,9 @@ function renderName() {
   $('name-widen').hidden = !offer;
   if (offer) {
     $('name-widen-offer').textContent = W.name.widenOffer;
-    $('name-wide').textContent = W.name.wideButton; $('name-wide').disabled = busy;
+    label($('name-wide'), W.name.wideButton); $('name-wide').disabled = busy;
     const km = naming.seed ? discRadiusKm(naming.seed) : null;
-    $('name-disc').textContent = W.name.discButton(km); $('name-disc').disabled = busy || fitPoints < 2;
+    label($('name-disc'), W.name.discButton(km)); $('name-disc').disabled = busy || fitPoints < 2;
     $('name-widen-fit').textContent = fitPoints < 2 ? `${W.name.discNeedsFit} ${W.name.wideNoFit}` : W.name.wideFit(fitPoints);
     $('name-widen-said').textContent = naming.widen && !busy ? (naming.widen.kind === 'disc' ? W.name.discAsked(naming.widen.radiusKm, naming.widen.point) : W.name.wideAsked) : '';
   }
@@ -1297,7 +1298,7 @@ function renderName() {
       return li;
     }));
     const moreNear = $('near-more'), leftNear = places.length - inSightNear.length;
-    moreNear.hidden = leftNear <= 0; moreNear.textContent = leftNear > 0 ? W.name.more(Math.min(NEAR_SHOWN, leftNear)) : '';
+    moreNear.hidden = leftNear <= 0; label(moreNear, leftNear > 0 ? W.name.more(Math.min(NEAR_SHOWN, leftNear)) : '');
     $('near-every').hidden = !(settled && !near.every && !near.everyFailed);
   }
   $('name-take').hidden = !inSight.length; $('take-pos').checked = ui.takePos; $('take-name').checked = ui.takeName;
@@ -1322,7 +1323,7 @@ function renderName() {
     return li;
   }));
   const more = $('name-more'), left = list.length - inSight.length;
-  more.hidden = left <= 0; more.textContent = left > 0 ? W.name.more(Math.min(SHOWN_AT_ONCE, left)) : '';
+  more.hidden = left <= 0; label(more, left > 0 ? W.name.more(Math.min(SHOWN_AT_ONCE, left)) : '');
   $('name-used').textContent = W.name.usedShort(requests, WHG_REQUESTS_A_DAY);
   drawMapMarks();
 }
@@ -1330,7 +1331,7 @@ function renderName() {
 function listenToken() {
   const box = $('token-box');
   box.addEventListener('input', (e) => { if (e.target.id === 'georef-token') noteInput(e); });
-  box.addEventListener('focusout', (e) => { if (e.target.id === 'georef-token' && e.target.value && !$('name-token').contains(e.relatedTarget)) { giveToken(permissions.token, e.target); drawToken(); } });
+  box.addEventListener('focusout', (e) => { if (e.target.id === 'georef-token' && e.target.value && !$('name-token').contains(e.relatedTarget)) { giveToken(permissions.token, e.target); whenReleased(drawToken); } });
   // The token field is in no <form>: Enter gives the token to its one keeper, for the tab, and the focus goes on to the next step (the scope, or the map image).
   box.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.isComposing || e.target.id !== 'georef-token') return;
@@ -1774,7 +1775,7 @@ function renderScope() {
   $('scope-types-sum').textContent = S.types(sc.types.length);
   $('scope-type-list').replaceChildren(...sc.types.map((t) => Object.assign(document.createElement('li'), { textContent: t.label || t.id })));
   $('scope-types').classList.toggle('georef-scope-alltypes', !sc.types.length);
-  $('scope-define').textContent = where ? S.change : S.define;
+  label($('scope-define'), where ? S.change : S.define);
   $('scope').classList.toggle('georef-scope-set', where);
   // The area drawn, as a small outline (longitude shortened by the cosine of the latitude, as on a map).
   const shape = $('scope-shape');
@@ -1786,7 +1787,7 @@ function renderScope() {
     shape.innerHTML = `<polygon points="${ring.map((_, i) => `${(ox + (xs[i] - x0) * f).toFixed(1)},${(oy + (ys[i] - y0) * f).toFixed(1)}`).join(' ')}"></polygon>`;   // (figures only)
   } else shape.replaceChildren();
   $('col-scope').textContent = where ? F.scopeLine(SW.line(sc).replace(/^Scope: /, '')) : F.scopeNone;
-  $('col-scope-edit').textContent = where ? W.name.scopeEdit : W.name.scopeSet;
+  label($('col-scope-edit'), where ? W.name.scopeEdit : W.name.scopeSet);
   drawScopeLayer();
   state.scopeShown = { where, mode: w.mode, types: sc.types.length, shape: ring.length >= 4 };
 }
@@ -1825,7 +1826,7 @@ function renderFrame() {
 function markBusy() {
   for (const [id, words, phase] of [['open-tiles', F.outputs.tiles, state.tiles?.phase], ['open-gt', F.outputs.geotiff, state.geotiff?.phase]]) {
     const b = $(id), busy = phase === 'running';
-    b.textContent = busy ? `${words.replace(/…$/, '')} (${F.outputs.running})` : words; b.toggleAttribute('aria-busy', busy); b.classList.toggle('georef-busy', busy);
+    label(b, busy ? `${words.replace(/…$/, '')} (${F.outputs.running})` : words); b.toggleAttribute('aria-busy', busy); b.classList.toggle('georef-busy', busy);
   }
 }
 // ---- The dialogs: the outputs, the tiles, the GeoTIFF, the licence ----------------------------------------------
@@ -1882,9 +1883,9 @@ function render() {
     : visit?.why === 'mark' ? (visit.to === 'world' ? (visit.seeded ? W.show.markWorldSeed : W.show.markWorld) : W.show.markImage)
       : pending.identity && nameable ? W.name.identityNext(pending.identity.candidate.name) : redo !== null && !nameable && !pending.geo ? W.next.redo(redo + 1)
         : nameable ? (v === 'image' ? W.next.pixelSingle : W.next.pixelOrName) : pending.geo ? (v === 'world' ? W.next.geoSingle : W.next.geo) : finer ? `${W.next.none} ${W.finer.lead}` : W.next.none;
-  $('go-other').hidden = !other; $('go-other').textContent = other === 'world' ? W.show.toWorld : other === 'image' ? W.show.toImage : '';
+  $('go-other').hidden = !other; label($('go-other'), other === 'world' ? W.show.toWorld : other === 'image' ? W.show.toImage : '');
   $('go-other').dataset.to = other || '';
-  $('visit-back').hidden = !visit; $('visit-back').textContent = visit ? (visit.from === 'world' ? W.show.backWorld : W.show.backImage) : '';
+  $('visit-back').hidden = !visit; label($('visit-back'), visit ? (visit.from === 'world' ? W.show.backWorld : W.show.backImage) : '');
   $('finer').hidden = !finer;
   $('name-open').hidden = !nameable || naming.open;
   // The places near this click, by a button: with two control points (from three they are asked for at the click), and whenever they are not already in the form.
@@ -2547,14 +2548,15 @@ export function mountGeoref(rootEl, given = {}) {
   try { permissions.needs($('whg'), 'gazetteer', 'whg'); } catch { /* no line: the note stands alone */ }
   // A request refused for want of permission stops the one in flight, with why (as Chora's adoption is told).
   host.onRefused?.((e) => { nameFlight?.ctl.abort(e); nearFlight?.ctl.abort(e); });
-  permissions.token.onChange?.(() => {
+  permissions.token.onChange?.(() => whenReleased(tokenChanged));
+  function tokenChanged() {
     // The token's field and its summary; the gate the token lifts (or puts back), and the steps.
     if (document.activeElement?.id !== 'georef-token') drawToken(); else tokenSummary();
     renderFrame();
     if (naming.open) { renderName(); if (naming.refused === 'token' && permissions.token.get() !== null) { naming.refused = null; scheduleName(true); } }
     // A token given after the click (it is kept for the tab only, so in every session): the places near that click are asked for now, or the button that asks is shown.
     nearNowReady();
-  });
+  }
   // A reload for a permission keeps the map and its points (they are kept already); a point half placed is said to be lost.
   permissions.onBeforeReload(async () => {
     if (!image) return;

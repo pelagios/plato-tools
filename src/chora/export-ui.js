@@ -28,6 +28,7 @@ import * as basemaps from './basemaps.js';
 import * as contributors from './contributor.js';
 import { keyRows } from './vague.js';
 import { loadFonts, measure, cssWithData } from './export-fonts.js';
+import { whenReleased } from '../lib/press.js';
 import * as raster from './export-raster.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -431,8 +432,8 @@ export function createExport(root, preview, ctx) {
   function labelSet(id, part) {
     settings.labels[id] = { ...(settings.labels[id] || {}), ...part };
     if (part.offset === null) { delete settings.labels[id].offset; delete settings.labels[id].offsetWidth; }
-    const li = root.querySelector(`li[data-place="${CSS.escape(id)}"]`);
-    if (li) { const p = places.find((x) => x.id === id); li.outerHTML = placeRow(p); }
+    // (The row is put in place of the one there: not under a press on one of its own buttons, which its name or note, left, comes before.)
+    whenReleased(() => { const li = root.querySelector(`li[data-place="${CSS.escape(id)}"]`), p = places.find((x) => x.id === id); if (li && p) li.outerHTML = placeRow(p); });
     recompose(true);
   }
   root.addEventListener('change', (ev) => {

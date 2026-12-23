@@ -22,6 +22,7 @@ import { reorder } from './review-bulk.js';
 import { gathered, gatherPlaces, lookupLang, langProblem, showLangProblem, commitToken } from './lookup.js';
 import { token, whgLookup, mayLookUp, needsLine, focusToken, reviewWork, lookupOf, scrub, lookupSay, lookupFailed, lookupState, refusedAt } from './lookup-service.js';
 import { lastQuery, gazetteerHtml } from './lookup-place.js';
+import { label } from '../lib/press.js';
 
 // Krisis: region review (Methodos #28, stages 3 and 4). The regions a table's places lie in (Hermes's
 // "within" columns) are looked up level by level from the widest, each within the match of the region
@@ -52,7 +53,7 @@ export function showRegionOffer(g) {
   const names = regionNames();
   $('regions-offer-text').textContent = isPlain() ? regionOffer(n, [...new Set(g.regions.map((r) => r.level))].sort((a, b) => a - b).map((l) => levelLabel(l, names))) : RP.offer(n, levels);
   const byLevel = [...new Set(g.regions.map((r) => r.level))].sort((a, b) => a - b);
-  $('regions-start').textContent = isPlain() ? lookUpRegions(g.regions.filter((r) => r.level === byLevel[0]).length, levels > 1 ? levelLabel(byLevel[0], names) : '') : RP.start;
+  label($('regions-start'), isPlain() ? lookUpRegions(g.regions.filter((r) => r.level === byLevel[0]).length, levels > 1 ? levelLabel(byLevel[0], names) : '') : RP.start);
   $('regions-start').hidden = !$('lookup-allow-card').hidden;
   // At a workflow's regions step this is the one thing to press: the primary button, brought into view once as the step is come to.
   const here = workflowStep?.op === 'lookup.levels' ? workflowStep.id : null;
@@ -107,7 +108,7 @@ export function drawRegions() {
     + `<button type="button" class="primary" data-rconfirm="yes">${escapeHtml(RP.confirmYes)}</button> <button type="button" data-rconfirm="no">${escapeHtml(RP.confirmNo)}</button>` : '';
   const st = $('regions-status');
   st.innerHTML = regionStatus ? `<span${regionStatus.warn ? ' class="warn"' : ''}>${escapeHtml(regionStatus.text)}</span>` + (regionCleared ? ` <button type="button" data-rundo="1">${escapeHtml(RP.undo)}</button>` : '') : '';
-  $('regions-stop').textContent = RP.stop; $('regions-stop').hidden = !page.looking;
+  label($('regions-stop'), RP.stop); $('regions-stop').hidden = !page.looking;
   $('regions-level').innerHTML = review.regionLevel === 'places' ? placesLevelHtml(may) : levelHtml(review.regionLevel, names, may);
   regionsLead(names, may);
   state.regions = { level: review.regionLevel, nav: nav.map((n) => n.text), confirm: regionChange ? cf.querySelector('p').textContent : null, status: regionStatus?.text ?? null, undo: !!regionCleared };
@@ -122,7 +123,7 @@ function regionsLead(names, may) {
   const levels = levelsOf(review.work), at = firstOpen(review.work), called = (l) => (levels.length > 1 ? levelLabel(l, names) : '');
   const ready = !here || !may || page.looking ? [] : op === 'lookup' ? placesToLook(review.work, { places: freshPlaces() }) : at === 'places' ? [] : selectLevel(review.work, at).map((n) => n.key);
   go.hidden = !ready.length; go.disabled = !!page.busy;
-  go.textContent = !ready.length ? '' : op === 'lookup' ? lookUpButton(ready.length, LW.whg) : lookUpRegions(ready.length, called(at));
+  label(go, !ready.length ? '' : op === 'lookup' ? lookUpButton(ready.length, LW.whg) : lookUpRegions(ready.length, called(at)));
   const left = here && op === 'lookup.levels' && !page.looking ? regionNodes(review.work).filter((n) => n.state === 'review') : [];
   open.hidden = !left.length;
   if (left.length) {

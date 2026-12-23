@@ -22,6 +22,7 @@ import { openFolds, candLabel, toldBy, mapShown, render, drawnAt } from './revie
 import { candidatesStatus, exportSuggestions } from './review-candidates.js';
 import { placeOrder, keepNote } from './review-bulk.js';
 import { wikidata } from './wikidata.js';
+import { label, whenReleased } from '../lib/press.js';
 
 export let mapWanted = null;   // whether the user has asked for the review's map, or put it away; null until then (review-place.js, mapShown)
 
@@ -212,7 +213,7 @@ export function goOnLabel() {
 const savesSomething = () => review.work.candidates.some((c) => c.decision && c.decision.kind !== 'not-this') || Object.values(review.work.places).some((p) => p.rowState === 'exclude') || !!review.work.finished;
 export function finishWords(plain = isPlain()) {
   const note = $('finish-note'), reviewing = plain && workflowStep?.op === 'review';
-  if (plain) $('finish').textContent = reviewing ? goOnLabel() : PLAIN_FINISH.button;
+  if (plain) label($('finish'), reviewing ? goOnLabel() : PLAIN_FINISH.button);
   // Not the thing to press first while there is everything still to decide.
   const lead = !(reviewing && review.work && tally().open && !savesSomething());
   // At the review it is under the step's title, where every step has its one button, once there is something to save or
@@ -347,7 +348,9 @@ export function wireReview() {
     then?.();   // the answer pressed before the name was given
     if (isPlain() && workflowStep?.op === 'apply') finishReview();   // asked for by the saving, which goes on with it
   };
-  for (const id of ['reviewer', 'orcid']) $(id).addEventListener('change', () => { remember(); if (isPlain() && review.work && !$('review').hidden) { if (reviewer()) askName(false); render(false); } });
+  // (The suggestions are drawn again: not under a press on one of their buttons, which is what took the focus from the name.)
+  const named = () => { if (isPlain() && review.work && !$('review').hidden) { if (reviewer()) askName(false); render(false); } };
+  for (const id of ['reviewer', 'orcid']) $(id).addEventListener('change', () => { remember(); whenReleased(named); });
   { const r = remembered(); $('reviewer').value = r.name || ''; $('orcid').value = r.orcid || '';
     // Written back as checked (remembered), so that an ORCID that is not one is not kept, nor listed in the panel; nothing usable, nothing kept.
     try { if (localStorage.getItem(REVIEWER_KEY) !== null) { if (r.name) localStorage.setItem(REVIEWER_KEY, JSON.stringify(r)); else localStorage.removeItem(REVIEWER_KEY); } } catch {} }

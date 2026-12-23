@@ -20,6 +20,7 @@ import {
 } from '../engine/krisis/wikidata.js';
 import { searchPreview, runWikidataSearch, readContribs, readEntities } from '../engine/krisis/wikidata-search.js';
 import { sha256 } from '../lib/sha256.js';
+import { label, whenReleased } from '../lib/press.js';
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -48,11 +49,11 @@ export function mountWikidata(host) {
   if (!q('statements').children.length) q('statements').innerHTML = `<legend>${escapeHtml('Statements to write')}</legend>` + STATEMENTS.map((k) => `<label><input type="checkbox" data-statement="${k}" checked> <span></span></label>`).join('');
   for (const k of STATEMENTS) q('statements').querySelector(`[data-statement="${k}"]`).nextElementSibling.textContent = T.statements[k];
   q('lang-label').textContent = T.langLabel;
-  q('download').textContent = T.download;
+  label(q('download'), T.download);
   q('howto').innerHTML = T.howTo.map((h) => `<li>${escapeHtml(h)}</li>`).join('');
   q('links').innerHTML = [[QUICKSTATEMENTS, 'QuickStatements'], [EDIT_GROUPS, 'Edit groups'], [BOT_REQUESTS, 'Bot approval'], [WIKIPROJECT, 'WikiProject Historical Place']].map(([u, t]) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t} ↗</a>`).join(' · ');
-  q('paste-label').textContent = T.pasteLabel; q('check').textContent = T.check; q('user-label').textContent = T.userLabel; q('read').textContent = T.readMine; q('batch-label').textContent = T.batchChoose;
-  q('record').textContent = T.record(0);
+  q('paste-label').textContent = T.pasteLabel; label(q('check'), T.check); q('user-label').textContent = T.userLabel; label(q('read'), T.readMine); q('batch-label').textContent = T.batchChoose;
+  label(q('record'), T.record(0));
   }
   statics();
 
@@ -168,15 +169,16 @@ export function mountWikidata(host) {
     const list = q('ids');
     list.innerHTML = checked.map((c) => `<li><span class="iri">${escapeHtml(c.iri)}</span>: <strong>${escapeHtml(c.qid)}</strong> ${escapeHtml(c.missing ? 'Not recorded: there is no such item in Wikidata.' : c.verified.ok ? T.verified(c.verified) : T.notVerified(c.verified))}${c.recorded ? ' Recorded.' : ''}</li>`).join('');
     const n = checked.filter((c) => c.verified?.ok && !c.recorded).length;
-    q('record').hidden = !n; q('record').textContent = T.record(n); q('record').disabled = host.busy();
+    q('record').hidden = !n; label(q('record'), T.record(n)); q('record').disabled = host.busy();
   }
 
   // ---- edits: the statements, the language, a description, a kind, a place left out ----
+  const changed = () => whenReleased(host.changed);   // (drawn again: not under a press on a button of the list, which a description, left, comes before)
   el.addEventListener('change', async (e) => {
     const m = mint(); if (!m) return;
     const t = e.target;
-    if (t.matches('[data-statement]')) { m.options.statements = { ...m.options.statements, [t.dataset.statement]: t.checked }; invalidate(); host.changed(); }
-    else if (t.id === 'wikidata-lang') { const v = t.value.trim(); m.options.lang = v && wdLang(v) ? wdLang(v) : null; t.value = m.options.lang || ''; invalidate(); host.changed(); }
+    if (t.matches('[data-statement]')) { m.options.statements = { ...m.options.statements, [t.dataset.statement]: t.checked }; invalidate(); changed(); }
+    else if (t.id === 'wikidata-lang') { const v = t.value.trim(); m.options.lang = v && wdLang(v) ? wdLang(v) : null; t.value = m.options.lang || ''; invalidate(); changed(); }
     else if (t.id === 'wikidata-consent') {
       if (t.checked) {
         const who = host.reviewer();
@@ -186,9 +188,9 @@ export function mountWikidata(host) {
         if (!gate) { t.checked = false; note.batch = T.consentNoLicence; draw(); return; }
         try { m.consent = consentRecord({ by: who, licence: gate.licence }); } catch (err) { t.checked = false; note.batch = err.message; draw(); return; }
       } else m.consent = null;
-      note.batch = ''; host.changed();
-    } else if (t.matches('[data-description]')) { const iri = t.closest('li').dataset.iri; m.items[iri] = { ...(m.items[iri] || {}), description: t.value }; if (!t.value.trim()) delete m.items[iri].description; invalidate(); host.changed(); }
-    else if (t.matches('[data-kind]')) { const iri = t.closest('li').dataset.iri; m.items[iri] = { ...(m.items[iri] || {}) }; if (t.value) m.items[iri].kind = t.value; else delete m.items[iri].kind; invalidate(); host.changed(); }
+      note.batch = ''; changed();
+    } else if (t.matches('[data-description]')) { const iri = t.closest('li').dataset.iri; m.items[iri] = { ...(m.items[iri] || {}), description: t.value }; if (!t.value.trim()) delete m.items[iri].description; invalidate(); changed(); }
+    else if (t.matches('[data-kind]')) { const iri = t.closest('li').dataset.iri; m.items[iri] = { ...(m.items[iri] || {}) }; if (t.value) m.items[iri].kind = t.value; else delete m.items[iri].kind; invalidate(); changed(); }
   });
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); const m = mint(); if (!b || !m) return;

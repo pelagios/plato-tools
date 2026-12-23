@@ -6,6 +6,7 @@
 // The page's parts are in src/page/, each a module; what they share is in src/page/shared.js. None does anything to another as
 // it is loaded: the page starts here, and in this order, which matters (listeners on one element are heard in the order
 // they were added; the address is read before a workflow is taken up; the engine is started last).
+import { listenForPresses } from './lib/press.js';
 import { wireActions, startWorker } from './page/run.js';
 import { wirePicker, wireDrop } from './page/files.js';
 import { storageProbe } from './page/storage.js';
@@ -31,6 +32,9 @@ import { wireLookup, wireLookupButtons } from './page/lookup.js';
 import { wireToken } from './page/lookup-service.js';
 import { mountWikidataPanel } from './page/wikidata.js';
 import { wireRegions } from './page/regions.js';
+
+// First, so that what is drawn again knows of a button held down.
+listenForPresses();
 
 // Step 1 and step 2: the table, the files and the buttons.
 wireColumnOffers();

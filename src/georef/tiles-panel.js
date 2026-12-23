@@ -24,6 +24,7 @@
 import * as permissions from '../lib/permissions.js';
 import { MAX_TILES, RUN_FILE, LEGACY_FILES, runFiles, headChecksum, foldOver, zoomChoice, tilePlan, estimate, roomNeeded, boundsOf, resolutionAt, beyondWorld } from '../engine/georef/warp.js';
 import { tilesMetadata, fitIsOf } from '../engine/georef/author.js';
+import { whenReleased } from '../lib/press.js';
 import { FOLDER } from '../lib/georef-kept.js';
 import { outputNames } from './image.js';
 import workerUrl from './tiler.worker.js?worker&url';
@@ -363,7 +364,7 @@ export function tilesPanel(c) {
   function listen() {
     $('tiles').addEventListener('change', (e) => {
       if (e.target.name === 'georef-tiles-format' && e.target.checked && (e.target.value === 'png' || e.target.value === 'webp')) { format = e.target.value; render(); }
-      else if (e.target.id === 'georef-tiles-zoom') { const z = Number(e.target.value); zoom = Number.isInteger(z) ? z : null; render(); }
+      else if (e.target.id === 'georef-tiles-zoom') { const z = Number(e.target.value); zoom = Number.isInteger(z) ? z : null; whenReleased(render); }
     });
     $('tiles-start').onclick = start;
     $('tiles-cancel').onclick = cancel;

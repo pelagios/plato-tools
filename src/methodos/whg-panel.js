@@ -6,6 +6,7 @@ import { fmtBytes } from '../engine/words.js';
 import { whyWords, shareLink, ENROL, WorkbenchError, WORDS, capWords } from '../engine/workbench.js';
 import { stateOf, fromSnapshot } from './whg.js';
 import { el, show, q } from './rows.js';
+import { label } from '../lib/press.js';
 
 /** The part "In the World Historical Gazetteer" of the tracker's folded project, and the list of your projects there. */
 export function mountWhgPanel(ctx) {
@@ -74,7 +75,7 @@ export function mountWhgPanel(ctx) {
     whgUnshareB.hidden = !l?.shared;
     whgHistoryB.hidden = !l;
     if (!l) whgHistoryBox.hidden = true;
-    whgShareB.textContent = l?.shared ? 'Show the read-only link' : 'Share a read-only link';
+    label(whgShareB, l?.shared ? 'Show the read-only link' : 'Share a read-only link');
     if (!projectEl.open) return;   // what follows is measured only while it is shown
     const review = page.review?.() || null;   // serialised once here, for the digest and the plan
     const now = stateOf(ctx.toSave(), review?.text ?? null);

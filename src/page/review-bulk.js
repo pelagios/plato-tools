@@ -7,6 +7,7 @@ import { $, state, page, review, escapeHtml, isPlain } from './shared.js';
 import { saves, reviewer, reviewerProblem, showWarning, askName, toDecide, goTo, foldHow } from './review.js';
 import { progressChanged } from './review-kept.js';
 import { candLabel, placeId, toldBy, render } from './review-place.js';
+import { label } from '../lib/press.js';
 
 // ---- Krisis × Methodos (#28): WHG's guards, the bulk accept, flags, notes and row states ------------------
 // Nothing is accepted for the reviewer: the bulk accept runs only when its button is pressed, takes the
@@ -46,7 +47,7 @@ export function drawBulk() {
   document.querySelector('label[for="review-order"]').textContent = GW.orderLabel; document.querySelector('label[for="bulk-type"]').textContent = GW.typeLabel;
   for (const o of $('review-order').options) o.textContent = GW.orders[o.value];
   if (plain) foldHow();
-  $('bulk-accept').textContent = GW.accept(n);
+  label($('bulk-accept'), GW.accept(n));
   $('bulk-accept').disabled = !n || page.busy || !!page.looking;
   $('bulk-accept').hidden = plain && !n;
   $('bulk-clear').hidden = !plain || !n; $('bulk-clear').textContent = plain && n ? `${savedAs($('bulk-type').value, n)} ${GW.clear}` : '';

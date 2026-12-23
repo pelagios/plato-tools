@@ -17,6 +17,7 @@ import { MAX_TILES, MEASURED_TIFF, foldOver, zoomChoice, tilePlan, boundsOf, res
 import { MAX_TIFF_BYTES, tiffBudget, warpedBudget, largestFittingZoom } from '../engine/georef/tiff-tiles.js';
 import { tiffDescription } from '../engine/georef/geotiff.js';
 import { fitIsOf } from '../engine/georef/author.js';
+import { whenReleased } from '../lib/press.js';
 import { FOLDER } from '../lib/georef-kept.js';
 import { outputNames } from './image.js';
 import workerUrl from './geotiff.worker.js?worker&url';
@@ -315,7 +316,7 @@ export function geotiffPanel(c) {
   function listen() {
     $('gt').addEventListener('change', (e) => {
       if (e.target.name === 'georef-gt-kind' && e.target.checked && (e.target.value === 'flat' || e.target.value === 'warped')) { kind = e.target.value; render(); }
-      else if (e.target.id === 'georef-gt-zoom') { const z = Number(e.target.value); zoom = Number.isInteger(z) ? z : null; render(); }
+      else if (e.target.id === 'georef-gt-zoom') { const z = Number(e.target.value); zoom = Number.isInteger(z) ? z : null; whenReleased(render); }
     });
     $('gt-start').onclick = start;
     $('gt-cancel').onclick = cancel;

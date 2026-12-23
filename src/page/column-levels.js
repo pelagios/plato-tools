@@ -3,6 +3,7 @@ import { COLUMN_WORDS } from '../engine/words.js';
 import { levelChoices, isCountryHeading } from '../engine/hermes/columns.js';
 import { COUNTRY_HINT } from '../engine/plain.js';
 import { $, table, escapeHtml, isPlain } from './shared.js';
+import { whenReleased } from '../lib/press.js';
 import { renderColumnWarnings } from './columns.js';
 import { lockColumns } from './column-offers.js';
 
@@ -89,5 +90,5 @@ export function chooseSplit(i, what, el) {
   }
   table.columns.reasons[h] = W.youChose;
   $(`column-why-${i}`).textContent = W.youChose;
-  renderColumnWarnings();
+  whenReleased(renderColumnWarnings);
 }

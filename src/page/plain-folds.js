@@ -18,6 +18,7 @@ import { reviewWork, tokenHelp } from './lookup-service.js';
 import { wikidata } from './wikidata.js';
 import { citedSources } from './lookup-place.js';
 import { hasRegions, drawRegions, regionIdentityWords } from './regions.js';
+import { label } from '../lib/press.js';
 
 // What step 2 holds besides a workflow step's own action, by a key: in a scholar-facing workflow each is put into the fold
 // "More options (for experts)" (#expert) unless it is the step's own, and put back where it was when the workflow is left.
@@ -70,7 +71,7 @@ export function foldParts(plain) {
 function plainWords(plain) {
   foldParts(plain);
   for (const [e, own] of OWN_WORDS) e.textContent = plain ? (PLAIN_PANEL[e.dataset.plainWords] ?? PLAIN_FINISH[e.dataset.plainWords] ?? PLAIN_SUGGESTIONS[e.dataset.plainWords]) : own;
-  $('convert').textContent = plain && methodos?.targetAt?.()?.choices?.length ? 'Download' : 'Convert';
+  label($('convert'), plain && methodos?.targetAt?.()?.choices?.length ? 'Download' : 'Convert');
   for (const [o, own] of OWN_PARTS) o.textContent = plain ? PLAIN_PARTS[o.value] : own;
   finishWords(plain);
   // The preview puts the queries exactly as sent where they belong (the fold, or under its own words), and a review open says what saving cites in the

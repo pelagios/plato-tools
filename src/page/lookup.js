@@ -22,6 +22,7 @@ import { render } from './review-place.js';
 import { reorder } from './review-bulk.js';
 import { manifests, token, gazetteerFetch, whgLookup, mayLookUp, needsLine, showTokenBox, focusToken, reviewWork, shortName, scrub, lookupSay, lookupFailed, anyAnswer, lookupState, refusedAt } from './lookup-service.js';
 import { hasRegions, showRegionOffer, drawRegions } from './regions.js';
+import { label, whenReleased } from '../lib/press.js';
 
 // Krisis: gazetteer lookup (online, optional). The places of the dataset are looked up in WHG, or
 // another reconciliation service, and what is found is added to the review on screen (or begins one).
@@ -150,12 +151,13 @@ function allowShown(svc) {
   card.hidden = !on;
   if (!on) return;
   const st = permissions.state('gazetteer', 'whg'), w = ALLOW_WHG[st === 'never' ? 'never' : st === 'allowed' ? 'reload' : 'allow'];
-  $('lookup-allow').textContent = w.button; $('lookup-allow-why').textContent = w.why(permissions.keepWorkingData());
+  label($('lookup-allow'), w.button); $('lookup-allow-why').textContent = w.why(permissions.keepWorkingData());
   // Allowed by this click and no other, in the one place the page records it (the host's allowWhg, methodos-host.js).
   $('lookup-allow').onclick = () => (st === 'never' ? permissions.open({ focus: permissions.keyOf('gazetteer', 'whg') }) : methodos.allowWhgHere(st !== 'allowed'));
   methodos?.onePrimary?.();
 }
-export async function refreshPreview() {
+export const refreshPreview = () => whenReleased(drawPreview);   // (never while a button is held: Send would be disabled under the pointer)
+async function drawPreview() {
   const box = $('lookup-preview'), send = $('lookup-send'), run = ++previewRun;
   if (!$('lookup').open) return;
   const svc = lookupService();
@@ -190,14 +192,14 @@ export async function refreshPreview() {
   box.innerHTML = `<p>${at ? said.replace(at, ` sent as <code class="code-chip">${escapeHtml(p.lang)}</code>, `) : said}</p>`
     + (p.first.length ? (folded ? '' : queries) : `<p${nothing === LOOKUP_WORDS.noPlaces ? '' : ' class="warn" id="lookup-no-ids"'}>${escapeHtml(nothing)}</p>`);
   $('lookup-expert-sent').innerHTML = folded && queries ? `<p class="lookup-sent">${escapeHtml(LOOKUP_SENT)}</p>${queries}` : '';
-  send.textContent = LW.send(p.queries, shortName(svc.service));
+  label(send, LW.send(p.queries, shortName(svc.service)));
   // In a scholar-facing workflow: what leaves the computer said whole and once, beside the button; the rest folded (plain-steps.js, lookupSends).
   if (folded && p.queries) {
     const keys = [...new Set(planned.queries.flatMap((q) => Object.keys(q.params || {})))];
     const w = lookupSends(p, { keys, whg: !!svc.whg, name: shortName(svc.service), perDay: svc.whg ? WHG_REQUESTS_A_DAY : null, within: hasRegions() && workflowStep?.op === 'lookup' }), para = (t) => (t ? `<p>${escapeHtml(t)}</p>` : '');
     box.innerHTML = `<p class="lookup-sends">${escapeHtml(w.sent)}</p>${para([w.wait, w.cost].filter(Boolean).join(' '))}${para([...w.notes, noIds ? LOOKUP_WORDS.someNoIds(noIds) : ''].filter(Boolean).join(' '))}`
       + `<details class="lookup-more"><summary>Details</summary><ul>${w.details.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul></details>`;
-    send.textContent = lookUpButton(p.places, shortName(svc.service));
+    label(send, lookUpButton(p.places, shortName(svc.service)));
   }
   send.disabled = !p.queries || !!page.looking;
   // Gone back to with its answers kept: with nothing left to ask, the way on is "Go on to your suggestions", not a Send of nothing.
@@ -317,7 +319,7 @@ export async function offerResume(svc) {
   const b = $('lookup-resume');
   if (!p.queries) { b.hidden = true; return; }
   afterStop = true;
-  b.textContent = isPlain() ? LOOKUP_WORDS.others(p.places) : LW.resume(p.queries); b.hidden = !mayLookUp(svc);
+  label(b, isPlain() ? LOOKUP_WORDS.others(p.places) : LW.resume(p.queries)); b.hidden = !mayLookUp(svc);
 }
 /** Give what was typed in the token field (never what a browser filled in: token-field.js), for the tab. */
 export function commitToken() { giveToken(token, $('whg-token')); }
@@ -341,7 +343,7 @@ export function wireLookup() {
   });
   $('lookup').addEventListener('toggle', () => { if ($('lookup').open) { fillChoices(); refreshPreview(); } });
   // One click for "places without a gazetteer link" (lookup.js 'nolink'); the preview then says how many.
-  $('lookup-only-unlinked').textContent = LW.onlyUnlinked;
+  label($('lookup-only-unlinked'), LW.onlyUnlinked);
   $('lookup-only-unlinked').onclick = () => { $('lookup-places').value = 'nolink'; refreshPreview(); };
   $('lookup').addEventListener('change', (e) => {
     if (e.target.id === 'whg-token') return commitToken();
@@ -358,7 +360,7 @@ export function wireLookup() {
   });
 }
 export function wireLookupButtons() {
-  languageCombobox($('lookup-lang'), { onClose: showLangProblem });
+  languageCombobox($('lookup-lang'), { onClose: () => whenReleased(showLangProblem) });
   $('lookup-send').onclick = () => lookUp();
   $('lookup-stop').onclick = () => page.looking?.abort();
   $('lookup-resume').onclick = () => { $('lookup-resume').hidden = true; if (afterStop) lookUp({ which: 'pending' }); };

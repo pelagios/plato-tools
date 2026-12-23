@@ -7,6 +7,7 @@ import { noStorage } from './storage.js';
 import { reportHtml } from './results.js';
 import { columnOptions, isTable, sheetOption } from './columns.js';
 import { teiKeys, spellings, readingOptions, readingProblem, readingMessage } from './reading.js';
+import { label } from '../lib/press.js';
 
 // ---- Hermes: the preview of the first records -------------------------------------------------------
 // For a table of places, a TEI edition or W3C Web Annotations (the formats src/engine/hermes/preview.js
@@ -27,7 +28,7 @@ function previewReady() {
 }
 export function gatePreview() {
   const b = $('preview');
-  b.textContent = PREVIEW_WORDS.button(PREVIEW_N);
+  label(b, PREVIEW_WORDS.button(PREVIEW_N));
   b.setAttribute('data-tip', PREVIEW_WORDS.tip);
   b.closest('.previewing').hidden = !previewable();
   b.disabled = page.busy || noStorage || !!page.looking || !!state.previewPending || !previewReady();   // Krisis: nor while a lookup runs

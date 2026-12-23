@@ -9,6 +9,7 @@ import { lower } from './layout.js';
 import { MODEL, mapOffer, PLAIN_ASKS, PLAIN_BASE, notIncluded } from '../engine/plain-steps.js';
 import { GEOREF_STEPS, TOOL_LINKS, WHG_STEPS, WHG_SITE, EXAMPLES, runs } from './steps.js';
 import { cannotItems, reduceMotion, el, show, stepList, q } from './rows.js';
+import { label } from '../lib/press.js';
 
 /** The interview: its questions, its verdict, and the starting of a workflow (its state from then on is the tracker's). */
 export function mountInterview(ctx) {
@@ -147,7 +148,7 @@ export function mountInterview(ctx) {
       planEl.append(el('p', { className: 'track-note track-before track-needs-whg' }, 'Looking the places up needs an account with the World Historical Gazetteer, and its token: the account is free, at ', a,
         ', and the token is on your profile there. The steps before the lookup need neither, and nothing is sent to the gazetteer until you allow it.'));
     }
-    startB.textContent = `${plainChoice() ? 'Start' : 'Follow'} “${p.title}”`; startB.hidden = false;
+    label(startB, `${plainChoice() ? 'Start' : 'Follow'} “${p.title}”`); startB.hidden = false;
     planEl.hidden = false;
   }
 

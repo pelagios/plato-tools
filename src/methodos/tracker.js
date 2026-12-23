@@ -14,6 +14,7 @@ import { PLAIN_COLUMNS } from '../engine/plain-columns.js';
 import { chooseTable, doneWords, locatePlain, LOCATE_PLAIN, lookAtMap } from '../engine/plain-steps.js';
 import { VIEW, onMap, mapWords, GEOREF_STEPS, georefOpen, PRESS, RECORDS, PAGE_TOOL, WHG_STEPS, runs } from './steps.js';
 import { cannotItems, el, show, q } from './rows.js';
+import { label } from '../lib/press.js';
 
 /** The tracker: render(), and what to do next in words. */
 export function mountTracker(ctx) {
@@ -144,7 +145,7 @@ export function mountTracker(ctx) {
     tSaid.textContent = [where, run, message].filter(Boolean).join(' ');
     // Not for the map's step: its download in Chora does it (mapped), and nothing chosen here could.
     doneB.hidden = !(s && op.kind === 'interactive' && s.op !== 'map.export' && !(plain && s.op === 'review') && !ctx.changed && ctx.wf);   // (in plain words the review has one button at its end, which does this step too: src/app.js, saveAndGoOn)
-    doneB.textContent = plain ? doneWords(s?.op, ctx.onMapNow(), !!page.pasted?.()) : doneWords();
+    label(doneB, plain ? doneWords(s?.op, ctx.onMapNow(), !!page.pasted?.()) : doneWords());
     if (plain && s) {
       // Not before it could be said: while the rows need numbers (that button goes on by itself), and until every region is settled.
       if (s.op === 'read.columns' && page.needsIds?.()) doneB.hidden = true;
@@ -153,13 +154,13 @@ export function mountTracker(ctx) {
     asIsB.hidden = !(s && s.op === 'place' && ctx.asIs === s.id && ctx.wf && !ctx.changed);
     backB.disabled = !ctx.wf || ctx.changed || !ctx.wf.steps.some((x) => x.state === 'done');
     restartB.hidden = ctx.changed?.action !== 'changed';
-    leaveB.textContent = ctx.centred ? FLOW.leave : !shown ? 'Discard this workflow' : 'Leave the workflow';
+    label(leaveB, ctx.centred ? FLOW.leave : !shown ? 'Discard this workflow' : 'Leave the workflow');
     leaveB.classList.toggle('link', ctx.centred);
     downloadB.hidden = !ready;
     // The one link to where the step is done: Chora's map, or the map-image tool (hidden while that is shown: styles.css).
     const inGeoref = !!s && GEOREF_STEPS.has(s.op);
     choraB.hidden = !(s && (onMap(s.op) || inGeoref) && ctx.wf && !ctx.changed);
-    choraB.textContent = inGeoref ? georefOpen() : mapWords(s?.op, plain);
+    label(choraB, inGeoref ? georefOpen() : mapWords(s?.op, plain));
     choraB.setAttribute('href', inGeoref ? '#georef' : '#chora');
     // The locate step's own controls: the box for sources with no licence stated (only where ticking it would use more), the one
     // press, a way on without, a way to count again after a failure; and, once done, a way to undo while it is the last step done.
@@ -180,45 +181,45 @@ export function mountTracker(ctx) {
       locWho.classList.toggle('warn', !held && !fromReview);
     }
     locGoB.hidden = !(lc && lc.use);
-    if (lc?.use) locGoB.textContent = (plain ? LOCATE_PLAIN : LOCATE_TEXT).go(lc.use);
+    if (lc?.use) label(locGoB, (plain ? LOCATE_PLAIN : LOCATE_TEXT).go(lc.use));
     locSkipB.hidden = !(atLoc && ctx.loc.state !== 'asking');
-    locSkipB.textContent = LOCATE_TEXT.skip(lc?.use || 0);
+    label(locSkipB, LOCATE_TEXT.skip(lc?.use || 0));
     locAgainB.hidden = !(atLoc && ctx.loc.state === 'failed' && !!ctx.loc.files);
     locUndoB.hidden = !ctx.locateUndoable();
     locEl.hidden = locUnknownP.hidden && locGoB.hidden && locSkipB.hidden && locAgainB.hidden && locUndoB.hidden;
     if (ready && !ctx.centred) {
-      downloadB.textContent = `Download ${names(main)}`;
+      label(downloadB, `Download ${names(main)}`);
       tList.querySelector('li.is-current .track-body')?.append(el('span', { className: 'track-run', textContent: 'Ready to download' }));
     }
     const begun = ctx.wf ? ctx.wf.files[fileKey(recipeOf(ctx.wf) || { files: {} })] : null;
     const needStart = !shown || (main && begun && main.every((r) => begun.some((x) => x.sha256 === r.sha256)) && !sameRefs(main, ctx.chosenRefs) && !main.every((r) => !!heldFor(r)));
     pickB.hidden = !needStart;
-    pickB.textContent = ctx.keptHandle && ctx.wf ? `Open ${ctx.keptHandle.name} again` : 'Choose the file';
+    label(pickB, ctx.keptHandle && ctx.wf ? `Open ${ctx.keptHandle.name} again` : 'Choose the file');
     const usable = main && !sameRefs(main, ctx.chosenRefs) && main.every((r) => !!heldFor(r)) ? main : null;
-    useB.hidden = !usable || needStart; if (usable) useB.textContent = `Use ${names(usable)}${fromWhere(ctx.wf, s, usable)}`;
+    useB.hidden = !usable || needStart; if (usable) label(useB, `Use ${names(usable)}${fromWhere(ctx.wf, s, usable)}`);
     reopenB.hidden = !partial;
     reviewB.hidden = !toReview;
     compareB.hidden = !toCompare || needStart || !!usable;
-    if (toCompare) compareB.textContent = `Compare with ${names(toCompare)}${fromWhere(ctx.wf, s, toCompare)}`;
-    if (toReview) reviewB.textContent = `Open the review (${toReview.name})`;
+    if (toCompare) label(compareB, `Compare with ${names(toCompare)}${fromWhere(ctx.wf, s, toCompare)}`);
+    if (toReview) label(reviewB, `Open the review (${toReview.name})`);
     if (ctx.centred && s) {
       // A step that is about to run by itself, or is running, has no button; its file is put in place without a word.
       const mine = usable && startFiles(ctx.wf).some((r) => usable.some((u) => u.sha256 === r.sha256)), moving = ctx.going === s.id || s.state === 'running';
       const ready_ = !!ctx.wf && !ctx.changed && !moving && !needStart && !usable && !toCompare;
-      if (usable) useB.textContent = mine ? FLOW.goOnWith.mine(names(usable)) : FLOW.goOnWith.made;
-      if (toCompare) compareB.textContent = FLOW.compareAgain;
+      if (usable) label(useB, mine ? FLOW.goOnWith.mine(names(usable)) : FLOW.goOnWith.made);
+      if (toCompare) label(compareB, FLOW.compareAgain);
       if (moving) for (const b of [useB, compareB, reviewB]) b.hidden = true;
       runB.hidden = !(ready_ && (runsItself(ctx.wf.recipe.key, s.id) || RECORDS.has(s.op)));
-      runB.textContent = s.title;
+      label(runB, s.title);
       if (!runB.hidden) reviewB.hidden = true;
       onB.hidden = !(ready_ && s.op === 'lookup' && ctx.wf.earlier?.answered && heldFor(ctx.wf.earlier.work[0]));
-      onB.textContent = FLOW.goOnToReview;
+      label(onB, FLOW.goOnToReview);
       // The file made and not yet on the computer: the same press again, and the list of formats beside it.
       downloadB.hidden = ctx.made?.id !== s.id;
-      if (!downloadB.hidden) downloadB.textContent = FLOW.download.again(ctx.made.name);
+      if (!downloadB.hidden) label(downloadB, FLOW.download.again(ctx.made.name));
       if (s.op === 'review' && toReview) doneB.hidden = true;   // nothing is decided on a review that is not open
     } else runB.hidden = onB.hidden = true;
-    if (partial) reopenB.textContent = heldFor(partial) ? `Reopen ${partial.name}` : `Choose ${partial.name} again`;
+    if (partial) label(reopenB, heldFor(partial) ? `Reopen ${partial.name}` : `Choose ${partial.name} again`);
     if (s && !ctx.changed && !ctx.viewing) {
       const p = ctx.wf ? { title: recipeOf(ctx.wf)?.title } : plan(ctx.pending.key, ctx.pending.answers);
       // The locate step has no tool of its own in the centre: what it would do is said there too, as in the tracker.
