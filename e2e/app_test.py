@@ -2052,6 +2052,8 @@ def krisis_wikidata_case(page, tmp, url):
         route.fulfill(status=404, headers={'Access-Control-Allow-Origin': '*'}, body='{}')
     wd = re.compile(r'^https?://([^/]*\.)?wikidata\.org/')
     page.route(wd, fake_wikidata)
+    # WHG is allowed here, so the review asks it for the labels of the kinds of place: none is needed.
+    page.route(WHG_HOSTS, lambda route: route.fulfill(status=200 if route.request.url.endswith('/types/vocab/') else 404, headers={'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Content-Type': 'application/json'}, body='{"byId": {}}'))
     page.on('request', lambda r: asked.append(r.url) if 'wikidata.org' in r.url else None)
     page.on('console', lambda m: consoled.append(m.text))
     PERM = '#wikidata-permission'
@@ -2250,7 +2252,7 @@ def krisis_wikidata_case(page, tmp, url):
     check('Wikidata items: Finish writes one attestation per place, its identity to the new item, citing Wikidata, with no address with @ in it anywhere',
           'Wikidata (https://www.wikidata.org/)' in f.get('cites', '') and ids == [(a + 'kirkby', 'http://www.wikidata.org/entity/Q78', 'exactMatch', 'Wikidata'), (a + 'newstead', 'http://www.wikidata.org/entity/Q77', 'exactMatch', 'Wikidata')]
           and '@example' not in json.dumps(f.get('out')) and all('krisis-wikidata 1' in x.get('notes', '') for x in atts), {k: f.get(k) for k in ('timed out', 'action', 'phase', 'outputs', 'warning', 'askName', 'finishDisabled', 'cites', 'error', 'report')} if not atts else ids)
-    page.unroute(wd)
+    page.unroute(wd); page.unroute(WHG_HOSTS)
 
 # Krisis: region review (Methodos #28, stages 3 and 4). WHG is never called: page.route answers for it
 # (as WHG answers a filtered query: `scope`, and for Hoxne within Suffolk a filter it could not apply,
@@ -2872,11 +2874,42 @@ REMOTE = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--url=')), 
 # build was taken for a check of the deployed site. Refuse it rather than guess.
 if '--url' in sys.argv: sys.exit('Give the deployed site as --url=<address>, with an equals sign.')
 
+# No check may ask the World Historical Gazetteer anything: each stands in for it (page.route, ctx.route). A request that no
+# stub answers is stopped here and never sent, and fails the section it was made in (run_section). Every context is given this
+# route as it is made, the last that Playwright asks: one added after it, on the context or on a page, answers first.
+# (Until December 2026 "Wikidata items" asked WHG for its kinds of place, GET /types/vocab/, at every run, and nothing said so.)
+WHG_HOSTS = re.compile(r'^(https?|wss?)://([^/]*\.)?whgazetteer\.org([:/?#]|$)')
+UNANSWERED = []
+def guard_whg():
+    import functools
+    from playwright.sync_api import Browser, BrowserType
+    def stopped(route): UNANSWERED.append(f'{route.request.method} {route.request.url}'); route.abort()
+    def guarded(fn, context):
+        @functools.wraps(fn)
+        def wrapped(self, *a, **kw):
+            made = fn(self, *a, **kw); context(made).route(WHG_HOSTS, stopped); return made
+        return wrapped
+    Browser.new_context = guarded(Browser.new_context, lambda c: c)
+    Browser.new_page = guarded(Browser.new_page, lambda p: p.context)
+    BrowserType.launch_persistent_context = guarded(BrowserType.launch_persistent_context, lambda c: c)
+guard_whg()
+def guards_whg(browser):
+    """Whether that guard does what it says, asked before every run: a request to WHG with no stub is stopped and told of, however the page was made, and one with a stub is neither."""
+    UNANSWERED.clear(); ctx = browser.new_context(); pages = [ctx.new_page(), browser.new_page()]
+    ask = "(u) => fetch(u).then((r) => r.status, () => 'stopped')"
+    try:
+        bare = [p.evaluate(ask, 'https://whgazetteer.org/plato-tools-e2e-guard') for p in pages]; told = list(UNANSWERED)
+        ctx.route(WHG_HOSTS, lambda route: route.fulfill(status=204, headers={'Access-Control-Allow-Origin': '*'}))
+        stubbed = pages[0].evaluate(ask, 'https://whgazetteer.org/plato-tools-e2e-guard')
+        return bare == ['stopped'] * 2 and told == ['GET https://whgazetteer.org/plato-tools-e2e-guard'] * 2 and stubbed == 204 and UNANSWERED == told
+    finally: UNANSWERED.clear(); pages[1].close(); ctx.close()
+
 def ready_to_check(pw):
     """What must hold of the harness itself before any check means anything: it stops the run, and is no check."""
     browser = pw.chromium.launch(headless=True)
     try:
         if not delivers_events(browser): sys.exit('time.sleep() delivers no events here, so a check that waits for a download or a request would be blind: see pause()')
+        if not guards_whg(browser): sys.exit('A request to whgazetteer.org that no stub answers is not stopped, or not told of, here: see guard_whg()')
         if PROVE:
             page = browser.new_page(); page.goto(NOTOOLS)
             if page.url != NOTOOLS: sys.exit(f'--prove-it-fails: the page with no tools reports its address as {page.url!r}, not NOTOOLS: no wait would be cut short')
@@ -3322,6 +3355,7 @@ def run_section(name, fn, given):
         traceback.print_exc()
         check(f'the section {name} runs to its end', False, f'{type(e).__name__}: {e}')
     finally: stop_fixtures()
+    if UNANSWERED: check(f'the section {name} asks the World Historical Gazetteer nothing that no stub answers', False, sorted(set(UNANSWERED))); UNANSWERED.clear()
     print(f'  section {name}: {len(results) - n} checks, {time.time() - t0:.0f} s', flush=True)
     return ended
 
@@ -4496,11 +4530,13 @@ def chora_seams_checks(pw, url, tmp):
         # is on return): not taken as the result silently. Said, with two ways on, each tried here: "Nothing
         # to draw: go on with this dataset", which completes the step with it; or another file chosen (as
         # the file saved in Chora would be), which completes it with that one.
-        ctx = fresh()
-        got = {}
+        # Each way in a browser of its own. In one, the first way's workflow, whose next step runs by itself once this one is done,
+        # was at times saved again after the second's was put beside it, and a reload takes up the one saved last: the step waited
+        # for was then done already, and the wait for it to be the current one ran out (plato-tools#41).
+        got = {}; ctxs = []
         try:
-            p = hooked(main_ready(ctx.new_page()))
             for way in ('nothing to draw', 'another file'):
+                ctxs.append(fresh()); p = hooked(main_ready(ctxs[-1].new_page()))
                 p.evaluate('([t, a]) => window.__methodos_e2e.placeAtKept("As it went", "name,lat,lon\\nAbingdon,51.67,-1.28\\n", t, a)', [ant.read_text(), 'applied.json'])
                 p.reload(); wait_state(p, lambda s: s.get('phase') in ('ready', 'detecting', 'detected'), T(30), 'ready'); hooked(p)
                 if not detected_again(p, ['applied.json']): return False, {**got, way: 'not chosen again'}
@@ -4527,7 +4563,8 @@ def chora_seams_checks(pw, url, tmp):
                      and g['after']['steps'].get('place') == 'done' and not g['offered after'] for g in (n, a))
             ok = ok and n['done with'] == ['applied.json'] and a['done with'][-1:] == ['drawn-elsewhere.json']
             return ok, {k: {'refused': g['refused']['message'][:240], 'done with': g['done with'], 'after': g['after']['message'][:200], 'steps': g['after']['steps']} for k, g in got.items()}
-        finally: ctx.close()
+        finally:
+            for c in ctxs: c.close()
     attempt('Chora\'s seams: "This step is done" at Chora\'s step with the dataset that went there unchanged is not taken silently: it says so, and "Nothing to draw" or another file chosen each completes the step', as_it_went)
 
     def off_in_chora():
@@ -20233,5 +20270,101 @@ def site_layout_checks(pw, url, tmp):
     finally:
         browser.close()
         for s in servers: s.shutdown()
+
+# ---- WebKit, the engine of Safari ------------------------------------------------------------------------
+# A few checks in Playwright's WebKit build (Linux's, which is not Safari itself), of what it does unlike the other engines: a
+# press on a button whose words are written again as the field left tells its change; a file held by another tab refused with an
+# InvalidStateError; a storage refused, and a download stopped, in words of its own. The rest is checked in Chromium, and is
+# not run again here, so that the gates stay quick.
+def webkit_checks(pw, url, tmp):
+    base = url.rstrip('/') + '/'; at = NOTOOLS if PROVE else base; n = [0]
+    cors = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type, accept', 'Content-Type': 'application/json'}
+    GRANT = """() => localStorage.setItem('plato-tools.permissions', JSON.stringify({ version: 1, grants: { 'gazetteer:whg': { state: 'allowed', at: '2026-10-04T10:00:00Z' } } }))"""
+    def opened(engine='webkit', whg=False):
+        """A page in a profile of its own (WebKit gives file storage to no other), started; the lookups it sends WHG's stand-in, counted."""
+        n[0] += 1; ctx = getattr(pw, engine).launch_persistent_context(str(tmp / f'webkit-{n[0]}'), headless=True, viewport={'width': 1440, 'height': 900}, reduced_motion='reduce'); sent = []
+        def stub(route):
+            q = json.loads(route.request.post_data or '{}').get('queries') or {} if route.request.method == 'POST' else {}
+            if q: sent.append(len(q))
+            route.fulfill(status=204 if route.request.method == 'OPTIONS' else 200, headers=cors, body=json.dumps({'byId': {}} if route.request.url.endswith('/types/vocab/') else
+                {'attribution': LOOKUP_ATTRIBUTION, **{k: {'result': [mydata_answer(f'place:gn:{100 + i}', v['query'], [-1.5, 52.5])]} for i, (k, v) in enumerate(q.items())}}))
+        ctx.route(WHG_HOSTS, stub); page = ctx.pages[0] if ctx.pages else ctx.new_page(); page.goto(at)
+        if whg and not PROVE: page.evaluate(GRANT); page.goto(at)
+        if wait_state(page, lambda s: s.get('phase') == 'ready' and s.get('canary') == 'enforced', T(60), 'ready').get('phase') != 'ready': ctx.close(); raise RuntimeError('the page did not start')
+        return ctx, page, sent
+    PRESSES = """(id) => { window.__presses = []; for (const t of ['mousedown', 'change', 'mouseup', 'click']) addEventListener(t, (e) => { if (t === 'change' || e.target.closest?.('button')?.id === id) __presses.push(t); }, true); }"""
+    def pressed(engine, regions, field, typed, hold):
+        """Map your data at its lookup: something typed in a field, and the button pressed at once, once, with no Tab between."""
+        ctx, page, sent = opened(engine, whg=True)
+        try:
+            f = tmp / 'pressed.csv'; f.write_text('id,name,county\n1,Lewes,Sussex\n2,York,Yorkshire\n3,Dover,Kent\n')
+            page.click('#methodos-quick'); page.set_input_files('#picker', [str(f)])
+            until(page, "() => !!document.querySelector('#columns table') && document.querySelector('#columns-regions [data-regions]')?.checkVisibility()", T(30)); page.wait_for_timeout(300)
+            page.click(f'#columns-regions [data-regions="{"yes" if regions else "no"}"]'); page.wait_for_timeout(500); page.click('#methodos-done')
+            go = '#regions-start' if regions else '#lookup-send'
+            page.wait_for_function("(s) => { const b = document.querySelector(s); return b?.checkVisibility() && !b.disabled && /Look up/.test(b.textContent); }", arg=go, timeout=T(60) * 1000)
+            if field != '#whg-token':                                       # the token first, and given by itself
+                page.click('#whg-token'); page.keyboard.type('typed-not-a-token'); page.keyboard.press('Enter')
+                page.evaluate("(s) => { for (let d = document.querySelector(s).closest('details'); d; d = d.parentElement.closest('details')) d.open = true; }", field)
+            page.wait_for_timeout(800); page.evaluate(PRESSES, go[1:]); before = len(sent)
+            page.click(field); page.keyboard.type(typed)
+            page.locator(go).scroll_into_view_if_needed(); page.hover(go); page.mouse.down()
+            if hold: page.wait_for_timeout(hold)
+            page.mouse.up()
+            t0 = time.time()
+            while len(sent) == before and time.time() - t0 < T(8): time.sleep(0.2)
+            told = page.evaluate('() => window.__presses')
+            return before == 0 and len(sent) > 0 and 'change' in told, {'lookups before': before, 'after one press': len(sent), 'told': told}
+        finally: ctx.close()
+    attempt('WebKit: the token typed and the regions\' "Look up" pressed at once: one press sends the lookup', lambda: pressed('webkit', True, '#whg-token', 'typed-not-a-token', 80))
+    attempt('WebKit: the token typed and "Look up … places" pressed at once: one press sends the lookup', lambda: pressed('webkit', False, '#whg-token', 'typed-not-a-token', 80))
+    attempt('WebKit: the dataset\'s language typed and "Look up … places" pressed at once: one press sends the lookup', lambda: pressed('webkit', False, '#lookup-lang', 'en', 80))
+    attempt('Chromium: the token typed and "Look up … places" pressed and released in the same moment: one press sends the lookup', lambda: pressed('chromium', False, '#whg-token', 'typed-not-a-token', 0))
+
+    def second_tab():
+        # The first tab runs a check, and then holds two of the files the runs work in; the second tab's check is refused by the browser.
+        ctx, page, _ = opened()
+        try:
+            f = EX / 'place-centric-constantinople.json'
+            first = run_case(page, [f], 'check', timeout=T(60)); other = ctx.new_page(); other.goto(at); wait_state(other, lambda s: s.get('phase') == 'ready', T(30), 'ready')
+            held = page.evaluate(METHODOS_HOLDER, 2)
+            refused = run_case(other, [f], 'check', timeout=T(60)); said = other.inner_text('#summary')
+            page.evaluate(METHODOS_HOLDER, 'release'); other.wait_for_timeout(1300); after = run_case(other, [f], 'check', timeout=T(60))
+            # And Chora, open in the first, in the second.
+            page.click('#to-chora'); until(page, "() => window.__chora?.phase === 'loaded'", T(60)); other.click('#to-chora'); until(other, "() => ['in-another-tab', 'error', 'loaded'].includes(window.__chora?.phase)", T(60))
+            chora = other.inner_text('#chora-phase')
+            left = other.evaluate("async () => { const n = []; for await (const k of (await navigator.storage.getDirectory()).keys()) if (/probe/.test(k)) n.push(k); return n; }")
+            return (first.get('phase') == 'done' and held == 2 and refused.get('phase') == 'error' and said.startswith('Another tab of PLATO tools in this browser is working on a file.') and after.get('phase') == 'done'
+                    and chora.strip() == 'The map is already open in another tab of this browser. Close it, or use that one.' and left == []), {'first': first.get('phase'), 'held': held, 'said': said[:160], 'browser': refused.get('error'), 'after': after.get('phase'), 'chora': chora[:160], 'left': left}
+        finally: ctx.close()
+    attempt('WebKit: a check while another tab holds the working files, and the map while another tab has it, each say that another tab does; let go, the check runs', second_tab)
+
+    def own_words():
+        # A context with no profile has no file storage in WebKit, as a private window has none; and SQLite's WebAssembly stopped on its way.
+        browser = pw.webkit.launch(headless=True); got = {}
+        try:
+            page = browser.new_page(); page.goto(at if PROVE else base + '#chora')
+            until(page, "() => window.__chora?.phase === 'error'", T(60))
+            got['storage'] = page.evaluate('() => window.__plato.storage'); got['browser'] = page.evaluate('() => window.__chora.error'); got['chora'] = page.inner_text('#chora-phase')
+        finally: browser.close()
+        ctx, page, _ = opened()
+        try:
+            ctx.route(re.compile(r'\.wasm$'), lambda route: route.abort())
+            s = run_case(page, [EX / 'place-centric-constantinople.json'], 'check', timeout=T(60)); got['stopped'] = s.get('error'); got['said'] = page.inner_text('#summary')
+        finally: ctx.close()
+        return got['storage'] == 'refused' and got['chora'].strip() == NO_STORAGE_WORDS and got['said'].strip() == NOT_DOWNLOADED_WORDS, got
+    attempt('WebKit: with no file storage the map says to use an ordinary window, and an engine that could not be downloaded is said as that: neither in the browser\'s own words', own_words)
+
+    def lead():
+        # A table whose own numbers are offered as its ids: asked once every row is counted, after the columns are drawn.
+        ctx, page, _ = opened()
+        try:
+            f = tmp / 'modern names.csv'; f.write_text(MYD_LELAND.replace('Other names', 'Modern name?'))
+            page.click('#methodos-quick'); page.set_input_files('#picker', [str(f)]); until(page, "() => !!document.querySelector('#columns table')", T(30)); page.wait_for_timeout(500)
+            page.click('#columns-total [data-total="out"]'); until(page, "() => !!document.getElementById('columns-own') && !document.getElementById('columns-own').hidden", T(20)); page.wait_for_timeout(500)
+            marked = page.evaluate("() => [...document.querySelectorAll('#workflow-head button.primary')].filter((b) => b.checkVisibility()).map((b) => b.textContent)")
+            return marked == ['Use it'] and page.is_visible('#columns-number'), marked
+        finally: ctx.close()
+    attempt('WebKit: at the columns, where the table\'s own numbers are offered as its ids, "Use it" is the one button marked, not "Number the rows instead"', lead)
 
 if __name__ == '__main__': main()

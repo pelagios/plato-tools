@@ -68,6 +68,7 @@ SECTIONS = [
     ('open-map-workflow', 'open_map_workflow_checks', 24, 1),
     ('site-layout', 'site_layout_checks', 5, 25),
     ('dev-server', 'dev_server_checks', 3, 2),
+    ('webkit', 'webkit_checks', 60, 15),               # Playwright's WebKit, for what Safari does unlike the others
     # Map your data walked through: a script of its own (e2e/walkthrough.py), which the job with this name in its list runs.
     ('walkthrough', None, 60, 30),
 ]
