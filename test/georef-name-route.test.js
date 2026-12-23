@@ -11,6 +11,7 @@ import { controlPoint, pointsCsv, readPointsCsv, scaleWarning } from '../src/eng
 import { createLookup, memoryLedger, WHG_ENDPOINT, GazetteerError } from '../src/engine/gazetteer/index.js';
 import { placeQuery, WHG_REQUESTS_A_DAY } from '../src/engine/krisis/lookup.js';
 import { GEOREF_WORDS as W } from '../src/engine/words.js';
+import { pageSource } from './page-source.js';
 
 const HERTS = { where: { mode: 'place', place: { id: 'gn:2647043', label: 'Hertfordshire' } } };
 const AREA = { where: { mode: 'area', area: { type: 'Polygon', coordinates: [[[-0.6, 51.6], [0.2, 51.6], [0.2, 52.1], [-0.6, 52.1], [-0.6, 51.6]]] } } };
@@ -173,8 +174,8 @@ test('the page: it asks only through the page\'s one lookup, checks the Scope be
   const page = read('src/georef/app.js'), pure = read('src/engine/georef/name-route.js'), propose = read('src/engine/georef/propose.js');
   assert.match(page, /host\.lookup\(\)\.reconcile\(plan\.queries/);
   assert.doesNotMatch(page, /createLookup|\bfetch\(|XMLHttpRequest|sendBeacon/, 'no lookup or request of its own');
-  assert.match(read('src/app.js'), /createLookup\(/, 'the control: the search finds a lookup made where one is (the page\'s)'); assert.match(read('src/chora/basemaps.js'), /\bfetch\(/, 'and a request where one is');
-  assert.match(read('src/app.js'), /lookup: \(\) => whgLookup\(\), onRefused: \(f\) => refusedToo\.add\(f\),\n\s+\/\/ Within the Scope in force/, 'the page gives it its one lookup');
+  assert.match(pageSource(), /createLookup\(/, 'the control: the search finds a lookup made where one is (the page\'s)'); assert.match(read('src/chora/basemaps.js'), /\bfetch\(/, 'and a request where one is');
+  assert.match(pageSource(), /lookup: \(\) => whgLookup\(\), onRefused: \(f\) => refusedToo\.add\(f\),\n\s+\/\/ Within the Scope in force/, 'the page gives it its one lookup');
   // The order of the refusals: the Scope first (nothing is sent with no Where, whatever else stands).
   const [scope, permission, token] = ["refuseName('scope')", "refuseName('permission')", "refuseName('token')"].map((t) => page.indexOf(`{ ${t}; return; }`));
   assert.ok(scope > 0 && scope < permission && permission < token && token < page.indexOf('host.lookup().reconcile'), [scope, permission, token].join(' '));

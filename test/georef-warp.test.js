@@ -21,6 +21,7 @@ import { workOf } from '../src/georef/store.js';
 import { outputNames } from '../src/georef/image.js';
 import { GEOREF_WORDS as WORDS } from '../src/engine/words.js';
 import * as permissions from '../src/lib/permissions.js';
+import { pageSource } from './page-source.js';
 
 // The synthetic map of test/georef-author.test.js: 2000 x 1500 px, 10 m a pixel in Web Mercator, turned 20 degrees.
 const W = 2000, H = 1500, TH = (20 * Math.PI) / 180, S = 10, OX = -20000, OY = 6700000, EXT = Math.PI * 6378137;
@@ -574,7 +575,7 @@ test('the page: the panel says what was tested and what was not, offers PNG firs
   assert.match(panel, /import workerUrl from '\.\/tiler\.worker\.js\?worker&url';/);
   assert.match(panel, /url = permissions\.blobWorkerUrl\(workerUrl\); worker = new Worker\(url, \{ type: 'module' \}\)/); assert.match(panel, /URL\.revokeObjectURL\(run\.url\)/);
   assert.match(panel, /await import\('\.\/tiles-view\.js'\)/); assert.doesNotMatch(panel + app, /^import[^\n]*tiles-view\.js/m);
-  assert.doesNotMatch(read('src/app.js'), /tiles-panel|tiler\.worker|georef\/warp/);
+  assert.doesNotMatch(pageSource(), /tiles-panel|tiler\.worker|georef\/warp/);
   // The file is opened again and held to its checksum before it is saved or shown, and "still here" is said only after that.
   assert.match(panel, /async function save\(\) \{\n    if \(!result\) return;\n    const f = await offered\(\);\n    if \(!f\) \{ await drop\(T\.gone\); return; \}/);
   assert.match(panel, /const f = await offered\(\);\n    if \(!f\) \{ await drop\(T\.gone\); return; \}\n    try \{\n      viewApi \?\?= await import/);

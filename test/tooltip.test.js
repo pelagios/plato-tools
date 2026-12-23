@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { place, clearOf, anchorOf } from '../src/lib/tooltip.js';
+import { pageFiles } from './page-source.js';
 
 const view = { width: 1000, height: 800 };
 const box = (left, top, w = 40, h = 20) => ({ left, top, right: left + w, bottom: top + h });
@@ -92,7 +93,7 @@ test('the pages give no element a title attribute, and their tooltips are there 
 
 test('the page scripts write no title attribute or SVG title, and say their tooltips with data-tip', () => {
   const dir = new URL('../src/chora/', import.meta.url);
-  const files = [new URL('../src/app.js', import.meta.url), ...readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => new URL(f, dir))];
+  const files = [...pageFiles(), ...readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => new URL(f, dir))];
   const all = files.map((f) => readFileSync(f, 'utf8'));
   for (const [i, s] of all.entries()) assert.deepEqual(titles(s).map((m) => m[0]), [], files[i].pathname);
   // The card's badges and timeline rows are written by card.js (renderCard in app.js puts them together).

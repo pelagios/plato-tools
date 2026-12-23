@@ -23,7 +23,7 @@ export default defineConfig({
       },
       // The page's own code is its entry's chunk, main-[hash].js and main-[hash].css; what it imports
       // with import() is left to the bundler's own chunks, loaded when imported: Chora (src/chora/app.js,
-      // with MapLibre, Terra Draw and Allmaps), when it is first opened (src/app.js, openChora), and
+      // with MapLibre, Terra Draw and Allmaps), when it is first opened (src/page/chora-panel.js, openChora), and
       // Chora's map alone (src/chora/map.js and its basemaps), when Scope's drawn area is
       // (src/scope-page.js). No group gathers code into a chunk the page preloads: a module a group
       // takes brings everything it imports with it, and Chora's would have brought the map libraries

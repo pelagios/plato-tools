@@ -13,6 +13,7 @@ import { FOLDER as KEPT_FOLDER, RELOADING, takeReloadFlag, forgetUnlessKept } fr
 import { georefStore, aboutOf, workOf, FOLDER, MAX_POINTS } from '../src/georef/store.js';
 import { fakeOpfs } from './opfs-fake.js';
 import { toolName, named, NAME_MARK, NAME_TEXT_MARK } from '../scripts/vite-tool-name.mjs';
+import { pageSource } from './page-source.js';
 
 test('only PNG, JPEG, WebP and TIFF images are taken, by type or, for a file with no type, by its name', () => {
   assert.equal(ACCEPT, 'image/png,image/jpeg,image/webp,image/tiff,.tif,.tiff', 'a system that does not know a TIFF\'s type lists it by its ending');
@@ -307,7 +308,7 @@ test('the tool\'s name is written in one place: no source file but author.js spe
   assert.throws(() => named('<p>no mark</p>'), /has no <span data-georef-name>/);
   assert.match(read('vite.config.js'), /plugins: \[cspPlugin\(\), toolNamePlugin\(\)\]/);
   // The page's own script does not import the engine's georeference module for the name: that would load it as the page starts.
-  assert.doesNotMatch(read('src/app.js'), /(^|\n)import[^;\n]*from '\.\/engine\/georef\//);
+  assert.doesNotMatch(pageSource(), /(^|\n)import[^;\n]*from '\.{1,2}\/engine\/georef\//);
 });
 
 test('the toolbox: the tool has its card, a link to #georef among "Identify and locate", its group counted, and its row in the README', () => {
@@ -327,10 +328,10 @@ test('the toolbox: the tool has its card, a link to #georef among "Identify and 
 });
 
 test('the tool is loaded only when it is opened, makes no request of its own, and writes no title attribute', () => {
-  const app = read('src/app.js');
-  assert.match(app, /import\('\.\/georef\/app\.js'\)/);
-  assert.doesNotMatch(app, /(^|\n)import[^;\n]*from '\.\/georef\//, 'no static import of the page module');
-  assert.match(app, /(^|\n)import[^;\n]*from '\.\/engine\/words\.js'/, 'the control: a static import is found by that search');
+  const app = pageSource();
+  assert.match(app, /import\('\.\.\/georef\/app\.js'\)/);
+  assert.doesNotMatch(app, /(^|\n)import[^;\n]*from '\.{1,2}\/georef\//, 'no static import of the page module');
+  assert.match(app, /(^|\n)import[^;\n]*from '\.{1,2}\/engine\/words\.js'/, 'the control: a static import is found by that search');
   for (const f of ['app.js', 'image.js', 'store.js']) {
     const src = read(`src/georef/${f}`);
     assert.deepEqual([...src.matchAll(/<[a-z][^>]*\stitle=/gi)].map((m) => m[0]), [], f);
@@ -462,8 +463,8 @@ test('as the page starts, the tool\'s kept map is let go unless working data is 
   assert.equal(takeReloadFlag(storage), true); assert.equal(session.has(RELOADING), false); assert.equal(takeReloadFlag(storage), false);
   assert.equal(takeReloadFlag({ getItem() { throw new Error('refused'); } }), false);
   // The page: it does this as it starts, from a module that is not the tool's (so the tool is not loaded for it), and tells the tool what it found.
-  const app = read('src/app.js');
-  assert.match(app, /import \{ takeReloadFlag as georefReloadFlag, forgetUnlessKept as georefForgetUnlessKept \} from '\.\/lib\/georef-kept\.js';/);
+  const app = pageSource();
+  assert.match(app, /import \{ takeReloadFlag as georefReloadFlag, forgetUnlessKept as georefForgetUnlessKept \} from '\.\.\/lib\/georef-kept\.js';/);
   assert.match(app, /const georefReloaded = georefReloadFlag\(\);\nconst georefForgotten = georefForgetUnlessKept\(\{ keeping: permissions\.keepWorkingData\(\), reloaded: georefReloaded \}\);/);
   assert.match(app, /reloaded: georefReloaded, forgotten: georefForgotten,/);
   assert.match(app, /if \(!georef && !georefLoading\) georefForgetUnlessKept\(\{ keeping: false \}\);/, 'and when the setting is turned off with the tool not opened');

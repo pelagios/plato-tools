@@ -59,7 +59,7 @@
     <!-- A project (.platoproj, src/engine/methodos/project.js) chosen here or in the tracker; what came of it is said here while no workflow is shown. -->
     <input type="file" id="methodos-project-file" accept=".platoproj" hidden>
     <p id="methodos-project-said" class="methodos-project-said" role="status" hidden></p>
-    <!-- A share link (#whg-shared=<token>) opened while the page may not ask WHG: what it is, and the permission it needs (src/app.js). -->
+    <!-- A share link (#whg-shared=<token>) opened while the page may not ask WHG: what it is, and the permission it needs (src/page/share-link.js). -->
     <div id="whg-shared-ask" class="methodos-project-said whg-shared-ask" role="status" hidden><p id="whg-shared-ask-words"></p><p id="whg-shared-needs"></p><p><button type="button" id="whg-shared-retry" hidden>Try again</button> <button type="button" id="whg-shared-not-now" class="link">Not now</button></p></div>
     <!-- Your projects kept in WHG ("Open from WHG"), listed here, whether a workflow is open or not (src/methodos/page.js). -->
     <section id="whg-projects" class="whg-projects" aria-labelledby="whg-projects-h" hidden>
@@ -131,19 +131,19 @@
     <p class="methodos-buttons"><button type="button" id="methodos-start" class="primary" hidden>Follow this workflow</button> <button type="button" id="methodos-grid" class="primary" hidden>Show me the tools</button> <button type="button" id="methodos-close">Close</button></p>
   </section>
   <!-- A workflow followed: the step it is at, as the centre's title ("Step n of N: Tool, what it does"); #for-tool is moved in below it
-       while the workflow is followed (src/app.js, onStep). -->
+       while the workflow is followed (src/page/methodos-host.js, onStep). -->
   <div id="workflow-head" class="workflow-head" hidden><h2 id="workflow-title" tabindex="-1"></h2>
     <!-- In a scholar-facing workflow (Map your data) the step's one button is under its title: what the page itself runs the step with (the lookup's Send, the
-         regions' offer, the format and Download, Prepare) is put in here while the step is at hand (src/app.js, expertFold); empty outside one. -->
+         regions' offer, the format and Download, Prepare) is put in here while the step is at hand (src/page/plain-folds.js, expertFold); empty outside one. -->
     <div id="step-own" class="step-own" hidden></div></div>
   <!-- Scope's editor, in the centre column (the area drawn needs the width): while it is open the rest of the centre is
        hidden (body.scope-editing), and Done goes back to the step. Filled by src/scope-page.js. -->
   <section id="scope-editor" class="scope-editor" aria-labelledby="scope-editor-h" hidden></section>
   <!-- The browser refuses the page its file storage, so nothing can run (a Firefox private window), said as the page loads; or, once a
-       file is chosen, allows it too little for that file (src/app.js, storageProbe and storageCheck). Above step 1, where it is seen first. -->
+       file is chosen, allows it too little for that file (src/page/storage.js, storageProbe and storageCheck). Above step 1, where it is seen first. -->
   <p id="storage-warning" class="warn" role="status" hidden></p>
   <!-- A match review begun outside a workflow, kept in this browser as it was made and never saved to a file (src/lib/review-progress.js,
-       latestOffer), offered as the page opens; filled by src/app.js (reviewOffer; the words are words.js REVIEW_KEPT.offer). Never shown
+       latestOffer), offered as the page opens; filled by src/page/review-kept.js (reviewOffer; the words are words.js REVIEW_KEPT.offer). Never shown
        with "Keep my working data between visits" off. -->
   <aside id="review-offer" class="offer-card review-offer" aria-labelledby="review-offer-h" hidden>
     <svg class="offer-mark" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M6 3.5h9l4 4V20a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 6 20z M15 3.5v4h4 M9 12.5l2.2 2.2 4-4.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -163,7 +163,7 @@
   <section id="files" aria-labelledby="files-h">
     <h2 id="files-h" tabindex="-1"><span class="step">1</span> Choose your data</h2>
     <p id="for-tool" class="for-tool" hidden></p>
-    <!-- The file kept from last time (src/lib/kept-file.js), offered on a new visit or a reload; filled by src/app.js (keptOffer). -->
+    <!-- The file kept from last time (src/lib/kept-file.js), offered on a new visit or a reload; filled by src/page/kept.js (keptOffer). -->
     <p id="kept-file" class="kept-file" role="status" hidden><span class="kept-what"></span> <button type="button" id="kept-use">Use it</button> <button type="button" id="kept-forget">Forget it</button></p>
     <label class="drop compact-drop" id="drop">
       <input type="file" id="picker" multiple>
@@ -171,20 +171,20 @@
       <small class="drop-plain">A spreadsheet (.xlsx) or a CSV file, with a row for each place. Nothing to hand? <a href="./try/plato-tools-try-files.zip" download>Download example files</a>.</small>
       <small class="drop-any">Any format PLATO tools reads (<a href="https://plato.pelagios.org/guide/tools.html#what-it-reads-and-writes">which</a>). Then choose what to do with it, or start from one of the tools. No data to hand? <a id="try-files" href="./try/plato-tools-try-files.zip" download>Download example files</a> (zip, 349 KB), with what each should show. New to PLATO? Start from <a id="get-templato" href="https://plato.pelagios.org/guide/spreadsheets/index.html#get-templato">temPlato</a>, the spreadsheet template: fill its sheets, and drop the workbook here.</small>
     </label>
-    <!-- Hermes: a pasted list of names, read as a table of places of one column; filled by src/app.js, worded in src/engine/words.js (PASTE_WORDS). -->
+    <!-- Hermes: a pasted list of names, read as a table of places of one column; filled by src/page/files.js, worded in src/engine/words.js (PASTE_WORDS). -->
     <details id="paste" class="paste"></details>
     <div id="chosen" hidden></div>
     <!-- A table of places chosen with no workflow followed: what it can be used for, before every tool's own actions (src/methodos/page.js, mapOffer). -->
     <div id="map-offer" class="map-offer" role="status" hidden><p><strong></strong> <span></span></p><button type="button" id="map-offer-go" class="primary"></button></div>
-    <!-- In a workflow, once its file is chosen and recognised, step 1 folds to this one line, with a way to open it again (src/app.js, foldFiles). -->
+    <!-- In a workflow, once its file is chosen and recognised, step 1 folds to this one line, with a way to open it again (src/page/workflow-layout.js, foldFiles). -->
     <p id="chosen-line" class="chosen-line" hidden><span class="chosen-what"></span> <button type="button" id="change-file" class="link" aria-controls="files">Change</button></p>
   </section>
   <!-- Chora, the map (src/chora/app.js), in the centre column at #chora: loaded, with its map libraries, and mounted into #chora-root the
-       first time it is opened (src/app.js, openChora), and only then. While it is shown the rest of the centre is hidden (body[data-chora]),
+       first time it is opened (src/page/chora-panel.js, openChora), and only then. While it is shown the rest of the centre is hidden (body[data-chora]),
        step 1's line (its file) above it. -->
   <section id="chora" class="chora" aria-labelledby="chora-h" hidden>
     <div class="chora-head">
-      <!-- The tools, folded away while the map is shown (body[data-chora]), and back with this (body[data-chora-tools]): src/app.js. -->
+      <!-- The tools, folded away while the map is shown (body[data-chora]), and back with this (body[data-chora-tools]): src/page/chora-panel.js. -->
       <button type="button" id="chora-tools" class="chora-tools" aria-expanded="false" aria-controls="toolbox"><span class="if-folded">Tools <span aria-hidden="true">▸</span></span><span class="if-unfolded"><span aria-hidden="true">◂</span> Tools</span></button>
       <h2 id="chora-h" tabindex="-1">Map <span class="label greek-name">Chora</span></h2>
       <button type="button" id="chora-leave">Leave the map</button>
@@ -193,7 +193,7 @@
   </section>
 
   <!-- A map image placed on the world map (src/georef/app.js), in the centre column at #georef: loaded, with the map libraries, and mounted into
-       #georef-root the first time it is opened (src/app.js, openGeoref), and only then. While it is shown the rest of the centre and the tools are
+       #georef-root the first time it is opened (src/page/georef-panel.js, openGeoref), and only then. While it is shown the rest of the centre and the tools are
        hidden (body[data-georef]). Its name is written into the marks (data-georef-name) as the page is built or served, from the one place it is kept
        (TOOL_NAME in src/engine/georef/author.js; scripts/vite-tool-name.mjs). -->
   <section id="georef" class="georef" aria-labelledby="georef-h" hidden>
@@ -206,13 +206,13 @@
 
   <section id="action" aria-labelledby="action-h" hidden>
     <h2 id="action-h" tabindex="-1"><span class="step">2</span> <span id="action-what">Check it, convert it, compare it, publish it, match it, or see it on the map</span></h2>
-    <!-- Hermes: for a table of places (CSV, or plain GeoJSON), which column holds what, as guessed; filled by src/app.js. -->
+    <!-- Hermes: for a table of places (CSV, or plain GeoJSON), which column holds what, as guessed; filled by src/page/columns.js. -->
     <div id="columns" class="columns" data-for="generic-input" role="group" aria-labelledby="columns-h" hidden></div>
-    <!-- Hermes: the reading options of a TEI edition or a table of places, every one off until chosen; filled by src/app.js, worded in src/engine/words.js (READING_WORDS). -->
+    <!-- Hermes: the reading options of a TEI edition or a table of places, every one off until chosen; filled by src/page/reading.js, worded in src/engine/words.js (READING_WORDS). -->
     <fieldset id="reading" class="reading" data-for="hermes-reading" hidden></fieldset>
     <!-- Hermes: "Group similar spellings…" for a table of places, nothing grouped until a group is ticked; filled by src/hermes-spellings.js, worded in src/engine/words.js (CLUSTER_WORDS). -->
     <div id="spellings" class="spellings" data-for="hermes-spellings" hidden></div>
-    <!-- In a scholar-facing workflow (Map your data) the two above, the preview, and saving the matching are put in here, folded (src/app.js, columnsFold). -->
+    <!-- In a scholar-facing workflow (Map your data) the two above, the preview, and saving the matching are put in here, folded (src/page/column-offers.js, columnsFold). -->
     <details id="columns-expert" class="expert" hidden><summary></summary><p class="expert-note"></p><div id="columns-expert-body"></div><div id="columns-expert-files"></div></details>
     <!-- data-tools: the tools (#tool=…) each part is shown for, once one is chosen; with none chosen, every part is shown. -->
     <!-- After Cancel, when the run it ended still held its files: CANCEL_RELEASING, until a run finishes. -->
@@ -230,7 +230,7 @@
       <button id="datacube">Check the Data Cube</button>
       <small>A dataset is converted to its Data Cube first, in memory; a Data Cube export (N-Triples) is checked as it is. The Data Cube integrity constraints IC-1, 2, 11, 12 and 14 are checked, and the figures themselves: every universe a figure of the same table, every coordinate declared in its table's structure, every value a number (each stops you), and the parts of a universe summing to it (a warning, since a sum that fails is sometimes the source's own arithmetic). Each is shown with the number of things it evaluated; one with nothing to evaluate is not tested, and never counted as passed.</small>
     </div>
-    <!-- Hermes: the preview of the first records, for a table of places, a TEI edition or annotations; filled by src/app.js, worded in src/engine/words.js (PREVIEW_WORDS). -->
+    <!-- Hermes: the preview of the first records, for a table of places, a TEI edition or annotations; filled by src/page/preview.js, worded in src/engine/words.js (PREVIEW_WORDS). -->
     <div class="actions previewing" hidden>
       <button id="preview" type="button"></button>
     </div>
@@ -276,9 +276,9 @@
       <a class="button" id="to-chora" href="#chora">Show on the map (Chora)</a>
       <small>Opens Chora here, with this file.</small>
     </div>
-    <!-- Krisis: gazetteer lookup (online, optional). Runs on the page's thread (src/app.js), never in the worker. -->
+    <!-- Krisis: gazetteer lookup (online, optional). Runs on the page's thread (src/page/lookup.js), never in the worker. -->
     <details id="lookup" class="lookup" data-tools="match">
-      <!-- "(online, optional)" is not said while a workflow's step is the lookup itself (src/app.js, LOOKUP_STEPS). -->
+      <!-- "(online, optional)" is not said while a workflow's step is the lookup itself (src/page/tools.js, LOOKUP_STEPS). -->
       <summary>Look up in a gazetteer <span id="lookup-optional">(online, optional)</span></summary>
       <p class="lookup-how">What is found is added to the review below, if one is open, for you to decide on as any other match; otherwise a new review begins. Nothing is accepted for you.</p>
       <fieldset class="lookup-service">
@@ -292,7 +292,7 @@
           <input id="lookup-iri" type="text" placeholder="https://www.wikidata.org/wiki/{{id}}" size="40">
         </div>
       </fieldset>
-      <!-- Shown only while WHG is the service (src/app.js, showTokenBox). The token is never put back into the field: once given, the field is empty with a masked placeholder. -->
+      <!-- Shown only while WHG is the service (src/page/lookup-service.js, showTokenBox). The token is never put back into the field: once given, the field is empty with a masked placeholder. -->
       <div id="lookup-token" class="lookup-token">
         <label for="whg-token">Your WHG token</label>
         <div class="token-row">
@@ -303,13 +303,13 @@
         </div>
         <small id="whg-token-help"><a href="https://whgazetteer.org/" target="_blank" rel="noopener noreferrer">Get your token: sign in at whgazetteer.org, open your profile, and copy the token shown there</a> (it opens in a new tab; nothing is sent from here). Press Enter to use it in this tab only, or Remember my token to keep it in this browser. Forgetting a token does not revoke it: only regenerating it in your WHG profile does.</small>
       </div>
-      <!-- (In a scholar-facing workflow, put in the fold below at the first lookup, where every choice is the same places: src/app.js, whichPlaces.) -->
+      <!-- (In a scholar-facing workflow, put in the fold below at the first lookup, where every choice is the same places: src/page/lookup.js, whichPlaces.) -->
       <div id="lookup-which"><label for="lookup-places">Which places</label>
       <select id="lookup-places"></select>
       <button id="lookup-only-unlinked" type="button" class="link">Only places without a gazetteer link</button></div>
       <div id="lookup-advanced">
       <label><input id="lookup-all-names" type="checkbox"> <span data-plain-words="lookup-names">Also send each place's other names, one query each (the preview shows the cost)</span></label>
-      <!-- Krisis × Methodos: query variants (opt-in); its words are words.js variantWords, put in by src/app.js. -->
+      <!-- Krisis × Methodos: query variants (opt-in); its words are words.js variantWords, put in by src/page/plain-folds.js. -->
       <label><input id="lookup-variants" type="checkbox"> <span id="lookup-variants-text" data-plain-words="lookup-variants"></span></label>
       <label for="lookup-lang">The dataset's language, for names that give none of their own: a code such as <code class="code-chip">en</code>, <code class="code-chip">la</code> or <code class="code-chip">ang</code>, or type a language's name to find its code (for the World Historical Gazetteer only; leave it empty to send none)</label>
       <div class="lang-box"><input id="lookup-lang" type="text" autocomplete="off" spellcheck="false" maxlength="35" size="8" aria-describedby="lookup-lang-problem"></div>
@@ -329,10 +329,10 @@
       <div id="lookup-scope" class="lookup-scope"></div>
       <div id="lookup-preview"></div>
       <!-- In a scholar-facing workflow (Map your data) the service, the block above and the queries exactly as sent are put in here, folded
-           (src/app.js, plainWords): which places and the button are the choices left. Outside one it is hidden, and every part is where it was. -->
+           (src/page/plain-folds.js, plainWords): which places and the button are the choices left. Outside one it is hidden, and every part is where it was. -->
       <details id="lookup-expert" class="expert lookup-expert" hidden><summary></summary><p class="expert-note"></p><div id="lookup-expert-body"></div><div id="lookup-expert-sent"></div></details>
       <p id="lookup-permission" hidden></p>
-      <!-- In a scholar-facing workflow, in place of that line: the one button the step then has (src/app.js, allowShown). -->
+      <!-- In a scholar-facing workflow, in place of that line: the one button the step then has (src/page/lookup.js, allowShown). -->
       <div id="lookup-allow-card" class="lookup-allow" hidden><button id="lookup-allow" type="button"></button><p id="lookup-allow-why"></p></div>
       <div id="lookup-go" class="lookup-go">
         <button id="lookup-send" type="button" class="primary" disabled>Send to WHG</button>
@@ -341,11 +341,11 @@
       </div>
       <div id="lookup-progress" class="lookup-progress" aria-live="polite"></div>
       <div id="regions-offer" class="regions-offer" hidden><p id="regions-offer-text"></p><button id="regions-start" type="button"></button></div>
-      <!-- In a scholar-facing workflow, once the regions are begun: what is still to decide, and the step's one button (src/app.js, regionsLead). -->
+      <!-- In a scholar-facing workflow, once the regions are begun: what is still to decide, and the step's one button (src/page/regions.js, regionsLead). -->
       <button id="regions-go" type="button" hidden></button>
       <p id="regions-open" class="regions-open" role="status" hidden></p>
     </details>
-    <!-- In a scholar-facing workflow (Map your data), what is not the step's own is put in here, folded (src/app.js, expertFold):
+    <!-- In a scholar-facing workflow (Map your data), what is not the step's own is put in here, folded (src/page/plain-folds.js, expertFold):
          the Data Cube, candidate sets, the version check and revision, publishing, matching with another dataset. -->
     <details id="expert" class="expert" hidden><summary></summary><p class="expert-note"></p><div id="expert-body"></div></details>
     <details id="options">
@@ -419,7 +419,7 @@
 
   <section id="result" aria-labelledby="result-h" hidden>
     <h2 id="result-h" tabindex="-1"><span class="step">4</span> Result</h2>
-    <!-- In a workflow, once it has gone on: which step this result was of (src/app.js, resultLabel). -->
+    <!-- In a workflow, once it has gone on: which step this result was of (src/page/results.js, resultLabel). -->
     <p id="result-of" class="result-of" hidden></p>
     <p id="summary"></p>
     <!-- What came of writing the result, in plain words (src/engine/plain.js, outcome): what WHG would accept of a Linked Places
@@ -437,7 +437,7 @@
       <input id="review-name" type="text" autocomplete="name" size="30" required>
       <button type="submit">Use this name</button>
     </form>
-    <!-- Krisis: region review (Methodos #28, stages 3 and 4): the regions the places lie in, level by level; drawn by src/app.js drawRegions(), its words in words.js REGION_PAGE. -->
+    <!-- Krisis: region review (Methodos #28, stages 3 and 4): the regions the places lie in, level by level; drawn by src/page/regions.js drawRegions(), its words in words.js REGION_PAGE. -->
     <section id="regions" class="regions" aria-labelledby="regions-h" hidden>
       <h3 id="regions-h" tabindex="-1"></h3>
       <p id="regions-how" class="note"></p>
@@ -470,9 +470,9 @@
         <option value="related">a related place</option>
       </select></span>
     </div>
-    <!-- Krisis × Methodos: the order of the places, and the bulk accept of what passes WHG's guards; drawn by src/app.js (words.js guardWords). -->
+    <!-- Krisis × Methodos: the order of the places, and the bulk accept of what passes WHG's guards; drawn by src/page/review-bulk.js (words.js guardWords). -->
     <div id="review-bulk" class="review-bulk"></div>
-    <!-- In a scholar-facing workflow (src/app.js, foldHow): how a match is recorded, the order of the places and the keys, put here; and the places nothing was suggested for. -->
+    <!-- In a scholar-facing workflow (src/page/review.js, foldHow): how a match is recorded, the order of the places and the keys, put here; and the places nothing was suggested for. -->
     <details id="review-how" class="expert review-how" hidden><summary id="review-how-summary"></summary><div id="review-how-body"></div></details>
     <p id="review-none" class="review-none" hidden></p>
     <p id="review-warning" class="warn" hidden></p>
@@ -531,7 +531,7 @@
         <p id="candidates-status" aria-live="polite" hidden></p>
       </div>
       <fieldset class="finish">
-        <!-- Each part marked data-plain-words is said in plain words in a scholar-facing workflow (src/engine/plain.js, PLAIN_FINISH, by that key; src/app.js,
+        <!-- Each part marked data-plain-words is said in plain words in a scholar-facing workflow (src/engine/plain.js, PLAIN_FINISH, by that key; src/page/plain-folds.js,
              plainWords), and in these, its own, outside one. There, the changed decision's two ways and the candidate set above are put into the fold below. -->
         <legend data-plain-words="legend">Finish: what to make of your decisions</legend>
         <label><input type="radio" name="review-output" value="dataset" checked> <span data-plain-words="dataset">Your dataset with the new attestations added, as a PLATO JSON document, checked with the version check</span></label>
@@ -550,7 +550,7 @@
     </div>
   </section>
 
-  <!-- The tools, after the steps, so that step 2 follows step 1, in groups under plain headings (docs/plans/methodos.md, 11.2): Methodos first and Peripleo last, both planned and not links: choosing one narrows step 2 to what it does (src/app.js, #tool=…); Chora's opens the map in the centre (#chora). -->
+  <!-- The tools, after the steps, so that step 2 follows step 1, in groups under plain headings (docs/plans/methodos.md, 11.2): Methodos first and Peripleo last, both planned and not links: choosing one narrows step 2 to what it does (src/page/tools.js, #tool=…); Chora's opens the map in the centre (#chora). -->
   <nav id="toolbox" class="tools-bare" aria-labelledby="tools-h">
     <h2 id="tools-h" class="visually-hidden">The tools</h2>
     <div class="tool-sets">

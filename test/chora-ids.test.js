@@ -23,10 +23,10 @@ test('every id Chora makes is its own: chora- (or adopt-, the adoption panel\'s)
   // The timeline's hatching (card.js) is an SVG <pattern>'s, made unique by its kind.
   const own = (id) => id.startsWith('chora-') || id.startsWith('adopt-') || id.startsWith('tl-hatch-');
   assert.deepEqual(mine.filter(([, id]) => !own(id)), []);
-  // The page's: its markup, and what its own scripts add to it (src/*.js, src/lib/, src/methodos/, src/krisis/).
-  const scripts = ['../src/', '../src/lib/', '../src/methodos/', '../src/krisis/']
+  // The page's: its markup, and what its own scripts add to it (src/*.js, src/page/, src/lib/, src/methodos/, src/krisis/).
+  const scripts = ['../src/', '../src/page/', '../src/lib/', '../src/methodos/', '../src/krisis/']
     .flatMap((d) => readdirSync(new URL(d, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => read(d + f)));
   const page = new Set([...idsIn(read('../index.html')), ...scripts.flatMap((s) => idsIn(s, true))]);
-  for (const id of ['chora', 'chora-root', 'picker', 'scope-editor-h']) assert.ok(page.has(id), `the page's ids are read: ${id}`);
+  for (const id of ['chora', 'chora-root', 'picker', 'scope-editor-h', 'columns-sheet']) assert.ok(page.has(id), `the page's ids are read: ${id}`);
   assert.deepEqual(ids.filter((id) => page.has(id)), []);
 });

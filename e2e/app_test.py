@@ -275,7 +275,7 @@ def match_case(page, subjects, others, timeout=120):
     except Exception as e:                       # a harness error is a failed check, never a crash
         return {'phase': 'harness-error', 'error': str(e).split('\n')[0][:200]}
 
-# ---- Hermes: Reading options (one fieldset after the column table, src/app.js renderReading) -------
+# ---- Hermes: Reading options (one fieldset after the column table, src/page/reading.js renderReading) -------
 READING_DOM = """() => { const f = document.getElementById('reading'); if (!f) return null;
   return { hidden: f.hidden, shown: f.getClientRects().length > 0, legend: f.querySelector('legend')?.textContent || '',
     after: f.previousElementSibling?.id || null,
@@ -419,7 +419,7 @@ def reading_checks(page, tmp):
           and 'https://pleiades.stoa.org/places/579885' in pleiades(doc1), {'box': box, 'off': abouts(doc0), 'on': abouts(doc1), 'saved': saved, 'state': st.get('columns')})
 
 
-# ---- Hermes: the regions a place lies in, and a pasted list (src/app.js extraControls, the paste box) ----
+# ---- Hermes: the regions a place lies in, and a pasted list (src/page/column-levels.js extraControls, the paste box) ----
 WITHIN_DOM = """() => { const rows = [...document.querySelectorAll('#columns table.columns-table tbody tr')];
   return { rows: rows.map((r) => ({ column: r.querySelector('th').textContent, field: r.querySelector('select[data-column]')?.value,
       level: r.querySelector('select[data-level-column]')?.value ?? null, levelLabel: r.querySelector('select[data-level-column]')?.getAttribute('aria-label') ?? null,
@@ -3152,7 +3152,7 @@ def main_page_checks(pw, url, tmp):
             krisis_withdraw_case(page, tmp)
             krisis_withdraw_draft_case(page, tmp)
 
-            # The storage warning (src/app.js, storageCheck): shown when the browser's quota is below
+            # The storage warning (src/page/storage.js, storageCheck): shown when the browser's quota is below
             # what the tables need, and hidden, the control, with the same tables and the real quota.
             # Each page counts its calls of navigator.storage.estimate, so that the hidden warning is
             # read after the page has asked, not before; one page is told its quota is 1,000 bytes.
@@ -9726,7 +9726,7 @@ def review_progress_checks(pw, url, tmp):
         return ok, {'opened': opened, 'kept': kept, 'written in pieces': slowly, 'held as': held, 'the small review after it': small, 'written in pieces then': slowly_after, 'both held as': both,
                     'after the reload': after, 'opened again': back}
     attempt('match review: a review of 4,000 places is written out in pieces and kept in parts of at most about a million characters (a review of three, after it, at once in its one row, adding no part); the page reloaded, the large review opened again has its two decisions back', large_review)
-    # ---- The offer made as the page opens (src/app.js reviewOffer): a review kept here and never saved ----
+    # ---- The offer made as the page opens (src/page/review-kept.js reviewOffer): a review kept here and never saved ----
     OFFER = '''() => { const p = window.__plato || {}, b = document.getElementById('review-offer'), t = document.getElementById('review-offer-said'), v = (e) => !!e && !e.hidden && !e.closest('[hidden]') && !!e.getClientRects().length;
       return { offer: p.reviewOffer || null, shown: v(b), heading: v(b) ? document.getElementById('review-offer-h').textContent : null, what: v(b) ? document.getElementById('review-offer-what').textContent : null,
         buttons: v(b) ? [...b.querySelectorAll('button')].filter(v).map((x) => x.textContent) : [], said: v(t) ? t.textContent : null, review: !!p.work }; }'''
@@ -20142,7 +20142,7 @@ def georef_warp_checks(pw, url, tmp):
 # two differ in what a mistake costs. A `let` at the top of a module read before its line is reached (by a function
 # declared above it and called as the page starts) stops the module there, "Cannot access … before initialization";
 # the bundler writes such a `let` as a `var`, so the built page reads undefined and goes on, and every check of the
-# built page passes while the page a developer works on never starts (src/app.js, expertFold reading `methodos`,
+# built page passes while the page a developer works on never starts (src/page/plain-folds.js, expertFold reading `methodos`,
 # November 2026). Not made against the deployed site (--url=): it is the source here that is served, not that site.
 def dev_server_checks(pw):
     if REMOTE:

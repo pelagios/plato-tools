@@ -10,6 +10,7 @@ import { writeProject, readProject, checkManifest, describe, projectName, blobSo
 import { outputStore } from '../src/methodos/outputs.js';
 import { stepAt } from '../src/methodos/seams.js';
 import { fakeOpfs } from './opfs-fake.js';
+import { pageSource } from './page-source.js';
 
 const { start, next, complete } = runner;
 const MYD = RECIPES['map-your-data'];
@@ -350,7 +351,7 @@ test('a key held for a language-model service is among the secrets a project ref
   const { bytes } = await written({ record: p.record, files: p.files, review: p.review, refuse: keys.secrets() });   // the control: the same project, without it, is written
   assert.ok(!Buffer.from(bytes).includes(KEY));
   // The page gives the project every key held: its list of secrets names the keeper (a page's code, read as text).
-  const app = (await import('node:fs')).readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const app = pageSource();
   assert.match(app.slice(app.indexOf('function projectSecrets()')), /permissions\.llmKeys\.secrets\(\)/);
 });
 

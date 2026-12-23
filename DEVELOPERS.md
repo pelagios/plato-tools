@@ -741,7 +741,7 @@ readers link to those headings, so keep them.
   like an unrecognised file (`readable()`); opened on Chora as a dataset, it is refused with Chora's
   own advice instead, to paste it under Historical maps (`words.js` `choraLoadFailure`). `guessColumns` maps each column to one `FIELDS` key, `note` or `skip`
   from its normalised heading and the first 50 rows; `resolveColumns` checks a saved mapping
-  instead. The mapping is the same JSON on the page (the column-matching step in `src/app.js`, via
+  instead. The mapping is the same JSON on the page (the column-matching step in `src/page/columns.js`, via
   `columnsOf`/`mappingOf` in `worker.js`, worded in `words.js`: `COLUMN_CHOICES`, `COLUMN_WORDS`,
   `columnWarnings`, which warns of a column named for a gazetteer when no column is the address,
   and points at the pattern suggested for a column of a gazetteer's ids until it is confirmed) and on
@@ -801,7 +801,7 @@ readers link to those headings, so keep them.
   then never says "No problems found." (`warn`). `datedColumns` suggests, and never assumes, a column of years as the
   date. `tableCounts` counts places and empty rows in a second message (`columns-count`), after the columns are shown,
   and not for a large file.
-- **The columns step in plain words** (`plain-columns.js`, drawn by `src/app.js`, tested in `test/myd-table.test.js` and
+- **The columns step in plain words** (`plain-columns.js`, drawn by `src/page/columns.js`, tested in `test/myd-table.test.js` and
   `myd_columns_checks`). A region column is offered as a way to tell places apart: Yes calls `methodos.answer`, which
   makes the plan again with `has-regions` while the workflow is still at its first step. How the table is read is kept
   with the columns when it was not simply the first row (`{ columns, reading }`, `splitMatching`), and the adapters
@@ -985,7 +985,7 @@ readers link to those headings, so keep them.
   grid's edges (4 of its 40 points, at Scilly and the Western Isles, are 4.1 to 4.9 m out); the
   Northern Ireland points are within 0.44 m.
 - **Reading options** (the page and the command line). The page has one `<fieldset id="reading">`
-  after `#columns`, filled by `src/app.js` (`renderReading`) in `words.js`'s `READING_WORDS`, shown
+  after `#columns`, filled by `src/page/reading.js` (`renderReading`) in `words.js`'s `READING_WORDS`, shown
   only for TEI or a table of places, every control off: TEI's `listPlaces`, and a table of the keys'
   prefixes from the worker's `tei-keys` command (`teiKeyPrefixes`; its reply carries the page's
   `columnsAsked` id, as `columns` does, and a stale one is dropped), each with its suggested pattern
@@ -1111,7 +1111,7 @@ M] [--sheet NAME] INPUT` streams the column (`columnValues` in generic.js) and p
 column, method, values, distinct, clusters }`, applying nothing.
 
 On the page, `src/hermes-spellings.js` (`spellingsPanel`) owns `#spellings`, below the Reading
-options, for a table of places; `src/app.js` only calls it (reset on a new file or sheet, the
+options, for a table of places; `src/page/reading.js` only calls it (reset on a new file or sheet, the
 columns when answered, `options()` into the run's and the preview's options, `confirmed()` into the
 saved matching, `load()` from a loaded one, `problem()` into `readingProblem`). The worker's
 `cluster` command answers `{ column, method, values, distinct, clusters }` for the page's `id`.
@@ -1599,7 +1599,7 @@ version check does, and each part is a module of its own, with its wording in it
   refuses, and the command line writes the site with a warning. DEEP cannot fit whole. A subset of
   the places (`options.only`) keeps a site within it: a text file of place keys, one to a line,
   given as `--only FILE` or as *Only these places* on the page, and read the same way by both
-  (lines trimmed, blank ones skipped) in `bin/plato-tools.mjs` and `src/app.js`.
+  (lines trimmed, blank ones skipped) in `bin/plato-tools.mjs` and `src/page/run.js`.
 - **Licences that travel with a contribution** (Issue #24, WHG place#158). The report reads each
   attestation's licence, which is that of a source it cites (`licence` on a source in `sources`, or on
   a citation's source; not a source it was `derivedFrom`, whose licence is the original's, and not a
@@ -2114,7 +2114,7 @@ others), and records the reviewer's judgements as PLATO attestations. `src/engin
   profile, PLATO's profile for attesting about places that exist already: each attestation names its
   place in `about`, and nothing of the places is copied. Each attestation is checked against the schema
   before it is written, and the tests run the checker on the file.
-- **The review in a scholar-facing workflow** (Map your data; `src/app.js` from "The review in a
+- **The review in a scholar-facing workflow** (Map your data; `src/page/review-place.js` from "The review in a
   scholar-facing workflow", words in `src/engine/plain-review.js`, laid over the tools' own as
   `plain-panels.js` lays the others'). Outside one the review is as it was, but for a place's own row
   and a map, shown when asked for. What a decision records is the same in both.
@@ -2153,7 +2153,7 @@ others), and records the reviewer's judgements as PLATO attestations. `src/engin
   - Unit tests: `test/krisis-evidence.test.js`, `test/plain-review.test.js`; in the browser,
     `myd_review_checks` in `e2e/app_test.py`, one of them in Firefox with WebGL turned off.
 - **A review's progress is kept in the browser as it is made** (`src/lib/review-progress.js`, used by
-  `src/app.js`), so that a reload or a closed tab before "Save the review" loses no decision. What is
+  `src/page/review-kept.js`), so that a reload or a closed tab before "Save the review" loses no decision. What is
   kept is the review as "Save the review" would write it (`serialiseWork()`: the work file's format is
   unchanged, and nothing of it is written to a dataset), under a key of the review itself
   (`reviewKey()`: when its suggestions were made and the SHA-256 of the files they were made from, so
@@ -2265,7 +2265,7 @@ It is a module mounted in the main page's centre column (Stephen, 13 October 202
 own, `chora.html`, until then, "the odd one out and unintegrated"): `mountChora(root, host)` in
 `src/chora/app.js`, into `#chora-root` in `section#chora`, at the address `#chora`. Its card (a link to
 `#chora`), step 2's "Show on the map (Chora)", a workflow's "Open Chora" and the address itself open it
-(`openChora` in `src/app.js`, from the `hashchange` and at load); "Leave the map", the browser's Back, or
+(`openChora` in `src/page/chora-panel.js`, from the `hashchange` and at load); "Leave the map", the browser's Back, or
 choosing a tool, Methodos's interview or another `#tool=` gives the steps back (`leaveChora`). The
 module, and with it MapLibre GL JS, Terra Draw and Allmaps, is loaded with `import()` the first time
 Chora is opened, and only then; it is mounted once, and shown and hidden after that, so that what it
@@ -2291,7 +2291,7 @@ below), and its engine `src/engine/chora/` (`store.js`, `view.js`, `draw.js`, `s
   offer, are there. Chora has no "Choose your data" of its own. A reload for a permission keeps
   the page's files (below), and Chora opens them again.
 - **Its save is the page's.** A save that passes the version check hands the file it wrote to the
-  page (`host.saved(file, base)`, `choraSaved` in `src/app.js`): chosen in step 1 as if just dropped,
+  page (`host.saved(file, base)`, `choraSaved` in `src/page/chora-panel.js`): chosen in step 1 as if just dropped,
   and kept as the user's own choice is (the kept file, below); and, in a workflow at its step `place`,
   Methodos completes the step with it (`placed()` in `src/methodos/page.js`), by reference, the file
   kept as a run's output is, when `base`, the dataset Chora had open, is the one that went to the step
@@ -2392,7 +2392,7 @@ below), and its engine `src/engine/chora/` (`store.js`, `view.js`, `draw.js`, `s
     again (`keep()`, given by the page) once its files are written, before `about.json`: turned off
     meanwhile, nothing is kept (`'off'`). At the page's start with the setting off, whatever is there is
     let go.
-  - **Whose choices.** The user's own (`keepChoice` in `src/app.js`), a dataset saved in Chora among
+  - **Whose choices.** The user's own (`keepChoice` in `src/page/kept.js`), a dataset saved in Chora among
     them, never a file the page or a workflow chose for them. A new choice replaces the kept one. **One
     copy at a time:** while a workflow is followed (`methodos.following()`) nothing is written here,
     since the workflow keeps its own copy under its record (and an earlier kept choice goes, as it is no
@@ -3300,7 +3300,7 @@ The map-image tool (its name is `TOOL_NAME` in `src/engine/georef/author.js`, no
 written nowhere else in `src/` or `index.html`: `scripts/vite-tool-name.mjs` writes it into the page's
 marks, `<span data-georef-name></span>` and `<!-- georef-name -->`, as the page is built or served, and `test/georef-page.test.js`
 fails if another source file spells it) is slice 1 of `docs/plans/georeference-a-map.md` (13.3). It opens
-at `#georef` from its card, as Chora does at `#chora`: `src/app.js` (`openGeoref`) imports
+at `#georef` from its card, as Chora does at `#chora`: `src/page/georef-panel.js` (`openGeoref`) imports
 `src/georef/app.js` the first time, mounts it once into `#georef-root`, and shows and hides it after
 that (`body[data-georef]`: the rest of the centre and the tools are hidden, and "Leave" gives them back).
 The page's own script does not import `src/engine/georef/` for the name: that brought 114 kB into what
@@ -3332,7 +3332,7 @@ the page loads as it starts.
   at a time; "Forget this map" removes it. What is read back is checked (the description, each point
   as a new one is, the image's SHA-256 against its description). With "Keep my working data" off, what
   was kept is removed by the PAGE as it next starts, whether or not the tool is opened and without
-  loading it (`src/lib/georef-kept.js`, called from `src/app.js` as the kept file's `keptAtStart` is),
+  loading it (`src/lib/georef-kept.js`, called from `src/page/georef-panel.js` as the kept file's `keptAtStart` is),
   unless that load is the reload for a permission (`sessionStorage` `plato-tools.georef.reloading`, set
   by the tool's `onBeforeReload`, read once by the page and passed to the tool as `reloaded`).
 - **Two tabs, one folder.** `work.json` carries `rev`, a word made afresh at every write, and each tab's
@@ -3353,7 +3353,7 @@ the page loads as it starts.
   `#georef-kept-warning` above the panes, whatever pane is shown, whenever the map in hand is not in the
   browser's storage as it is on the page (`W.unkept`, by why; also when "Keep my working data" is off), with
   a button that saves the points as CSV and one that keeps the map after all. `unsaved()` is what the
-  page's `beforeunload` guard asks (`leaveLoses` in `src/app.js`): `'points'` (not kept, and not the points
+  page's `beforeunload` guard asks (`leaveLoses` in `src/page/leaving.js`): `'points'` (not kept, and not the points
   last saved as CSV), or `'tiles'` or `'geotiff'` (being made, or made and not yet saved). A reload for a
   permission lists the same in the panel. A kept map that cannot be opened again is not removed: its points
   are offered as CSV (`unread`), also while another image is in hand, and it is no longer this tab's to write over
@@ -3580,7 +3580,7 @@ part is `src/engine/georef/name-route.js` (`test/georef-name-route.test.js`); th
   (`src/engine/krisis/lookup.js`), so the Scope reaches WHG as every lookup sends it (`countries`,
   `contained_in` or `bounds`, with the kinds, dates and sources of the Scope): the modern name first when
   one is given, then the name as the map writes it, both in one POST, each asking for `NAME_LIMIT` (200)
-  candidates. They are sent through the page's one WHG lookup (`whgLookup()` in `src/app.js`, made with
+  candidates. They are sent through the page's one WHG lookup (`whgLookup()` in `src/page/lookup-service.js`, made with
   `permissions.fetch`: one queue whoever asks), given to the tool with the Scope as `mountGeoref`'s second
   argument (`lookup`, `onRefused`, `scope`, `editScope`, `saved`).
 - **A Scope is needed.** With no *Where* in the Scope in force (`hasWhere`) nothing is sent, and the form
@@ -3588,7 +3588,7 @@ part is `src/engine/georef/name-route.js` (`test/georef-name-route.test.js`); th
   page's own (`src/scope-page.js`, unchanged): the workflow's while one is followed, else this tab's
   (`sessionStorage`, `plato-tools.scope`), read with `scopeUi.current()` and edited in the page's editor
   (`scopeUi.open('#georef-scope-edit')`, which shows over the tool: `body.scope-editing`). The one change
-  outside the tool is that `src/app.js` tells it of a change (`georef.scopeChanged()` in `mountScope`'s
+  outside the tool is that `src/page/methodos-host.js` tells it of a change (`georef.scopeChanged()` in `mountScope`'s
   `onChange`); a change of Scope asks nothing by itself, since the editor reports one at every tick.
 - **When it asks.** At Enter, or when the typing pauses (`PAUSE_MS`, 400 ms, with `MIN_CHARS`, 3,
   characters), never at each letter. One request is in flight at a time: what is typed meanwhile is asked
@@ -4077,7 +4077,7 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
 - **The page's width.** Under `body[data-georef]` the workflow rail's children are not displayed (it is
   `display: contents` at narrow widths, so the children are hidden, not the rail), the section spans
   every column, and from 78rem the page's `max-width` is 120rem. With a workflow followed,
-  `#georef-back-workflow` is shown beside "Leave" (`openGeoref` in `src/app.js`). From 80rem of the
+  `#georef-back-workflow` is shown beside "Leave" (`openGeoref` in `src/page/georef-panel.js`). From 80rem of the
   container, `.georef-body` has a third column of 22rem for `#georef-name` while it is not hidden
   (`:has()`); it scrolls within itself. The fit line and the flags are directly under `.georef-body`.
 - **The places near a click** (`src/engine/georef/nearby.js`; `nearQueries`, `nearRadiusKm` in
@@ -4135,7 +4135,7 @@ no import, and tested in Node (`test/georef-tiff.test.js`, with the writer `test
   name part ("no name" where it has none: see "The control points as cards", below). Escape: the forget question, a visit, the name form, then the point in
   hand; before those, an open question about another image is answered (kept) and the licence form
   closed. "Place again" with only the world map shown is a visit to the image, ended by the click there.
-  `georefCardKept` in `src/app.js` writes the card's line from `georef.summary()` on leaving.
+  `georefCardKept` in `src/page/georef-panel.js` writes the card's line from `georef.summary()` on leaving.
 - **The radius.** `NEAR_MAX_KM` is 12, set when a cut-off list could not be used (with 25, six
   clicks of six on the live site were cut off).
 - **Every kind of place that cannot be listed** (cut off out of order, or not answered): `askNear` keeps the list it
@@ -4632,7 +4632,7 @@ talking to the service is the shared gazetteer module's (`src/engine/gazetteer/`
 work, used here and never changed). The command line is `plato-tools lookup` (with `--dry-run` to see
 what would be sent); on the page it is the panel "Look up in a gazetteer (online, optional)" beside
 matching (below). At a workflow's step that is the lookup itself (`lookup`, `lookup.levels`:
-`LOOKUP_STEPS` in `src/app.js`) the panel is opened as the workflow comes to the step, and again after a
+`LOOKUP_STEPS` in `src/page/tools.js`) the panel is opened as the workflow comes to the step, and again after a
 reload, "(online, optional)" is not said, step 2 is headed for the lookup, and the buttons that match
 with another dataset are hidden. Opened, the panel reads the places for its preview (the worker's
 `places`), which writes nothing and leaves the outputs of the run before where they are, for that
@@ -4759,7 +4759,7 @@ the places within it; the places themselves never send it.
   suspect?, scopeNotApplied? } } }]`; a looked-up candidate has `lookup` and `gazetteer`. `readWork` reads
   version 1 and gives it back as version 2, so **saving a version 1 file writes version 2**, which
   earlier tools cannot read. `match()` writes version 2 with `lookups: []`.
-- **On the page** (`src/app.js`, Krisis's lookup block), the lookup runs on the page's own thread,
+- **On the page** (`src/page/lookup.js`, Krisis's lookup block), the lookup runs on the page's own thread,
   never in the worker, so that the token never crosses to it; the worker only reads the dataset's places
   and the links it states (`cmd: 'places'`, `gather()`, a table of places read by the columns chosen).
   **Every request goes through the permissions module** (see [Permissions](#permissions)): the lookups
@@ -5273,7 +5273,7 @@ changing them.
   hidden in `.track-state`; `stepMark()` in `src/methodos/layout.js`), the state itself in
   `li[data-step][data-state]`, the current one `aria-current="step"`, and "Step 3 of 10" in a polite
   live region; no percentage, no time. The host's `onStep({ id, n, title, tool, text, link })`
-  (`src/app.js`) is told each step the workflow comes to: `id` the step's, `n` its place among the steps
+  (`src/page/methodos-host.js`) is told each step the workflow comes to: `id` the step's, `n` its place among the steps
   followed (from 0, for `wentOn()`), `title` "Step n of N: Tool, what it does" (the centre's title),
   `tool` a `#tool=` key or null, chosen as its card would choose it (step 2 narrowed), `text` what
   `#for-tool` says of the workflow (its name, and whether the step waits for the user; the step itself
@@ -5393,7 +5393,7 @@ says through an answer it sets and never asks (`from-table`), and the match, the
 take `dataset.dataset ?? $files`. The other
 dataset goes to Krisis's local match as it is, in any format the tools read. It is a file chosen late
 (`files.others`, `late: true`): the workflow begins without it, and it is chosen at the match, in Krisis's
-"Match with another dataset…" (`src/app.js` tells Methodos the run's `others`; `began()` in
+"Match with another dataset…" (`src/page/run.js` tells Methodos the run's `others`; `began()` in
 `src/methodos/page.js` records it with `supply`, keeps it in this browser as the user's own file, and does
 not count a match on another file once one is recorded: "Forget <name>", below the steps, lets it go while
 no step has been done with it). The tracker names it from the start ("The other dataset: not yet chosen…",
@@ -5565,12 +5565,12 @@ one is refused in words ("open it in WHG's Map your Data").
   after saving, and chosen again where a step needs it, as after a reload. The files are read from the
   outputs folder (`outputs.js` `get()`) as streams, hashed as they go, and a file whose bytes are not the
   ones the record names is refused rather than saved under another's hash. The zip goes, a chunk at a
-  time, into the file chosen in Chromium's save dialogue (`projectTarget()` in `src/app.js`, asked at the
+  time, into the file chosen in Chromium's save dialogue (`projectTarget()` in `src/page/methodos-host.js`, asked at the
   click), or is gathered and downloaded elsewhere (one copy, the compressed zip). Refused while a step
   runs, and refused in words over 4 GiB, a part or the whole (no ZIP64), or with a review over 64 MB.
 - **What is never in it.** The WHG token, the CARTO key the build was given, and the values in the
   addresses of the basemaps pasted in Chora (`chora-basemaps`, where an `?api_key=` is kept): the page
-  passes them as `secrets()` (`projectSecrets()` in `src/app.js`), and every part is searched for each
+  passes them as `secrets()` (`projectSecrets()` in `src/page/methodos-host.js`), and every part is searched for each
   (`secretSearch()`: the JSON parts as text before they are encoded, the files a chunk at a time with the
   last bytes of each chunk kept, so that one split across two is found); a part that holds one, the
   user's own file included, is refused ("parishes.csv holds your WHG token or another key, which a project
@@ -5713,7 +5713,7 @@ the user's WHG token; nothing is sent until the user asks, and only under the `c
   decisions, the reviewer's name, any files in it; always the newest save); "Stop sharing" withdraws it, and
   sharing again mints a new token. The section has its own token field (`#whgp-token`, `src/lib/token-field.js`,
   as the lookup panel's), shown while no token is held or WHG refused it, and the "Needs permission" line.
-- **A share link** (D6; `src/app.js`, `openShared()`): on load (or a `hashchange`), `#whg-shared=<token>` is
+- **A share link** (D6; `src/page/share-link.js`, `openShared()`): on load (or a `hashchange`), `#whg-shared=<token>` is
   read and removed from the address at once (`history.replaceState`). If `collaborate:whg` is not allowed in
   this load's policy, the page says what the link is and asks (the policy is written at load, so a reload may
   be needed: the token is held in `sessionStorage` `plato-tools.whg-shared` across it, and cleared once used,
@@ -5988,7 +5988,7 @@ another site, and `src/lib/permissions-panel.js` the panel; its words are in
   (`navigator.storage.getDirectory()`, in `src/engine/worker.js`), and so does Chora. **Firefox refuses
   it in a private window** ("Security error when calling GetDirectory"), so nothing runs there, whatever
   the file's size: no check, no conversion, no map. The page asks for the storage once as it loads
-  (`storageProbe()` in `src/app.js`; `window.__plato.storage` is `ok` or `refused`), and when it is
+  (`storageProbe()` in `src/page/storage.js`; `window.__plato.storage` is `ok` or `refused`), and when it is
   refused, or not there at all, says so above step 1 (`#storage-warning`: "This browser window does not
   let the page keep working files, so the tools cannot run here: use an ordinary window, not a private
   one", `NO_STORAGE` in `src/engine/words.js`) and leaves the run buttons off; a run that meets the
@@ -6264,7 +6264,7 @@ an absence has a presence beside it, or a control that finds the same thing when
 
 A recipe marked `plain` ("Map your data" alone) is followed as one thing to do at a time. What is
 decided and said is in `src/engine/plain-flow.js`, pure and tested by `test/plain-flow.test.js`; what is
-done with it is in `src/methodos/page.js` and `src/app.js`, each place asking `plainWf()` or `isPlain()`.
+done with it is in `src/methodos/page.js` and `src/page/`, each place asking `plainWf()` or `isPlain()`.
 The recipe's steps, ids and version are as they were, so a workflow begun before is taken up as it is,
 and every other workflow and tool behaves as before.
 
@@ -6383,7 +6383,7 @@ read by the walkthrough where it shows them (19 November 2026):
 - **A label parted from its own list.** The bars of controls of the review and of the regions are
   rows that wrap, and at this width a label was left at one line's end with its list on the next
   ("How certain" and its list; the bulk accept's "as" and its list). Each label and its list are now
-  one `.field` (`index.html`, `drawBulk()` in `src/app.js`, `.field` in `src/styles.css`), which goes
+  one `.field` (`index.html`, `drawBulk()` in `src/page/review-bulk.js`, `.field` in `src/styles.css`), which goes
   to the next line whole; the bulk accept's button is in the field of the list that says what it
   accepts as. `BESIDE` in the walkthrough reads, for every label shown in a bar, whether it is on its
   list's line.
@@ -6391,7 +6391,7 @@ read by the walkthrough where it shows them (19 November 2026):
   the step at hand was brought into sight when the workflow came to it, but not when the list was then
   given less room: at "Use the locations of the matches", the step's words and its licence box take
   the room, and the list showed steps 1 to 5 of 11 with the step at hand, the seventh, below them. A
-  `ResizeObserver` on the list now brings the step back into sight (`stepInSight()` in `src/app.js`).
+  `ResizeObserver` on the list now brings the step back into sight (`stepInSight()` in `src/page/workflow-layout.js`).
   `IN_SIGHT` reads it at the licence step, where the list does scroll.
 
 Tests that need the DEEP exports (from
@@ -6414,6 +6414,18 @@ https://plato.pelagios.org/. It runs the unit and install tests first, unless th
 succeeded, which ran them (`node scripts/ci.mjs gates-passed`; when GitHub cannot say, they run). The build's own checks
 are made every time.
 
+- **The page's own code** is `src/app.js`, where the page starts, and its modules in `src/page/`. Step 1 is
+  `files.js` and `kept.js`; the table's columns `columns.js`, `column-offers.js` and `column-levels.js`; reading and
+  the preview `reading.js` and `preview.js`; a run `run.js`, `storage.js` and `results.js`; choosing a tool
+  `tools.js`; the map and the map-image tool, opened and left, `chora-panel.js` and `georef-panel.js`; a workflow
+  followed `methodos-host.js` (what Methodos asks of the page, and `onStep`), `workflow-layout.js`,
+  `plain-folds.js` and `share-link.js`; the match review `review.js`, `review-place.js`, `review-bulk.js`,
+  `review-kept.js` and `review-candidates.js`; the lookup `lookup.js`, `lookup-service.js`, `lookup-place.js`,
+  `regions.js` and `wikidata.js`; and what leaving would lose `leaving.js`. A variable one module alone changes is
+  that module's, exported and read by the others; one that several change is in `shared.js` (`page`, `table`,
+  `review`). As the modules import one another both ways round, none calls another's functions as it is loaded:
+  what each does to the page is in a function (`wire…`, `mount…`) that `src/app.js` calls, in an order that
+  matters. The tests that read the page's code as text take all of it from `test/page-source.js`.
 - **The site** (since November 2026) is PLATO's own published site at the root, copied as it is from the
   `site` branch of `pelagios/place-attestation-ontology` with every path kept (the guide, the specification,
   the ontology's files, the schemas, the releases), and these tools under `tools/`
@@ -6456,7 +6468,7 @@ are made every time.
 - **The page's layout** (Issue #33, Stephen's decision of 12 October 2026), desktop first, after the
   Furo layout of the PLATO guide: `main.layout` is a grid in `src/styles.css`. From 78rem, three
   columns: the tools as a rail on the left (`#toolbox`, each card its name and label, its sentence moved
-  under "More" as `.more-lede`, copied there by `src/app.js`), the steps in the centre (about 46rem),
+  under "More" as `.more-lede`, copied there by `src/page/workflow-layout.js`), the steps in the centre (about 46rem),
   and the workflow rail on the right (`#workflow-rail`, about 18rem, sticky: the tracker while a
   workflow is followed, else the one line that opens the interview, so that nothing moves when a
   workflow begins; the workflow's Scope is one line inside the tracker, after its buttons: see "Scope"
@@ -6478,7 +6490,7 @@ are made every time.
   are given, the last flexible), so the order of reading and of the keyboard is unchanged: the tracker
   before step 1, the tools after the steps. The masthead and footer span the columns.
   **While a workflow is followed** (the tracker shown: `body[data-workflow]`, the recipe's key, set by
-  `workflowMode()` in `src/app.js` from `onStep`), there is one numbering: the page's own section
+  `workflowMode()` in `src/page/workflow-layout.js` from `onStep`), there is one numbering: the page's own section
   numbers are hidden, and the centre is titled with the tracker's current step (`#workflow-title`
   in `#workflow-head`, the same words as the tracker's line, `whereWords()`), with `#for-tool` moved
   under it. As the workflow comes to a step (`onStep`, which asks Methodos's `step()` for the step's
@@ -6519,7 +6531,7 @@ are made every time.
   (`nav#toolbox` in `index.html`), and the README with a table of them. When a tool lands, update
   its card and its row in the same change. A card is a link to `#tool=<key>` (never a button's id),
   which narrows step 2 to that tool: each part of step 2 names in `data-tools` the tools it is for,
-  and `src/app.js` (`TOOLS`, `chooseTool`) does the rest. With no tool chosen, step 2 offers every
+  and `src/page/tools.js` (`TOOLS`, `chooseTool`) does the rest. With no tool chosen, step 2 offers every
   action, Chora's map included. Hermes's card goes to the drop zone; Chora's is a link to `#chora`,
   which opens the map in the centre with the file chosen, and is marked (`aria-current`) while it is
   shown; a tool's card chosen while the map is shown goes back to the steps.
