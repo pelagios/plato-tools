@@ -15,6 +15,7 @@ import { review, choraLoadFailure } from './words.js';
 import { DataError } from './input.js';
 // A run's output files, each write checked (a full disk ends the run, and is not a short file).
 import { output } from './output-file.js';
+import { heldElsewhere } from './held.js';
 import { pragmas } from '../lib/store.js';
 import { detect, readable } from './input.js';
 import { columnsOf, mappingOf, withSheet, withReading, tableCounts } from './hermes/generic.js';
@@ -103,7 +104,7 @@ async function sqlitePool() {
       catch (e) {
         takingUp = false;
         if (!poolName) letGoNowAndLater();
-        throw poolBusy(e) ? busyError(e.message) : e;
+        throw await heldElsewhere(e) ? busyError(e.message) : e;
       } finally { takingUp = false; }
     }
     return pool;
@@ -115,14 +116,11 @@ async function sqlitePool() {
   const own = poolName ? { name: `opfs-sahpool-${poolName}` } : {};
   let vfs;
   try { vfs = await sqlite3.installOpfsSAHPoolVfs({ clearOnInit: true, initialCapacity: 8, forceReinitIfPreviouslyFailed: true, ...own }); }
-  catch (e) { throw poolBusy(e) ? busyError(e.message) : e; }
+  catch (e) { throw await heldElsewhere(e) ? busyError(e.message) : e; }
   // Where the VFS lives, kept for registering it again (letGo): sqlite-wasm keeps its own to itself.
   pool = { sqlite3, vfs, cVfs: sqlite3.capi.sqlite3_vfs_find(vfs.vfsName) };
   return pool;
 }
-// The browser's refusal of a file another tab holds open (createSyncAccessHandle, when an access
-// handle to the same file is open elsewhere): the pool is in use in another tab of this browser.
-const poolBusy = (e) => !!e && e.name === 'NoModificationAllowedError';
 async function outputsDir(clear, name = 'outputs') {
   const root = await navigator.storage.getDirectory();
   if (clear) { try { await root.removeEntry(name, { recursive: true }); } catch {} }
