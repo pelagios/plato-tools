@@ -300,3 +300,13 @@ test('the check itself, and any other workflow\'s, says of a published dataset\'
   assert.deepEqual(found((await run({ input, action: 'check' }, env())).report), REPEATS.map((k) => [k, 'error']));
   assert.deepEqual([repeatsAt('publish-a-dataset', 'check'), repeatsAt('release-a-new-version', 'check'), repeatsAt('map-your-data', 'check'), repeatsAt('publish-a-dataset', 'compare')], ['published', 'warn', null, null]);
 });
+test('Release a new version: a place the new version newly gives twice is refused at the revision, in words, and nothing is written', async () => {
+  const v1 = repeats('published'), v2 = repeats('draft');
+  v1.spatialEntities.splice(1, 1); v1.spatialEntities[1].attestations.pop();
+  v2.spatialEntities[2].attestations.pop();
+  const prev = fileOf(v1, 'v1.json'), next = fileOf(v2, 'v2.json');
+  const { state } = await drive(runner.supply(runner.start(R, { ...ANSWERS, release: 'v2' }, { files: await refsOf([next], 'files') }), R, 'previous', await refsOf([prev], 'files')), memoryHost([prev, next]));
+  const step = state.steps.find((x) => x.id === 'revise');
+  assert.equal(step.state, 'stopped', said(state));
+  assert.match(step.problem.words, /more records than the previous release/);
+});

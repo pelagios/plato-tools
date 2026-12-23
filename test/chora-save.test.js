@@ -232,6 +232,22 @@ test('a place whose @id the dataset gives twice gets its drawing once, on the fi
   assert.equal(r.mneme.report.counts.added, 1);
 });
 
+test('a place given twice is a warning of the save, not an error, in PLATO JSON or JSON Lines, drawn on or not, and the file is kept; two attestations of one address are still an error', async () => {
+  const twin = X + 'p/twin', other = X + 'p/other';
+  const places = (...more) => [named('Twin', { '@id': twin }), named('Other', { '@id': other }), named('Twin again', { '@id': twin }), ...more];
+  const lines = (list) => { const { spatialEntities: _, ...head } = JSON.parse(doc([])); void _; return [head, ...list].map((x) => JSON.stringify(x)).join('\n') + '\n'; };
+  const repeats = (r) => r.report.items.filter((i) => i.kind.startsWith('duplicate-')).map((i) => [i.kind, i.severity, i.count]);
+  for (const [name, file, at] of [['JSON, on it', textFile(doc(places()), 'twins.json'), twin], ['JSON, elsewhere', textFile(doc(places()), 'twins.json'), other], ['JSON Lines, on it', textFile(lines(places()), 'twins.jsonl'), twin]]) {
+    const r = await saved(file, [{ placeId: at, attestation: drawing(2, 2) }]);
+    assert.deepEqual(repeats(r), [['duplicate-place-id', 'warning', 1]], name);
+    assert.deepEqual([r.report.errors, r.outputs.length, r.mneme.passed], [0, 1, true], name);
+  }
+  const pair = ['One', 'Two'].map((n) => ({ '@id': X + 'a/same', names: [{ toponym: n }] }));
+  const r = await saved(textFile(doc(places({ '@id': X + 'p/pair', label: 'Pair', attestations: pair })), 'twins.json'), [{ placeId: twin, attestation: drawing(2, 2) }]);
+  assert.deepEqual(repeats(r).sort(), [['duplicate-attestation-id', 'error', 1], ['duplicate-place-id', 'warning', 1]]);
+  assert.equal(r.report.errors, 1);
+});
+
 test('a dataset with no attestations yet, a list of places to locate: the first drawings are saved, and Mneme passes', async () => {
   const places = [{ '@id': X + 'p/a', label: 'Alpha' }, { '@id': X + 'p/b', label: 'Beta' }, { label: 'Gamma' }];
   const json = () => textFile(doc(places), 'to-locate.json');

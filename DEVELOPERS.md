@@ -1238,8 +1238,14 @@ conversion, for what the JSON Schema cannot say. Its words are in `CHECK_TEXT` (
   the workflows that publish such a dataset again warns too (`repeatsAt` in `methodos/operations.js`, `run()`'s
   `options.repeats`): in *Publish a dataset* where the dataset says it is published; in *Release a new version*
   whatever it says, a new version being a draft until it is revised, and in that workflow's writing out. The Check
-  tool and the `check` command say error. A revision (`revise.js`) takes the records of a repeated place together, each written
-  back with its own attestations, so that none is taken for deleted; it reads the new version once more to find them. What takes a
+  tool and the `check` command say error. A revision (`revise.js`) lets
+  through only the repeats the previous release had: a place in more records than it was published in, or a new one in two, is
+  refused (`place-repeated-anew`), by a reading of the new version made first, which counts the records in the working
+  database. The records of a repeated place are then taken together, each written back with its own attestations (a tombstone's
+  too), so that none is taken for deleted. Each record is digested by itself, and an address it uses twice by each use, since
+  one address is one node in RDF; a record keeps as many copies of an attestation as were published in one. Two attestations
+  published under one address stay exactly as they were, or the revision is refused (`shared-address-changed`): which of
+  them is withdrawn could not be said. What takes a
   dataset further does not answer for its faults: Krisis's Finish, a revision and the version check say once that
   it has problems of its own, and Chora's save (`save.js`), whose drawings go to the first of the two, makes this
   one a warning, or its file would be refused by the locating of places and by the workflow's step.

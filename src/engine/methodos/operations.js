@@ -154,7 +154,7 @@ export const isAvailable = (key) => OPERATIONS[key]?.available === true;
  * How the step running `op` in the recipe `key` takes one address given to two places, or to two attestations (run()'s
  * options.repeats): 'published', a warning where the dataset says it is published, whose addresses cannot change, as
  * publishing takes it (agora/index.js); 'warn', a warning whatever it says, for a new version of a published dataset,
- * commonly a draft until it is revised; null, the error it is. Here, not in the recipes: a recipe's options are part of
+ * commonly a draft until it is revised (and the revision, which has the previous release beside it, refuses a repeat that release had not); null, the error it is. Here, not in the recipes: a recipe's options are part of
  * what a saved workflow is held to (record.js), and one begun before this goes on.
  */
 const REPEATS = { 'publish-a-dataset': 'published', 'release-a-new-version': 'warn' };
