@@ -27,6 +27,59 @@ export function toHistorical(s) {
 /** True for a date in the year 0. */
 export const inYearZero = (s) => { const m = typeof s === 'string' ? DATE.exec(s) : null; return !!m && Number(m[2]) === 0; };
 
+// ---- as a person reads them ---------------------------------------------------------------------------
+// '-0500' is how a year is stored. On a page it is "500 BCE", with a month or a day "15 March 44 BCE"; the year
+// is PLATO's, so nothing is added or taken away. A date of the common era is written as it is stored, and so are
+// deep time and the year 0. Never for a file, an attribute a program reads, or a box a year is typed into.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const PART = /^-(\d{2})(?:-(\d{2})(?:T(\d{2}:\d{2}.*))?)?$/;
+/** A PLATO date (or a year as a number) BCE as { text, plain }: in words without its era, and whether it is a year alone. Null for any other. */
+function bce(x) {
+  const m = DATE.exec(typeof x === 'number' && x < 0 ? write(x, '') : typeof x === 'string' ? x : ''), y = m ? Number(m[2]) : 0;
+  if (!m || !m[1] || !y || y >= DEEP) return null;
+  if (!m[3]) return { text: `${y} BCE`, plain: true };
+  const p = PART.exec(m[3]), month = p && MONTHS[Number(p[1]) - 1], day = p?.[2] && Number(p[2]);
+  if (!month || (p[2] && (day < 1 || day > 31))) return null;   // no such date: left as it is, to be seen
+  return { text: `${day ? `${day} ` : ''}${month} ${y} BCE${p[3] ? `, ${p[3]}` : ''}`, plain: false };
+}
+const isDeep = (x) => /^-\d{6,}/.test(String(x)) && Number(/^-(\d+)/.exec(String(x))[1]) >= DEEP;
+/** A stored date as a person reads it: '-0500' -> '500 BCE', '-0044-03-15' -> '15 March 44 BCE'; any other as it came. */
+export const displayDate = (x) => bce(x)?.text ?? String(x ?? '');
+/**
+ * The two ends of a range, each to stand alone, as on an axis: beside a year BCE, a year of the common era says so
+ * ('50 BCE', '70 CE'). A range that begins in deep time is left as it is stored, at both ends.
+ */
+export function displayEnds(from, to) {
+  const a = bce(from), b = bce(to);
+  if ((!a && !b) || isDeep(from) || isDeep(to)) return [String(from ?? ''), String(to ?? '')];
+  const other = (x) => (/^\d+$/.test(String(x)) && Number(x) > 0 ? `${Number(x)} CE` : String(x ?? ''));
+  return [a?.text ?? other(from), b?.text ?? other(to)];
+}
+/** A range: '500–200 BCE', '50 BCE–70 CE', one year once ('500 BCE'); of the common era, the two as stored with `sep` between. */
+export function displayDates(from, to, sep = '–') {
+  const a = bce(from), b = bce(to), [x, y] = displayEnds(from, to);
+  if (a && b && x === y) return x;
+  return a?.plain && b?.plain ? `${x.slice(0, -4)}${sep}${y}` : `${x}${sep}${y}`;
+}
+/**
+ * A date's label as a person reads it. Words are the source's, and stay; a label that only repeats the
+ * bounds ('-500', '-0500', '-0500--0200') is the stored form again, and is written as they are.
+ */
+export function displayLabel(label, start, end, sep = '–') {
+  if (typeof label !== 'string' || (!bce(start) && !bce(end))) return label;
+  const same = (s, x) => s === x || (/^-?\d+$/.test(s) && /^-?\d+$/.test(String(x ?? '')) && Number(s) === Number(x));
+  const one = [start, end].find((x) => same(label, x));
+  if (one !== undefined) return displayDate(one);
+  const two = /^(-?\d+(?:-\d{2}){0,2})\s*(?:-|–|—|\/|to)\s*(-?\d+(?:-\d{2}){0,2})$/.exec(label);
+  return two && same(two[1], start) && same(two[2], end) ? displayDates(start, end, sep) : label;
+}
+/** An EDTF date, or two with '/' between, whose years are ISO 8601's, as a person reads it: '-0499/-0199' -> '500–200 BCE'. One with anything more to it, or of the common era, as it came. */
+export function displayEdtf(s) {
+  const ends = typeof s === 'string' ? s.split('/').map(toHistorical) : [];
+  if (!ends.length || ends.length > 2 || !ends.some(bce) || !ends.every((x) => DATE.test(x))) return s;
+  return ends.length === 2 ? displayDates(...ends) : displayDate(ends[0]);
+}
+
 /** The datatype a PLATO date is given by its shape (xsd:gYear, xsd:date, xsd:dateTime), or null: for a month, for what is no date, and for the year 0, which would then say 1 BCE. */
 export function boundDatatype(s) {
   if (inYearZero(s)) return null;

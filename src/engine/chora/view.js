@@ -9,6 +9,7 @@
 import { PLATO } from '../../lib/context.js';
 import { isDenial, collectWithdrawn, resolveWithdrawn } from '../../formats/shared.js';
 import { bboxOf, unionBbox, reprPointOf, drawable } from './geo.js';
+import { displayEdtf } from '../../lib/years.js';
 
 const full = (iri) => (typeof iri === 'string' && iri.startsWith('plato:') ? PLATO + iri.slice(6) : iri);
 // What an attestation's timespans date (plato:timespan_role, PLATO #20). EvidenceSpan: the span of the
@@ -49,7 +50,7 @@ function sourcesOf(a) {
 const span = (t) => (t && typeof t === 'object' ? {
   start: t.startEarliest ?? t.startLatest ?? null,
   end: t.endLatest ?? t.endEarliest ?? null,
-  label: t.label ?? t.sourceLabel ?? t.edtfString ?? null,
+  label: t.label ?? t.sourceLabel ?? displayEdtf(t.edtfString) ?? null,
 } : null);
 
 // What an attestation is chiefly about, for its line on the timeline: its first facet, in this order.

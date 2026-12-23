@@ -1,6 +1,7 @@
 // What the tools say about a run, in the browser (src/app.js) and in the terminal (bin/), so that
 // both give the same messages in the same words.
 import { conservation } from './hermes/figures-text.js';
+import { displayDate } from '../lib/years.js';
 /** A distance said roundly: "about 4 km"; under 1 km, "about 800 m" (to the nearest 10 m, and never "about 0 m"). */
 export const roughKm = (km) => (km >= 0.995 ? `about ${Math.round(km).toLocaleString('en-GB')} km` : `about ${Math.max(10, Math.round(km * 100) * 10)} m`);
 export function fmtBytes(n) { return n > 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n > 1e3 ? Math.round(n / 1e3) + ' KB' : n + ' bytes'; }
@@ -1750,7 +1751,6 @@ export const REGION_PAGE = {
 // Scope (Issue #33, points 2 and 8; src/engine/krisis/scope.js, the page's src/scope-page.js): what every WHG
 // lookup of a workflow is confined to. `name(code)` gives a country's name (the page's Intl.DisplayNames).
 const SCOPE_PARTS = { where: 'Where', what: 'What', when: 'When', sources: 'Sources' };
-const yearText = (y) => (y < 0 ? `${-y} BCE` : String(y));
 export const SCOPE_WORDS = {
   heading: 'Scope',
   parts: SCOPE_PARTS,
@@ -1769,7 +1769,7 @@ export const SCOPE_WORDS = {
       : w.mode === 'place' ? `within ${w.place.label}` : w.mode === 'area' ? 'an area drawn' : 'anywhere' });
     out.push({ key: 'what', text: !scope.types.length ? 'every kind of place' : scope.types.length === 1 ? SCOPE_WORDS.typeLabel(scope.types[0]) : `${scope.types.length} kinds of place` });
     const { start, end } = scope.when;
-    out.push({ key: 'when', text: start === null && end === null ? 'any time' : start !== null && end !== null ? `${yearText(start)} to ${yearText(end)}` : start !== null ? `from ${yearText(start)}` : `to ${yearText(end)}` });
+    out.push({ key: 'when', text: start === null && end === null ? 'any time' : start !== null && end !== null ? `${displayDate(start)} to ${displayDate(end)}` : start !== null ? `from ${displayDate(start)}` : `to ${displayDate(end)}` });
     out.push({ key: 'sources', text: scope.sources.length ? (scope.sources.length <= 3 ? scope.sources.map((s) => source(s)).join(', ') : `${scope.sources.length} sources`) : 'all sources' });
     return out;
   },
@@ -1781,7 +1781,7 @@ export const SCOPE_WORDS = {
     if (w.mode === 'area') parts.push('an area drawn');
     if (scope.types.length) parts.push(scope.types.length <= 2 ? scope.types.map((x) => x.label).join(', ') : `${scope.types.length} kinds of place`);
     const { start, end } = scope.when;
-    if (start !== null || end !== null) parts.push(start !== null && end !== null ? `${yearText(start)} to ${yearText(end)}` : start !== null ? `from ${yearText(start)}` : `to ${yearText(end)}`);
+    if (start !== null || end !== null) parts.push(start !== null && end !== null ? `${displayDate(start)} to ${displayDate(end)}` : start !== null ? `from ${displayDate(start)}` : `to ${displayDate(end)}`);
     if (scope.sources.length) parts.push(scope.sources.length <= 3 ? scope.sources.join(', ') : `${scope.sources.length} sources`);
     return `Scope: ${parts.length ? parts.join(' · ') : 'none'}`;
   },

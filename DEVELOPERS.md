@@ -187,6 +187,13 @@ they are tested, and the conventions to keep. For what the tools are and how to 
   | WHG's search (a Scope's years) | historical, as #43 reports | not turned |
   | Wikidata: an item's description (`500 BCE`); no date is read from it, and no dated statement written but the day it was looked at | words | not turned |
 
+  **As a person reads it**, a stored year BCE is in words, by `displayDate`, `displayDates` (a range) and
+  `displayLabel` in the same file: "500 BCE", "15 March 44 BCE", "500–200 BCE", "50 BCE–70 CE". On a published site's
+  pages (`agora/site/html.js`), Chora's card, timeline and adopt panel, a place's own row in the review
+  (`krisis/evidence.js`) and a Scope's years. A date of the common era, deep time and the year 0 are written as
+  stored; so is every date in a file, in an attribute a program reads, and in a box it is typed into. A label in the
+  source's words stays; one that only repeats the stored years ("-500") is written as they are.
+
   A year of `-100000` or earlier is never turned, in either direction: it is a round figure, and WHG does the same, as #43 reports (not verified here).
   So a PLATO date always comes back from another format as it went; of the other formats' years only
   `-99999` does not, being read as `-100000`. Only the year is turned: a day stays the day it was, in whatever

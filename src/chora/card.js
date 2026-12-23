@@ -2,6 +2,7 @@
 // it can be tested without a page. The card itself (renderCard in app.js) puts these together.
 import { PRECISION_WORDS, isPrecision } from './vague.js';
 import { circleTooLarge, positions } from '../engine/chora/geo.js';
+import { displayDate, displayDates, displayEnds, displayLabel } from '../lib/years.js';
 
 // Colours of the statuses on the map (map.js), the same as the light theme's in styles.css (--status-…),
 // which the card uses, so that the card follows the colour theme.
@@ -33,7 +34,9 @@ export function nameItem(n) {
 // A distance in words: metres below a kilometre, else kilometres to a tenth.
 const metres = (m) => (m >= 1000 ? `${(+(m / 1000).toFixed(1)).toLocaleString('en-GB')} km` : `${+m.toFixed(0)} m`);
 export const ROLE_WORDS = { Extent: 'the whole place', FeaturePoint: 'a feature of it', RepresentativePoint: 'a point standing for it', LabelAnchor: 'where its label goes', Itinerary: 'a route' };
-const dated = (t) => (t?.label || t?.start ? ` <span class="muted">${esc(t.label || `${t.start ?? ''}–${t.end ?? ''}`)}</span>` : '');
+// A date's words, or null: the source's own, but for a label that only repeats the stored years (lib/years.js).
+const labelOf = (t) => displayLabel(t.label, t.start, t.end);
+const dated = (t) => (t?.label || t?.start ? ` <span class="muted">${esc(labelOf(t) || displayDates(t.start, t.end))}</span>` : '');
 /**
  * How well a location is known, in words (Issue #16): its precision, with PLATO's gloss of it ("approximate
  * (estimated from maps or descriptions)"), and how far out it may be: a point "to within 2 km" (or
@@ -110,7 +113,8 @@ export function timeline(items) {
   };
   if (!rows.length) return `<p class="muted">${items.length ? `Dated only in words: ${words()}.` : 'No dates recorded.'}</p>`;
   let lo = Math.min(...rows.map((t) => t.a ?? t.b)), hi = Math.max(...rows.map((t) => t.b ?? t.a));
-  if (hi === lo) { lo -= 10; hi += 10; }
+  if (hi === lo) { lo = lo - 10 || -1; hi = hi + 10 || 1; }   // (there is no year 0 to begin or end at)
+  const [from, to] = displayEnds(lo, hi);
   const W = 320, L = 4, R = 4, H = 26, x = (y) => L + ((y - lo) / (hi - lo)) * (W - L - R);
   // Each bar in its status's colour from the stylesheet (--status-…, svg.timeline .tl-…), so that it
   // follows the colour theme; a hatching, drawn here, takes the same token.
@@ -118,17 +122,17 @@ export function timeline(items) {
   const bars = rows.map((t, i) => {
     const a = t.a ?? t.b, b = t.b ?? t.a, y = i * H;
     const s = Object.hasOwn(STATUS_COLOURS, t.status) ? t.status : 'asserted';
-    const when = a === b ? `${a}` : `${a}–${b}`;
+    const when = a === b ? displayDate(a) : displayDates(a, b), said = labelOf(t) || when;
     const st = Object.hasOwn(STATUS_WORDS, t.status) ? `, ${t.status}` : '';
     let tip, line, bar;
     if (t.evidence) {
       hatched.add(s);
       const what = t.text ? `${t.text}: ` : '';
-      tip = `${what || 'M'}${what ? MENTIONED : MENTIONED.slice(1)} ${t.label || when}${st}`;
+      tip = `${what || 'M'}${what ? MENTIONED : MENTIONED.slice(1)} ${said}${st}`;
       line = `${esc(trim(what, 30))}${MENTIONED} ${esc(when)}${Object.hasOwn(STATUS_WORDS, t.status) ? ` · ${t.status}` : ''}`;
       bar = `<rect x="${x(a)}" y="${y + 14}" width="${Math.max(3, x(b) - x(a))}" height="6" rx="2" class="tl-evidence" style="${hatch(s)}"/>`;
     } else {
-      tip = `${t.text || t.facet} (${t.label || when})${st}`;
+      tip = `${t.text || t.facet} (${said})${st}`;
       line = `${esc(trim(`${t.text || t.facet}`, 44))} · ${esc(when)}${Object.hasOwn(STATUS_WORDS, t.status) ? ` · ${t.status}` : ''}`;
       bar = `<rect x="${x(a)}" y="${y + 14}" width="${Math.max(3, x(b) - x(a))}" height="6" rx="2" class="tl-bar tl-${s}"${s !== 'asserted' ? ' fill-opacity=".45" stroke-dasharray="2 1"' : ''}/>`;
     }
@@ -142,7 +146,7 @@ export function timeline(items) {
   const [k0] = hatched;
   const legend = hatched.size ? `<g class="tl-legend"><rect x="${L}" y="${axisY + 6}" width="14" height="6" rx="2" style="${hatch(k0)}"/>
     <text x="${L + 18}" y="${axisY + 12}" class="tl-axis">hatched: when texts mention the place, not when what they say was so</text></g>` : '';
-  return `<svg class="timeline" viewBox="0 0 ${W} ${h}" role="img" aria-label="When each statement about the place applies or was made, from ${lo} to ${hi}${hatched.size ? '; hatched bars are when texts mention the place' : ''}">${defs}${bars}
-    <text x="${L}" y="${axisY}" class="tl-axis">${lo}</text><text x="${W - R}" y="${axisY}" class="tl-axis" text-anchor="end">${hi}</text>${legend}</svg>`
+  return `<svg class="timeline" viewBox="0 0 ${W} ${h}" role="img" aria-label="When each statement about the place applies or was made, from ${from} to ${to}${hatched.size ? '; hatched bars are when texts mention the place' : ''}">${defs}${bars}
+    <text x="${L}" y="${axisY}" class="tl-axis">${from}</text><text x="${W - R}" y="${axisY}" class="tl-axis" text-anchor="end">${to}</text>${legend}</svg>`
     + (undated ? `<p class="muted">Also dated only in words: ${words()}.</p>` : '');
 }

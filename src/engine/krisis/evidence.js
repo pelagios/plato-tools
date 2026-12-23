@@ -7,6 +7,7 @@
 // no decision, nor anything written to a dataset, takes it. It is part of the review, and goes where the review goes: into
 // the file downloaded, and into any project that holds the review, one saved to WHG or shared by a link among them.
 import { chainOfNote } from '../hermes/within.js';
+import { displayDate, displayDates, displayLabel } from '../../lib/years.js';
 
 /** How much is kept of one place: this many facts, each this long; and with them the row it is, which is no fact of it. */
 export const FACTS = 8, FACT_CHARS = 240;
@@ -15,12 +16,12 @@ export const GIVEN_KEYS = ['row', 'within', 'date', 'source', 'description', 'no
 
 const text = (v) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
 const cut = (s) => (s.length > FACT_CHARS ? `${s.slice(0, FACT_CHARS - 1).trimEnd()}…` : s);
-/** A timespan in words: as the table wrote it, else its first and last year ("1212", "1212 to 1259", "from 1212", "until 1259"). */
+/** A timespan in words: as the table wrote it, else its first and last year ("1212", "1212 to 1259", "from 1212", "until 1259"); a year BCE as "500 BCE", though the table wrote -500. */
 function when(t) {
   if (!t || typeof t !== 'object') return '';
-  if (text(t.sourceLabel)) return text(t.sourceLabel);
   const from = text(t.startEarliest) || text(t.startLatest), to = text(t.endLatest) || text(t.endEarliest);
-  return from && to && from !== to ? `${from} to ${to}` : from ? (to ? from : `from ${from}`) : to ? `until ${to}` : '';
+  if (text(t.sourceLabel)) return displayLabel(text(t.sourceLabel), from, to, ' to ');
+  return from && to && from !== to ? displayDates(from, to, ' to ') : from ? (to ? displayDate(from) : `from ${displayDate(from)}`) : to ? `until ${displayDate(to)}` : '';
 }
 // A table with no column of sources is itself given as the source of its rows, by its file's name (columns.js).
 const FILE_NAME = /\.(csv|tsv|txt|xlsx?|ods|geojson|json|jsonl|gz)$/i;

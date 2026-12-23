@@ -63,3 +63,13 @@ test('evidence: a lookup keeps it in the work file, which is read back with it; 
   await assert.rejects(async () => readWork(serialiseWork(work)), /not given as pairs of words/);
   assert.equal(isGiven([['a', 'b']]), true);
 });
+
+test('evidence: a date BCE is in words, though the table wrote -500 (#43); one in the source\'s words, or of the common era, as it is written', () => {
+  const said = (t) => givenOf({ attestations: [{ timespans: [t] }] }).filter(([k]) => k === 'date').map(([, v]) => v).join();
+  assert.equal(said({ startEarliest: '-0500', endLatest: '-0500', sourceLabel: '-500' }), '500 BCE');
+  assert.equal(said({ startEarliest: '-0500', endLatest: '-0200' }), '500 to 200 BCE');
+  assert.equal(said({ startEarliest: '-0500' }), 'from 500 BCE');
+  assert.equal(said({ endLatest: '-0044-03-15' }), 'until 15 March 44 BCE');
+  assert.equal(said({ startEarliest: '-0027', endLatest: '0014', sourceLabel: 'Augustan' }), 'Augustan');
+  assert.equal(said({ startEarliest: '1212', endLatest: '1259' }), '1212 to 1259');
+});

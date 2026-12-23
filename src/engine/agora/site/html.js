@@ -13,6 +13,7 @@
 import { doiOf } from '../address.js';
 import { datesTheEvidence } from '../../../formats/shared.js';
 import { PLATO } from '../../../lib/context.js';
+import { displayDate, displayDates, displayLabel } from '../../../lib/years.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const isWeb = (s) => typeof s === 'string' && /^https?:\/\/[^\s]+$/i.test(s);
@@ -74,8 +75,8 @@ ${body}
 function timespan(t) {
   if (!t || typeof t !== 'object') return '';
   const start = t.startEarliest ?? t.startLatest, end = t.endLatest ?? t.endEarliest;
-  const range = start !== undefined && end !== undefined ? (start === end ? String(start) : `${start} to ${end}`) : start !== undefined ? `from ${start}` : end !== undefined ? `until ${end}` : '';
-  const said = t.label || t.sourceLabel;
+  const range = start !== undefined && end !== undefined ? (start === end ? displayDate(start) : displayDates(start, end, ' to ')) : start !== undefined ? `from ${displayDate(start)}` : end !== undefined ? `until ${displayDate(end)}` : '';
+  const said = displayLabel(t.label || t.sourceLabel, start, end, ' to ');
   // Each part escaped on its own: the PeriodO link is HTML already, and escaping it again would show its tags.
   return join([esc(range), said && said !== range ? esc(`“${said}”`) : '', t.periodoUri ? a(t.periodoUri, 'PeriodO') : '', t.edtfString ? esc(`EDTF ${t.edtfString}`) : '']);
 }
@@ -303,7 +304,7 @@ export function landingPage(ctx) {
   row('Licence', g.licence ? a(g.licence, licenceName(g.licence)) : '');
   row('Version', esc(join([g.version, g.status])));
   row('Keywords', esc(list(g.keywords).join(', ')));
-  row('Covers', join([list(g.spatial).map((s) => a(s)).join(', '), g.temporal ? esc(join([g.temporal.startDate, g.temporal.endDate], ' to ')) : ''], '; '));
+  row('Covers', join([list(g.spatial).map((s) => a(s)).join(', '), g.temporal ? esc(g.temporal.startDate && g.temporal.endDate ? displayDates(g.temporal.startDate, g.temporal.endDate, ' to ') : displayDate(g.temporal.startDate || g.temporal.endDate)) : ''], '; '));
   // doiOf: the same reading of a DOI as the deposit files and the JSON-LD (doi:…, https://doi.org/…).
   const doi = ctx.conceptDoi ? doiOf(ctx.conceptDoi) : null;
   const cite = `${list(g.creator).map((c) => (typeof c === 'string' ? '' : c?.name)).filter(Boolean).join(', ')}${list(g.creator).some((c) => c?.name) ? '. ' : ''}${g.title || 'Gazetteer'}${g.version ? `, version ${g.version}` : ''}. ${doi ? 'https://doi.org/' + doi : ctx.scheme.dataset}`;

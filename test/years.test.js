@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { PLATO_REPO } from './paths.js';
 import { go, textFile, outText } from './engine.js';
-import { toAstronomical, toHistorical, inYearZero, aYearLater } from '../src/lib/years.js';
+import { toAstronomical, toHistorical, inYearZero, aYearLater, displayDate, displayDates, displayEnds, displayLabel, displayEdtf } from '../src/lib/years.js';
 import { featureToRecord, recordToFeature, featureToV2 } from '../src/formats/lpf.js';
 import { compare } from '../src/engine/compare.js';
 import { revise } from '../src/engine/revise.js';
@@ -267,4 +267,30 @@ test('a revision refuses years a year out in any record of a place given twice, 
   const good = await viaBase(lpf('-0499'));
   assert.deepEqual([good.errors.length, good.c.superseded, good.c.retracted], [0, 0, 0], JSON.stringify(good.r.report.items));
   refused(await viaBase(lpf('-0500')), 'new', 'LPF');
+});
+
+test('a stored year BCE is read as "500 BCE", with its month and day where it has them; every other date as it is stored', () => {
+  for (const [x, said] of [['-0500', '500 BCE'], ['-0001', '1 BCE'], ['-12000', '12000 BCE'], ['-99999', '99999 BCE'], [-44, '44 BCE'],
+    ['-0044-03', 'March 44 BCE'], ['-0044-03-15', '15 March 44 BCE'], ['-0500-12-01', '1 December 500 BCE'], ['-0044-03-15T12:00Z', '15 March 44 BCE, 12:00Z']]) assert.equal(displayDate(x), said, String(x));
+  for (const x of ['0500', '1086', '1746-05', '1746-05-01', '1746-05-01T10:00:00Z', '12000', '0000', '-100000', '-575000000', '-0044-13', '-0044-03-00', '-500', 'c. 500 BCE', '']) assert.equal(displayDate(x), x, `${x} is left as it is`);
+  assert.deepEqual([displayDate(1086), displayDate(undefined), displayDate(null)], ['1086', '', '']);
+});
+
+test('a range says the era once within it, and at both ends across it; of the common era it is as it was', () => {
+  for (const [a, b, said] of [['-0500', '-0200', '500–200 BCE'], ['-0500', '-0500', '500 BCE'], ['-0050', '0070', '50 BCE–70 CE'], ['-0050', undefined, '50 BCE–'], ['-0050', '…', '50 BCE–…'],
+    ['-0044-03-15', '-0043', '15 March 44 BCE–43 BCE'], ['-0044-03', '0014-08-19', 'March 44 BCE–0014-08-19'], [-50, 70, '50 BCE–70 CE'],
+    ['1086', '1086', '1086–1086'], ['0100', '0200', '0100–0200'], ['1215-06-01', '1215-06-03', '1215-06-01–1215-06-03'], ['1086', null, '1086–'],
+    ['-575000000', '-12000', '-575000000–-12000'], ['-575000000', '1900', '-575000000–1900']]) assert.equal(displayDates(a, b), said, `${a}, ${b}`);
+  assert.equal(displayDates('-0500', '-0200', ' to '), '500 to 200 BCE');
+  assert.deepEqual([displayEnds(-500, -200), displayEnds(-50, 70), displayEnds(100, 200)], [['500 BCE', '200 BCE'], ['50 BCE', '70 CE'], ['100', '200']]);
+});
+
+test('a label that only repeats the stored years is written as they are; the source\'s words are not touched', () => {
+  for (const [l, a, b, said] of [['-0500', '-0500', '-0500', '500 BCE'], ['-500', '-0500', '-0500', '500 BCE'], ['-0500--0200', '-0500', '-0200', '500–200 BCE'], ['-500 to -200', '-0500', '-0200', '500–200 BCE'], ['-0050/0070', '-0050', '0070', '50 BCE–70 CE'], ['-0044-03-15', '-0044-03-15', '-0044-03-15', '15 March 44 BCE']]) assert.equal(displayLabel(l, a, b), said, l);
+  for (const [l, a, b] of [['BC 144 - AD 99', '-0144', '0099'], ['-0499', '-0500', '-0500'], ['Augustan', '-0027', '0014'], ['1086', '1086', '1086'], ['500', '0500', '0500'], ['-0500', undefined, undefined], [null, '-0500', '-0500'], [undefined, '-0500', '-0500']]) assert.equal(displayLabel(l, a, b), l, String(l));
+});
+
+test('an EDTF date is ISO 8601\'s: -0499 is read as 500 BCE', () => {
+  for (const [x, said] of [['-0499', '500 BCE'], ['-0499/-0199', '500–200 BCE'], ['0000/0014', '1 BCE–14 CE']]) assert.equal(displayEdtf(x), said);
+  for (const x of ['-0499~', '1086/1100', '-04XX', '-0499/..', undefined]) assert.equal(displayEdtf(x), x);
 });

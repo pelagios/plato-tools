@@ -5,7 +5,7 @@ import { PLATO_REPO } from './paths.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { relationItem, timeline, esc, relativeItem, locations, nameItem, badge } from '../src/chora/card.js';
+import { relationItem, timeline, esc, relativeItem, locations, nameItem, badge, geometryItem } from '../src/chora/card.js';
 import { viewPlace } from '../src/engine/chora/view.js';
 
 const P = 'https://w3id.org/plato#';
@@ -157,7 +157,7 @@ test('Trismegistos #19: under Locations, Setis has its point and a line "between
 
 test('Trismegistos #20: each window is a hatched mention on the timeline, "BC 144 - AD 99" in the tip, with the legend; a province has no dates', () => {
   const ex = example();
-  const expected = { Setis: ['BC 144 - AD 99', '-144–99'], 'Agathos Daimon': ['AD 15 - AD 540', '15–540'], Agrianes: ['BC 236 - AD 75', '-236–75'] };
+  const expected = { Setis: ['BC 144 - AD 99', '144 BCE–99 CE'], 'Agathos Daimon': ['AD 15 - AD 540', '15–540'], Agrianes: ['BC 236 - AD 75', '236 BCE–75 CE'] };
   for (const [label, [words, years]] of Object.entries(expected)) {
     assert.equal(facet(ex, label, 'window').timespans[0].sourceLabel, words, `${label}'s window in the example`);
     const tl = timeline(place(ex, label).timeline);
@@ -172,7 +172,7 @@ test('Trismegistos #20: each window is a hatched mention on the timeline, "BC 14
   const doctored = structuredClone(ex);
   delete facet(doctored, 'Setis', 'window').timespanRole;
   const tl = timeline(place(doctored, 'Setis').timeline);
-  assert.match(tl, /-144–99/);
+  assert.match(tl, /144 BCE–99 CE/);
   assert.doesNotMatch(tl, /mentioned|tl-evidence|tl-legend/);
   assert.equal((tl.match(/<rect /g) || []).length, 1);
 });
@@ -198,4 +198,24 @@ test('Trismegistos #21, #22: the Demotic name is written as in Egyptological tra
   ]);
   // A HomelandOf relation (#22) is written as any relation is, by its type's name.
   assert.equal(relationItem({ typeLabel: 'HomelandOf', type: P + 'HomelandOf', label: 'the Agrianes', relatesTo: 'https://example.org/people/agrianes', related: null, status: 'asserted' }), 'HomelandOf: the Agrianes');
+});
+
+test('#43: years before the common era are written "500 BCE" on the timeline, its axis, its tips and a location; those of the common era as before', () => {
+  const tl = timeline([row({ start: '-0500', end: '-0200' }), row({ start: '-0044-03-15', end: '0070', label: 'Caesar to Vespasian' }), row({ facet: 'evidence', text: '', start: '-0300', end: '-0300', label: '-300', evidence: true })]);
+  assert.match(tl, /class="tl-text">Agathos Daimon · 500–200 BCE<\/text>/);
+  assert.match(tl, /class="tl-text">Agathos Daimon · 44 BCE–70 CE<\/text>/);
+  assert.match(tl, /data-tip="Agathos Daimon \(500–200 BCE\)"/);
+  assert.match(tl, /data-tip="Agathos Daimon \(Caesar to Vespasian\)"/, 'the source\'s words stay');
+  assert.match(tl, /data-tip="Mentioned in texts dated 300 BCE"/);
+  assert.match(tl, /from 500 BCE to 70 CE; hatched/);
+  assert.match(tl, /class="tl-axis">500 BCE<\/text>.*class="tl-axis" text-anchor="end">70 CE<\/text>/);
+  assert.doesNotMatch(tl, /-0?\d{3}\b/);
+  assert.match(timeline([row({ start: '0010', end: '0010' })]), /from 1 BCE to 20 CE"/, 'an axis never begins at a year 0');
+  assert.match(timeline([row({ start: '0100', end: '0200' })]), /from 100 to 200"/);
+  const at = (timespan) => geometryItem({ geojson: { type: 'Point', coordinates: [0, 0] }, timespan, status: 'asserted' });
+  assert.match(at({ start: '-0500', end: '-0200', label: null }), />500–200 BCE</);
+  assert.match(at({ start: '0100', end: '0200', label: null }), />0100–0200</);
+  const v = viewPlace({ label: 'P', attestations: [{ names: [{ toponym: 'P' }], timespans: [{ startEarliest: '-0500', endLatest: '-0200', edtfString: '-0499/-0199' }] }] });
+  assert.match(timeline(v.timeline), /data-tip="P \(500–200 BCE\)"/);
+  assert.equal(v.timeline[0].start, '-0500', 'the view keeps the date as stored');
 });
