@@ -2338,15 +2338,19 @@ below), and its engine `src/engine/chora/` (`store.js`, `view.js`, `draw.js`, `s
   navigation, and the back-forward cache's `pageshow`), and with it the kept file chosen again by itself
   on a return; and Chora's own few words of the workflow (`trackOf`). Records the page split left in
   this browser's IndexedDB (`plato-tools-chora`, `kv`: `chora-handoff`, `chora-handback` and
-  `chora-handoff-alive`) are let go when Chora next starts, in the transaction that takes what was kept
-  for a reload (`takeResume`). A project saved before with a hand-back in it still opens (the format is
+  `chora-handoff-alive`) are let go when Chora next starts, with what was kept for a reload
+  (`takeResume`). A project saved before with a hand-back in it still opens (the format is
   unchanged: docs/project-file.md): at Chora's step the tracker names the file Chora had saved, to be
   chosen in step 1, and the step is done by hand.
 - **Kept across a reload for a permission** (`src/chora/resume.js`; the policy is written at load, so a
   site allowed is reachable only from the next one): while Chora is shown, the page's files (step 1's,
   which after a save are the file saved, not the dataset it was saved from), the place chosen, where the
   map was and the historical map waiting, in IndexedDB (`plato-tools-chora`, `kv`, `chora-resume`),
-  taken once (read and deleted in one transaction) and not used if older than two minutes. The page
+  taken once and not used if older than two minutes. The files are read into memory BEFORE the record is
+  deleted: in WebKit a `File` given back by IndexedDB reads from the database's own copy, which goes with
+  the record, so that the file could not be opened a moment after ("The object can not be found here"; 4
+  reloads of 15 on the deployed site, December 2026). Files of more than 100 MB in all (`READ_MOST`) are
+  not read whole: their record is left, and goes when Chora next starts. The page
   comes back to `#chora` (a reload keeps the fragment); Chora waits for what the page chooses as it
   starts (`host.settled`, Methodos's `takenUp()`: a workflow taken up chooses its step's file) and opens
   that, or, when the page chose nothing, the files kept, chosen in step 1 again. The page's own reload
@@ -2596,7 +2600,9 @@ below), and its engine `src/engine/chora/` (`store.js`, `view.js`, `draw.js`, `s
   clears its outputs folder when it starts: the page's runs and Chora's saves, in one tab, never lose
   each other's file. Two tabs with Chora open still share one pool, and the second's Chora cannot start:
   Chora's `init` takes the pool at once, and when the browser refuses a file another tab holds
-  (`createSyncAccessHandle`, a `NoModificationAllowedError`) the worker's error says `kind:
+  (`createSyncAccessHandle`: a `NoModificationAllowedError` in Chromium and Firefox, an
+  `InvalidStateError` in WebKit, which means other things too and is taken for this one only if a new
+  file of no one's is granted: `heldElsewhere()` in `src/engine/held.js`) the worker's error says `kind:
   'pool-busy'`, and Chora says it is open in another tab (`CHORA_TEXT` in `words.js`), not
   the browser's words, and opens nothing chosen there; the page's own tools work in that tab as ever.
 - **Saving** writes the whole dataset as PLATO JSON Lines, `<input>.chora.jsonl`, if it was read
@@ -3952,8 +3958,10 @@ browser checks: `georef_warp_checks` in `e2e/app_test.py`, called at the end of 
 - **What a browser needs, and what is not known.** A worker with `OffscreenCanvas`, `createImageBitmap`,
   `convertToBlob`, and OPFS with `createSyncAccessHandle`. Checked in Chromium by every check of
   `georef_warp_checks`, and in Firefox by its last one (a Helmert fit and a bent sheet, each made, read
-  back, saved and read by the harness; Playwright's builds of both). In Playwright's WebKit build the sync access handle is refused and the tool says so in words
-  (`no-storage`); the spike measured WebKit's drawing at about 100 times slower. Real Safari and iOS
+  back, saved and read by the harness; Playwright's builds of both). Playwright's WebKit build grants the sync access handle in an ordinary (persistent) profile, and
+  has no file storage at all in a context without one, where the tool says so in words (`no-storage`; this paragraph
+  said until December 2026 that WebKit refuses the handle: the context asked had no profile). The tool itself has not
+  been checked there; the spike measured WebKit's drawing at about 100 times slower. Real Safari and iOS
   have not been tried: the page says "Tested in Chromium and Firefox" and claims nothing else. There is
   no in-memory fallback for a browser without OPFS. (A GeoTIFF of the image as it is, from a JPEG, and the GeoTIFFs written again from the pixels, the north-up warped one included, are below; a TIFF is read, see "A TIFF" below.)
 - **At real size, measured once** (16 December 2026; Chromium, Playwright's headless build, this desktop;
@@ -4490,7 +4498,7 @@ single affine for a GeoTIFF to hold. Two kinds, one file format:
   or iCCP and a JPEG's ICC profile (a PNG with gAMA 1.0 and pixels (100,100,100), (10,200,30), (250,128,5) came out
   (168,168,168), (56,229,96), (253,188,38)). With it, Chromium and Firefox give the stored values; WebKit converts
   whatever is asked (gAMA 1.0 gives (167,167,167)...; an AdobeRGB iCCP gives (0,201,0) for stored (10,200,30)), so
-  where the tool runs in WebKit (it does not now: the sync access handle is refused) its pixels would be converted,
+  where the tool runs in WebKit (it can, where there is file storage; not checked) its pixels would be converted,
   and the page says "kept as stored in Chromium and Firefox". The same flag applies to the PMTiles tiler and the
   control-point pixels, which share `decodeStored`. Table, `createImageBitmap` then 2d `getImageData`, stored values
   (100,100,100), (10,200,30), (250,128,5) unless shown:
@@ -6010,8 +6018,19 @@ another site, and `src/lib/permissions-panel.js` the panel; its words are in
   Firefox 148 (November 2026; the browser checks open a real private window). A private window that
   does allow the storage keeps it in memory and allows very little, so large files fail there (as this
   paragraph said before; not measured again): the page warns, in the same place, when the allowance
-  looks too small for the file chosen (`storageCheck()`). Safari is not measured (Playwright's WebKit
-  on Linux has no `navigator.storage` and says nothing of it).
+  looks too small for the file chosen (`storageCheck()`). Playwright's WebKit on Linux has file
+  storage in a persistent profile, sync access handles included, and none in a context without one: it
+  refuses with "The operation failed for an unknown transient reason", words it also has for passing
+  faults, so Chora goes by what the page's own probe found (`window.__plato.storage`), not by them.
+  Safari itself is not measured.
+- **A press on a button as a field is left.** A field left by pressing a button tells its `change`
+  between the press and the release. If what is drawn then writes the button's words with `textContent`
+  (even the same words), WebKit loses the click, since the text node pressed is gone; every
+  browser loses it when the button is replaced, and Chromium when it is disabled at the release. So (`src/lib/press.js`): a
+  button that is drawn again has its words written with `label(button, words)`, which keeps the text
+  node, never with `textContent` (`test/press.test.js` looks for it); and what a field's `change` draws
+  goes through `whenReleased(fn)`, which waits for the release of a button held down. What the change
+  MEANS (the token, the name) is taken at once, so the press acts on it.
 - **A dropped connection.** The engine's own files (SQLite's WebAssembly, asked for at the first run)
   not arriving is said as that, "check the connection and press the button again" (`NOT_DOWNLOADED`,
   `downloadFailed()`), and the button pressed again runs. Natural Earth's style or data not arriving is
@@ -6166,6 +6185,12 @@ a thing out only when it is certain, and says why in the run's summary (`test/ci
   new version there (Dependabot's, say) brings its own image.
 - **e2e**: `python e2e/app_test.py` against the build, in Playwright's Chromium. Its `RESULT:` line
   is in the run's summary, with every failing check named.
+- **No request to WHG goes unanswered by a stub**: every browser context the checks make has a route
+  (`guard_whg()` in `e2e/app_test.py`) that stops a request to `whgazetteer.org` no stub of the check's
+  own answers, and fails the section it was made in, naming it. Every run first asks that guard to stop
+  one request and to let a stubbed one be, and does not start if it does not (`guards_whg()`).
+- **WebKit**: the section `webkit` runs a few checks in Playwright's WebKit, of what it does unlike the
+  other engines; the rest is checked in Chromium (and some in Firefox) alone, so that the gates stay quick.
 - **prove-it-fails**: `python e2e/app_test.py --prove-it-fails`, green only when every check fails
   against a page with no tools on it (the harness can fail); a check that passed there is named in
   the summary. Every check runs, as in **e2e**, but a wait on that page ends after a second
