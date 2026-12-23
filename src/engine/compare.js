@@ -36,6 +36,7 @@ import { PLATO } from '../lib/context.js';
 import { collectWithdrawn, resolveWithdrawn } from '../formats/shared.js';
 import { contributorKey } from './krisis/withdraw.js';
 import { sha256 } from '../lib/sha256.js';
+import { aYearLater, wasUnconverted } from '../lib/years.js';
 import { expectMissingWords } from './words.js';
 
 /** A licence as its two versions are compared: a web address the same whether http or https, whatever its host's capitals, with or without its last slash. */
@@ -92,6 +93,7 @@ const TEXT = {
   'description-removed': 'A place, a source or something else the earlier version describes under a web address of its own is not described in the later one. Places and sources may be corrected, so this does not break the rule, but the dataset no longer says what it is.',
   'description-changed': 'A place, a source or something else with a web address of its own is described differently: what the earlier version says of it is not all in the later one. Places and sources may be corrected, so this does not break the rule.',
   'description-left-out': expectMissingWords.describedWithin,
+  'years-one-out': (word) => `The ${word} version has years before the common era that are each one year earlier than in the other version, and nothing else differs in what is counted here. It was probably written by these tools before 23 December 2026, when they left PLATO's years unconverted in RDF and in Linked Places Format (500 BCE is -0499 there): the dates have not changed, the file is a year out. Give that version as PLATO JSON or the spreadsheet tables, which never had the fault, or write it again from them; for a published site, the JSON download.`,
   'not-compared': 'has something that cannot be written as PLATO RDF, which is what is compared, so a difference there would not be seen',
   'added-without-created': 'An attestation added in the later version does not say when it was made (created). Without that, the state of the dataset at an earlier moment cannot be worked out from the data alone.',
   'earlier-unidentified': 'Attestations of the earlier version have no web address of their own (@id). They were compared by what they say, which cannot tell one that was changed from one deleted and another added, and no later attestation can retract or replace them. Give published attestations addresses.',
@@ -154,6 +156,14 @@ export const QUERIES = {
   // version had without one (Krisis gives an earlier answer the address its withdrawal points to).
   withAddress: `SELECT EXISTS(SELECT 1 FROM a INDEXED BY ai WHERE v=0 AND id=?1)
       OR EXISTS(SELECT 1 FROM a n INDEXED BY ai WHERE n.v=1 AND n.id=?1 AND EXISTS(SELECT 1 FROM a o INDEXED BY ah WHERE o.v=0 AND o.h=n.h AND o.id IS NULL))`,
+  // What one version (?1, whose years BCE may be a year out) does not say of an attestation, a match or a named
+  // thing, but would with them put right, and the other (?2) does.
+  yearsOneOut: `SELECT m.s, (SELECT o.about FROM a o INDEXED BY ah WHERE o.v=?2 AND o.h=m.h) FROM m WHERE m.v=?1 AND m.n=0
+      AND EXISTS(SELECT 1 FROM a o INDEXED BY ah WHERE o.v=?2 AND o.h=m.h AND (m.s IS NULL OR o.id IS NULL OR o.id=m.s))
+      AND NOT EXISTS(SELECT 1 FROM a o INDEXED BY ah WHERE o.v=?1 AND o.h=m.h) GROUP BY m.s, m.h ORDER BY m.s`,
+  namedOneOut: `SELECT DISTINCT m.s, NULL FROM m WHERE m.v=?1 AND m.n=1
+      AND EXISTS(SELECT 1 FROM n o WHERE o.v=?2 AND o.s=m.s AND o.h=m.h)
+      AND NOT EXISTS(SELECT 1 FROM n o WHERE o.v=?1 AND o.s=m.s AND o.h=m.h) ORDER BY m.s`,
   // Candidates the later copy of a candidate set has and the earlier does not: neither under its
   // address nor saying the same (one saying the same under another address is readdressed, which is
   // reported as such).
@@ -182,6 +192,7 @@ export class Ledger {
     this.insItem = db.prepare('INSERT INTO a(v,k,id,about,h,c) VALUES (?,?,?,?,?,?)');
     this.insStatement = db.prepare('INSERT OR IGNORE INTO n(v,s,h) VALUES (?,?,?)');
     this.insFacet = db.prepare('INSERT OR IGNORE INTO f(v,s) VALUES (?,?)');
+    this.insRighted = db.prepare('INSERT INTO m(v,n,s,h) VALUES (?,?,?,?)');
     this.insWithin = db.prepare('INSERT OR IGNORE INTO d(s,about) VALUES (?,?)');
   }
   static tables(db) {
@@ -195,6 +206,9 @@ export class Ledger {
     // missing, and which record (place) of the earlier version describes each thing with an address
     // of its own ('' for none: the dataset's header, an identity relation).
     db.exec('CREATE TABLE x(s TEXT PRIMARY KEY) WITHOUT ROWID');
+    // What a version that may have years BCE one out (yearsOneOut) would say with each put right: an attestation's
+    // or match's address, if it has one, or a named thing's (n), and the digest.
+    db.exec('CREATE TABLE m(v INTEGER NOT NULL, n INTEGER NOT NULL, s TEXT, h TEXT NOT NULL)');
     db.exec('CREATE TABLE d(s TEXT NOT NULL, about TEXT NOT NULL, PRIMARY KEY(s, about)) WITHOUT ROWID');
   }
   static indexes(db) {
@@ -210,9 +224,14 @@ export class Ledger {
       ...(within ? { within: (s, record) => this.insWithin.bind([s, record]).stepReset() } : {}),
     };
   }
+  /** What reader() writes the same version to again, its years BCE put right: digests to be looked for in the other. */
+  righted(v) {
+    const ins = (n, s, text) => this.insRighted.bind([v, n, s, digest(text)]).stepReset();
+    return { item: (kind, id, about, lines) => ins(0, id, lines.join('\n')), statement: (s, line) => ins(1, s, line), facet: () => {} };
+  }
   /** No more rows: build the indexes the comparison reads by. */
   index() {
-    this.insItem.finalize(); this.insStatement.finalize(); this.insFacet.finalize(); this.insWithin.finalize();
+    this.insItem.finalize(); this.insStatement.finalize(); this.insFacet.finalize(); this.insWithin.finalize(); this.insRighted.finalize();
     Ledger.indexes(this.db);
   }
   *rows(sql, params = []) {
@@ -347,6 +366,12 @@ function reader(context, out, side = { withdrawals: new Map() }) {
   };
 }
 
+/** `sink`, and beside it `righted`: given each record that has years BCE, with each of them a year later. */
+const withRighted = (sink, righted) => ({ ...sink,
+  header(head) { sink.header(head); righted.header(head); },
+  event(ev) { sink.event(ev); const value = aYearLater(ev.value); if (value !== ev.value) righted.event({ ...ev, value }); },
+});
+
 /**
  * Each attestation of `atts` that answers whether places are the same (it bundles identity relations)
  * and says who made it, into `into`: { id, negated, who, pairs }, a pair being the two places in
@@ -435,6 +460,8 @@ export function attestationLines(context, out) {
  * options.allowUnaddressed: a published earlier version none of whose attestations has an address is compared by
  * what they say (and warned of), not refused: for a tool adding to such a dataset (Krisis, Chora), never for the
  * version check a user runs, nor for Mneme's revision.
+ * options.yearsRead: { later } the format the later version's content was read from, where it is not the file's own
+ * (Mneme's revision, whose output is PLATO JSON whatever the new version came as).
  * options.countPlaces: the counts also say how many places each version's attestations are about
  * (counts.places: { earlier, later }), for a save that adds places (src/engine/chora/save.js, verify).
  */
@@ -457,10 +484,14 @@ async function comparing({ earlier, later, options }, env) {
   try {
     const ledger = new Ledger(db);
     const sides = [];
+    const oneOut = [];   // the versions whose format the tools once wrote with years BCE unconverted
     for (const [v, input, word] of [[EARLIER, earlier, 'earlier'], [LATER, later, 'later']]) {
       const side = { kind: null, gazetteer: {}, withdrawals: new Map(), answers: [] };
       db.exec('BEGIN');
-      const r = await run({ input, action: 'check', options: { ...options, sink: reader(env.resources.context, ledger.sink(v, v === EARLIER && !!options.expectMissing), side) } },
+      const suspect = wasUnconverted(options.yearsRead?.[word] ?? input.format);
+      if (suspect) oneOut.push([v, word]);
+      const sink = reader(env.resources.context, ledger.sink(v, v === EARLIER && !!options.expectMissing), side);
+      const r = await run({ input, action: 'check', options: { ...options, sink: suspect ? withRighted(sink, reader(env.resources.context, ledger.righted(v))) : sink } },
         { ...env, progress: (p) => progress({ ...p, version: word, phase: p.phase === 'done' ? 'read' : p.phase }) });
       db.exec('COMMIT');
       if (r.aborted) throw new Aborted();
@@ -597,6 +628,8 @@ async function comparing({ earlier, later, options }, env) {
       if (q.get(1)) explainLater(kind, q.get(0));
     }
     for (const q of ledger.rows(QUERIES.facetsAddedTo)) { rep.warning('facet-added-to', TEXT['facet-added-to'], q.get(0)); explainLater('facet-added-to', q.get(0)); }
+    // Of all that, what a version written with its years BCE unconverted accounts for: the cause, said once.
+    for (const [v, word] of oneOut) for (const sql of [QUERIES.yearsOneOut, QUERIES.namedOneOut]) for (const q of ledger.rows(sql, [v, v === EARLIER ? LATER : EARLIER])) rep.warning('years-one-out', TEXT['years-one-out'](word), q.get(0) ?? q.get(1) ?? undefined);
     db.exec('COMMIT');
 
     // What changed, for the examples: both versions are read again, keeping the statements of those

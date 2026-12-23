@@ -6,7 +6,7 @@
 // Writing LPF from PLATO is lossy by design (bundling, locators, form status, numeric certainty
 // and more have no LPF slot); every loss is reported, with counts.
 import { PLATO, isAbsoluteIri } from '../lib/context.js';
-import { toAstronomical, toHistorical } from '../lib/years.js';
+import { toAstronomical, toHistorical, inYearZero } from '../lib/years.js';
 import { canonicalAddress } from '../engine/hermes/addresses.js';
 import { list, isDenial, isAlternative, qualificationLosses, currentAttestations, isFigure, dropKeys, dropKey, isComputed, isComputedFacet, identityBundleLosses, acceptedMatches, matchProvenanceLoss, evidenceSpanLosses, isContainedIn } from './shared.js';
 
@@ -244,6 +244,7 @@ const KEEPS = {
 };
 export { KEEPS as LPF_KEEPS };
 
+const isPlain = (x) => !!x && typeof x === 'object';
 // Both dates of a bound as LPF writes them: `in` where they are one, else what is given of the two.
 const dates = (earliest, latest) => (earliest === undefined && latest === undefined ? undefined : earliest === latest ? { in: earliest } : clean({ earliest, latest }));
 /**
@@ -268,10 +269,18 @@ export function timespanToLpf(t) {
   if (!end) return se === undefined ? 'open' : sl === undefined ? { start } : { start, end: { earliest: se } };
   return start.in !== undefined && start.in === end.in ? { start } : { start, end };
 }
+/** A timespan without its dates in the year 0, each of which is said: PLATO has no such year, and LPF's 0000 is 1 BCE. */
+function withoutYearZero(t, loss) {
+  const zeros = Object.keys(t).filter((k) => inYearZero(t[k]));
+  if (!zeros.length) return t;
+  for (const value of new Set(zeros.map((k) => t[k]))) loss({ kind: 'lpf-year-zero', value });
+  return Object.fromEntries(Object.entries(t).filter(([k]) => !zeros.includes(k)));
+}
 /** PLATO timespans -> an LPF when; `loss` receives what the when cannot hold. */
 function platoToWhen(spans, note, loss = () => {}) {
   const ts = [], periods = [], labels = [], levels = new Set();
-  for (const t of list(spans)) {
+  for (const t0 of list(spans)) {
+    const t = isPlain(t0) ? withoutYearZero(t0, loss) : t0;
     dropKeys(t, 'timespan', KEEPS.timespan, loss);
     const span = timespanToLpf(t), open = span === 'open', dated = !!span && !open;
     const words = t.sourceLabel || t.label;
@@ -299,6 +308,7 @@ function joinWhens(whens, loss) {
 /** A cited source's date as LPF's one citation year; the rest of the date is reported. */
 function citationYear(ts, loss) {
   if (!ts || typeof ts !== 'object') return undefined;
+  ts = withoutYearZero(ts, loss);
   const year = (d) => (typeof d === 'string' ? /^(-?\d{4,})(?:-|$)/.exec(d)?.[1] : undefined);
   // One year only where the source gives one: its earliest and latest dates are both in it.
   const from = year(ts.startEarliest), y = from !== undefined && from === year(ts.endLatest) ? from : undefined;

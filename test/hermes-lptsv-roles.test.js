@@ -45,6 +45,10 @@ const LP = tsv([HEAD,
 const typesOf = (rec) => rec.attestations.flatMap((a) => a.types || []);
 const matchAtts = (rec) => rec.attestations.filter((a) => a.identities);
 
+test('a year BCE in an LP-TSV table is PLATO\'s: its documentation has -320 for 320 BCE, unlike Linked Places Format\'s ISO 8601 (#43)', async () => {
+  const { records } = await readAll(tsv([['id', 'title', 'title_source', 'start', 'end', 'ccodes'], ['b1', 'Pella', 'S', '-320', '-168', 'GR']]));
+  assert.deepEqual(records[0].attestations.flatMap((a) => a.timespans || []).map((t) => [t.startEarliest, t.endLatest]), [['-0320', '-0168']]);
+});
 test('the guess reads each LP-TSV heading as its own role, and none of them as a note', () => {
   const rows = Papa.parse(LP, { header: true, delimiter: '\t', skipEmptyLines: true }).data;
   const g = guessColumns(HEAD, rows);

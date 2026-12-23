@@ -52,6 +52,7 @@ import { detect, DataError } from './input.js';
 import { jcs } from '../formats/json2rdf.js';
 import { PLATO } from '../lib/context.js';
 import { sha256 } from '../lib/sha256.js';
+import { aYearLater, wasUnconverted } from '../lib/years.js';
 import { collectWithdrawn, resolveWithdrawn, list } from '../formats/shared.js';
 import { digester, mintAddress, TEXT as MINT_TEXT } from './agora/mint.js';
 import { normaliseBase, releaseProblem } from './agora/address.js';
@@ -79,6 +80,7 @@ export function withdrawalOf(a) {
 }
 
 export const TEXT = {
+  'years-one-out': (which) => `The ${which} has years before the common era that are each one year earlier than in the other version, and nothing else differs there. It was probably written by these tools before 23 December 2026, when they left PLATO's years unconverted in RDF and in Linked Places Format (500 BCE is -0499 there), so the dates have not changed, and revising would replace every one of them. Nothing was written. Give that version as PLATO JSON or the spreadsheet tables, which never had the fault (for a published site, its JSON download).`,
   'no-reviewer': 'The revision does not say who makes it: give the maintainer\'s name (the reviewer\'s, under Krisis\'s review), which each retraction records as its contributor: a Gazetteer retracts the attestations it made, and a maintainer signs for it. Nothing was written.',
   'bad-reviewer': 'The reviewer cannot be recorded as PLATO records a contributor, so nothing was written',
   'bad-release': 'The release name cannot be part of an address (it is the last part of <base>release/<name>): it must be letters, digits and . _ ~ - only, not starting with a dot. Nothing was written. The example is the name given.',
@@ -135,6 +137,7 @@ const CHANGED = new Set(['attestation-removed', 'attestation-changed', 'attestat
 const FACET = new Set(['facet-changed', 'facet-removed']);
 // Said already, in this revision's own words.
 const SAID = new Set(['earlier-not-published', 'later-not-published', 'version-has-problems', 'nothing-to-compare', 'previous-version-differs']);
+const YEARS_OF = { earlier: 'previous release', later: 'new version' };
 const NOT_READ = new Set(['unreadable', ...NOT_READ_KINDS]);
 // The facets an attestation may bundle: what tells one kind of attestation from another (D2).
 const FACETS = ['names', 'geometries', 'timespans', 'types', 'properties', 'relations', 'identities'];
@@ -258,7 +261,7 @@ async function revising({ earlier, later, options }, env) {
     // through a signal of this revision's own, beside the caller's.
     const ctl = new AbortController();
     const signal = options.signal ? AbortSignal.any([options.signal, ctl.signal]) : ctl.signal;
-    const refuse = (kind, example) => { if (!refused) refused = { kind, example }; ctl.abort(); };
+    const refuse = (kind, example, which) => { if (!refused) refused = { kind, example, which }; ctl.abort(); };
     const V = env.resources.validators?.['place-centric']?.entity;
     const valid = (place, a) => { if (V && !V({ '@id': place, label: place, attestations: [a] })) rep.error('not-valid', TEXT['not-valid'], `${place}: ${V.errors.map((e) => `${e.instancePath} ${e.message}`).join('; ')}`); };
     // Retractions owed to places not yet written (a chain that crosses places), by place.
@@ -284,6 +287,13 @@ async function revising({ earlier, later, options }, env) {
       const byId = new Map(rows.map((r) => [r.id, r]));
       const atts = rec ? list(rec.attestations).filter(isObject) : [];
       const digests = rec ? digestsOf(context, P, atts, header.head) : [];
+      // A version written with its years BCE unconverted would have every such date replaced: refused, not revised.
+      if (rec && old) {
+        const putRight = (own, as, others) => as.map((a) => [a, aYearLater(a)]).filter(([a, b]) => a !== b).some(([, b]) => { const [d] = digestsOf(context, P, [b], header.head); return d && others.has(d) && !own.has(d); });
+        const was = new Set(rows.map((r) => r.d)), is = new Set(digests);
+        for (const [input, which, own, as, others] of [[earlier, YEARS_OF.earlier, was, oldAtts, is], [later, YEARS_OF.later, is, atts, was]])
+          if (wasUnconverted(input.format) && putRight(own, as, others)) refuse('years-one-out', P, which);
+      }
       const taken = new Set();
       // The withdrawals this place's new attestations make by hand, by target: the attestations that make each. One
       // holds unless it is the previous release's own, kept as it was (its address and digest), and withdrawn: a new
@@ -499,7 +509,7 @@ async function revising({ earlier, later, options }, env) {
     progress({ phase: 'revising', elapsedMs: Date.now() - t0 });
     const r = await run({ input: later, action: 'convert', target: 'plato-json', options: { name, base: options.base, columns: options.columns, augment, extraRecords: tombstones, signal } },
       rewritingHeader(teeing(env, kept), name, edit));
-    if (refused) { rep.error(refused.kind, TEXT[refused.kind], refused.example); return fail(); }
+    if (refused) { rep.error(refused.kind, refused.which ? TEXT[refused.kind](refused.which) : TEXT[refused.kind], refused.example); return fail(); }
     if (r.aborted) throw new Aborted();
     if (!header.gazetteer) { rep.error('dataset-not-read', `${TEXT['dataset-not-read']}: its header was not written`); return fail(); }
     let own = 0;
@@ -550,10 +560,11 @@ async function revising({ earlier, later, options }, env) {
     Object.assign(rep.counts, got);
     if (!got.retracted && !got.superseded && !addedAll) rep.warning('nothing-revised', TEXT['nothing-revised']);
     // The version check, as a user would run it: the previous release the earlier version, the output the later.
-    const c = await compare({ earlier, later: output, options: { signal: options.signal } }, { ...env, progress: (p) => progress({ ...p, phase: 'checking', elapsedMs: Date.now() - t0 }) });
+    const c = await compare({ earlier, later: output, options: { signal: options.signal, yearsRead: { later: later.format } } }, { ...env, progress: (p) => progress({ ...p, phase: 'checking', elapsedMs: Date.now() - t0 }) });
     if (c.aborted) throw new Aborted();
     for (const i of c.report.items) {
       if (i.kind === 'answered-both-ways') rep.add('error', i.kind, i.message, i.examples[0], i.count);   // passed through as the error it is: a decision changed is Krisis's to withdraw
+      else if (i.kind === 'years-one-out') rep.add('error', i.kind, TEXT['years-one-out'](YEARS_OF[i.message.startsWith('The earlier') ? 'earlier' : 'later']), i.examples[0], i.count);   // in a source's date, which no attestation says itself
       else if (CHANGED.has(i.kind)) { rep.add('error', 'not-append-only', `${TEXT['not-append-only']} ${i.message}`, i.examples[0], i.count); for (const x of i.explained || []) rep.explain('not-append-only', x.example, x.earlier, x.later); }
       // Whatever its severity: against a draft the version check only warns, but what is written is a published release, and the kept attestations cannot say what they said.
       else if (FACET.has(i.kind)) { rep.add('error', 'facet-changed', TEXT['facet-changed'], i.examples[0], i.count); for (const x of i.explained || []) rep.explain('facet-changed', x.example, x.earlier, x.later); }

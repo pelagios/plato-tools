@@ -6,8 +6,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { PLATO_REPO } from './paths.js';
 import { go, textFile, outText } from './engine.js';
-import { toAstronomical, toHistorical, inYearZero } from '../src/lib/years.js';
+import { toAstronomical, toHistorical, inYearZero, aYearLater } from '../src/lib/years.js';
 import { featureToRecord, recordToFeature, featureToV2 } from '../src/formats/lpf.js';
+import { compare } from '../src/engine/compare.js';
+import { revise } from '../src/engine/revise.js';
+import { detect } from '../src/engine/input.js';
+import { env } from './engine.js';
 import { refPeriod } from '../src/formats/cube.js';
 import { timespansFrom } from '../src/engine/chora/adopt.js';
 import { navDateWords, mapTimespan } from '../src/engine/chora/seed.js';
@@ -157,4 +161,81 @@ test('the period a published dataset covers is ISO 8601 where it is said to be',
   assert.match(notes, /-0499\/0000 \(ISO 8601, in which 0000 is 1 BCE and -0499 is 500 BCE\)/);
   assert.match(datacite, /"date":"-0499\/0000"/);
   assert.match(files({ startDate: '1200', endDate: '1500' })[0], /1200\/1500 \(ISO 8601\)/);
+});
+
+test('the year 0 is left out of Linked Places Format, and said: the rest of the date is kept, and it is never written -0000', () => {
+  const write = (t, source) => { const losses = []; const f = recordToFeature(place(t, source), [], (l) => losses.push(l)); return { when: f.names[0].when, year: f.names[0].citations[0].year, zero: losses.filter((l) => l.kind === 'lpf-year-zero').map((l) => l.value) }; };
+  for (const z of ['0000', '-0000', '0000-05-01']) {
+    assert.deepEqual(write([{ startEarliest: z, endLatest: z }]), { when: undefined, year: undefined, zero: [z] }, z);
+    assert.deepEqual(write([{ startEarliest: z, endLatest: '0100' }]), { when: { timespans: [{ start: { latest: '0100' }, end: { latest: '0100' } }] }, year: undefined, zero: [z] }, z);
+    assert.deepEqual(write([], { timespan: { startEarliest: z, endLatest: z } }), { when: undefined, year: undefined, zero: [z] }, z);
+  }
+  // The year before it is written, as the 0000 it is there.
+  assert.deepEqual(write([{ startEarliest: '-0001', endLatest: '-0001' }], { timespan: { startEarliest: '-0001', endLatest: '-0001' } }), { when: { timespans: [{ start: { in: '0000' } }] }, year: 0, zero: [] });
+});
+
+// ---- files the tools wrote before this (their typed RDF and LPF had PLATO's year unchanged) ----------
+const G = { '@id': 'https://ex.org/release/v1', title: 'G', licence: 'https://creativecommons.org/licenses/by/4.0/', status: 'published', version: 'v1', uriSpace: 'https://ex.org/' };
+const G2 = { ...G, '@id': 'https://ex.org/', version: undefined, status: 'draft' };
+const dated = (n, year, more = {}) => ({ '@id': `${ID}#a-${n}`, names: [{ toponym: `N${n}` }], timespans: [{ startEarliest: year, endLatest: '0100' }], sources: [{ '@id': 'https://ex.org/s', title: 'S' }], created: '2026-01-01T00:00:00Z', ...more });
+const dataset = (g, atts) => ({ profile: 'place-centric', gazetteer: g, spatialEntities: [{ '@id': ID, label: 'P', attestations: atts }] });
+const inJson = (d) => textFile(JSON.stringify(d), 'v.json');
+const inNt = async (d) => outText((await go([inJson(d)], 'convert', 'ntriples', { typing: true })).e, 'v.nt');
+/** The same as the tools wrote it before: every typed year as PLATO has it. */
+const oldNt = async (d) => { const t = await inNt(d), was = t.replace(/"(-\d{4}|0000)"(?=\^\^<[^>]*gYear>)/g, (_, y) => `"${toHistorical(y)}"`); assert.notEqual(was, t); return textFile(was, 'v.nt'); };
+const cmp = async (a, b) => (await compare({ earlier: await detect([a]), later: await detect([b]) }, env())).report;
+const has = (r, kind) => r.items.find((i) => i.kind === kind);
+
+test('a date moved one year later is the one the older tools meant, wherever a record keeps one', () => {
+  const rec = place([{ startEarliest: '-0501', endLatest: '-0002-05-01' }], { timespan: { startEarliest: '-0301', endLatest: '-0301', sourceLabel: '-301' } });
+  const [a] = aYearLater(rec).attestations;
+  assert.deepEqual([a.timespans[0], a.sources[0].timespan], [{ startEarliest: '-0500', endLatest: '-0001-05-01' }, { startEarliest: '-0300', endLatest: '-0300', sourceLabel: '-300' }]);
+  assert.equal(rec.attestations[0].timespans[0].startEarliest, '-0501', 'the record given is not changed');
+  const ce = place([{ startEarliest: '1086', endLatest: '-100000', sourceLabel: 'c. -5' }]);
+  assert.equal(aYearLater(ce), ce, 'nothing to move: the same record');
+});
+test('the version check says when a version was written before years BCE were converted, and which; and does not say it of a year corrected by hand', async () => {
+  const v1 = dataset(G, [dated(1, '-0500'), dated(2, '-0001'), dated(3, '0050')]), v2 = dataset({ ...G, version: 'v2' }, v1.spatialEntities[0].attestations);
+  assert.equal(has(await cmp(textFile(await inNt(v1), 'v.nt'), inJson(v2)), 'attestation-changed'), undefined, 'control: written now, nothing changed');
+  for (const [earlier, later, word] of [[await oldNt(v1), inJson(v2), 'earlier'], [inJson(v1), await oldNt(v2), 'later']]) {
+    const r = await cmp(earlier, later), i = has(r, 'years-one-out');
+    assert.equal(has(r, 'attestation-changed').count, 2, word);
+    assert.deepEqual([i?.severity, i?.count, i?.examples[0]], ['warning', 2, `${ID}#a-1`], JSON.stringify(r.items));
+    assert.match(i.message, new RegExp(`^The ${word} version`));
+  }
+  // The same difference between two files that never had the fault is a correction.
+  const other = dataset({ ...G, version: 'v2' }, [dated(1, '-0499'), dated(2, '-0001'), dated(3, '0050')]);
+  for (const [a, b] of [[v1, other], [{ ...other, gazetteer: G }, { ...v1, gazetteer: { ...G, version: 'v2' } }]]) { const r = await cmp(inJson(a), inJson(b)); assert.equal(has(r, 'attestation-changed').count, 1); assert.equal(has(r, 'years-one-out'), undefined); }
+  // Changed otherwise as well, or by more than a year: not this.
+  for (const a of [dated(1, '-0500', { names: [{ toponym: 'Other' }] }), dated(1, '-0498')]) { const r = await cmp(await oldNt(dataset(G, [dated(1, '-0500')])), inJson(dataset({ ...G, version: 'v2' }, [a]))); assert.equal(has(r, 'attestation-changed').count, 1); assert.equal(has(r, 'years-one-out'), undefined); }
+});
+test('attestations with no address, a source\'s own date, and LPF, are seen to be a year out too', async () => {
+  const bare = (y) => { const { '@id': _, ...a } = dated(4, y); void _; return a; };
+  const some = (g) => dataset(g, [dated(3, '0050'), bare('-0500')]);
+  const r = await cmp(await oldNt(some(G)), inJson(some({ ...G, version: 'v2' })));
+  assert.deepEqual([has(r, 'attestation-gone').count, has(r, 'years-one-out')?.count], [1, 1], JSON.stringify(r.items));
+  const src = (g) => dataset(g, [dated(1, '0050', { sources: [{ '@id': 'https://ex.org/s', title: 'S', timespan: { startEarliest: '-0300', endLatest: '-0300' } }] })]);
+  const s = await cmp(await oldNt(src(G)), inJson(src({ ...G, version: 'v2' })));
+  assert.deepEqual([has(s, 'description-changed').count, has(s, 'years-one-out')?.examples[0]], [1, 'https://ex.org/s'], JSON.stringify(s.items));
+  const lpf = async (y) => { const f = recordToFeature({ '@id': ID, label: 'P', attestations: [dated(1, '-0500', { sources: [{ title: 'S', timespan: { startEarliest: '-0300', endLatest: '-0300' } }] })] }, [], () => {}); return textFile(JSON.stringify({ type: 'FeatureCollection', '@context': 'https://raw.githubusercontent.com/LinkedPasts/linked-places-format/main/linkedplaces-context-v1.1.jsonld', features: [f] }).replace('"-0499"', `"${y[0]}"`).replace('-299', y[1]), 'v.geojson'); };
+  const now = await lpf(['-0499', '-299']), was = await lpf(['-0500', '-300']);
+  assert.equal(has(await cmp(now, now), 'years-one-out'), undefined);
+  const l = await cmp(was, now);
+  assert.equal(has(l, 'years-one-out')?.count, 1, JSON.stringify(l.items));
+});
+test('a revision refuses a version whose years BCE are a year out, rather than replace every one; and takes a correction', async () => {
+  const rev = async (earlier, later) => { const e = env(); const r = await revise({ earlier: await detect([earlier]), later: await detect([later]), options: { reviewer: { name: 'R. Viewer' }, release: 'v2', date: '2026-12-23T12:00:00Z' } }, e); return { r, out: r.outputs.length, i: has(r.report, 'years-one-out') }; };
+  const v1 = dataset(G, [dated(1, '-0500'), dated(3, '0050')]), v2 = dataset(G2, v1.spatialEntities[0].attestations);
+  const bare = dataset(G2, v2.spatialEntities[0].attestations.map(({ '@id': _, ...a }) => { void _; return a; }));
+  for (const [a, b, word] of [[await oldNt(v1), inJson(v2), 'previous'], [inJson(v1), await oldNt(v2), 'new'], [await oldNt(v1), inJson(bare), 'previous']]) {
+    const x = await rev(a, b);
+    assert.deepEqual([x.out, x.i?.severity], [0, 'error'], JSON.stringify(x.r.report.items));
+    assert.match(x.i.message, new RegExp(`^The ${word} `));
+  }
+  // A source's own date is not in what an attestation says, and is refused all the same.
+  const src = (g) => dataset(g, [dated(1, '0050', { sources: [{ '@id': 'https://ex.org/s', title: 'S', timespan: { startEarliest: '-0300', endLatest: '-0300' } }] })]);
+  for (const [a, b] of [[await oldNt(src(G)), inJson(src(G2))], [inJson(src(G)), await oldNt(src(G2))]]) { const x = await rev(a, b); assert.deepEqual([x.out, x.i?.severity], [0, 'error'], JSON.stringify(x.r.report.items)); }
+  const fine = await rev(textFile(await inNt(v1), 'v.nt'), inJson(v2)), corrected = await rev(inJson(v1), inJson(dataset(G2, [dated(1, '-0499'), dated(3, '0050')])));
+  assert.ok(fine.out && !fine.i && !fine.r.report.counts.changed, JSON.stringify(fine.r.report.items));
+  assert.ok(corrected.out && !corrected.i && corrected.r.report.counts.changed === 1, JSON.stringify(corrected.r.report.items));
 });

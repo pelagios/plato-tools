@@ -4,7 +4,7 @@
 // turned from one to the other here, wherever it crosses, and nowhere else.
 //
 // Deep time is left alone: a year of -100000 or earlier is a round figure ("575 million years ago"), the
-// same in both, as the World Historical Gazetteer has it. So PLATO's dates always come back from the other
+// same in both (plato-tools#43 reports that the World Historical Gazetteer does the same; not checked here). So PLATO's dates always come back from the other
 // numbering as they went; of the other's, only -99999 does not (it is read as -100000, and stays so).
 import { literal } from './ntriples.js';
 
@@ -40,3 +40,21 @@ export function typedDate(s) { const dt = boundDatatype(s); return dt && literal
 const DATED = new Set(['gYear', 'gYearMonth', 'date', 'dateTime', 'dateTimeStamp'].map((x) => XSD + x));
 /** The PLATO date a literal gives: one of XSD's date types is astronomical; a plain string is as PLATO writes it. */
 export const dateOf = (o) => (DATED.has(o.datatype) ? toHistorical(o.value) : o.value);
+
+/** The formats of input whose dates are ISO 8601's, and which the tools wrote unconverted until December 2026. */
+export const wasUnconverted = (format) => ['ntriples', 'nquads', 'turtle', 'lpf', 'lpf-seq'].includes(format);
+const BOUND_KEYS = ['startEarliest', 'startLatest', 'endEarliest', 'endLatest'];
+/**
+ * `value` (a PLATO record, or part of one) with each bound BCE one year later: what a file written unconverted meant
+ * by the date now read from it. The value itself, not a copy, where it has none. A source's words that are
+ * the year alone, as the LPF reader writes a citation's, go with it.
+ */
+export function aYearLater(value) {
+  if (Array.isArray(value)) { const out = value.map(aYearLater); return out.some((x, i) => x !== value[i]) ? out : value; }
+  if (!value || typeof value !== 'object') return value;
+  let out = value, moved = false;
+  const set = (k, v) => { if (v !== value[k]) { if (out === value) out = { ...value }; out[k] = v; return true; } return false; };
+  for (const k of Object.keys(value)) if (BOUND_KEYS.includes(k)) moved = set(k, toAstronomical(value[k])) || moved; else set(k, aYearLater(value[k]));
+  if (moved && typeof value.sourceLabel === 'string' && /^-\d+$/.test(value.sourceLabel)) set('sourceLabel', String(Number(value.sourceLabel) + 1));
+  return out;
+}

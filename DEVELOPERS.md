@@ -181,17 +181,20 @@ they are tested, and the conventions to keep. For what the tools are and how to 
   | A gazetteer's record adopted in Chora (an LPF `when`), and shown before it is | astronomical | `chora/adopt.js`, `adopt-ui.js` |
   | A IIIF manifest's `navDate`, as the date of a map traced | astronomical | `navDateWords` in `chora/seed.js` |
   | `temporalCoverage` (schema.org), and DataCite's and Zenodo's coverage | astronomical | `coverage` in `agora/fair.js` |
-  | The spreadsheet tables, the flat table, a table of places, a table of figures | PLATO's | not turned |
-  | WHG's search (a Scope's years) | historical | not turned |
+  | The spreadsheet tables, the flat table, a table of figures | PLATO's | not turned |
+  | A table of places, and plain GeoJSON's properties | PLATO's | not turned |
+  | The LP-TSV template, read as a table of places | historical | not turned: its documentation (`tsv_0.5.md`, in the Linked Places Format repository) asks for "a negative integer, e.g. -320 for 320 BCE", though it calls `start` and `end` ISO 8601; `test/hermes-lptsv-roles.test.js` |
+  | WHG's search (a Scope's years) | historical, as #43 reports | not turned |
   | Wikidata: an item's description (`500 BCE`); no date is read from it, and no dated statement written but the day it was looked at | words | not turned |
 
-  A year of `-100000` or earlier is never turned, in either direction: it is a round figure, and WHG does the same.
+  A year of `-100000` or earlier is never turned, in either direction: it is a round figure, and WHG does the same, as #43 reports (not verified here).
   So a PLATO date always comes back from another format as it went; of the other formats' years only
   `-99999` does not, being read as `-100000`. Only the year is turned: a day stays the day it was, in whatever
   calendar the source used. A date in the year 0 in PLATO data is warned of (`date-year-zero`), is given no
-  datatype in RDF, has no `refPeriod`, and goes to LPF as it stands, since nobody can say which year was meant. Typed RDF and LPF
-  with years BCE written by the tools before this are a year out when read now: write them again
-  from the PLATO JSON or the tables. `test/years.test.js` has each boundary both ways.
+  datatype in RDF, has no `refPeriod`, and is left out of LPF and reported (`lpf-year-zero`), since nobody can say which year was meant.
+  Typed RDF (a published site's `.nt.gz` among it) and LPF with years BCE that the tools wrote before 23 December 2026
+  read a year early now: write them again from the PLATO JSON or the tables. The version check says so
+  where it meets one, and a revision refuses it (see The version check, below). `test/years.test.js` has each boundary both ways.
 - **What the LPF reader does not read** is reported by name (`lpf-member`; `READS` in `lpf.js` lists
   what it does, so a member read from now on is added there). A prefixed identifier goes through
   `canonicalAddress`, so `wd:Q84` and `gn:2643743` become the addresses every other reader gives them;
@@ -1291,6 +1294,15 @@ What it reports, and why, is in the guide:
   (`licence-changed`), where the earlier is published, and not for another spelling of the same address
   (http, a last slash): the one change to a dataset's description of itself that changes what a reader
   may do with it.
+- **Years BCE a year out** (#43). Typed RDF and LPF that the tools wrote before 23 December 2026 have PLATO's year
+  where those formats count another, so each year BCE reads one too early. A version read from RDF or
+  LPF (`wasUnconverted` in `lib/years.js`) is therefore also digested with its years BCE a year later
+  (`aYearLater`; the ledger's table `m`), and what the other version says exactly so is reported as
+  `years-one-out`, a warning beside the changes it accounts for, naming the version at fault. The same difference between
+  two versions given as JSON or tables, which never had the fault, is a correction and is not remarked on.
+  `revise.js` looks for the same, place by place, before it replaces anything, and refuses
+  (`years-one-out`, an error): otherwise every date BCE in the release would be superseded. Untyped RDF
+  never had the fault either, but is not told apart; giving the JSON gets past a wrong guess.
 - **Facets by address.** A named node that an earlier attestation points to by `attests_*` (other
   than `attests_about`) or `has_citation` is part of what it says (PLATO's `plato:Gazetteer`), so a
   lost statement about it is a breach, and an added one a warning. A facet no longer described that
