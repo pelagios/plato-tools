@@ -1,5 +1,6 @@
 // Methodos on the page: the card that asks for the World Historical Gazetteer (page.js puts the parts together; what is asked,
 // and when, is src/methodos/whg-ask.js).
+import { label } from '../lib/press.js';
 import { RECIPES } from '../engine/methodos/recipes/index.js';
 import { whgAsk as whgUpFront, WHG_ASK } from './whg-ask.js';
 
@@ -41,8 +42,8 @@ export function mountWhgCard(ctx) {
     askEl.querySelector('#whg-ask-h').textContent = w.heading;
     askEl.querySelector('#whg-ask-why').textContent = w.why({ ...asked, keeping: outs.keeping ? outs.keeping() : true });
     askEl.querySelector('#whg-ask-what').textContent = w.what;
-    askEl.querySelector('#whg-ask-yes').textContent = w.yes;
-    const lb = askEl.querySelector('#whg-ask-later'); lb.hidden = !w.later; lb.textContent = w.later || '';
+    label(askEl.querySelector('#whg-ask-yes'), w.yes);
+    const lb = askEl.querySelector('#whg-ask-later'); lb.hidden = !w.later; label(lb, w.later || '');
   }
   askEl?.querySelector('#whg-ask-yes').addEventListener('click', async () => {
     if (!asked) return;

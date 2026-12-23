@@ -24,7 +24,7 @@
 import * as permissions from '../lib/permissions.js';
 import { MAX_TILES, RUN_FILE, LEGACY_FILES, runFiles, headChecksum, foldOver, zoomChoice, tilePlan, estimate, roomNeeded, boundsOf, resolutionAt, beyondWorld } from '../engine/georef/warp.js';
 import { tilesMetadata, fitIsOf } from '../engine/georef/author.js';
-import { whenReleased } from '../lib/press.js';
+import { label, whenReleased } from '../lib/press.js';
 import { FOLDER } from '../lib/georef-kept.js';
 import { outputNames } from './image.js';
 import workerUrl from './tiler.worker.js?worker&url';
@@ -207,7 +207,7 @@ export function tilesPanel(c) {
       $('tiles-done').textContent = doneWords();
       $('tiles-code').textContent = T.howToCode(result.saveAs);
       const see = $('tiles-see');
-      see.textContent = view ? T.seeImage : T.see; see.setAttribute('aria-pressed', String(!!view));
+      label(see, view ? T.seeImage : T.see); see.setAttribute('aria-pressed', String(!!view));
       see.disabled = !c.canShow();
     }
     publish();

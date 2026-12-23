@@ -1747,7 +1747,7 @@ function renderSteps() {
   const open = stepsChoice === 'open' || (stepsChoice === null && !all);
   $('steps').hidden = !open; $('steps-done').hidden = open;
   $('steps-done-words').textContent = all ? F.steps.ready : F.steps.progress(count);
-  const t = $('steps-toggle'); t.textContent = open ? F.steps.hide : F.steps.show; t.setAttribute('aria-expanded', String(open));
+  const t = $('steps-toggle'); label(t, open ? F.steps.hide : F.steps.show); t.setAttribute('aria-expanded', String(open));
   state.steps = { done, now: all ? null : now + 1, open };
 }
 /** A step's button: the tab it is on, and the focus on what does it. */

@@ -20,7 +20,7 @@ import {
 } from '../engine/krisis/wikidata.js';
 import { searchPreview, runWikidataSearch, readContribs, readEntities } from '../engine/krisis/wikidata-search.js';
 import { sha256 } from '../lib/sha256.js';
-import { label, whenReleased } from '../lib/press.js';
+import { label } from '../lib/press.js';
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -102,7 +102,7 @@ export function mountWikidata(host) {
     host.needsLine(q('permission'), svc);
     const may = host.mayAsk(svc);
     sb.hidden = !may || !!searching; q('stop').hidden = !searching;
-    sb.textContent = T.search(preview.places); sb.disabled = !preview.places || host.busy();
+    label(sb, T.search(preview.places)); sb.disabled = !preview.places || host.busy();
     q('search-status').textContent = note.search || (preview.places ? T.searchPreview(preview) : T.searchNone);
     const undecided = qualifying(w, g?.places ?? null).leftOut.undecided.length;
     q('hits').textContent = undecided ? T.hitsToDecide(undecided) : '';
@@ -173,7 +173,7 @@ export function mountWikidata(host) {
   }
 
   // ---- edits: the statements, the language, a description, a kind, a place left out ----
-  const changed = () => whenReleased(host.changed);   // (drawn again: not under a press on a button of the list, which a description, left, comes before)
+  const changed = () => host.changed();
   el.addEventListener('change', async (e) => {
     const m = mint(); if (!m) return;
     const t = e.target;

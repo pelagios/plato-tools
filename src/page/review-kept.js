@@ -39,8 +39,8 @@ export function sayKept(said) {
   $('review-kept-text').textContent = said.kind === 'restored' ? K.restored(said, said.where) : said.kind === 'offered' ? K.offered(said, said.where)
     : said.kind === 'reopened' ? K.reopened(said, said.where) : said.kind === 'cleared' ? K.cleared : said.kind === 'not-kept' ? K.notKept : said.kind === 'too-big' ? K.tooBig(said) : K.kept(said.where);
   const use = $('review-kept-use'), clear = $('review-kept-clear');
-  use.textContent = K.use; use.hidden = said.kind !== 'offered';
-  clear.textContent = K.clear; clear.hidden = said.kind === 'cleared' || said.kind === 'not-kept' || said.kind === 'too-big';
+  label(use, K.use); use.hidden = said.kind !== 'offered';
+  label(clear, K.clear); clear.hidden = said.kind === 'cleared' || said.kind === 'not-kept' || said.kind === 'too-big';
 }
 /**
  * Keep the review as it stands. `atOnce`: now, the page held while it is written out (the page is leaving, or the

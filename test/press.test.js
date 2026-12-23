@@ -41,12 +41,17 @@ const DIRS = ['src/page', 'src/methodos', 'src/krisis', 'src/georef'];
 const sources = DIRS.flatMap((d) => readdirSync(d).filter((f) => f.endsWith('.js')).map((f) => join(d, f)));
 /** The places in `code` where a button's words are written with textContent: a button of the markup by its id, or of the tracker, whose buttons are named …B. */
 function written(code, ids) {
-  return code.split('\n').flatMap((line) => [...line.matchAll(/(?:(?:\$|q)\('([\w-]+)'\)|\b(\w+B))\.textContent = /g)]
-    .filter((m) => m[2] || ids.has(m[1]) || ids.has(`georef-${m[1]}`) || ids.has(`wikidata-${m[1]}`)).map(() => line.trim()));
+  const button = (id) => ids.has(id) || ids.has(`georef-${id}`) || ids.has(`wikidata-${id}`);
+  const named = String.raw`(?:(?:\$|q)\('([\w-]+)'\)|[\w.?]*querySelector\('#([\w-]+)'\))`;
+  // Variables that hold a button of the markup.
+  const held = new Set([...code.matchAll(new RegExp(String.raw`\b(\w+) = ${named}`, 'g'))].filter((m) => button(m[2] || m[3])).map((m) => m[1]));
+  const write = new RegExp(String.raw`(?:${named}|\b(\w+))\.textContent = `, 'g');
+  return code.split('\n').flatMap((line) => [...line.matchAll(write)].filter((m) => (m[3] ? held.has(m[3]) || /\wB$/.test(m[3]) : button(m[1] || m[2]))).map(() => line.trim()));
 }
 test('no button of the page has its words written with textContent as the page is drawn again', () => {
   const ids = new Set([readFileSync('index.html', 'utf8'), ...sources.map((f) => readFileSync(f, 'utf8'))].flatMap((t) => [...t.matchAll(/<button\b[^>]*?\bid="([\w-]+)"/g)].map((m) => m[1])));
   assert.ok(ids.has('lookup-send') && ids.has('regions-start') && ids.has('bulk-accept') && ids.has('finish'));
   assert.equal(written("  $('lookup-send').textContent = 'x'; doneB.textContent = 'y'; $('lookup-progress').textContent = 'z';", ids).length, 2, 'the search finds what it is for, and nothing else');
+  assert.equal(written("const use = $('lookup-send'), line = $('lookup-progress');\nuse.textContent = 'x'; line.textContent = 'y'; el.querySelector('#finish').textContent = 'z';", ids).length, 2, 'through a variable, or a query, too');
   assert.deepEqual(sources.flatMap((f) => written(readFileSync(f, 'utf8'), ids).map((l) => `${f}: ${l}`)), []);
 });

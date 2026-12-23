@@ -90,14 +90,26 @@ test('the files kept across a reload are read before what was kept is deleted, a
     assert.equal(await takeResume(), null);
   } finally { Blob.prototype.arrayBuffer = read; IDBObjectStore.prototype.delete = del; }
 });
-test('files too large to read into memory are left where they are kept, not read, and go once they are stale', async () => {
+test('files too large to read into memory are left where they are kept, not read, and are given once', async () => {
   globalThis.indexedDB = new IDBFactory();
   const size = Object.getOwnPropertyDescriptor(Blob.prototype, 'size');
   Object.defineProperty(Blob.prototype, 'size', { configurable: true, get: () => READ_MOST + 1 });
   try {
     await keepForReload({ files: [new File(['x'], 'large.jsonl')] });
     assert.equal((await takeResume()).files[0].name, 'large.jsonl');
-    assert.deepEqual(await raw(), ['chora-resume']);
-    assert.equal(await takeResume(Date.now() + FRESH + 1), null); assert.deepEqual(await raw(), []);
+    assert.deepEqual((await raw()).sort(), ['chora-resume', 'chora-resume-taken']);
+    // Taken once, though left in place: a second load is given nothing, and lets it go.
+    assert.equal(await takeResume(), null); assert.deepEqual(await raw(), []);
   } finally { Object.defineProperty(Blob.prototype, 'size', size); }
+});
+test('files that could not be read are left where they are, not deleted under the page that was given them, and are given once', async () => {
+  globalThis.indexedDB = new IDBFactory();
+  const read = Blob.prototype.arrayBuffer;
+  Blob.prototype.arrayBuffer = () => Promise.reject(new Error('gone'));
+  try {
+    await keepForReload({ files: [new File(['x'], 'mine.json')] });
+    assert.equal((await takeResume()).files[0].name, 'mine.json');
+    assert.deepEqual((await raw()).sort(), ['chora-resume', 'chora-resume-taken']);
+    assert.equal(await takeResume(), null);
+  } finally { Blob.prototype.arrayBuffer = read; }
 });

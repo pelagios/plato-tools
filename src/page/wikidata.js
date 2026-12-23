@@ -1,4 +1,5 @@
 // Krisis: the panel for Wikidata items (src/krisis/wikidata-panel.js), given what it needs of the page.
+import { whenReleased } from '../lib/press.js';
 import { REVIEW_SAID as W } from '../engine/plain-review.js';
 import { readable } from '../engine/input.js';
 import * as permissions from '../lib/permissions.js';
@@ -22,6 +23,8 @@ export let wikidata;   // the panel, once mounted (mountWikidataPanel)
 // thread; the dataset's records it plans from come from the worker (wikidata-collect); what it records goes
 // into the work object, which "Save the review" saves and Finish writes.
 export let collecting = null;
+/** The review drawn again after a change of the panel's: one function, so that a press held down draws it once. */
+function redraw() { reorder(); render(false); }
 export function onCollected(data) {
   const c = collecting; collecting = null;
   page.busy = false; buttons(!!page.looking);
@@ -47,7 +50,7 @@ export function mountWikidataPanel() {
     fetch: (controller) => permittedFetch(permissions.fetch, (e) => controller?.abort(e)),
     needsLine: (el, svc) => needsLine(el, svc), mayAsk: (svc) => mayLookUp(svc),
     base: () => $('base').value.trim() || undefined, saveBlob: (blob, name) => saveBlob(blob, name),
-    changed: () => { if (!review.work) return; review.unsaved++; review.bulkPlan = null; reorder(); render(false); },
+    changed: () => { if (!review.work) return; review.unsaved++; review.bulkPlan = null; whenReleased(redraw); },
     rerender: () => { if (review.work) { review.bulkPlan = null; reorder(); render(false); } },
     busy: () => page.busy || !!page.looking,
   });

@@ -159,7 +159,7 @@ export function readPanel({ $, W, esc, state, image, view, toView, toImage, scal
     $('read-under-open').hidden = s.mode !== 'off'; $('read-under-open').disabled = !can || gated();
     $('read-hint').hidden = s.mode !== 'off' || !can || isKept;
     const lead = $('read').querySelector('.georef-read-lead');
-    lead.hidden = s.mode !== 'off'; lead.textContent = isKept ? R.leadKept : R.lead;
+    lead.hidden = s.mode !== 'off'; label(lead, isKept ? R.leadKept : R.lead);
     draw(); bar();
     state.read = Object.assign(s, { boxes: s.boxes.map((b) => ({ ...b })) });
   }
