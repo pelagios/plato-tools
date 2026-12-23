@@ -38,19 +38,26 @@ async function tx(mode, fn) {
 export async function keepForReload(value) {
   try { await tx('readwrite', (s) => s.put({ ...value, files: [...(value.files || [])], at: Date.now() }, KEY)); return true; } catch { return false; }
 }
+/** The files kept are read whole into the page before what was kept is deleted, up to this much in all; beyond it, see takeResume(). */
+export const READ_MOST = 100 * 2 ** 20;
+/** `file` read whole, as a file of the page's own that needs nothing of the database's. */
+const own = async (file) => new File([await file.arrayBuffer()], file.name, { type: file.type, lastModified: file.lastModified });
 /**
- * What was kept for this load, or null: taken (read and deleted in one transaction), so that it is used
- * once. What the page split of before left in the store goes in the same transaction.
+ * What was kept for this load, or null: taken once, and deleted. The files are read first: a File given back by the
+ * database reads, in WebKit (Safari), from the database's own copy, which goes with the record, so that a file whose record
+ * was deleted as it was given back could not be opened a moment after ("The object can not be found here", about one reload in
+ * four; measured December 2026). Files too large to be read into memory are left where they are, and go when Chora next
+ * starts, or keeps something else; they are not used again once older than FRESH.
+ * What the page split of before left in the store goes too.
  */
 export async function takeResume(now = Date.now()) {
   let v;
-  try {
-    v = await tx('readwrite', (s) => {
-      const r = s.get(KEY);
-      r.onsuccess = () => { if (r.result !== undefined) s.delete(KEY); };
-      for (const k of GONE) s.delete(k);
-      return r;
-    });
-  } catch { return null; }
-  return isFresh(v, now) ? v : null;
+  try { v = await tx('readonly', (s) => s.get(KEY)); } catch { return null; }
+  let leave = false;
+  if (isFresh(v, now)) {
+    if ((v.files || []).reduce((n, f) => n + f.size, 0) > READ_MOST) leave = true;
+    else { try { v = { ...v, files: await Promise.all((v.files || []).map(own)) }; } catch { /* a file gone from the disk since: opened, it says so */ } }
+  } else v = null;
+  try { await tx('readwrite', (s) => { let r; for (const k of leave ? GONE : [KEY, ...GONE]) r = s.delete(k); return r; }); } catch { /* gone at the next start */ }
+  return v;
 }

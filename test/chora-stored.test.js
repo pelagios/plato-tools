@@ -4,9 +4,9 @@
 // reload for a permission, how long and how often it is used (src/chora/resume.js).
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { load, remember, orcidUri } from '../src/chora/contributor.js';
-import { isFresh, FRESH, keepForReload, takeResume } from '../src/chora/resume.js';
+import { isFresh, FRESH, READ_MOST, keepForReload, takeResume } from '../src/chora/resume.js';
 
 class Store { constructor() { this.m = new Map(); } getItem(k) { return this.m.has(k) ? this.m.get(k) : null; } setItem(k, v) { this.m.set(k, String(v)); } removeItem(k) { this.m.delete(k); } }
 beforeEach(() => { globalThis.localStorage = new Store(); });
@@ -41,8 +41,8 @@ test('what is kept across a reload is usable for two minutes, not five, and neve
   assert.equal(isFresh(null, now), false);
 });
 
-// The reload for a permission (src/chora/resume.js): what Chora shows is kept, taken once, read and
-// deleted in one transaction; a stale one is not used; and what the page split of before left in the same
+// The reload for a permission (src/chora/resume.js): what Chora shows is kept, taken once, its
+// files read before it is deleted; a stale one is not used; and what the page split of before left in the same
 // store (the hand-off to Chora's own page, the hand-back from it, the stamp of a round trip) goes with it.
 const raw = () => new Promise((resolve, reject) => {
   const q = indexedDB.open('plato-tools-chora', 1);
@@ -73,4 +73,31 @@ test('what Chora keeps across a reload is taken once, a stale one is not used, a
   assert.deepEqual((await raw()).sort(), ['chora-handback', 'chora-handoff', 'chora-handoff-alive']);
   assert.equal(await takeResume(), null);
   assert.deepEqual(await raw(), []);
+});
+
+// WebKit keeps a File's bytes with the record it was put in: read once the record is gone, "The object can not be found here".
+test('the files kept across a reload are read before what was kept is deleted, and are the page\'s own after', async () => {
+  globalThis.indexedDB = new IDBFactory();
+  const done = [], read = Blob.prototype.arrayBuffer, del = IDBObjectStore.prototype.delete;
+  Blob.prototype.arrayBuffer = async function () { const b = await read.call(this); await new Promise((r) => setTimeout(r, 20)); done.push('read'); return b; };
+  IDBObjectStore.prototype.delete = function (k) { if (k === 'chora-resume') done.push('deleted'); return del.call(this, k); };
+  try {
+    await keepForReload({ files: [new File(['{"places":[]}'], 'mine.json', { type: 'application/json', lastModified: 1234 })], placeId: 'p1' });
+    const got = await takeResume();
+    assert.deepEqual(done, ['read', 'deleted']);
+    Blob.prototype.arrayBuffer = read;
+    assert.deepEqual([await got.files[0].text(), got.files[0].name, got.files[0].type, got.files[0].lastModified], ['{"places":[]}', 'mine.json', 'application/json', 1234]);
+    assert.equal(await takeResume(), null);
+  } finally { Blob.prototype.arrayBuffer = read; IDBObjectStore.prototype.delete = del; }
+});
+test('files too large to read into memory are left where they are kept, not read, and go once they are stale', async () => {
+  globalThis.indexedDB = new IDBFactory();
+  const size = Object.getOwnPropertyDescriptor(Blob.prototype, 'size');
+  Object.defineProperty(Blob.prototype, 'size', { configurable: true, get: () => READ_MOST + 1 });
+  try {
+    await keepForReload({ files: [new File(['x'], 'large.jsonl')] });
+    assert.equal((await takeResume()).files[0].name, 'large.jsonl');
+    assert.deepEqual(await raw(), ['chora-resume']);
+    assert.equal(await takeResume(Date.now() + FRESH + 1), null); assert.deepEqual(await raw(), []);
+  } finally { Object.defineProperty(Blob.prototype, 'size', size); }
 });
