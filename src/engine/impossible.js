@@ -76,13 +76,17 @@ export class RecordCheck {
   /**
    * repeats: false where the records come from a graph, which has already made one of what shares an address.
    * points: false where the reader has already said of each latitude and longitude that it is out of range.
+   * warnRepeats: a step of a workflow that publishes a published dataset again (methodos/operations.js, repeatsAt) asks for
+   * a warning of an address given twice: 'published', where the dataset says it is published; 'warn', always.
    * titles: false where a source's title is read from words that may also name the page (a citation's label in LPF).
    */
-  constructor(rep, { repeats = true, points = true, titles = true } = {}) {
+  constructor(rep, { repeats = true, points = true, titles = true, warnRepeats = null } = {}) {
     this.rep = rep; this.points = points; this.titles = titles;
     this.ids = repeats ? new SeenSet() : null;
     this.sources = new SeenSet();
+    this.warnRepeats = warnRepeats; this.repeat = warnRepeats === 'warn' ? 'warning' : 'error';
   }
+  header(head) { if (this.warnRepeats === 'published' && head?.gazetteer?.status === 'published') this.repeat = 'warning'; }
   warn(kind, example) { this.rep.warning(kind, CHECK_TEXT[kind], example); }
   /** One event of a reader: a place, an attestation on its own, or an identity relation on its own. */
   event({ type, value }) {
@@ -99,7 +103,7 @@ export class RecordCheck {
   }
   /** Places and attestations are told apart: one address used for both is another question, which PLATO does not rule on. */
   once(what, id, kind) {
-    if (this.ids && isAddress(id) && !this.ids.add(`${what} ${id}`)) this.rep.error(kind, CHECK_TEXT[kind], id);
+    if (this.ids && isAddress(id) && !this.ids.add(`${what} ${id}`)) this.rep.add(this.repeat, kind, CHECK_TEXT[kind], id);
   }
   attestation(a, place) {
     this.once('a', a['@id'], 'duplicate-attestation-id');

@@ -37,7 +37,7 @@ import { readWork, serialiseWork } from '../krisis/work.js';
 import { seedRegions, levelsOf, regionNodes, regionProgress } from '../krisis/regions.js';
 import { exportCandidates, serialiseCandidateSet } from '../krisis/candidates.js';
 import { relateProblem, datasetAddress, containment } from './containment.js';
-import { OPERATIONS } from './operations.js';
+import { OPERATIONS, repeatsAt } from './operations.js';
 import { STAND_IN_BASE } from '../agora/address.js';
 import { HandoffError, refsOf, refsDiffer } from './handoffs.js';
 import * as runner from './runner.js';
@@ -184,10 +184,10 @@ export const ADAPTERS = {
     const input = await inputOf(inputs.files, host, 'file');
     return { outputs: {}, report: { counts: { format: input.format }, errors: 0, items: [] } };
   },
-  async check({ inputs, host, signal }) {
+  async check({ inputs, options, host, signal }) {
     const input = await inputOf(inputs.files, host, 'file');
     const columns = await columnsOf(inputs.mapping, host);
-    const r = await engine(host, null, (env) => run({ input, action: 'check', options: { ...columns, signal } }, env));
+    const r = await engine(host, null, (env) => run({ input, action: 'check', options: { ...columns, repeats: options?.repeats, signal } }, env));
     return r.problem ? r : { report: r.report, outputs: {} };
   },
   // Arithmos: the Data Cube's constraints and the figures' checks (src/engine/cubecheck.js), on the cube export or on a dataset
@@ -380,10 +380,11 @@ export async function runStep(state, host, { signal, adapters = ADAPTERS } = {})
   if (state.status !== 'running' || !step) throw new runner.TransitionError(`No step is running (the workflow is ${state.status}).`);
   const adapter = adapters[step.op];
   if (!adapter) return { state: runner.fail(state, id, `${OPERATIONS[step.op].title} has no adapter: it is not run by the tools.`), report: null };
+  const repeats = repeatsAt(state.recipe.key, step.op);
   let r;
   try {
     // The workflow's Scope (src/engine/krisis/scope.js), for the steps that ask WHG.
-    r = await adapter({ inputs: runner.inputsOf(state, id), options: step.options, host, signal, partial: step.partial, scope: state.scope ?? null });
+    r = await adapter({ inputs: runner.inputsOf(state, id), options: repeats ? { ...step.options, repeats } : step.options, host, signal, partial: step.partial, scope: state.scope ?? null });
   } catch (e) {
     if (signal?.aborted) return { state: runner.cancel(state, id), report: null };
     const kind = stoppingKind(e);

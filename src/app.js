@@ -283,6 +283,8 @@ function start(action, earlier) {
   // A match, with the other dataset (a workflow may choose it at this step); a Finish, with what it makes ('dataset' or 'attestations').
   // Mneme's revision and the version check: the files chosen are the new (later) version, and `earlier` the previous release, which
   // a workflow chooses at the revise step and takes again at its compare and its publishing (the "Previous release" under Options).
+  // Publishing a published dataset again, one address given twice is a warning at the workflow's own check (methodos/operations.js, repeatsAt).
+  const at = methodos.step(), repeats = (at?.op === runOp && at.repeats) || undefined;
   methodos.began({ op: runOp, files, ...(action === 'match' ? { others: [...earlier] } : action === 'apply' ? { output: earlier } : action === 'revise' || action === 'compare' ? { earlier: [...earlier] } : action === 'publish' ? { previous: [...$('previous').files] } : {}) });
   // The version check: the files chosen are the later version, and `earlier` the one it is compared with.
   if (action === 'compare') worker.postMessage({ cmd: 'compare', earlier, later: files, options: { base } });
@@ -305,7 +307,7 @@ function start(action, earlier) {
   // The spreadsheet a workflow ends in gives the user's own columns first, so it is sent the table they came from.
   else if (target === 'table-flat' && isPlain()) methodos.ownTable().then((t) => { const m = t && splitMatching(t.kept); runNow(m ? { files: t.files, columns: m.columns, names: t.names, ...m.reading } : undefined); });
   else runNow();
-  function runNow(ownTable) { worker.postMessage({ cmd: 'run', files, action, target, candidates: action === 'check' && earlier?.length ? earlier : undefined, options: { base, ...(ownTable ? { ownTable } : {}), typing: $('typing').checked, cube: target === 'ntriples' && $('cube').checked, gzip: action === 'convert' && $('gzip').checked, authorityLinks: action === 'convert' && /^lpf/.test(target) && $('authority-links').checked,
+  function runNow(ownTable) { worker.postMessage({ cmd: 'run', files, action, target, candidates: action === 'check' && earlier?.length ? earlier : undefined, options: { base, repeats, ...(ownTable ? { ownTable } : {}), typing: $('typing').checked, cube: target === 'ntriples' && $('cube').checked, gzip: action === 'convert' && $('gzip').checked, authorityLinks: action === 'convert' && /^lpf/.test(target) && $('authority-links').checked,
     // Hermes: the matching of columns shown, as chosen (the same JSON as the command line's --columns,
     // a pattern column in its object form), and the reading options chosen.
     ...(isTable(input) && columns ? { columns: columnOptions() } : {}), ...sheetOption(), ...readingOptions(), ...(isTable(input) ? spellings.options() : {}),

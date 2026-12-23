@@ -6,7 +6,7 @@
 // A visitor who never opens Methodos sees the page as it was: nothing here runs until they do, bar
 // reading the store for a workflow kept from before.
 import { HAVE, WANT, choose, questionsFor, answersFor, answered, plan, feedbackUrl, baseAsked, baseAnswer, baseWhy } from '../engine/methodos/interview.js';
-import { OPERATIONS } from '../engine/methodos/operations.js';
+import { OPERATIONS, repeatsAt } from '../engine/methodos/operations.js';
 import { RECIPES } from '../engine/methodos/recipes/index.js';
 import * as runner from '../engine/methodos/runner.js';
 import { refsOf, refsDiffer } from '../engine/methodos/handoffs.js';
@@ -2818,7 +2818,7 @@ export function mountMethodos({ banner, interview, tracker, store, onStep, onSco
       return { files, kept: JSON.parse(await kept.text()), names };
     } catch { return null; }
   }
-  const stepNow = () => { const s = wf && !changed && !viewing ? atStep() : null; return s ? { id: s.id, op: s.op, next: followed(wf)[followed(wf).indexOf(s) + 1]?.op ?? null, answers: { ...wf.answers } } : null; };
+  const stepNow = () => { const s = wf && !changed && !viewing ? atStep() : null; return s ? { id: s.id, op: s.op, repeats: repeatsAt(wf.recipe.key, s.op), next: followed(wf)[followed(wf).indexOf(s) + 1]?.op ?? null, answers: { ...wf.answers } } : null; };
   /** The map opened, or left: the step's own button is said, and marked, as it now stands. */
   const mapShown = () => { if (centred) { doneB.textContent = doneWords(atStep()?.op, onMapNow()); onePrimary(); } };
   return { open, chosen, tableName, tableRead, offerMap, mapShown, onePrimary, reviewChanged, columnsChanged, allowWhgHere: (first) => (first ? page.allowWhg() : page.reloadPage()), openEarlier: () => chain(openEarlier), holdReview, asIs: () => (atStep() ? downloadB : endEl.querySelector('[data-act="full"]') || endEl.querySelector('[data-act="again"]'))?.click(), carryOn: () => chain(carryOn), goBackTo: (id, more) => chain(() => goBackTo(id, more)), placed, mapped, georefSaved, began, ended, dropped, keepChanged, permissionsChanged: () => redrawWhgAsk(), detected, baseChanged, targetAt, id: () => wf?.id || null, step: stepNow, answer, ownTable, following: () => !!(wf || pending || changed), takenUp: () => takenUp,

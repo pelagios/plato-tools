@@ -5717,6 +5717,61 @@ def tracker_review_checks(pw, url, tmp):
         finally: ctx.close()
     attempt('Tracker: at Publish a dataset\'s minting step, "Prepare" run on the report is not counted and the tracker says so, naming both parts in the list\'s own words; run on the step\'s part, the step is done', other_part)
 
+    # ---- A published dataset that gives one address twice is published again (22 December 2026)
+    def repeats_published():
+        """Publish a dataset and Release a new version take it on with warnings; a draft, and the Check tool, say it is an error."""
+        X, KINDS = 'https://example.org/repeats/', ['duplicate-attestation-id', 'duplicate-place-id']
+        att = lambda k, h, name: {'@id': f'{X}place/{k}#a-{h}', 'names': [{'toponym': name}], 'citations': [{'source': {'@id': X + 'source/s', 'title': 'S'}}], 'created': '2026-01-01T00:00:00Z'}
+        place = lambda k, label, *atts: {'@id': X + 'place/' + k, 'label': label, 'attestations': list(atts)}
+        places = [place('a', 'A', att('a', '11111111', 'One')), place('a', 'A again', att('a', '22222222', 'Two')), place('c', 'C', att('c', '33333333', 'Three'), att('c', '33333333', 'Third'))]
+        head = {'title': 'Repeats', 'licence': 'https://creativecommons.org/licenses/by/4.0/', 'uriSpace': X}
+        v1, v2 = tmp / 'repeats-v1.json', tmp / 'repeats-v2.json'
+        v1.write_text(json.dumps({'profile': 'place-centric', 'gazetteer': {**head, '@id': X + 'release/v1', 'status': 'published', 'version': 'v1'}, 'spatialEntities': places}))
+        v2.write_text(json.dumps({'profile': 'place-centric', 'gazetteer': {**head, '@id': X, 'status': 'draft'}, 'spatialEntities': places}))
+        found = lambda s: sorted([i['kind'], i['severity']] for i in (s.get('report') or {}).get('items', []) if i['kind'] in KINDS)
+        got = {}
+        def publish(name, f):
+            ctx, page = fresh()
+            try:
+                interview(page, 'plato', 'publish'); follow(page); choose(page, [f])
+                until(page, "document.getElementById('methodos-tracker').dataset.status === 'idle'", 30)
+                s = run(page, '#check'); soon(page, "() => document.querySelector('#methodos-track li[data-step=\"check\"]')?.dataset.run !== 'running'", 15)
+                got[name] = {'said': found(s), 'steps': track(page)['steps'], 'summary': page.inner_text('#summary')}
+                if got[name]['steps'].get('check') == 'done':
+                    page.select_option('#part', 'mint')
+                    run(page, '#publish'); soon(page, "() => document.querySelector('#methodos-track li[data-step=\"mint\"]')?.dataset.state === 'done'", 15)
+                    got[name]['steps'] = track(page)['steps']
+            finally: ctx.close()
+        publish('published', v1); publish('draft', v2)
+        ctx, page = fresh()
+        try:
+            choose(page, [v1]); got['the Check tool'] = found(run(page, '#check'))   # no workflow followed
+        finally: ctx.close()
+        ctx, page = fresh()
+        try:
+            page.evaluate("() => { for (const [id, v] of [['reviewer', 'Release Reviewer'], ['release', 'v2']]) { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change')); } }")
+            interview(page, 'plato', 'version', will_publish='no'); follow(page); choose(page, [v2])
+            until(page, "document.getElementById('methodos-tracker').dataset.status === 'idle'", 30)
+            s = run(page, '#check'); step_is(page, 'check', 'done', 30); said = [found(s)]
+            page.set_input_files('#earlier-revise', [str(v1)])
+            s = wait_state(page, lambda s: s.get('action') == 'revise' and s.get('phase') in ('done', 'error'), T(120), 'revising'); step_is(page, 'revise', 'done', 60)
+            counts = s['report']['counts']; got['revised'] = {k: counts.get(k) for k in ('kept', 'retracted', 'superseded')}
+            until(page, "() => !document.getElementById('methodos-use').hidden", 15); page.click('#methodos-use')
+            wait_state(page, lambda s: s.get('phase') == 'detected', T(30), 'detection')
+            s = run(page, '#check'); step_is(page, 'again', 'done', 30); said.append(found(s))
+            page.set_input_files('#earlier', [str(v1)]); step_is(page, 'compare', 'done', 60)
+            page.select_option('#target', 'lpf')
+            s = run(page, '#convert'); step_is(page, 'out', 'done', 30); said.append(found(s))
+            got['release said'], got['release'] = said, track(page)['steps']
+        finally: ctx.close()
+        warned, wrong = [[k, 'warning'] for k in KINDS], [[k, 'error'] for k in KINDS]
+        ok = (got['published']['said'] == warned and got['published']['steps'].get('check') == 'done' and got['published']['steps'].get('mint') == 'done'
+              and got['draft']['said'] == wrong and got['draft']['steps'].get('check') == 'current:stopped' and got['the Check tool'] == wrong
+              and got['release said'] == [warned] * 3 and got['revised'] == {'kept': 4, 'retracted': 0, 'superseded': 0}
+              and [got['release'].get(k) for k in ('check', 'revise', 'again', 'compare', 'out')] == ['done'] * 5)
+        return ok, got
+    attempt('Tracker: a published dataset with two places, and two attestations, of one address passes the check of Publish a dataset with warnings and is minted; a new version of it goes through Release a new version to the file written, nothing published withdrawn; a draft stops at the check, and the Check tool alone says error of the same file', repeats_published)
+
     # ---- Said before "Follow": the WHG account a lookup needs; and, with nothing to hand, the example files and the pasted list (P0-13)
     def before_follow():
         ctx, page = fresh()
