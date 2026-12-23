@@ -1,5 +1,5 @@
 // What Chora's place card writes, from the view of a place (src/engine/chora/view.js): pure, so that
-// it can be tested without a page. The card itself (renderCard in app.js) puts these together.
+// it can be tested without a page. The card itself (renderCard in place-card.js) puts these together.
 import { PRECISION_WORDS, isPrecision } from './vague.js';
 import { circleTooLarge, positions } from '../engine/chora/geo.js';
 import { displayDate, displayDates, displayEnds, displayLabel } from '../lib/years.js';

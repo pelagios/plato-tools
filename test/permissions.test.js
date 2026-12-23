@@ -444,7 +444,7 @@ test('each page sends another site its origin at most, never its address (the re
   assert.match(words.PANEL.links, /a visit you make yourself/);
   assert.match(words.PANEL.links, /told nothing of this page/);
   // The data-derived links Chora writes carry neither the page nor a window handle to the site visited.
-  const chora = readFileSync(new URL('src/chora/app.js', root), 'utf8');
+  const chora = ['place-card.js', 'saving.js'].map((f) => readFileSync(new URL(`src/chora/${f}`, root), 'utf8')).join('\n');
   assert.match(chora, /<a href="\$\{esc\(s\.id\)\}" rel="noopener noreferrer">/);
   assert.match(chora, /<a href="\$\{esc\(c\.orcid\)\}" rel="noopener noreferrer">/);
 });

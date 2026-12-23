@@ -10113,7 +10113,7 @@ def opfs_names(page, directory):
       for await (const k of d.keys()) n.push(k); return n; } catch { return []; } }''', directory)
 
 def chora_saved_names(page):
-    """The files Chora's saves handed to the page, each in a folder of its own under chora-saved/ (src/chora/app.js, keepSaved)."""
+    """The files Chora's saves handed to the page, each in a folder of its own under chora-saved/ (src/chora/storage.js, keepSaved)."""
     return page.evaluate('''async () => { const n = []; try { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('chora-saved');
       for await (const [, h] of d.entries()) if (h.kind === 'directory') for await (const k of h.keys()) n.push(k); } catch {} return n; }''')
 

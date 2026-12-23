@@ -12,7 +12,7 @@
 // all?) has the answer PLATO's definition gives (PRECISION_WORDS).
 //
 // Pure, apart from drawing on a 2D canvas context it is given: the map (map.js) makes its icons with
-// drawMark and its casings from LINE_DASHES, and the key (app.js) draws the same marks and casings
+// drawMark and its casings from LINE_DASHES, and the key (map-key.js) draws the same marks and casings
 // with drawMark and drawLineSample, so that the two cannot differ.
 import { PRECISIONS } from '../engine/chora/draw.js';
 import { circleAround, positions } from '../engine/chora/geo.js';

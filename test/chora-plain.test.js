@@ -5,7 +5,7 @@
 // changed (a note is part of the record, and names the tool that made it).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { CHORA_ADOPT_PAGE, CHORA_ADOPT_TEXT, CHORA_TRACE, CHORA_TEXT, CHORA_HANDOVER, CHORA_GEOREF_REASON, NO_WEBGL, choraSaveText, choraSaveProgress, choraStorageWarning,
   choraDrawingNote, choraTracingNote, choraAdoptIdentityNote } from '../src/engine/words.js';
 import { CARD_SAID, PLAIN_ADOPT } from '../src/engine/plain-panels.js';
@@ -103,7 +103,7 @@ test('a location\'s shape is named in ordinary words on the card: a line and an 
 });
 
 test('the map\'s own page says a background map, a point of a line, and what a georeference is; the tools\' Greek names are not in what it shows', () => {
-  const app = src('app.js'), page = app.slice(app.indexOf('const html = () => `'), app.indexOf('let root = null;'));
+  const markup = src('markup.js'), page = markup.slice(markup.indexOf('const html = () => `'));
   assert.ok(page.length > 3000, 'the page\'s template was found');
   assert.ok(page.includes('<summary>Background map: <span id="chora-basemap-name">'));
   assert.ok(page.includes('The map needs a georeference: a record of where it sits on the modern map.'));
@@ -113,12 +113,13 @@ test('the map\'s own page says a background map, a point of a line, and what a g
   assert.match(visible, /Background map:/);
   assert.doesNotMatch(visible, EXPERT); assert.doesNotMatch(visible, GREEK);
   assert.match(page, /basemap/);
-  // Elsewhere in the map's modules, each phrase replaced is gone and its plain form is there.
+  // Elsewhere in the map's modules, each phrase replaced is gone, from all of them, and its plain form is there.
+  const modules = readdirSync(new URL('../src/chora/', import.meta.url)).filter((f) => f.endsWith('.js'));
   for (const [file, gone, there] of [
-    ['app.js', 'Check it with Elenchos', '<a href="#tool=check">Check the dataset</a> to see them.'],
-    ['app.js', 'the identity and the location', "'the match and the location'"],
-    ['app.js', 'Paste a style address or a tile template', 'Add another background map: paste the web address of its style, or of its tiles (with {z}/{x}/{y} in it)'],
-    ['app.js', '(place-centric)', '(written place by place)'],
+    ['dataset.js', 'Check it with Elenchos', '<a href="#tool=check">Check the dataset</a> to see them.'],
+    ['place-card.js', 'the identity and the location', "'the match and the location'"],
+    ['basemap-chooser.js', 'Paste a style address or a tile template', 'Add another background map: paste the web address of its style, or of its tiles (with {z}/{x}/{y} in it)'],
+    ['saving.js', '(place-centric)', '(written place by place)'],
     ['export-ui.js', 'Drawn as vectors', 'Drawn as lines and shapes, which stay sharp at any size.'],
     ['export-ui.js', "Chora's contributor", 'the name the map keeps in this browser'],
     ['export-ui.js', '>the basemap<', '>the background map</option>'],
@@ -126,7 +127,7 @@ test('the map\'s own page says a background map, a point of a line, and what a g
     ['basemaps.js', 'needs an API key', 'not set up on this site: it needs a key from CARTO'],
     ['basemaps.js', 'Natural Earth basemap could not', 'The Natural Earth background map could not be read'],
     ['inkfetch.js', 'IIIF Auth', 'Maps that need a login cannot be traced here'],
-  ]) { const s = src(file); assert.ok(!s.includes(gone), `${file} still says “${gone}”`); assert.ok(s.includes(there), `${file} does not say “${there}”`); }
+  ]) { for (const f of modules) assert.ok(!src(f).includes(gone), `${f} still says “${gone}”`); assert.ok(src(file).includes(there), `${file} does not say “${there}”`); }
 });
 
 test('the box for a historical map says what may be pasted, each thing with what it is; a choice of georeferences says how each was placed', () => {

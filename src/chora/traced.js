@@ -1,6 +1,6 @@
 // Tracing a historical map into a new dataset, in Chora (Stephen's decisions of 14 October 2026): what is
 // kept of each map's settings, the dataset made from the map (its seed), the forms the page shows, and the
-// new places a save adds, one for each feature traced. app.js wires them to the page; nothing here touches
+// new places a save adds, one for each feature traced. tracing.js, naming.js and saving.js wire them to the page; nothing here touches
 // the DOM, so that the save's part is tested in Node (test/chora-traced.test.js).
 //
 // A feature traced is a draft of its own kind ('feature'): { id, kind: 'feature', placeId (its address,

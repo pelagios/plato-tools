@@ -2272,7 +2272,14 @@ Chora is opened, and only then; it is mounted once, and shown and hidden after t
 has open stays as it was (`show()` fits the map to its room again and opens the files chosen
 meanwhile; `hide()` stops a drawing or a trace under way). Every id it makes starts with `chora-`
 (the adoption panel's with `adopt-`), and none is the page's (`test/chora-ids.test.js` reads the
-sources on both sides). The module is `src/chora/` (`app.js`; `map.js`, the map, the guard and drawing;
+sources on both sides). The module is `src/chora/` (`app.js`, which mounts it and joins its parts:
+`shared.js`, what they share; `markup.js`; `engine.js`, the requests to the worker; `dataset.js`, opening
+one, and `lookOnly()`; `places.js` and `place-card.js`, the list and the place chosen; `drawing.js`,
+`citing.js` and `ink-tools.js`, the drawings and what they are traced from; `tracing.js` and `naming.js`,
+tracing into a new dataset; `saving.js` and `storage.js`; `basemap-chooser.js`; `maps-panel.js`, the
+historical maps; `map-key.js`; `problems.js`. A variable one part alone changes is that part's, exported;
+one that several change is in `shared.js`'s `chora`; and as the parts import one another both ways round,
+none calls another's functions as it is loaded. Then `map.js`, the map, the guard and drawing;
 `card.js`, what the place card writes, pure so that it is tested without a page; `vague.js`, how well a
 location is known, drawn and written (below); `basemaps.js`; `overlays.js` and `remote.js`, the
 historical maps; `ink.js`, `ink.worker.js` and `inkfetch.js`, tracing with assistance;
@@ -6002,7 +6009,7 @@ another site, and `src/lib/permissions-panel.js` the panel; its words are in
   not arriving is said as that, "check the connection and press the button again" (`NOT_DOWNLOADED`,
   `downloadFailed()`), and the button pressed again runs. Natural Earth's style or data not arriving is
   said in the basemap's panel under the map, opened, with "Try again" (`localFailed()` in
-  `src/chora/app.js`). Chora's module not arriving asks for a reload, which comes back to the map; while
+  `src/chora/basemap-chooser.js`). Chora's module not arriving asks for a reload, which comes back to the map; while
   it is on its way the map's box says "Loading the map…". An engine whose script itself did not arrive
   is not covered: by the code it is said as "The engine stopped", and nothing starts it again but a
   reload (read, not measured).
@@ -6326,7 +6333,7 @@ and every other workflow and tool behaves as before.
 - **In the list of steps a group that is done is folded to a line** where the list would not fit the window
   (`foldDone()`), with a button to show it; the numbers of the steps after it do not change.
 - **"Scope" is said as narrowing the search** (`SCOPE_SAID`); what it is and does is `scope-page.js`'s, unchanged.
-- **At the map, looking comes first** (`lookOnly()` in `src/chora/app.js`): the count, the places without a
+- **At the map, looking comes first** (`lookOnly()` in `src/chora/dataset.js`): the count, the places without a
   location by name (`loaded.unlocated`), and each place named beside its point (up to 60 places); historical maps
   and the map image are in one fold, the drawing tools wait for a place to be chosen, and saving for a drawing.
 - **On a phone** the button that saves the review is fixed to the foot of the window (`src/styles.css`, below 60rem).

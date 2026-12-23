@@ -84,8 +84,8 @@ test('the pages give no element a title attribute, and their tooltips are there 
   assert.ok(tipsIn(index).some((t) => t.startsWith('Methodos: the tool that does this. μέθοδος')));
   assert.ok(tipsIn(index).some((t) => t.startsWith('περιπλέω')));
   assert.ok(tipsIn(index).some((t) => t.startsWith('Elenchos: the tool that does this. ἔλεγχος')));
-  // Chora's own controls are in what it puts into its root, in its module (src/chora/app.js).
-  assert.deepEqual(tipsIn(readFileSync(new URL('../src/chora/app.js', import.meta.url), 'utf8')).slice(0, 1), ['Draw a point']);
+  // Chora's own controls are in what it puts into its root, in its module (src/chora/markup.js).
+  assert.deepEqual(tipsIn(readFileSync(new URL('../src/chora/markup.js', import.meta.url), 'utf8')).slice(0, 1), ['Draw a point']);
   assert.match(index, /<a class="dev-badge" href="https:\/\/github.com\/pelagios\/plato-tools\/issues" data-tip-template="dev-tip">Experimental<\/a>/);
   assert.match(index, /<template id="dev-tip">.*Experimental, under development.*may change or break/);
   assert.match(index, /<script type="module" src=".\/src\/lib\/tooltip.js"><\/script>/);
@@ -96,7 +96,7 @@ test('the page scripts write no title attribute or SVG title, and say their tool
   const files = [...pageFiles(), ...readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => new URL(f, dir))];
   const all = files.map((f) => readFileSync(f, 'utf8'));
   for (const [i, s] of all.entries()) assert.deepEqual(titles(s).map((m) => m[0]), [], files[i].pathname);
-  // The card's badges and timeline rows are written by card.js (renderCard in app.js puts them together).
+  // The card's badges and timeline rows are written by card.js (renderCard in place-card.js puts them together).
   const chora = all[files.findIndex((f) => f.pathname.endsWith('/chora/card.js'))];
   assert.match(chora, /class="status status-\$\{s\}" data-tip="\$\{esc\(STATUS_TITLES\[s\]\)\}"/);
   assert.match(chora, /<g data-tip="/);

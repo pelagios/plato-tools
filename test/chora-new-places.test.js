@@ -344,7 +344,7 @@ test('the misfit not known (a draft kept without its figures): the sentence is l
   assert.ok(pt.notes.includes('passes through its control points exactly'));
 });
 
-// Traced into a dataset open that is not the seed (src/chora/app.js intoOpen, 15 October 2026): its new places are
+// Traced into a dataset open that is not the seed (src/chora/tracing.js intoOpen, 15 October 2026): its new places are
 // that dataset's, so their addresses are minted under its own base (its uriSpace, as Chora's load gives it in the
 // header: traced.js datasetBase), never the base in Options, which may be another. Before the fix the header had no
 // uriSpace and the settings' base was Options': the place was minted outside the dataset, and Agora refused it.

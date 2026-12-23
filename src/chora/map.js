@@ -316,7 +316,7 @@ export function createMap(container, { state, onPlaceClick, onStyleError, onSour
       });
     },
     /**
-     * The places' names beside their dots, or none: for a few places looked at, not a dataset (src/chora/app.js). HTML
+     * The places' names beside their dots, or none: for a few places looked at, not a dataset (src/chora/dataset.js, lookOnly). HTML
      * markers, as no style is asked for glyphs. A place held in a cluster has none until the map is nearer, nor has one
      * whose name would lie over another's.
      */
@@ -334,7 +334,7 @@ export function createMap(container, { state, onPlaceClick, onStyleError, onSour
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
       map.fitBounds([[w, s], [e, n]], { padding: 48, maxZoom, duration: reduce ? 0 : 700 });
     },
-    // Drawing, for app.js.
+    // Drawing, for app.js and drawing.js.
     onDraw(handlers) { drawHandlers = handlers; if (draw) for (const [ev, fn] of Object.entries(handlers)) draw.on(ev, fn); },
     get draw() { return draw; },
     /** The function Terra Draw asks for a snapped position (src/chora/ink.js), or null for none. */

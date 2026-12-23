@@ -26,7 +26,7 @@ export function serialQueue(send) {
   };
 }
 
-// The place list's paging (app.js, search()). `starts` holds where each page so far began (after
+// The place list's paging (places.js, search()). `starts` holds where each page so far began (after
 // which place), `nextAfter` where the next would. A new query ('first') asks for its first page.
 // Next and Previous ask for the page after or before the one shown, for `asked`, the query captured
 // when they were clicked; if the box holds another query by the time they would be sent (folded, as

@@ -482,7 +482,7 @@ kbd { font: .8em var(--font-mono); border: 1px solid var(--line); border-bottom-
 .chora-mapwrap { position: relative; min-height: 20rem; }
 #chora-map { position: absolute; inset: 0; }
 #chora-map.drawing canvas { cursor: crosshair; }
-/* No map could be made (a window without WebGL: src/chora/app.js, mapMissing): it is said where the map would be, and
+/* No map could be made (a window without WebGL: src/chora/problems.js, mapMissing): it is said where the map would be, and
    what only a map can do is put away, whatever shows it later. The dataset, its places, their cards and the save stay. */
 .chora-no-map #chora-map { display: grid; place-items: center; padding: 1.5rem; background: var(--bg); }
 .chora-no-map #chora-map .no-map-said { max-width: 30rem; margin: 0; text-align: center; color: var(--muted); }

@@ -433,7 +433,7 @@ export { HOSTS, attributionOf, rightsOf } from '../engine/chora/rights.js';
 export const nonCommercialLine = (a) => `The map image is licensed ${a.licenceLabel || 'for non-commercial use'}; this may bear on how what you trace from it can be reused.`;
 
 /**
- * What the maps wait on (app.js's mapNeed), from its two parts, which can wait at once: the map pasted
+ * What the maps wait on (maps-panel.js's mapNeed), from its two parts, which can wait at once: the map pasted
  * (`pasted`: { subjects, pending, maps }, pending what to add once they are allowed) and the maps kept
  * (`kept`: { subjects, maps }). `part` replaces one of them ({ pasted } or { kept }, null to let it go),
  * and the other stays: the maps kept never take the place of a map pasted, nor it theirs. Returns
@@ -452,7 +452,7 @@ export function withNeed(need, part) {
 export const reloadHandOver = (need) => ({ pending: need?.pasted?.pending || null, readmit: !!need?.kept });
 
 /**
- * Whether a map pasted (not one kept) that waits on permissions (app.js's mapNeed, or one part of it:
+ * Whether a map pasted (not one kept) that waits on permissions (maps-panel.js's mapNeed, or one part of it:
  * { subjects, pending }) now waits on one of its own set to Never (`state(category, subject)`), so that
  * the page says why it is not shown. The maps kept's permissions say nothing of it.
  */
@@ -482,7 +482,7 @@ export async function keyOf(g) {
 const records = new Map();   // key → the record as last kept or read (written from here)
 const queues = new Map();    // key → the writes of that map, in turn
 let writing = 0;
-/** How many writes of the maps kept are not yet on disk (for tests to wait on, like app.js's draftWrites). */
+/** How many writes of the maps kept are not yet on disk (for tests to wait on, like drawing.js's draftWrites). */
 export const writesPending = () => writing;
 /** Resolves once every write of the maps kept queued so far is done (before a reload for a permission). */
 export const keptWritten = () => Promise.all([...queues.values()]);
@@ -561,7 +561,7 @@ export async function kept() {
         const e = JSON.parse(await (await h.getFile()).text());
         if (e?.version !== 1 || !e.item || `${e.key}.json` !== h.name) continue;
         if (queues.has(e.key) && !records.has(e.key)) continue;   // being let go
-        // A record whose state is not one is read as a map just added (app.js showMap: shown, opaque).
+        // A record whose state is not one is read as a map just added (maps-panel.js showMap: shown, opaque).
         if (!isShown(e)) Object.assign(e, { visible: typeof e.visible === 'boolean' ? e.visible : true, opacity: isShown({ visible: true, opacity: e.opacity }) ? e.opacity : 1 });
         let note = n[e.key];
         if (note !== undefined && !isShown(note)) { setNote(e.key, null); note = undefined; }   // not a shown state: let go
