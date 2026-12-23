@@ -30,9 +30,15 @@ the commit of PLATO the tools are checked against is pinned in `package.json`.
 - **`--overwrite` keeps the old output until the new one is complete**, and never touches a folder or file of yours named like its working copy. CSV cells that a spreadsheet would run as formulas are guarded more completely.
 - **Linked Places Format no longer states a date more exactly than the source did.** An open-ended date ("ends 1200") had gone to WHG as a start of 1200; a range from 1200 to 1300 is now written as earliest 1200, latest 1300, not as an exact start and end. What the format cannot say, and what it used to drop silently (dates and sources of descriptions, links and pictures; further labels; unread properties), is reported. `wd:` and `gn:` addresses are expanded as the other readers give them. The flat table no longer shows "by 1250" as a start.
 - **Rows of a table are no longer merged without your being told** (plato-tools#42). A `source_url`, `reference_url` or similar column is no longer taken for each place's address, and rows that share an address are reported. A start after its end is warned of, `1300.0` is read as 1300, and a TEI file whose own entities would swell without limit is refused.
+- **Revising a dataset that has one place in two records no longer retracts what is still there.** `revise`, and *Release a new version*, took attestations of the repeated place for deleted, and withdrew them; two attestations published under one address, and unchanged, are kept too, and a change to either is refused in words. A place given in more records than the previous release had it in is refused.
 
 ### Changed
 
+- **Two places with the same address (`@id`) in PLATO JSON or Linked Places Format are now an error in `check`**,
+  not a warning, as two attestations already were and as a repeated `place_id` in the tables is. A conversion still
+  writes its output, and reports the error. A dataset already published, whose addresses cannot change, can still
+  be published again: there it is a warning, as it is in the check of the workflows *Publish a dataset* and *Release a new version*.
+- **Map your data no longer shows the tools' Greek names** beside its steps or under them; the list of tools has them, and the other workflows are as they were.
 - Libraries updated, among them the map renderer (MapLibre GL 6.23) and the RDF library (N3 2.13): RDF output is unchanged; compressed downloads differ by a few bytes, their contents do not.
 
 - Of a workbook with several sheets, the first that looks like a table of places is read, no longer

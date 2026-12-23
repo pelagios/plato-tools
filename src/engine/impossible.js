@@ -4,9 +4,9 @@
 //
 // RDF has one node for one address, so two attestations with one @id become one claim that says both
 // things, and two places one place with two labels and the attestations of both, and nothing downstream can
-// tell: it must be found while the records are still apart. Of attestations it is an error. Of places it is
-// a warning: what both say is still true of the one place, and every tool here works with it (a drawing goes
-// to the first, publishing says it in its own words).
+// tell: it must be found while the records are still apart, and is an error (Stephen, 22 December 2026, of
+// places too). A published dataset's addresses cannot change, so publishing one again only warns of it
+// (src/engine/agora/index.js).
 // (A graph has merged them already, so for RDF input there is nothing left to find.) The rest are
 // warnings: each is almost certainly a slip, and the one who made the data knows what was meant.
 //
@@ -77,12 +77,15 @@ export class RecordCheck {
   /**
    * repeats: false where the records come from a graph, which has already made one of what shares an address.
    * points: false where the reader has already said of each latitude and longitude that it is out of range.
+   * warnRepeats: a step of a workflow that publishes a published dataset again (methodos/operations.js, repeatsAt) asks for
+   * a warning of an address given twice: 'published', where the dataset says it is published; 'warn', always.
    * titles: false where a source's title is read from words that may also name the page (a citation's label in LPF).
    */
-  constructor(rep, { repeats = true, points = true, titles = true } = {}) {
+  constructor(rep, { repeats = true, points = true, titles = true, warnRepeats = null } = {}) {
     this.rep = rep; this.points = points; this.titles = titles;
     this.ids = repeats ? new SeenSet() : null;
     this.sources = new SeenSet();
+    this.warnRepeats = warnRepeats; this.repeat = warnRepeats === 'warn' ? 'warning' : 'error';
   }
   warn(kind, example) { this.rep.warning(kind, CHECK_TEXT[kind], example); }
   /** One event of a reader: a place, an attestation on its own, or an identity relation on its own. */
@@ -92,23 +95,24 @@ export class RecordCheck {
     else if (type === 'attestation') this.attestation(value, typeof value.about === 'string' ? value.about : undefined);
     else if (type === 'idr') this.identity(value, undefined);
   }
-  /** The dataset's header: the first and last dates it covers. */
+  /** The dataset's header: whether it is published (warnRepeats), and the first and last dates it covers. */
   header(h) {
     const g = isObject(h) && isObject(h.gazetteer) ? h.gazetteer : null;
+    if (this.warnRepeats === 'published' && g?.status === 'published') this.repeat = 'warning';
     if (g && isObject(g.temporal)) for (const k of ['startDate', 'endDate']) if (inYearZero(g.temporal[k])) this.warn('date-year-zero', `${g['@id'] ?? g.title ?? '(no address)'}: ${g.temporal[k]}`);
   }
   record(rec) {
     const id = rec['@id'];
-    this.once('p', id, 'warning', 'duplicate-place-id');
+    this.once('p', id, 'duplicate-place-id');
     for (const a of list(rec.attestations)) if (isObject(a)) this.attestation(a, id);
     for (const r of list(rec.identityRelations)) this.identity(r, id);
   }
   /** Places and attestations are told apart: one address used for both is another question, which PLATO does not rule on. */
-  once(what, id, severity, kind) {
-    if (this.ids && isAddress(id) && !this.ids.add(`${what} ${id}`)) this.rep.add(severity, kind, CHECK_TEXT[kind], id);
+  once(what, id, kind) {
+    if (this.ids && isAddress(id) && !this.ids.add(`${what} ${id}`)) this.rep.add(this.repeat, kind, CHECK_TEXT[kind], id);
   }
   attestation(a, place) {
-    this.once('a', a['@id'], 'error', 'duplicate-attestation-id');
+    this.once('a', a['@id'], 'duplicate-attestation-id');
     const at = typeof a['@id'] === 'string' ? a['@id'] : place ?? '(no address)';
     for (const t of list(a.timespans)) this.timespan(t, at);
     for (const g of list(a.geometries)) this.geometry(g, at);

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PLAIN_TOOLS, toolTip, PLAIN_REPORT, decisionsSummary, DECISION_HINT, SAME_PLACE_LABEL, COUNTRY_HINT, EXPERT_SUMMARY, FINISH_EXPERT_SUMMARY, LOOKUP_EXPERT_SUMMARY,
+import { PLAIN_TOOLS, PLAIN_REPORT, decisionsSummary, DECISION_HINT, SAME_PLACE_LABEL, COUNTRY_HINT, EXPERT_SUMMARY, FINISH_EXPERT_SUMMARY, LOOKUP_EXPERT_SUMMARY,
   PLAIN_WAITS, PLAIN_MAP, PLAIN_PARTS, PLAIN_PUBLISH, plainPart, publishNext, PLAIN_FINISH, PRESS_SAVE, plainCites, PLAIN_RECORDED, FINISH_EXPERT_NOTE, LOOKUP_EXPERT_NOTE } from '../src/engine/plain.js';
 import { PLAIN_PANEL } from '../src/engine/plain-steps.js';
 import { lookupPage } from '../src/engine/words.js';
@@ -18,13 +18,12 @@ import MAP from '../src/engine/methodos/recipes/map-your-data.js';
 const HTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const GREEK = /Methodos|Hermes|Elenchos|Metaphrasis|Arithmos|Krisis|Chora|Agora|Mneme/;
 
-test('every tool a step can name has a plain name, and its own name\'s title says what it is', () => {
+test('every tool a step can name has a plain name', () => {
   assert.deepEqual(PLAIN_TOOLS, { Methodos: 'Guided steps', Hermes: 'Read my table', Elenchos: 'Check', Metaphrasis: 'Convert', Arithmos: 'Count and compare',
     Krisis: 'Find in gazetteers', Chora: 'Map', Agora: 'Publish', Mneme: 'Compare versions' });
   const tools = new Set(Object.values(OPERATIONS).map((o) => o.tool).filter(Boolean));
   assert.ok(tools.size >= 7);
   for (const t of tools) assert.ok(PLAIN_TOOLS[t], `${t} has no plain name`);
-  assert.equal(toolTip('Krisis'), 'Krisis: the tool that does this');
 });
 
 test('the list of tools on the page: each card is named in plain words first, its own name small beside it with a tooltip that says what it is', () => {
@@ -67,7 +66,7 @@ test('the step\'s headline in plain words has no tool\'s name; another workflow\
     'Step 5 of 11: Decide which matches are right', 'Step 6 of 11: Save your decisions', 'Step 7 of 11: Use the locations of the matches', 'Step 8 of 11: Check the result',
     'Step 9 of 11: Compare the result with what you began with', 'Step 10 of 11: See your places on a map', 'Step 11 of 11: Download your results']);
   for (const h of heads) assert.doesNotMatch(h, GREEK, h);
-  // Each step still has its tool, for the small label beside it.
+  // Each step still has its tool, though the page does not name it in this workflow (Stephen, 22 December 2026).
   assert.deepEqual(steps.map((s) => s.tool), ['Hermes', 'Elenchos', 'Metaphrasis', 'Krisis', 'Krisis', 'Krisis', 'Chora', 'Elenchos', 'Mneme', 'Chora', 'Metaphrasis']);
   // The control: with its tool, as every other workflow says a step.
   assert.equal(whereWords(1, 10, 'Elenchos', 'Check the edition'), 'Step 2 of 10: Elenchos, check the edition');

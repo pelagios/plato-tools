@@ -283,6 +283,8 @@ function start(action, earlier) {
   // A match, with the other dataset (a workflow may choose it at this step); a Finish, with what it makes ('dataset' or 'attestations').
   // Mneme's revision and the version check: the files chosen are the new (later) version, and `earlier` the previous release, which
   // a workflow chooses at the revise step and takes again at its compare and its publishing (the "Previous release" under Options).
+  // Publishing a published dataset again, one address given twice is a warning at the workflow's own check (methodos/operations.js, repeatsAt).
+  const at = methodos.step(), repeats = (at?.op === runOp && at.repeats) || undefined;
   methodos.began({ op: runOp, files, ...(action === 'match' ? { others: [...earlier] } : action === 'apply' ? { output: earlier } : action === 'revise' || action === 'compare' ? { earlier: [...earlier] } : action === 'publish' ? { previous: [...$('previous').files] } : {}) });
   // The version check: the files chosen are the later version, and `earlier` the one it is compared with.
   if (action === 'compare') worker.postMessage({ cmd: 'compare', earlier, later: files, options: { base } });
@@ -305,7 +307,7 @@ function start(action, earlier) {
   // The spreadsheet a workflow ends in gives the user's own columns first, so it is sent the table they came from.
   else if (target === 'table-flat' && isPlain()) methodos.ownTable().then((t) => { const m = t && splitMatching(t.kept); runNow(m ? { files: t.files, columns: m.columns, names: t.names, ...m.reading } : undefined); });
   else runNow();
-  function runNow(ownTable) { worker.postMessage({ cmd: 'run', files, action, target, candidates: action === 'check' && earlier?.length ? earlier : undefined, options: { base, ...(ownTable ? { ownTable } : {}), typing: $('typing').checked, cube: target === 'ntriples' && $('cube').checked, gzip: action === 'convert' && $('gzip').checked, authorityLinks: action === 'convert' && /^lpf/.test(target) && $('authority-links').checked,
+  function runNow(ownTable) { worker.postMessage({ cmd: 'run', files, action, target, candidates: action === 'check' && earlier?.length ? earlier : undefined, options: { base, repeats, ...(ownTable ? { ownTable } : {}), typing: $('typing').checked, cube: target === 'ntriples' && $('cube').checked, gzip: action === 'convert' && $('gzip').checked, authorityLinks: action === 'convert' && /^lpf/.test(target) && $('authority-links').checked,
     // Hermes: the matching of columns shown, as chosen (the same JSON as the command line's --columns,
     // a pattern column in its object form), and the reading options chosen.
     ...(isTable(input) && columns ? { columns: columnOptions() } : {}), ...sheetOption(), ...readingOptions(), ...(isTable(input) ? spellings.options() : {}),
@@ -1603,11 +1605,11 @@ function chooseTool(key) {
     note.append(w, ' ');
   }
   if (tool && isPlain()) {
-    // A scholar-facing workflow: the step is said in its title; here only where the guide explains it, and the tool's own name, small.
-    const [anchor, words] = TOOLS[tool].guide, name = TOOLS[tool].name;
+    // A scholar-facing workflow: the step is said in its title; here only where the guide explains it. No tool is named (Stephen, 22 December 2026).
+    const [anchor, words] = TOOLS[tool].guide;
     // (No help is offered under a step that runs by itself: there is nothing to do there to be helped with.)
-    const link = runsItself($('methodos-tracker').dataset.recipe, workflowStep?.id) ? '' : `<a href="${GUIDE}#${anchor}">${words}</a> `;
-    note.insertAdjacentHTML('beforeend', `${link}<span class="greek-name">${escapeHtml(PLAIN_TOOLS[name])} · ${name}</span>`);
+    if (!runsItself($('methodos-tracker').dataset.recipe, workflowStep?.id)) note.insertAdjacentHTML('beforeend', `<a href="${GUIDE}#${anchor}">${words}</a>`);
+    note.hidden = !note.textContent.trim();
   } else if (tool) {
     const [anchor, words] = TOOLS[tool].guide, name = TOOLS[tool].name;
     note.insertAdjacentHTML('beforeend', `For <strong>${escapeHtml(PLAIN_TOOLS[name])}</strong> <span class="greek-name">${name}</span>, ${escapeHtml(TOOLS[tool].what)}. <a href="${GUIDE}#${anchor}">${words}</a>. `);

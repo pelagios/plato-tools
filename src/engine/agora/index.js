@@ -68,7 +68,7 @@ async function publishing({ part, input, previous, options }, env) {
   const outputs = [];
   const ctx = {
     rep, env, options, previous, input, outputs,
-    gazetteer: {}, head: null, scheme: null, checkErrors: 0,
+    gazetteer: {}, head: null, scheme: null, checkErrors: 0, repeatsSaid: 0,
     /** Read the dataset (or another input) once more, handing its description and records to `sink`. */
     read: async (sink, what = input) => {
       const r = await run({ input: what, action: 'check', options: { base: options.base, sink, signal: options.signal } }, env);
@@ -134,12 +134,16 @@ async function publishing({ part, input, previous, options }, env) {
     return { report: rep.toJSON(), outputs, incomplete: true };
   }
   // An address given twice does not stop publishing where that would stop it for good: a published
-  // dataset's addresses cannot change (Round 4, B1). Two attestations with one address stop a draft. A place
-  // given twice is a warning of the check's, and the site's own to say (duplicate-place).
+  // dataset's addresses cannot change (Round 4, B1). Two attestations, or two places, with one address stop
+  // a draft. The places the site has pages for it says itself, an error in a draft (duplicate-place;
+  // ctx.repeatsSaid counts them), so they are not said again here.
   const published = ctx.gazetteer.status === 'published';
-  const allowed = r.report.items.filter((i) => published && i.kind === 'duplicate-attestation-id');
-  for (const i of allowed) i.examples.forEach((x, n) => rep.add('warning', i.kind, i.message, x, n ? 0 : i.count));
-  ctx.checkErrors = r.report.errors - allowed.reduce((n, i) => n + i.count, 0);
+  ctx.checkErrors = r.report.errors;
+  for (const i of r.report.items.filter((x) => x.kind === 'duplicate-attestation-id' || x.kind === 'duplicate-place-id')) {
+    const said = i.kind === 'duplicate-place-id' ? Math.min(ctx.repeatsSaid, i.count) : 0, left = i.count - said;
+    ctx.checkErrors -= published ? i.count : said;
+    if (published && left) i.examples.forEach((x, n) => rep.add('warning', i.kind, i.message, x, n ? 0 : left));
+  }
   ctx.checked = r.report;
   if (temporary.found) {
     ctx.standIn = true;

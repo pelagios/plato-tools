@@ -796,7 +796,7 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
   // One address given to two things, and values that cannot be true (src/engine/impossible.js): each record as
   // it is read, before a graph can merge those that share an address. A graph's own records are given when they are
   // read back. The spreadsheet tables' own check says of a place_id given twice, and of a latitude or longitude out of range.
-  const recordCheck = new RecordCheck(rep, { repeats: !isRdf && input.format !== 'tables', points: input.format !== 'tables', titles: !['lpf', 'lpf-seq'].includes(input.format) });
+  const recordCheck = new RecordCheck(rep, { repeats: !isRdf && input.format !== 'tables', points: input.format !== 'tables', titles: !['lpf', 'lpf-seq'].includes(input.format), warnRepeats: options.repeats });
   const checkRecord = (ev) => {
     recordCheck.event(ev);
     if (ev.type === 'record' && ev.value) collectMembership(ev.value.attestations, ev.value['@id'], membership);
@@ -860,7 +860,8 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
         header = ev.value;
         if (input.format.startsWith('plato') && !V.header(header)) rep.error('schema', `The document header does not match the PLATO JSON Schema: ${ajvMessage(V.header.errors)}`);
         dry.header(header);
-        figures.header(header); recordCheck.header(header);
+        recordCheck.header(header);
+        figures.header(header);
         writer && writer.header(header);
         cands?.dataset(header);
         continue;
@@ -917,7 +918,7 @@ async function runChecked({ input, action, target, options = {} }, env, rep) {
         if (ev.type === 'codes') { figureCodes = ev.value; continue; }
         // The header goes to the store's converter alone, which reports what it cannot use: given to
         // `dry` as well, each of its problems was reported twice. The candidate checks still read it.
-        if (ev.type === 'header') { header = ev.value; w.header(header); figures.header(header); recordCheck.header(header); cands?.dataset(header); if (!V.header(header)) rep.error('schema', `The document header does not match the PLATO JSON Schema: ${ajvMessage(V.header.errors)}`); continue; }
+        if (ev.type === 'header') { header = ev.value; w.header(header); recordCheck.header(header); figures.header(header); cands?.dataset(header); if (!V.header(header)) rep.error('schema', `The document header does not match the PLATO JSON Schema: ${ajvMessage(V.header.errors)}`); continue; }
         checkRecord(ev);
         keepWithin(ev);
         if (cands && ev.value) cands.record(ev.value);

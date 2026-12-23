@@ -1254,14 +1254,28 @@ the page uses them yet (no page, no CLI, `text.find` and `text.review` still dec
 `RecordCheck` (`src/engine/impossible.js`) looks at each record as it is read, in every check and
 conversion, for what the JSON Schema cannot say. Its words are in `CHECK_TEXT` (`report.js`).
 
-- **An address given to two things**: two attestations with one `@id` are an error
-  (`duplicate-attestation-id`), two places a warning (`duplicate-place-id`), since the tools work with a
-  place given twice (Chora draws on the first) and what both say stays true of it. RDF makes one node of them, so it is looked for
+- **An address given to two things** is an error: two attestations with one `@id`
+  (`duplicate-attestation-id`), or two places (`duplicate-place-id`; Stephen, 22 December 2026), as it is in the
+  tables. A conversion still writes its output and reports the error. RDF makes one node of them, so it is looked for
   while the records are apart; in RDF input they are merged already, and nothing can be said. One
   address for a place and an attestation is not judged. The spreadsheet tables' own check says of a
-  repeated `place_id`. Publishing (`src/engine/agora/index.js`) is stopped by two attestations with one
-  address only in a draft: a published dataset's addresses cannot change, so there it is a warning. A place
-  given twice the site says in its own words (`duplicate-place`).
+  repeated `place_id`. Publishing (`src/engine/agora/index.js`) is stopped by either only in a draft: a published
+  dataset's addresses cannot change, so there it is a warning. A place given twice that the site has a page for it
+  says in its own words (`duplicate-place`), an error in a draft, not said twice (`ctx.repeatsSaid`). The check in
+  the workflows that publish such a dataset again warns too (`repeatsAt` in `methodos/operations.js`, `run()`'s
+  `options.repeats`): in *Publish a dataset* where the dataset says it is published; in *Release a new version*
+  whatever it says, a new version being a draft until it is revised, and in that workflow's writing out. The Check
+  tool and the `check` command say error. A revision (`revise.js`) lets
+  through only the repeats the previous release had: a place in more records than it was published in, or a new one in two, is
+  refused (`place-repeated-anew`), by a reading of the new version made first, which counts the records in the working
+  database. The records of a repeated place are then taken together, each written back with its own attestations (a tombstone's
+  too), so that none is taken for deleted. Each record is digested by itself, and an address it uses twice by each use, since
+  one address is one node in RDF; a record keeps as many copies of an attestation as were published in one. Two attestations
+  published under one address stay exactly as they were, or the revision is refused (`shared-address-changed`): which of
+  them is withdrawn could not be said. What takes a
+  dataset further does not answer for its faults: Krisis's Finish, a revision and the version check say once that
+  it has problems of its own, and Chora's save (`save.js`), whose drawings go to the first of the two, makes this
+  one a warning, or its file would be refused by the locating of places and by the workflow's step.
 - **The rest are warnings**: a date no calendar has (29 February is allowed in a Julian leap year up
   to 1923, which before the common era is 1 BCE, 5 BCE, 9 BCE and so on), a date in the year 0 (see Years before the common era, above), a start after its end (1300 is not after
   1300-05-01) or bounds out of order (only a start's latest and an end's earliest may cross), a position off the earth, one that would be on it the other way round, a `reprPoint`
@@ -1301,7 +1315,9 @@ What it reports, and why, is in the guide:
   `years-one-out`, a warning beside the changes it accounts for, naming the version at fault. The same difference between
   two versions given as JSON or tables, which never had the fault, is a correction and is not remarked on.
   `revise.js` looks for the same, place by place, before it replaces anything, and refuses
-  (`years-one-out`, an error): otherwise every date BCE in the release would be superseded. Untyped RDF
+  (`years-one-out`, an error): otherwise every date BCE in the release would be superseded. It looks in
+  every record of a place given twice, and takes the attestations of one address together as well as each
+  alone, since in RDF they are one node. Untyped RDF
   never had the fault either, but is not told apart; giving the JSON gets past a wrong guess.
 - **Facets by address.** A named node that an earlier attestation points to by `attests_*` (other
   than `attests_about`) or `has_citation` is part of what it says (PLATO's `plato:Gazetteer`), so a

@@ -245,6 +245,10 @@ export async function save(input, additions, env, options = {}) {
   const newPlaces = [...fresh.values()], firsts = new Set();
   const w = await writeWithAdditions(input, byPlace, placed, unlisted, naming(step('writing', options.attestations), opened), name, target, newPlaces, firsts);
   const report = w.report;
+  // A place the dataset gives twice is an error of its check's, and no fault of the save: its drawings go to the
+  // first, and a new place never takes an address in use. So it is a warning here, or the file, which holds all it
+  // should, would be refused by what follows (locate.js, a workflow's step).
+  for (const i of report.items) if (i.kind === 'duplicate-place-id' && i.severity === 'error') { i.severity = 'warning'; report.errors -= i.count; }
   const added = [...byPlace.values()].reduce((s, l) => s + l.length, 0) + newPlaces.reduce((s, r) => s + r.attestations.length, 0);
   // The files written, or, from a run that ended with no outputs (stopped part-way, or knowingly
   // short), the file it was writing: run() has closed it, and it is removed here, by the name it was

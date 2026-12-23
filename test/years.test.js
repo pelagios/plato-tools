@@ -239,3 +239,32 @@ test('a revision refuses a version whose years BCE are a year out, rather than r
   assert.ok(fine.out && !fine.i && !fine.r.report.counts.changed, JSON.stringify(fine.r.report.items));
   assert.ok(corrected.out && !corrected.i && corrected.r.report.counts.changed === 1, JSON.stringify(corrected.r.report.items));
 });
+test('a revision refuses years a year out in any record of a place given twice, and under an address given twice; and revises the same data written now', async () => {
+  const rev = async (earlier, later) => { const r = await revise({ earlier: await detect([earlier]), later: await detect([later]), options: { reviewer: { name: 'R. Viewer' }, release: 'v2', date: '2026-12-23T12:00:00Z' } }, env()); return { r, out: r.outputs.length, errors: r.report.items.filter((i) => i.severity === 'error'), c: r.report.counts }; };
+  const records = (g, ...l) => ({ ...dataset(g, []), spatialEntities: l.map((attestations) => ({ '@id': ID, label: 'P', attestations })) });
+  const refused = (x, word, name) => { assert.deepEqual([x.out, x.errors.map((i) => i.kind)], [0, ['years-one-out']], `${name}: ${JSON.stringify(x.r.report.items)}`); assert.match(x.errors[0].message, new RegExp(`^The ${word} `), name); };
+  const ce = dated(1, '0050'), bce = dated(2, '-0500'), other = dated(2, '-0300', { names: [{ toponym: 'Other' }] });
+  // The date BCE is in the second record only, or under an address used twice: in one record, in both, for one thing or for two.
+  for (const [name, ...l] of [['in the second record', [ce], [bce]], ['one attestation in both records', [ce, bce], [bce]], ['twice in the second', [ce], [bce, bce]], ['two things under one address', [ce], [bce, other]], ['the same, in two records', [ce, bce], [other]]]) {
+    refused(await rev(await oldNt(records(G, ...l)), inJson(records(G2, ...l))), 'previous', name);
+    refused(await rev(inJson(records(G, ...l)), await oldNt(records(G2, ...l))), 'new', name);
+    const same = await rev(inJson(records(G, ...l)), inJson(records(G2, ...l)));
+    assert.deepEqual([same.out > 0, same.errors.length, same.c.kept, same.c.superseded, same.c.retracted], [true, 0, l.flat().length, 0, 0], `${name}: ${JSON.stringify(same.r.report.items)}`);
+    const now = await rev(textFile(await inNt(records(G, ...l)), 'v.nt'), inJson(records(G2, ...l)));
+    assert.ok(now.out && !now.errors.length, `${name}, written now: ${JSON.stringify(now.r.report.items)}`);
+  }
+  const split = await rev(textFile(await inNt(records(G, [ce], [bce])), 'v.nt'), inJson(records(G2, [ce], [bce])));
+  assert.deepEqual([split.c.kept, split.c.superseded, split.c.retracted], [2, 0, 0]);
+  const whole = await rev(inJson(records(G, [ce], [bce])), textFile(await inNt(records(G2, [ce, bce])), 'v.nt'));
+  assert.deepEqual([whole.errors.length, whole.c.kept, whole.c.superseded, whole.c.retracted], [0, 2, 0, 0], JSON.stringify(whole.r.report.items));
+  // Linked Places Format keeps the two records apart: the one a year out is the second of the new version's own.
+  const feature = (n, year) => ({ '@id': ID, type: 'Feature', properties: { title: 'P' }, names: [{ toponym: `N${n}`, when: { timespans: [{ start: { in: year } }] } }] });
+  const lpf = (year) => textFile(JSON.stringify({ type: 'FeatureCollection', '@context': 'https://raw.githubusercontent.com/LinkedPasts/linked-places-format/main/linkedplaces-context-v1.1.jsonld', features: [feature(1, '0050'), feature(2, year)] }), 'v.geojson');
+  const g = await go([lpf('-0499')], 'convert', 'plato-json'), base = JSON.parse(outText(g.e, g.outputs[0].name));
+  const was = inJson(records(G, ...base.spatialEntities.map((p, k) => p.attestations.map((a, i) => ({ ...a, '@id': `${ID}#a-${k}${i}` })))));
+  assert.equal(base.spatialEntities.length, 2);
+  const viaBase = async (f) => { const r = await revise({ earlier: await detect([was]), later: await detect([f]), options: { base: 'https://ex.org/', reviewer: { name: 'R. Viewer' }, release: 'v2', date: '2026-12-23T12:00:00Z' } }, env()); return { r, out: r.outputs.length, errors: r.report.items.filter((i) => i.severity === 'error'), c: r.report.counts }; };
+  const good = await viaBase(lpf('-0499'));
+  assert.deepEqual([good.errors.length, good.c.superseded, good.c.retracted], [0, 0, 0], JSON.stringify(good.r.report.items));
+  refused(await viaBase(lpf('-0500')), 'new', 'LPF');
+});

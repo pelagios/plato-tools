@@ -22,6 +22,8 @@ import { detect } from '../src/engine/input.js';
 import { publish } from '../src/engine/agora/index.js';
 import { HAVE, WANT, choose, questionsFor, answersFor, answered, baseAsked, plan } from '../src/engine/methodos/interview.js';
 import { RECIPES, OPERATIONS, ADAPTERS, runner, drive, refsOf, checkRecipe, digest, checkChosen, exportRecord, importRecord, recordOf, filesWords } from '../src/engine/methodos/index.js';
+import { repeatsAt } from '../src/engine/methodos/operations.js';
+import { run } from '../src/engine/pipeline.js';
 import { collectWithdrawn, resolveWithdrawn } from '../src/formats/shared.js';
 
 const R = RECIPES['release-a-new-version'], PUBLISH = RECIPES['publish-a-dataset'];
@@ -256,4 +258,55 @@ test('not published: the workflow ends at writing out, and the revise step stops
   const ok = await drive(runner.supply(runner.start(R, ANSWERS, { files: await refsOf([later], 'files') }), R, 'previous', await refsOf([previous], 'files')), memoryHost([previous, later]));
   assert.equal(ok.state.status, 'completed', said(ok.state));
   assert.deepEqual(ok.state.steps.map((x) => x.state), ['done', 'done', 'done', 'done', 'done', 'skipped', 'skipped', 'skipped', 'skipped']);
+});
+
+// ---- A dataset already published that gives one address twice (22 December 2026) ---------------------------
+/** A dataset with one place in two records and one attestation address used twice. */
+function repeats(status) {
+  const a = (k, h, name) => ({ '@id': `${BASE}place/${k}#a-${h}`, names: [{ toponym: name }], citations: [{ source: { '@id': `${BASE}source/s`, title: 'S' } }], created: '2026-01-01T00:00:00Z' });
+  const p = (k, label, ...attestations) => ({ '@id': `${BASE}place/${k}`, label, attestations });
+  return { profile: 'place-centric', gazetteer: { '@id': status === 'published' ? `${BASE}release/v1` : BASE, title: 'Repeats', licence: 'https://creativecommons.org/licenses/by/4.0/', status, uriSpace: BASE, ...(status === 'published' ? { version: 'v1' } : {}) },
+    spatialEntities: [p('a', 'A', a('a', '11111111', 'One')), p('a', 'A again', a('a', '22222222', 'Two')), p('c', 'C', a('c', '33333333', 'Three'), a('c', '33333333', 'Third'))] };
+}
+const fileOf = (d, name) => new File([JSON.stringify(d)], name);
+const REPEATS = ['duplicate-attestation-id', 'duplicate-place-id'];
+const found = (report) => report.items.filter((i) => REPEATS.includes(i.kind)).map((i) => [i.kind, i.severity]).sort();
+test('Publish a dataset: a published dataset that gives one address twice passes its check with warnings, to the end; a draft stops there, as does a published one with another problem', async () => {
+  const walk = async (d) => {
+    const f = fileOf(d, 'd.json');
+    return drive(runner.start(PUBLISH, { base: BASE }, { files: await refsOf([f], 'files') }), memoryHost([f]));
+  };
+  const pub = await walk(repeats('published')), draft = await walk(repeats('draft'));
+  assert.equal(pub.state.steps[0].state, 'done', said(pub.state));
+  assert.deepEqual(found(pub.reports.check), REPEATS.map((k) => [k, 'warning']));
+  assert.equal(pub.state.steps[1].state, 'done', said(pub.state));
+  assert.equal(draft.state.steps[0].state, 'stopped', said(draft.state));
+  const other = repeats('published'); delete other.spatialEntities[0].label;
+  assert.equal((await walk(other)).state.steps[0].state, 'stopped', 'only the repeats are let through');
+});
+test('Release a new version: a new version that gives twice what the previous release did is taken to the end, a draft as it is, in PLATO JSON or another format, and nothing published is withdrawn', async () => {
+  for (const target of ['plato-json', 'lpf']) {
+    const prev = fileOf(repeats('published'), 'v1.json'), next = fileOf(repeats('draft'), 'v2.json'), host = memoryHost([prev, next]);
+    let s = runner.start(R, { ...ANSWERS, target, release: 'v2' }, { files: await refsOf([next], 'files') });
+    s = runner.supply(s, R, 'previous', await refsOf([prev], 'files'));
+    const { state } = await drive(s, host);
+    assert.equal(state.status, 'completed', said(state));
+    const doc = JSON.parse(await host.store.get(state.steps.find((x) => x.id === 'revise').outputs.dataset[0].name).text());
+    assert.deepEqual(doc.spatialEntities.map((p) => p.attestations), repeats('published').spatialEntities.map((p) => p.attestations));
+  }
+});
+test('the check itself, and any other workflow\'s, says of a published dataset\'s repeats that they are errors', async () => {
+  const input = await detect([fileOf(repeats('published'), 'd.json')]);
+  assert.deepEqual(found((await run({ input, action: 'check' }, env())).report), REPEATS.map((k) => [k, 'error']));
+  assert.deepEqual([repeatsAt('publish-a-dataset', 'check'), repeatsAt('release-a-new-version', 'check'), repeatsAt('map-your-data', 'check'), repeatsAt('publish-a-dataset', 'compare')], ['published', 'warn', null, null]);
+});
+test('Release a new version: a place the new version newly gives twice is refused at the revision, in words, and nothing is written', async () => {
+  const v1 = repeats('published'), v2 = repeats('draft');
+  v1.spatialEntities.splice(1, 1); v1.spatialEntities[1].attestations.pop();
+  v2.spatialEntities[2].attestations.pop();
+  const prev = fileOf(v1, 'v1.json'), next = fileOf(v2, 'v2.json');
+  const { state } = await drive(runner.supply(runner.start(R, { ...ANSWERS, release: 'v2' }, { files: await refsOf([next], 'files') }), R, 'previous', await refsOf([prev], 'files')), memoryHost([prev, next]));
+  const step = state.steps.find((x) => x.id === 'revise');
+  assert.equal(step.state, 'stopped', said(state));
+  assert.match(step.problem.words, /more records than the previous release/);
 });
