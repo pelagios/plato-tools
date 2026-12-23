@@ -219,3 +219,9 @@ test('#43: years before the common era are written "500 BCE" on the timeline, it
   assert.match(timeline(v.timeline), /data-tip="P \(500–200 BCE\)"/);
   assert.equal(v.timeline[0].start, '-0500', 'the view keeps the date as stored');
 });
+
+test('the timeline reads a year of any length whole', () => {
+  const out = timeline([row({ start: '-575000000', end: '-2000' })]);
+  assert.ok(out.includes('575000000'), 'deep time read whole');
+  assert.ok(!/575000(?!000)/.test(out), 'not cut at six digits');
+});

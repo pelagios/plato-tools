@@ -239,3 +239,12 @@ test('the review of a lookup gone back to is a file of the workflow: kept, saved
   assert.equal(runner.deserialise(runner.serialise({ ...wf, reviewing: 'f'.repeat(64) })).reviewing, 'f'.repeat(64));
   assert.throws(() => runner.deserialise(runner.serialise({ ...wf, reviewing: 'bay.krisis.json' })), /the review it names is not named by its key/);
 });
+
+test('at the revise step of "Release a new version" the new version is the file chosen again, as at its check', () => {
+  const s = runner.start(RECIPES['release-a-new-version'], { 'will-publish': false, target: 'lpf' }, { files: [OWN] });
+  assert.equal(stepAt(s).id, 'check');
+  assert.deepEqual(currentInput(s), [OWN]);
+  const r = runner.complete(runner.next(s), 'check', {});
+  assert.equal(stepAt(r).id, 'revise');
+  assert.deepEqual(currentInput(r), [OWN]);
+});

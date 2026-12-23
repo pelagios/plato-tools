@@ -102,7 +102,7 @@ const hatch = (s) => `fill: url(#tl-hatch-${s}); stroke: var(--status-${s})`;
  * is not a year is read for its year.
  */
 export function timeline(items) {
-  const year = (x) => { const m = x == null ? null : String(x).match(/^(-?\d{1,6})/); return m ? Number(m[1]) : null; };
+  const year = (x) => { const m = x == null ? null : String(x).match(/^(-?\d+)/); return m ? Number(m[1]) : null; };
   const rows = items.map((t) => ({ ...t, a: year(t.start), b: year(t.end) })).filter((t) => t.a !== null || t.b !== null);
   const undated = items.length - rows.length;
   // Dates given only in words ("undated", "in the reign of Henry II"), each once, with how many.
