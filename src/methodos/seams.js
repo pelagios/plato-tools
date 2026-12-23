@@ -5,7 +5,7 @@ import * as runner from '../engine/methodos/runner.js';
 import { fmtBytes } from '../engine/words.js';
 
 // The input of each automatic operation that the page's run takes from the files chosen in step 1 (as
-// page.js's MAIN, which judges whether a run is the step's): the file to choose again for that step.
+// steps.js's MAIN, which judges whether a run is the step's): the file to choose again for that step.
 const MAIN = { check: 'files', 'check.cube': 'dataset', convert: 'files', compare: 'later', 'publish.report': 'dataset', 'publish.mint': 'dataset', 'publish.site': 'dataset',
   'publish.w3id': 'dataset', match: 'subjects', lookup: 'subjects', 'lookup.levels': 'subjects', apply: 'subjects', 'relate.containment': 'subjects' };
 // And of the interactive steps whose work is on a file shown in step 1: the table whose columns are

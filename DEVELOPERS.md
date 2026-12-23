@@ -2300,7 +2300,7 @@ below), and its engine `src/engine/chora/` (`store.js`, `view.js`, `draw.js`, `s
 - **Its save is the page's.** A save that passes the version check hands the file it wrote to the
   page (`host.saved(file, base)`, `choraSaved` in `src/page/chora-panel.js`): chosen in step 1 as if just dropped,
   and kept as the user's own choice is (the kept file, below); and, in a workflow at its step `place`,
-  Methodos completes the step with it (`placed()` in `src/methodos/page.js`), by reference, the file
+  Methodos completes the step with it (`placed()` in `src/methodos/by-hand.js`), by reference, the file
   kept as a run's output is, when `base`, the dataset Chora had open, is the one that went to the step
   (by size and SHA-256). Saved from another dataset (chosen in step 1 while Chora was shown), the step
   is not done, and the tracker and the save say why. The file handed over is first moved out of the
@@ -5009,7 +5009,7 @@ To WHG only: another service is sent nothing of it.
   A refusal is said in words beside the map and in the live region (`SCOPE_WORDS.where.areaProblem`),
   never silently, and the Where in force is kept.
 - **Where it lives.** In a workflow, beside its record's runner state: the page keeps it (`wfScope` in
-  `src/methodos/page.js`) and writes it with the state at every save, so a step's run that began before
+  `src/methodos/context.js`) and writes it with the state at every save, so a step's run that began before
   the Scope changed, and ends after, cannot write over the change; `setScope` changes it at once (what is
   drawn next reads it) and queues only the writing. A pending workflow keeps it in `savePending`; a record
   the version rule would not carry on (`changed`) has its own, edited and saved with it; `restartRemaining`
@@ -5184,7 +5184,7 @@ workflow beyond the tab (phase 2) and the page's interview and tracker (phase 3)
   not available, and a
   workflow whose answers would reach it is refused at the start, in those words.
   Chora's save is no operation of its own: it completes the interactive step `place`, or `trace` (`placed()` in
-  `src/methodos/page.js`; "Chora, the map", above); a map downloaded from Chora's "Make a map" completes the step
+  `src/methodos/by-hand.js`; "Chora, the map", above); a map downloaded from Chora's "Make a map" completes the step
   `map.export` (`mapped()`), as a hand-off of its own type, `map`.
 - **Recipes** (`recipes/`) are data: "Map your data", "Publish a dataset", "Places from an edition
   (TEI)", "Places from Recogito", "Match two datasets", "Trace a historical map", "Make an open map" and "Release a new
@@ -5258,7 +5258,14 @@ written before the page had a Methodos panel (phase 3) and still run.
 
 **On the page** (phase 3): two self-contained components, mounted by `mountMethodos()` in
 `src/methodos/page.js` on elements the host gives it, so that where they sit can change without
-changing them.
+changing them. That file mounts the parts and answers the host; each part is a file of its own in
+`src/methodos/` (the interview, `interview.js`; the tracker drawn, `tracker.js` and `track-list.js`; the
+runs, `runs.js`; the files chosen and kept, `chosen.js` and `kept.js`; the interactive steps,
+`by-hand.js`, and the locations', `locate.js`; the project file, `project-file.js`; and so on, each saying
+what it does at its top). What they share is one object, `ctx`, made in `context.js`: what of
+the workflow's state more than one part reads is there, read and set as `ctx.wf`, and a part's function that
+another calls is called on it (`ctx.render()`); what one part alone reads stays in that part. The tests that read the page's source read every file of the folder
+(`test/methodos-source.js`).
 
 - **The interview** (`section#methodos`, opened by the one-line banner in the workflow rail, the Methodos
   card, or an address ending `#methodos`) asks two questions, and a few details where they are needed, as radio groups, each a `fieldset`
@@ -5401,7 +5408,7 @@ take `dataset.dataset ?? $files`. The other
 dataset goes to Krisis's local match as it is, in any format the tools read. It is a file chosen late
 (`files.others`, `late: true`): the workflow begins without it, and it is chosen at the match, in Krisis's
 "Match with another dataset…" (`src/page/run.js` tells Methodos the run's `others`; `began()` in
-`src/methodos/page.js` records it with `supply`, keeps it in this browser as the user's own file, and does
+`src/methodos/runs.js` records it with `supply`, keeps it in this browser as the user's own file, and does
 not count a match on another file once one is recorded: "Forget <name>", below the steps, lets it go while
 no step has been done with it). The tracker names it from the start ("The other dataset: not yet chosen…",
 `#methodos-late`). After the match it is checked (Elenchos, `check-other`, `problems: 'report'`): what the
@@ -5452,7 +5459,7 @@ data gives few) is unmeasured at this size too.
 
 **Trace a historical map** (plan #34, item 6; Stephen's decisions of 14 October 2026). `recipes/trace-a-map.js`
 begins from no file (`files: {}`): followed, the page starts the runner at once (`startB` in
-`src/methodos/page.js`; `fileKey` is undefined for it, and the "not started" words are not said), and the
+`src/methodos/interview.js`; `fileKey` is undefined for it, and the "not started" words are not said), and the
 workflow waits at its first step, `trace` (operation `trace`: interactive, Chora's, declaring `iiif:<site>`,
 the map's server, known once its address is given, and `allmaps:allmaps`, for looking a georeference up;
 taking nothing, giving a dataset). Chora makes the dataset from the map there ("Tracing a map into a new
@@ -5608,7 +5615,7 @@ one is refused in words ("open it in WHG's Map your Data").
   … in its place? This workflow, and the files this browser keeps for it, are let go: save it as a
   project first to keep it.", with "Keep this workflow" focused), and only after the project has been
   read whole. It is then taken up by the version rule (`reconcile()`) at the step it had reached, exactly
-  as after a reload (`takeUp()` in `src/methodos/page.js`, shared with the load): its file chosen again
+  as after a reload (`takeUp()` in `src/methodos/take-up.js`, shared with the load): its file chosen again
   where the step takes one, and the review in the project opened again (`openReview`, after choosing the
   dataset it was made of). Nothing read from it runs or asks another site: the base address the workflow
   was begun under is written into Options only if Options has none, and said; a hand-back in a project
@@ -5704,7 +5711,7 @@ the user's WHG token; nothing is sent until the user asks, and only under the `c
   asks `savedBy()` who saved the newer version and says "saved by <name> on <date>"; if WHG does not say, the
   message goes on without (`WORDS.newer`). Not built (follow-up): the decision merge on a conflict (D2(c)) with
   the common base fetched through `version()`. Not built either: gzip uploads, which were measured (above).
-- **The page** (`src/methodos/whg.js` for what is done, `src/methodos/page.js` for what is said; the tracker's
+- **The page** (`src/methodos/whg.js` for what is done, `src/methodos/whg-panel.js` for what is said; the tracker's
   folded "Save, open or share the project", its part "In the World Historical Gazetteer"): "Save to WHG", on
   click only and at a step boundary (D3), to the personal team (D4); a workflow with no link first looks in
   your list for a project holding it (same title, then each opened to compare its envelope's workflow id and
@@ -6271,7 +6278,7 @@ an absence has a presence beside it, or a control that finds the same thing when
 
 A recipe marked `plain` ("Map your data" alone) is followed as one thing to do at a time. What is
 decided and said is in `src/engine/plain-flow.js`, pure and tested by `test/plain-flow.test.js`; what is
-done with it is in `src/methodos/page.js` and `src/page/`, each place asking `plainWf()` or `isPlain()`.
+done with it is in `src/methodos/` (`carry-on.js` first) and `src/page/`, each place asking `plainWf()` or `isPlain()`.
 The recipe's steps, ids and version are as they were, so a workflow begun before is taken up as it is,
 and every other workflow and tool behaves as before.
 
@@ -6487,7 +6494,7 @@ are made every time.
   comes to another step, when the page brings the next thing into view, and when the tracker goes.
   Below 60rem only, the step's own buttons ("This step is done", "Choose the file", "Use …",
   "Download …", "Open the review …") are also under the centre's title (`#methodos-here` in
-  `#workflow-head`, `.step-actions`; `stepButtons()` in `src/methodos/page.js`), each pressing the
+  `#workflow-head`, `.step-actions`; `stepButtons()` in `src/methodos/centre.js`), each pressing the
   tracker's own, as the folded strip hides those. In the
   rail the tracker is a flex column of which only the list of steps scrolls, so that the step's message
   and its buttons ("This step is done", Back, Leave) are always in view; how Methodos follows the tools

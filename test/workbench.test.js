@@ -278,7 +278,7 @@ test('WHG\'s cap is said in one phrase everywhere: the 2 MiB request and the pro
   assert.equal(capWords(), 'WHG takes a save of at most 2.1 MB, room for a project of about 1.6 MB');
   assert.ok(WORDS.tooLarge(BODY_MAX, 3e6).includes(capWords()));
   assert.ok(WORDS.tooLargeAlone(BODY_MAX, true).includes(capWords()));
-  const page = (await import('node:fs')).readFileSync(new URL('../src/methodos/page.js', import.meta.url), 'utf8');
+  const { PAGE: page } = await import('./methodos-source.js');
   assert.ok(page.includes('(${capWords()})') && !/at most 2 MB/.test(page), 'the page says the same');
 });
 

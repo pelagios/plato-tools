@@ -12,6 +12,7 @@ import { TYPES } from '../src/engine/methodos/handoffs.js';
 import { TOOL_NAME } from '../src/engine/georef/author.js';
 import { PERMISSION as COMMONS_PERMISSION } from '../src/engine/georef/commons.js';
 import { CATEGORIES, REGISTRY } from '../src/lib/permissions-core.js';
+import { FILES, PAGE } from './methodos-source.js';
 
 const R = RECIPES['georeference-a-map'];
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -24,9 +25,9 @@ test('the recipe: well formed, begins from no file, asks nothing, two steps, its
   assert.equal(R.title, 'Place a map image on the world map');
   assert.equal(R.title, WANT.find((w) => w.key === 'georeference').words, 'the workflow is named as the interview asks for it');
   // The tool's name is kept in one place: none of Methodos's files spells it (test/georef-page.test.js holds every source file to that).
-  for (const f of ['src/engine/methodos/recipes/georeference-a-map.js', 'src/engine/methodos/operations.js', 'src/engine/methodos/interview.js', 'src/methodos/page.js']) assert.ok(!read(f).includes(TOOL_NAME), f);
+  for (const f of ['src/engine/methodos/recipes/georeference-a-map.js', 'src/engine/methodos/operations.js', 'src/engine/methodos/interview.js', ...Object.keys(FILES)]) assert.ok(!read(f).includes(TOOL_NAME), f);
   assert.ok(read('src/engine/georef/author.js').includes(TOOL_NAME), 'the control: the search finds it where it is');
-  assert.match(read('src/methodos/page.js'), /#georef-h \[data-georef-name\]/, 'the page reads the name from where it is written');
+  assert.match(PAGE, /#georef-h \[data-georef-name\]/, 'the page reads the name from where it is written');
 });
 
 test('the operations: interactive, with no tool name of their own, taking nothing and giving nothing; no new type of hand-off', () => {
@@ -50,7 +51,7 @@ test('the operations: interactive, with no tool name of their own, taking nothin
   assert.ok(CATEGORIES.basemap.sites, 'a background\'s provider may be a site');
   const comment = src('engine/methodos/operations.js');
   assert.match(comment, /Nothing reads this list to ask or to allow anything/); assert.doesNotMatch(comment, /It asks another site only where the user places a point by its name/);
-  for (const f of ['methodos/page.js', 'methodos/seams.js', 'engine/methodos/adapters.js', 'engine/methodos/runner.js'].filter((x) => existsSync(new URL(`../src/${x}`, import.meta.url))))
+  for (const f of [...Object.keys(FILES).map((x) => x.replace('src/', '')), 'engine/methodos/adapters.js', 'engine/methodos/runner.js'].filter((x) => existsSync(new URL(`../src/${x}`, import.meta.url))))
     assert.doesNotMatch(src(f), /\bop\.permissions\b|\.permissions\s*\.(map|some|every|filter|forEach|length)|OPERATIONS\[[^\]]+\]\.permissions/, `${f} does not read an operation's permissions`);
   assert.equal(place.networked, true);
   assert.deepEqual(save.permissions, []); assert.equal(save.networked, false);

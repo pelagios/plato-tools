@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { whgAsk, WHG_ASK, WHG_OPS } from '../src/methodos/whg-ask.js';
+import { PAGE } from './methodos-source.js';
 import { ALLOW_WHG } from '../src/engine/plain.js';
 import { RECIPES } from '../src/engine/methodos/recipes/index.js';
 import { OPERATIONS } from '../src/engine/methodos/operations.js';
@@ -13,7 +14,7 @@ import { allowedOrigins, normalise, policyFor, originsFor } from '../src/lib/per
 import { pageSource } from './page-source.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const HTML = read('../index.html'), APP = pageSource(), PAGE = read('../src/methodos/page.js'), HEAD = read('../src/lib/csp-head.js');
+const HTML = read('../index.html'), APP = pageSource(), HEAD = read('../src/lib/csp-head.js');
 /** A workflow's steps as the page hands them over: those that run, the first the one it is at. */
 const stepsOf = (key, answers, at = 0) => plan(key, answers).steps.filter((s) => s.available === true).map((s, i) => ({ op: s.op, title: s.title, st: i < at ? 'done' : i === at ? 'current' : 'todo' }));
 const MYD = { 'has-regions': false, 'will-draw': false, 'will-publish': false, 'will-mint': false, target: 'table-flat' };

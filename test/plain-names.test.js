@@ -11,6 +11,7 @@ import { OPERATIONS } from '../src/engine/methodos/operations.js';
 import { RECIPES } from '../src/engine/methodos/recipes/index.js';
 import { plan } from '../src/engine/methodos/interview.js';
 import { whereWords, resultLabel } from '../src/methodos/layout.js';
+import { PAGE } from './methodos-source.js';
 import { typeWord } from '../src/engine/krisis/kinds.js';
 import { summary } from '../src/engine/words.js';
 import MAP from '../src/engine/methodos/recipes/map-your-data.js';
@@ -118,7 +119,6 @@ test('the plain sentences say what they stand for, in no expert\'s word', () => 
 // ---- The optional steps, the publishing steps, the end of the review and the lookup's fold (18 November 2026)
 const EXPERT_WORD = /attestation|candidate set|PLATO JSON|--base|@id|Q-id/i;
 const strings = (o) => Object.values(o).map((v) => (typeof v === 'function' ? v('abbeys.json', 'Draw or trace the places still without a location') : v));
-const PAGE = readFileSync(new URL('../src/methodos/page.js', import.meta.url), 'utf8');
 
 test('the optional steps wait in plain words: the regions, the Wikidata items and the places drawn by hand name no tool, and every step of Map your data that waits for the scholar has its words', () => {
   const waits = MAP.steps.map((s) => s.op).filter((op) => OPERATIONS[op].kind === 'interactive' && OPERATIONS[op].waitsFor);
