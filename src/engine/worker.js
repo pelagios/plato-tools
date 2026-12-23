@@ -15,7 +15,7 @@ import { review, choraLoadFailure } from './words.js';
 import { DataError } from './input.js';
 // A run's output files, each write checked (a full disk ends the run, and is not a short file).
 import { output } from './output-file.js';
-import { heldElsewhere } from './held.js';
+import { askForEach, heldElsewhere } from './held.js';
 import { pragmas } from '../lib/store.js';
 import { detect, readable } from './input.js';
 import { columnsOf, mappingOf, withSheet, withReading, tableCounts } from './hermes/generic.js';
@@ -115,7 +115,10 @@ async function sqlitePool() {
   // its own at init; the main page's is the default, as it always was.
   const own = poolName ? { name: `opfs-sahpool-${poolName}` } : {};
   let vfs;
-  try { vfs = await sqlite3.installOpfsSAHPoolVfs({ clearOnInit: true, initialCapacity: 8, forceReinitIfPreviouslyFailed: true, ...own }); }
+  try {
+    await askForEach(`.${own.name ?? 'opfs-sahpool'}`);   // (the folder sqlite-wasm keeps a pool of that name in)
+    vfs = await sqlite3.installOpfsSAHPoolVfs({ clearOnInit: true, initialCapacity: 8, forceReinitIfPreviouslyFailed: true, ...own });
+  }
   catch (e) { throw await heldElsewhere(e) ? busyError(e.message) : e; }
   // Where the VFS lives, kept for registering it again (letGo): sqlite-wasm keeps its own to itself.
   pool = { sqlite3, vfs, cVfs: sqlite3.capi.sqlite3_vfs_find(vfs.vfsName) };

@@ -2602,7 +2602,8 @@ below), and its engine `src/engine/chora/` (`store.js`, `view.js`, `draw.js`, `s
   Chora's `init` takes the pool at once, and when the browser refuses a file another tab holds
   (`createSyncAccessHandle`: a `NoModificationAllowedError` in Chromium and Firefox, an
   `InvalidStateError` in WebKit, which means other things too and is taken for this one only if a new
-  file of no one's is granted: `heldElsewhere()` in `src/engine/held.js`) the worker's error says `kind:
+  file of no one's is granted: `heldElsewhere()` in `src/engine/held.js`, whose `askForEach()` asks for the
+  files one at a time before a pool is installed, so that a tab refused keeps none of them) the worker's error says `kind:
   'pool-busy'`, and Chora says it is open in another tab (`CHORA_TEXT` in `words.js`), not
   the browser's words, and opens nothing chosen there; the page's own tools work in that tab as ever.
 - **Saving** writes the whole dataset as PLATO JSON Lines, `<input>.chora.jsonl`, if it was read
