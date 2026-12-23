@@ -25,6 +25,7 @@ test('the engine\'s files not arriving is recognised from SQLite\'s abort and ea
   for (const m of [
     "Aborted(NetworkError: Failed to execute 'send' on 'XMLHttpRequest': Failed to load 'http://localhost:4174/assets/sqlite3-Con_VOcu.wasm'.). Build with -sASSERTIONS for more info.",
     'Aborted(both async and sync fetching of the wasm failed). Build with -sASSERTIONS for more info.',
+    'Aborted(NetworkError:  A network error occurred.). Build with -sASSERTIONS for more info.',                // SQLite's in WebKit, which names no file
     'Failed to fetch dynamically imported module: https://plato.pelagios.org/tools/assets/xlsx-CuSbHU4R.js',   // Chromium
     'error loading dynamically imported module: https://plato.pelagios.org/tools/assets/xlsx-CuSbHU4R.js',     // Firefox
     'Importing a module script failed.',                                                                       // Safari

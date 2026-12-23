@@ -11,9 +11,10 @@ export function inAnotherTab() {
 }
 export function fail(message) {
   // The browser's refusal of its file storage (a Firefox private window), in the main page's words for it (words.js);
-  // and a browser without the storage the engine writes through, as the page has found by then (src/app.js, engineProbe).
-  const lacking = engineStorageLacking(message) || window.__plato?.storage === 'unsupported';
-  $('phase').innerHTML = `<span class="warn">${esc(lacking ? NO_ENGINE_STORAGE : storageRefused(message) ? NO_STORAGE : `Something went wrong: ${message}`)}</span>`;
+  // the page's own asking of it (storageProbe) is believed whatever the words: WebKit's for it are those of any passing fault
+  // ("The operation failed for an unknown transient reason"); and a browser without the storage the engine writes through, as the page has found by then (src/app.js, engineProbe).
+  const page = window.__plato?.storage, lacking = engineStorageLacking(message) || page === 'unsupported', refused = storageRefused(message) || page === 'refused';
+  $('phase').innerHTML = `<span class="warn">${esc(lacking ? NO_ENGINE_STORAGE : refused ? NO_STORAGE : `Something went wrong: ${message}`)}</span>`;
   Object.assign(state, { phase: 'error', error: message });
 }
 // The map could not be made: this window gives the page no WebGL (turned off in the browser, or not to be had on the

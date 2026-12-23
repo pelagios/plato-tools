@@ -994,10 +994,10 @@ export const NOT_DOWNLOADED = 'The tools could not be downloaded: check the conn
 /**
  * Whether an error's words are a failed download of those files: SQLite's abort when its WebAssembly does
  * not arrive ("Aborted(NetworkError: … Failed to load '…/sqlite3-….wasm'.). Build with -sASSERTIONS for more
- * info."), a module that could not be fetched, and each browser's words for a fetch that got no answer.
+ * info."; WebKit's names no file: "Aborted(NetworkError:  A network error occurred.)…"), a module that could not be fetched, and each browser's words for a fetch that got no answer.
  */
 export const downloadFailed = (message) =>
-  /\.wasm\b.*(Failed to load|failed|NetworkError)|(Failed to load|failed to asynchronously prepare|NetworkError)[^\n]*\.wasm\b|both async and sync fetching of the wasm failed|dynamically imported module|Importing a module script failed|NetworkError when attempting to fetch resource|^(TypeError: )?(Failed to fetch|Load failed)\.?$/i.test(String(message ?? '').trim());
+  /^Aborted\(NetworkError\b|\.wasm\b.*(Failed to load|failed|NetworkError)|(Failed to load|failed to asynchronously prepare|NetworkError)[^\n]*\.wasm\b|both async and sync fetching of the wasm failed|dynamically imported module|Importing a module script failed|NetworkError when attempting to fetch resource|^(TypeError: )?(Failed to fetch|Load failed)\.?$/i.test(String(message ?? '').trim());
 /** How a drawing traced from a historical map was made; it follows georefNote's fixed template, after it (src/engine/chora/trace.js). */
 export const choraTracingNote = ({ zoom } = {}) =>
   `Traced by hand from a georeferenced historical map${Number.isFinite(zoom) ? ` at zoom ${Math.round(zoom)}` : ''} in PLATO tools (Chora).`;
