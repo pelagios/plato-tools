@@ -11168,7 +11168,7 @@ def chora_checks(pw, url, tmp):
                 {'geometries': [{'sourceLabel': 'between Kom and Philai', 'qualification': {'relativeQualifier': P + 'BetweenXAndY', 'relativeTo': ['https://example.org/p/kom', 'https://www.trismegistos.org/place/1767']}}], 'sources': s},
                 {'timespans': [{'startEarliest': '0015', 'endLatest': '0540', 'sourceLabel': 'AD 15 - AD 540'}], 'timespanRole': P + 'EvidenceSpan', 'sources': s}]},
             {'@id': 'https://example.org/p/kom', 'label': 'Kom Control', 'ccodes': ['EG'], 'attestations': [
-                {'names': [{'toponym': 'Kom Control'}], 'timespans': [{'startEarliest': '-0100', 'endLatest': '0200'}], 'sources': s},
+                {'names': [{'toponym': 'Kom Control'}], 'timespans': [{'startEarliest': '-0099', 'endLatest': '0200'}], 'sources': s},   # 100 BCE, as ISO 8601 has it
                 {'geometries': [{'geojson': {'type': 'Point', 'coordinates': [31.2, 30.0]}}], 'sources': s},
                 {'relations': [{'relationType': P + 'ContainedIn', 'relatesTo': 'https://example.org/p/agathos'}], 'sources': s}]}]}))
         chora_boot(page, base, [f])
@@ -11190,7 +11190,7 @@ def chora_checks(pw, url, tmp):
                 and locs and 'between Kom Control and 1767, as written “between Kom and Philai” (relative; not drawn)' in locs['text'] and locs['links'] == ['https://example.org/p/kom'] and drawn == 0
                 and ctl_locs == 'Point' and ctl_drawn > 0
                 and tl and 'mentioned in texts dated 15–540' in tl['text'] and tl['evidence'] == 1 and tl['legend'] == 1
-                and ctl_rel == 1 and ctl and 'Kom Control · 100 BCE–200 CE' in ctl['text'] and '-100' not in ctl['text'] and 'mentioned' not in ctl['text']
+                and ctl_rel == 1 and ctl and 'Kom Control · 100 BCE–200 CE' in ctl['text'] and '-100' not in ctl['text'] and '-99' not in ctl['text'] and '-0099' not in ctl['text'] and 'mentioned' not in ctl['text']
                 and ctl['bars'] == 1 and ctl['evidence'] == 0 and ctl['legend'] == 0
                 and names == ['Agathos Daimon', 'Sṯt (egy-Latn-t-egy-egyd) in Egyptological transliteration']), {'related': rel, 'locations': locs, 'drawn': drawn, 'control locations': ctl_locs, 'control drawn': ctl_drawn, 'timeline': tl, 'note': note, 'control links': ctl_rel, 'control timeline': ctl, 'names': names}
     attempt('Chora: a relation named only is plain text that places nothing, a location between two places is a line in words that is not drawn, the span of the texts is drawn hatched as a mention (a drawn location and a dated claim are not), and a name known only in transliteration says so', name_only_and_evidence)
@@ -12353,7 +12353,7 @@ def chora_adopt_checks(pw, url, tmp):
         ent = m and m.group(1)
         if ent == 'place:tgn:7011781': return reply(route, 451, fx('whg-451.json'))
         if ent == 'place:gn:2641673': return reply(route, 200, fx('lpf-point.json'))
-        if ent == 'place:whg:1320:41':   # the same, begun in 150 BCE, which Linked Places Format writes -0149 (plato-tools#43)
+        if ent == 'place:whg:1320:41':   # the same, begun in 150 BCE, which Linked Places Format writes -0149, as PLATO does
             old = fx('lpf-point.json'); old['geometry']['when'] = {'timespans': [{'start': {'in': '-0149'}, 'end': {'latest': '0410'}}]}
             return reply(route, 200, old)
         return reply(route, 404, {'detail': 'Not found'})
@@ -12541,7 +12541,7 @@ def chora_adopt_checks(pw, url, tmp):
         return (ms == ['place:whg:1320:41'] and len(gets) == 1 and gets[0]['headers'].get('authorization') == f'Bearer {ADOPT_TOKEN}'
                 and '150 BCE–410 CE' in dated and '0150' not in dated and '0149' not in dated
                 and len(gets2) == 1 and 'consulted, not copied' in text), {'markers': ms, 'dated': dated[:300], 'gets': [(g['url'], 'authorization' in g['headers']) for g in gets2], 'text': text[:200]}
-    attempt("Chora adopt: a WHG record is fetched with the token (the control for its absence on an authority's), its years BCE shown in words, as PLATO counts them (150 BCE); a dataset that may not be redistributed has no marker, is never fetched, and is consulted, not copied", whg_native)
+    attempt("Chora adopt: a WHG record is fetched with the token (the control for its absence on an authority's), its years BCE shown in words (-0149 is 150 BCE); a dataset that may not be redistributed has no marker, is never fetched, and is consulted, not copied", whg_native)
 
     # The place already linked: the geometry only; the place said to be different: struck through, nothing to adopt.
     def linked_and_denied():
