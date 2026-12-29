@@ -200,8 +200,8 @@ test('Trismegistos #21, #22: the Demotic name is written as in Egyptological tra
   assert.equal(relationItem({ typeLabel: 'HomelandOf', type: P + 'HomelandOf', label: 'the Agrianes', relatesTo: 'https://example.org/people/agrianes', related: null, status: 'asserted' }), 'HomelandOf: the Agrianes');
 });
 
-test('#43: years before the common era are written "500 BCE" on the timeline, its axis, its tips and a location; those of the common era as before', () => {
-  const tl = timeline([row({ start: '-0500', end: '-0200' }), row({ start: '-0044-03-15', end: '0070', label: 'Caesar to Vespasian' }), row({ facet: 'evidence', text: '', start: '-0300', end: '-0300', label: '-300', evidence: true })]);
+test('years before the common era are written "500 BCE" (stored -0499) on the timeline, its axis, its tips and a location; those of the common era as before', () => {
+  const tl = timeline([row({ start: '-0499', end: '-0199' }), row({ start: '-0043-03-15', end: '0070', label: 'Caesar to Vespasian' }), row({ facet: 'evidence', text: '', start: '-0299', end: '-0299', label: '-299', evidence: true })]);
   assert.match(tl, /class="tl-text">Agathos Daimon · 500–200 BCE<\/text>/);
   assert.match(tl, /class="tl-text">Agathos Daimon · 44 BCE–70 CE<\/text>/);
   assert.match(tl, /data-tip="Agathos Daimon \(500–200 BCE\)"/);
@@ -210,14 +210,16 @@ test('#43: years before the common era are written "500 BCE" on the timeline, it
   assert.match(tl, /from 500 BCE to 70 CE; hatched/);
   assert.match(tl, /class="tl-axis">500 BCE<\/text>.*class="tl-axis" text-anchor="end">70 CE<\/text>/);
   assert.doesNotMatch(tl, /-0?\d{3}\b/);
-  assert.match(timeline([row({ start: '0010', end: '0010' })]), /from 1 BCE to 20 CE"/, 'an axis never begins at a year 0');
+  assert.match(timeline([row({ start: '0010', end: '0010' })]), /from 1 BCE to 20 CE"/, 'an axis that begins at the year 0 says 1 BCE');
+  assert.match(timeline([row({ start: '0000', end: '0000' })]), /from 11 BCE to 10 CE".*Agathos Daimon · 1 BCE</s);
+  assert.match(timeline([row({ start: '-0010', end: '-0010' })]), /from 21 BCE to 1 BCE".*Agathos Daimon · 11 BCE</s);
   assert.match(timeline([row({ start: '0100', end: '0200' })]), /from 100 to 200"/);
   const at = (timespan) => geometryItem({ geojson: { type: 'Point', coordinates: [0, 0] }, timespan, status: 'asserted' });
-  assert.match(at({ start: '-0500', end: '-0200', label: null }), />500–200 BCE</);
+  assert.match(at({ start: '-0499', end: '-0199', label: null }), />500–200 BCE</);
   assert.match(at({ start: '0100', end: '0200', label: null }), />0100–0200</);
-  const v = viewPlace({ label: 'P', attestations: [{ names: [{ toponym: 'P' }], timespans: [{ startEarliest: '-0500', endLatest: '-0200', edtfString: '-0499/-0199' }] }] });
+  const v = viewPlace({ label: 'P', attestations: [{ names: [{ toponym: 'P' }], timespans: [{ startEarliest: '-0499', endLatest: '-0199', edtfString: '-0499/-0199' }] }] });
   assert.match(timeline(v.timeline), /data-tip="P \(500–200 BCE\)"/);
-  assert.equal(v.timeline[0].start, '-0500', 'the view keeps the date as stored');
+  assert.equal(v.timeline[0].start, '-0499', 'the view keeps the date as stored');
 });
 
 test('the timeline reads a year of any length whole', () => {

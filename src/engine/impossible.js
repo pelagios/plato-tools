@@ -14,7 +14,6 @@
 // each, so memory is bounded: see DEVELOPERS.md, Limits, for the measurement.
 import { list, isContainedIn } from '../formats/shared.js';
 import { SeenSet } from '../lib/seen.js';
-import { inYearZero } from '../lib/years.js';
 import { CHECK_TEXT } from './report.js';
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -24,11 +23,14 @@ const isAddress = (v) => typeof v === 'string' && v !== '' && !v.startsWith('_:'
 const BOUND = /^(-?\d{4,})(?:-(\d{2})(?:-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?Z?)?)?)?$/;
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /**
- * The days month `m` of year `y` can have. 29 February is allowed wherever either calendar has it: every
- * fourth year of the Julian, in use somewhere until 1923 (29 February 1700 is a good English date), and
- * carried back before the common era, where PLATO has no year 0 (lib/years.js): 1 BCE, 5 BCE, 9 BCE and so on.
+ * The days month `m` of year `y` can have. PLATO's days are Gregorian, carried back before 1582, in which 1700
+ * has no 29 February. But a file's calendar cannot be told from the file, and existing files may hold a day as
+ * the source's Julian calendar had it (1700-02-29 is a good English date): so 29 February is accepted wherever
+ * either calendar has it, which is every fourth year until 1923, when the Julian calendar was last in use. Years
+ * are ISO 8601's (lib/years.js), so before the common era those are the year 0 (1 BCE), -4 (5 BCE), -8 (9 BCE)
+ * and so on, in both calendars carried back, the Gregorian's century years apart (-100 is no leap year in it).
  */
-const daysIn = (y, m) => (m === 2 && !(y < 0 ? (y + 1) % 4 === 0 : (y % 4 === 0 && (y <= 1923 || y % 100 !== 0 || y % 400 === 0))) ? 28 : DAYS[m - 1]);
+const daysIn = (y, m) => (m === 2 && !(y % 4 === 0 && (y <= 1923 || y % 100 !== 0 || y % 400 === 0)) ? 28 : DAYS[m - 1]);
 /** A timespan's bound as { y, m, d } (m and d undefined where not given), { bad: true } for a date no calendar has, or null for what is not a bound (the schema's to report). */
 export function readBound(s) {
   const x = typeof s === 'string' ? BOUND.exec(s) : null;
@@ -99,7 +101,6 @@ export class RecordCheck {
   header(h) {
     const g = isObject(h) && isObject(h.gazetteer) ? h.gazetteer : null;
     if (this.warnRepeats === 'published' && g?.status === 'published') this.repeat = 'warning';
-    if (g && isObject(g.temporal)) for (const k of ['startDate', 'endDate']) if (inYearZero(g.temporal[k])) this.warn('date-year-zero', `${g['@id'] ?? g.title ?? '(no address)'}: ${g.temporal[k]}`);
   }
   record(rec) {
     const id = rec['@id'];
@@ -144,7 +145,6 @@ export class RecordCheck {
     if (!isObject(t)) return;
     const b = {};
     for (const k of ['startEarliest', 'startLatest', 'endEarliest', 'endLatest']) {
-      if (inYearZero(t[k])) { this.warn('date-year-zero', `${at}: ${t[k]}`); continue; }
       b[k] = readBound(t[k]);
       if (b[k]?.bad) { this.warn('date-impossible', `${at}: ${t[k]}`); b[k] = null; }
     }

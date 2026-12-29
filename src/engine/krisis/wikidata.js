@@ -37,6 +37,7 @@ import { licenceTerms, rightsStatement, attestationLicences } from '../agora/lic
 import { isStandIn } from '../agora/address.js';
 import { collectWithdrawn, resolveWithdrawn } from '../../formats/shared.js';
 import ISO from '../../vendor/iso-countries.json' with { type: 'json' };
+import { displayDate, displayDates } from '../../lib/years.js';
 export { QID, CONSENT, STATEMENTS, DEFAULT_STATEMENTS, MINT_VERSION, wdLang, checkMint } from './mint-section.js';
 import { QID, CONSENT, STATEMENTS, DEFAULT_STATEMENTS, MINT_VERSION, wdLang } from './mint-section.js';
 
@@ -346,8 +347,8 @@ const wordCount = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 export function describe({ kindWord, region, country, years }) {
   const where = [region, country].filter(Boolean).join(', ');
   const [from, to] = years || [];
-  // A year before the common era is negative (-500 is 500 BCE, as PLATO has it): written as BCE, the era said at the end of a range, and at both ends when it crosses.
-  const span = from === to ? (from < 0 ? `${-from} BCE` : `${from}`) : from < 0 && to < 0 ? `${-from}–${-to} BCE` : from < 0 ? `${-from} BCE–${to} CE` : `${from}–${to}`;
+  // A year before the common era is ISO 8601's, as PLATO stores it (0 is 1 BCE, -499 is 500 BCE): written as BCE, the era said at the end of a range, and at both ends when it crosses (lib/years.js).
+  const span = from === to ? displayDate(from) : displayDates(from, to);
   const when = years ? `attested ${span}` : '';
   const head = `${kindWord || 'place'}${where ? ` in ${where}` : ''}`;
   return tidyDescription(when ? `${head}, ${when}` : head);

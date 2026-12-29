@@ -16,7 +16,7 @@ export const GIVEN_KEYS = ['row', 'within', 'date', 'source', 'description', 'no
 
 const text = (v) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
 const cut = (s) => (s.length > FACT_CHARS ? `${s.slice(0, FACT_CHARS - 1).trimEnd()}…` : s);
-/** A timespan in words: as the table wrote it, else its first and last year ("1212", "1212 to 1259", "from 1212", "until 1259"); a year BCE as "500 BCE", though the table wrote -500. */
+/** A timespan in words: as the table wrote it, else its first and last year ("1212", "1212 to 1259", "from 1212", "until 1259"); a year BCE as "500 BCE", though the table wrote -499 (ISO 8601's year, as PLATO stores it). */
 function when(t) {
   if (!t || typeof t !== 'object') return '';
   const from = text(t.startEarliest) || text(t.startLatest), to = text(t.endLatest) || text(t.endEarliest);

@@ -113,7 +113,7 @@ export function timeline(items) {
   };
   if (!rows.length) return `<p class="muted">${items.length ? `Dated only in words: ${words()}.` : 'No dates recorded.'}</p>`;
   let lo = Math.min(...rows.map((t) => t.a ?? t.b)), hi = Math.max(...rows.map((t) => t.b ?? t.a));
-  if (hi === lo) { lo = lo - 10 || -1; hi = hi + 10 || 1; }   // (there is no year 0 to begin or end at)
+  if (hi === lo) { lo -= 10; hi += 10; }
   const [from, to] = displayEnds(lo, hi);
   const W = 320, L = 4, R = 4, H = 26, x = (y) => L + ((y - lo) / (hi - lo)) * (W - L - R);
   // Each bar in its status's colour from the stylesheet (--status-…, svg.timeline .tl-…), so that it

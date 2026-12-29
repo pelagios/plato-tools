@@ -36,7 +36,7 @@ import { PLATO } from '../lib/context.js';
 import { collectWithdrawn, resolveWithdrawn } from '../formats/shared.js';
 import { contributorKey } from './krisis/withdraw.js';
 import { sha256 } from '../lib/sha256.js';
-import { aYearLater, wasUnconverted } from '../lib/years.js';
+import { aYearLater } from '../lib/years.js';
 import { expectMissingWords } from './words.js';
 
 /** A licence as its two versions are compared: a web address the same whether http or https, whatever its host's capitals, with or without its last slash. */
@@ -93,7 +93,7 @@ const TEXT = {
   'description-removed': 'A place, a source or something else the earlier version describes under a web address of its own is not described in the later one. Places and sources may be corrected, so this does not break the rule, but the dataset no longer says what it is.',
   'description-changed': 'A place, a source or something else with a web address of its own is described differently: what the earlier version says of it is not all in the later one. Places and sources may be corrected, so this does not break the rule.',
   'description-left-out': expectMissingWords.describedWithin,
-  'years-one-out': (word) => `The ${word} version has years before the common era that are each one year earlier than in the other version, and nothing else differs in what is counted here. It was probably written by these tools before 23 December 2026, when they left PLATO's years unconverted in RDF and in Linked Places Format (500 BCE is -0499 there): the dates have not changed, the file is a year out. Give that version as PLATO JSON or the spreadsheet tables, which never had the fault, or write it again from them; for a published site, the JSON download.`,
+  'years-one-out': (word) => `The ${word} version has years before the common era that are each one year earlier than in the other version, and nothing else differs in what is counted here. It was probably written before PLATO's years became ISO 8601's (29 December 2026): until then 500 BCE was written -0500 and 1 BCE -0001, and now they are -0499 and 0000. If so, the dates have not changed, and the file is a year out: in a copy of it, add one to each year before the common era (-0500 becomes -0499, -0001 becomes 0000), and give that. Nothing in a file says how its years were counted, so the tools do not change them for you. If instead these dates were corrected by exactly one year, the difference is real, and is reported as a change here as well.`,
   'not-compared': 'has something that cannot be written as PLATO RDF, which is what is compared, so a difference there would not be seen',
   'added-without-created': 'An attestation added in the later version does not say when it was made (created). Without that, the state of the dataset at an earlier moment cannot be worked out from the data alone.',
   'earlier-unidentified': 'Attestations of the earlier version have no web address of their own (@id). They were compared by what they say, which cannot tell one that was changed from one deleted and another added, and no later attestation can retract or replace them. Give published attestations addresses.',
@@ -206,7 +206,7 @@ export class Ledger {
     // missing, and which record (place) of the earlier version describes each thing with an address
     // of its own ('' for none: the dataset's header, an identity relation).
     db.exec('CREATE TABLE x(s TEXT PRIMARY KEY) WITHOUT ROWID');
-    // What a version that may have years BCE one out (yearsOneOut) would say with each put right: an attestation's
+    // What each version would say with its years BCE a year later, as a file written with historical years meant them (yearsOneOut): an attestation's
     // or match's address, if it has one, or a named thing's (n), and the digest.
     db.exec('CREATE TABLE m(v INTEGER NOT NULL, n INTEGER NOT NULL, s TEXT, h TEXT NOT NULL)');
     db.exec('CREATE TABLE d(s TEXT NOT NULL, about TEXT NOT NULL, PRIMARY KEY(s, about)) WITHOUT ROWID');
@@ -366,7 +366,7 @@ function reader(context, out, side = { withdrawals: new Map() }) {
   };
 }
 
-/** `sink`, and beside it `righted`: given each record that has years BCE, with each of them a year later. */
+/** `sink`, and beside it `righted`: given each record that has years BCE, with each of them a year later. Every version is read so: any may have been written with historical years (lib/years.js). */
 const withRighted = (sink, righted) => ({ ...sink,
   header(head) { sink.header(head); righted.header(head); },
   event(ev) { sink.event(ev); const value = aYearLater(ev.value); if (value !== ev.value) righted.event({ ...ev, value }); },
@@ -460,8 +460,6 @@ export function attestationLines(context, out) {
  * options.allowUnaddressed: a published earlier version none of whose attestations has an address is compared by
  * what they say (and warned of), not refused: for a tool adding to such a dataset (Krisis, Chora), never for the
  * version check a user runs, nor for Mneme's revision.
- * options.yearsRead: { later } the format the later version's content was read from, where it is not the file's own
- * (Mneme's revision, whose output is PLATO JSON whatever the new version came as).
  * options.countPlaces: the counts also say how many places each version's attestations are about
  * (counts.places: { earlier, later }), for a save that adds places (src/engine/chora/save.js, verify).
  */
@@ -484,14 +482,11 @@ async function comparing({ earlier, later, options }, env) {
   try {
     const ledger = new Ledger(db);
     const sides = [];
-    const oneOut = [];   // the versions whose format the tools once wrote with years BCE unconverted
     for (const [v, input, word] of [[EARLIER, earlier, 'earlier'], [LATER, later, 'later']]) {
       const side = { kind: null, gazetteer: {}, withdrawals: new Map(), answers: [] };
       db.exec('BEGIN');
-      const suspect = wasUnconverted(options.yearsRead?.[word] ?? input.format);
-      if (suspect) oneOut.push([v, word]);
       const sink = reader(env.resources.context, ledger.sink(v, v === EARLIER && !!options.expectMissing), side);
-      const r = await run({ input, action: 'check', options: { ...options, sink: suspect ? withRighted(sink, reader(env.resources.context, ledger.righted(v))) : sink } },
+      const r = await run({ input, action: 'check', options: { ...options, sink: withRighted(sink, reader(env.resources.context, ledger.righted(v))) } },
         { ...env, progress: (p) => progress({ ...p, version: word, phase: p.phase === 'done' ? 'read' : p.phase }) });
       db.exec('COMMIT');
       if (r.aborted) throw new Aborted();
@@ -628,8 +623,8 @@ async function comparing({ earlier, later, options }, env) {
       if (q.get(1)) explainLater(kind, q.get(0));
     }
     for (const q of ledger.rows(QUERIES.facetsAddedTo)) { rep.warning('facet-added-to', TEXT['facet-added-to'], q.get(0)); explainLater('facet-added-to', q.get(0)); }
-    // Of all that, what a version written with its years BCE unconverted accounts for: the cause, said once.
-    for (const [v, word] of oneOut) for (const sql of [QUERIES.yearsOneOut, QUERIES.namedOneOut]) for (const q of ledger.rows(sql, [v, v === EARLIER ? LATER : EARLIER])) rep.warning('years-one-out', TEXT['years-one-out'](word), q.get(0) ?? q.get(1) ?? undefined);
+    // Of all that, what a version written with historical years (each year BCE one earlier) accounts for: the cause, said once.
+    for (const [v, word] of [[EARLIER, 'earlier'], [LATER, 'later']]) for (const sql of [QUERIES.yearsOneOut, QUERIES.namedOneOut]) for (const q of ledger.rows(sql, [v, v === EARLIER ? LATER : EARLIER])) rep.warning('years-one-out', TEXT['years-one-out'](word), q.get(0) ?? q.get(1) ?? undefined);
     db.exec('COMMIT');
 
     // What changed, for the examples: both versions are read again, keeping the statements of those

@@ -591,7 +591,7 @@ test('an evidence span is shown as the dates of the texts that mention the place
   const doc = kingJohn({ retract: false });
   const windsor = doc.spatialEntities.find((p) => p['@id'].endsWith('/windsor'));
   // An attestation window, as PLATO advises: one attestation of the place with only a timespan and the role.
-  windsor.attestations.push({ '@id': windsor['@id'] + '#a-0000ee01', timespanRole: PLATO + 'EvidenceSpan', timespans: [{ startEarliest: '-0250', endLatest: '0150' }], citations: [{ source: 'https://example.org/s/tm' }] });
+  windsor.attestations.push({ '@id': windsor['@id'] + '#a-0000ee01', timespanRole: PLATO + 'EvidenceSpan', timespans: [{ startEarliest: '-0249', endLatest: '0150' }], citations: [{ source: 'https://example.org/s/tm' }] });
   // Against PLATO's advice, a role that is not the place's dates and not EvidenceSpan either: named, not When.
   windsor.attestations.push({ '@id': windsor['@id'] + '#a-0000ee02', timespanRole: PLATO + 'SomeOtherRole', timespans: [{ startEarliest: '1300', endLatest: '1310' }], citations: [{ source: 'https://example.org/s/tm' }] });
   // The role written with the context's prefix, which the context makes the same address.
@@ -791,16 +791,16 @@ test('a concept DOI is cited the same way on the landing page, whatever form it 
   }
 });
 
-test('#43: a page says "500 BCE", never -0500, of a place, a source and the dataset; the data beside it keeps the stored year', async () => {
+test('a page says "500 BCE", never the stored -0499, of a place, a source and the dataset, and "1 BCE" of the year 0; the data beside it keeps the stored year', async () => {
   const doc = kingJohn({ retract: false });
-  doc.gazetteer.temporal = { startDate: '-0500', endDate: '1216' };
+  doc.gazetteer.temporal = { startDate: '-0499', endDate: '1216' };
   const windsor = doc.spatialEntities.find((p) => p['@id'].endsWith('/windsor'));
-  const dates = [{ startEarliest: '-0500', endLatest: '-0200', sourceLabel: '-0500--0200' }, { startEarliest: '-0044-03-15', endLatest: '-0044-03-15', sourceLabel: 'the Ides of March' }, { startEarliest: '-0300' }, { endLatest: '-0031-09' }, { startEarliest: '0100', endLatest: '0200' }];
+  const dates = [{ startEarliest: '-0499', endLatest: '-0199', sourceLabel: '-0499--0199' }, { startEarliest: '-0043-03-15', endLatest: '-0043-03-15', sourceLabel: 'the Ides of March' }, { startEarliest: '-0299' }, { endLatest: '-0030-09' }, { startEarliest: '0000', endLatest: '0000' }, { startEarliest: '0100', endLatest: '0200' }];
   windsor.attestations[0].timespans = dates;
   const s = await site([jsonFile(doc)]);
   const page = s.read('place/windsor/index.html');
-  for (const said of ['<li>500 to 200 BCE</li>', '<li>15 March 44 BCE, “the Ides of March”</li>', '<li>from 300 BCE</li>', '<li>until September 31 BCE</li>', '<li>0100 to 0200</li>']) assert.ok(page.includes(said), said);
-  assert.doesNotMatch(page, /-0500|-0044|-0300|-0031/);
+  for (const said of ['<li>500 to 200 BCE</li>', '<li>15 March 44 BCE, “the Ides of March”</li>', '<li>from 300 BCE</li>', '<li>until September 31 BCE</li>', '<li>1 BCE</li>', '<li>0100 to 0200</li>']) assert.ok(page.includes(said), said);
+  assert.doesNotMatch(page, /-0499|-0043|-0299|-0030|-0500|501 BCE|499 BCE|>0000</);
   assert.match(s.read('index.html'), /<dt>Covers<\/dt><dd>[^\n]*500 BCE to 1216 CE<\/dd>/);
-  assert.match(s.read('place/windsor.jsonld'), /"-0500"/);
+  assert.match(s.read('place/windsor.jsonld'), /"-0499"/);
 });

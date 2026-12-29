@@ -52,7 +52,7 @@ import { detect, DataError } from './input.js';
 import { jcs } from '../formats/json2rdf.js';
 import { PLATO } from '../lib/context.js';
 import { sha256 } from '../lib/sha256.js';
-import { aYearLater, wasUnconverted } from '../lib/years.js';
+import { aYearLater } from '../lib/years.js';
 import { collectWithdrawn, resolveWithdrawn, list } from '../formats/shared.js';
 import { digester, mintAddress, TEXT as MINT_TEXT } from './agora/mint.js';
 import { normaliseBase, releaseProblem } from './agora/address.js';
@@ -80,7 +80,7 @@ export function withdrawalOf(a) {
 }
 
 export const TEXT = {
-  'years-one-out': (which) => `The ${which} has years before the common era that are each one year earlier than in the other version, and nothing else differs there. It was probably written by these tools before 23 December 2026, when they left PLATO's years unconverted in RDF and in Linked Places Format (500 BCE is -0499 there), so the dates have not changed, and revising would replace every one of them. Nothing was written. Give that version as PLATO JSON or the spreadsheet tables, which never had the fault (for a published site, its JSON download).`,
+  'years-one-out': (which) => `The ${which} has years before the common era that are each one year earlier than in the other version, and nothing else differs there. It was probably written before PLATO's years became ISO 8601's (29 December 2026): until then 500 BCE was written -0500 and 1 BCE -0001, and now they are -0499 and 0000. If so, the dates have not changed, and revising would replace every one of them. Nothing was written. In a copy of that file, add one to each year before the common era (-0500 becomes -0499, -0001 becomes 0000), and give that. Nothing in a file says how its years were counted, so the tools do not change them for you. A date really corrected by exactly one year cannot be told from this here.`,
   'no-reviewer': 'The revision does not say who makes it: give the maintainer\'s name (the reviewer\'s, under Krisis\'s review), which each retraction records as its contributor: a Gazetteer retracts the attestations it made, and a maintainer signs for it. Nothing was written.',
   'bad-reviewer': 'The reviewer cannot be recorded as PLATO records a contributor, so nothing was written',
   'bad-release': 'The release name cannot be part of an address (it is the last part of <base>release/<name>): it must be letters, digits and . _ ~ - only, not starting with a dot. Nothing was written. The example is the name given.',
@@ -348,15 +348,15 @@ async function revising({ earlier, later, options }, env) {
       const records = rec ? [list(rec.attestations).filter(isObject), ...more] : [];
       const atts = records.flat(), recordOf = records.flatMap((l, k) => l.map(() => k));
       const digests = records.flatMap((l) => digestEach(P, l, digestsOf(context, P, l, header.head), header.head));
-      // A version written with its years BCE unconverted would have every such date replaced: refused, not revised.
+      // A version written with historical years (lib/years.js) would have every date BCE replaced: refused, not revised. Either may be one, whatever its format.
       if (rec && old) {
         const putRight = (own, as, others) => as.map((a) => [a, aYearLater(a)]).filter(([a, b]) => a !== b).some(([, b]) => { const [d] = digestsOf(context, P, [b], header.head); return d && others.has(d) && !own.has(d); });
         // An address given more than once is one node in RDF, which says what all of them say: that too is what the other version says.
         const said = (own, as) => { const by = new Map(); for (const a of as) if (hasId(a)) (by.get(a['@id']) || by.set(a['@id'], []).get(a['@id'])).push(a);
           return new Set([...own, ...[...by.values()].filter((l) => l.length > 1).map((l) => digestsOf(context, P, l, header.head)[0])]); };
         const was = said(rows.map((r) => r.d), oldAtts), is = said(digests, atts);
-        for (const [input, which, own, as, others] of [[earlier, YEARS_OF.earlier, was, oldAtts, is], [later, YEARS_OF.later, is, atts, was]])
-          if (wasUnconverted(input.format) && putRight(own, as, others)) refuse('years-one-out', P, which);
+        for (const [which, own, as, others] of [[YEARS_OF.earlier, was, oldAtts, is], [YEARS_OF.later, is, atts, was]])
+          if (putRight(own, as, others)) refuse('years-one-out', P, which);
       }
       const taken = new Set();
       // The attestations that say what the previous release said under their address, each matched with one of its:
@@ -660,7 +660,7 @@ async function revising({ earlier, later, options }, env) {
     Object.assign(rep.counts, got);
     if (!got.retracted && !got.superseded && !addedAll) rep.warning('nothing-revised', TEXT['nothing-revised']);
     // The version check, as a user would run it: the previous release the earlier version, the output the later.
-    const c = await compare({ earlier, later: output, options: { signal: options.signal, yearsRead: { later: later.format } } }, { ...env, progress: (p) => progress({ ...p, phase: 'checking', elapsedMs: Date.now() - t0 }) });
+    const c = await compare({ earlier, later: output, options: { signal: options.signal } }, { ...env, progress: (p) => progress({ ...p, phase: 'checking', elapsedMs: Date.now() - t0 }) });
     if (c.aborted) throw new Aborted();
     for (const i of c.report.items) {
       if (i.kind === 'answered-both-ways') rep.add('error', i.kind, i.message, i.examples[0], i.count);   // passed through as the error it is: a decision changed is Krisis's to withdraw

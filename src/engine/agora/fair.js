@@ -23,7 +23,6 @@
 // are they while the report finds errors of its own (a mistyped ORCID, a temporary base for a
 // published dataset): a deposit is for good, and would carry them to every index that harvests it.
 import { baseKind, doiOf, doiOk, normaliseBase, releaseProblem, servability, sourcesOf, unservableExample } from './address.js';
-import { toAstronomical } from '../../lib/years.js';
 import { TEXT as SHARED } from './index.js';
 import { attestationLicences, licenceKey, licenceTerms } from './licence.js';
 
@@ -153,10 +152,10 @@ export function slug(s) {
   const t = String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
   return t || 'dataset';
 }
-/** Temporal coverage as ISO 8601 'start/end', its years BCE as ISO 8601 counts them, open at an end with '..' (ISO 8601-2), or null. */
+/** Temporal coverage as ISO 8601 'start/end', the dataset's own dates as they are, open at an end with '..' (ISO 8601-2), or null. */
 function coverage(g) {
   const t = g.temporal && typeof g.temporal === 'object' ? g.temporal : {};
-  const a = toAstronomical(str(t.startDate)), b = toAstronomical(str(t.endDate));
+  const a = str(t.startDate), b = str(t.endDate);
   return a || b ? `${a || '..'}/${b || '..'}` : null;
 }
 /**

@@ -45,7 +45,7 @@ export function numberLiteral(n) {
  * options.types: { domain: Map<iri, classIri>, range: Map<iri, classIri> } adds rdf:type from the
  *   ontology's declared domains and ranges (the DEEP triplifier's rule).
  * options.typedBounds: timespan bounds typed xsd:gYear / xsd:date / xsd:dateTime by their shape,
- *   a year BCE in XSD's numbering (lib/years.js); untyped, a bound is the string PLATO JSON has.
+ *   the value as PLATO JSON has it (its years are XSD's: lib/years.js); untyped, a bound is the same value as a plain string.
  * options.wktPoints: reprPoint written as a geo:wktLiteral POINT, as the ontology declares,
  *   rather than as the RDF list the context produces.
  */

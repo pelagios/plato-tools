@@ -367,7 +367,7 @@ test('Trismegistos #19: Setis between two places and Agrianes near one, both out
 test('Trismegistos #20: each place\'s window is the span of the texts, an evidence entry on the timeline and never a location\'s date', async () => {
   const ex = example();
   const s = await open(file(TM, 'trismegistos.json'));
-  const expected = { Setis: ['-0144', '0099', 'BC 144 - AD 99'], 'Agathos Daimon': ['0015', '0540', 'AD 15 - AD 540'], Agrianes: ['-0236', '0075', 'BC 236 - AD 75'] };
+  const expected = { Setis: ['-0143', '0099', 'BC 144 - AD 99'], 'Agathos Daimon': ['0015', '0540', 'AD 15 - AD 540'], Agrianes: ['-0235', '0075', 'BC 236 - AD 75'] };
   for (const [label, [start, end, words]] of Object.entries(expected)) {
     const e = entity(ex, label), w = facet(e, 'window');
     assert.equal(w.timespanRole, P + 'EvidenceSpan', `${label}'s window is an evidence span in the example`);
@@ -382,7 +382,7 @@ test('Trismegistos #20: each place\'s window is the span of the texts, an eviden
   facet(setis, 'point').timespans = facet(setis, 'window').timespans;
   const d = await open(textFile(JSON.stringify(doctored), 'doctored.json'));
   const dv = d.getPlace(setis['@id']);
-  assert.deepEqual(dv.geometries.map((g) => g.timespan), [{ start: '-0144', end: '0099', label: 'BC 144 - AD 99' }]);
+  assert.deepEqual(dv.geometries.map((g) => g.timespan), [{ start: '-0143', end: '0099', label: 'BC 144 - AD 99' }]);
   assert.deepEqual(dv.timeline.map((t) => [t.facet, t.evidence]), [['evidence', true], ['geometry', false]]);
 });
 
