@@ -81,7 +81,8 @@ const EXPECTED = {
   '9-workflows/match-other-places.json': [5, 5],
 };
 // Not data: the README itself, and what a table's columns hold, given with --columns below.
-const NOT_DATA = ['README.md', '9-workflows/figures-census.columns.json'];
+// And a table of dates, for Chronos alone.
+const NOT_DATA = ['README.md', '9-workflows/figures-census.columns.json', '10-dates/deeds.csv'];
 
 test('every example file is one something is expected of, and each is named in the README', () => {
   const given = FILES.filter((f) => !NOT_DATA.includes(f)).map((f) => f.replace(/^(1-check-and-convert\/customs-tables)\/.*/, '$1'));
@@ -154,6 +155,12 @@ test('the county table is read with its regions, and the census figures with the
   assert.equal(made.code, 0, made.out + made.err); assert.match(made.out, /5 cells of figures: 4 figures, 1 printed dash/); assert.match(made.out, /the total looked for, has no figure/);
   const cube = cli('datacube', '--codes', join(out, 'figures-census.codes.nt'), join(out, 'figures-census.nt'));
   assert.equal(cube.code, 0, cube.out); assert.equal((cube.out.match(/ passes, /g) || []).length, 10, cube.out);
+});
+
+test('the table of dates is read by Chronos as the README says, with the column of countries and without it', () => {
+  const read = (...more) => cli('dates', '--column', 'date', '--out', scratch(), ...more, '10-dates/deeds.csv');
+  const plain = read(); assert.equal(plain.code, 1); assert.match(plain.err, /9 rows: 3 read, 3 to be chosen, 2 not read, 1 empty/);
+  const by = read('--place-column', 'country'); assert.equal(by.code, 1); assert.match(by.err, /9 rows: 4 read, 2 to be chosen, 2 not read, 1 empty/);
 });
 
 test('the zip holds the folder as it is now, and its size is given rightly on the page and in the README', () => {

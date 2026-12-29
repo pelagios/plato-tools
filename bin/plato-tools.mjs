@@ -148,13 +148,13 @@ Usage:
                                             numbers. Exit 1 if any fails, or any integrity
                                             constraint had nothing to evaluate; a warning does not
                                             change the exit status.
-${DATES_HELP}  plato-tools project info [--json] FILE    list what a PLATO tools project (.platoproj, saved
+  plato-tools project info [--json] FILE    list what a PLATO tools project (.platoproj, saved
                                             by Methodos on the page) holds, and check the size
                                             and SHA-256 of every part; exit 1 if it is refused
   plato-tools project info [--json] LINK    the same for a project shared from WHG, given its
                                             read-only link (…#whg-shared=…): the one command
                                             that asks WHG for anything, and with no token
-
+${DATES_HELP}
 Each INPUT is one file, or one set of spreadsheet tables:
   - the sheets of the tables (places.csv, names.csv...) are one set of tables per directory,
     whether the directory is given or its CSV files are named one by one;

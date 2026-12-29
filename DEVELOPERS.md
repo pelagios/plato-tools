@@ -6646,6 +6646,7 @@ are made every time.
   - `test/fixtures/tei/keys-constructed.xml`
   - `test/fixtures/tei/isicily-ISic000934.xml`
   - `test/fixtures/generic/gazetteer-ids.csv`
+  - `chronos`
 - **The example files** offered on the page and in the README are `examples/try-files/`, zipped into
   `public/try/` by `python3 scripts/build-try-zip.py` (the same bytes each time). `test/try-files.test.js` runs every
   one and holds it to what its README says, fails if a file is added with nothing expected of it, if the zip is

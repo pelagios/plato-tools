@@ -115,6 +115,32 @@ jobs:
           path: '*.log'
           if-no-files-found: ignore
 
+  # Chronos's own checks (chronos/README.md): its Python tests, that its made files are up to date, and that its two programs,
+  # Python and JavaScript, give the same answers. (Its JavaScript tests are among the unit tests.)
+  chronos:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: pytest
+        run: python3 -m pip install --quiet --user --break-system-packages --retries 5 'pytest>=8,<10' 'pytest-xdist>=3,<4'
+      - name: The made files are up to date
+        run: node chronos/tools/build.mjs --check && python3 chronos/tools/build.py --check
+      - name: Python tests
+        working-directory: chronos
+        run: python3 -m pytest -q -n auto tests/python
+      - name: Python and JavaScript agree on some 20,000 wordings, and on 100,000 days in each calendar
+        shell: bash
+        run: |
+          python3 chronos/tools/agree_reader.py > wordings.log 2>&1 & w=$!
+          python3 chronos/tools/agree.py > days.log 2>&1 & d=$!
+          ok=0; wait $w || ok=1; wait $d || ok=1
+          tail -5 wordings.log; cat days.log; exit $ok
+
   # The browser checks, and the same checks pointed at a page with no tools (every one must fail).
   e2e:
     name: ${{ matrix.mode }} (${{ matrix.leg }})
@@ -210,32 +236,6 @@ jobs:
             .scratch/walkthrough/*.png
           if-no-files-found: ignore
           include-hidden-files: true
-
-  # Chronos's own checks (chronos/README.md): its Python tests, that its made files are up to date, and that its two programs,
-  # Python and JavaScript, give the same answers. (Its JavaScript tests are among the unit tests.)
-  chronos:
-    needs: plan
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - name: pytest
-        run: python3 -m pip install --quiet --user --break-system-packages --retries 5 'pytest>=8,<10' 'pytest-xdist>=3,<4'
-      - name: The made files are up to date
-        run: node chronos/tools/build.mjs --check && python3 chronos/tools/build.py --check
-      - name: Python tests
-        working-directory: chronos
-        run: python3 -m pytest -q -n auto tests/python
-      - name: Python and JavaScript agree on some 20,000 wordings, and on 100,000 days in each calendar
-        shell: bash
-        run: |
-          python3 chronos/tools/agree_reader.py > wordings.log 2>&1 & w=$!
-          python3 chronos/tools/agree.py > days.log 2>&1 & d=$!
-          ok=0; wait $w || ok=1; wait $d || ok=1
-          tail -5 wordings.log; cat days.log; exit $ok
 
   # Every job above says what it ran came out as it must; this says that nothing was left out: every section listed was run to
   # its end, once in each mode; every check in the source was reached; and the same checks ran against the build and against the

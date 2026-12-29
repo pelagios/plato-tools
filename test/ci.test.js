@@ -102,7 +102,7 @@ test('the browser checks run in the image of the version of Playwright pinned, a
 test('gates passes when every job did, or when the browser jobs were skipped because plan said so, and never otherwise', () => {
   const script = gates.slice(gates.indexOf('      - name: Every job passed')).match(/ {8}run: \|\n([^]*)$/)[1].replace(/^ {10}/gm, '');
   const verdict = (browser, results) => {
-    const needs = Object.fromEntries(Object.entries({ plan: 'success', unit: 'success', e2e: 'success', 'same-checks': 'success', ...results }).filter(([, r]) => r).map(([k, result]) => [k, { result, outputs: k === 'plan' && browser !== undefined ? { browser } : {} }]));
+    const needs = Object.fromEntries(Object.entries({ plan: 'success', unit: 'success', chronos: 'success', e2e: 'success', 'same-checks': 'success', ...results }).filter(([, r]) => r).map(([k, result]) => [k, { result, outputs: k === 'plan' && browser !== undefined ? { browser } : {} }]));
     const r = spawnSync('bash', ['-eo', 'pipefail', '-c', script], { encoding: 'utf8', env: { ...process.env, NEEDS: JSON.stringify(needs) } });
     assert.equal(r.error, undefined); assert.ok([0, 1].includes(r.status), `jq is needed, and its filter to be one: ${r.stderr}`);
     return r.status === 0;
@@ -112,15 +112,15 @@ test('gates passes when every job did, or when the browser jobs were skipped bec
   assert.ok(!verdict('true', skipped), 'skipped though needed'); assert.ok(!verdict(undefined, skipped), 'plan said nothing'); assert.ok(!verdict('', skipped));
   assert.ok(!verdict('false'), 'run though not needed: not what was planned');
   for (const bad of ['failure', 'cancelled', 'skipped', null]) {
-    for (const job of ['plan', 'unit', 'e2e', 'same-checks']) assert.ok(!verdict('true', { [job]: bad }), `${job}: ${bad}`);
-    for (const job of ['plan', 'unit']) assert.ok(!verdict('false', { ...skipped, [job]: bad }), `Markdown only, ${job}: ${bad}`);
+    for (const job of ['plan', 'unit', 'chronos', 'e2e', 'same-checks']) assert.ok(!verdict('true', { [job]: bad }), `${job}: ${bad}`);
+    for (const job of ['plan', 'unit', 'chronos']) assert.ok(!verdict('false', { ...skipped, [job]: bad }), `Markdown only, ${job}: ${bad}`);
     if (bad !== 'skipped') for (const job of ['e2e', 'same-checks']) assert.ok(!verdict('false', { ...skipped, [job]: bad }), `Markdown only, ${job}: ${bad}`);
   }
   assert.ok(!verdict('true', { another: 'success' }), 'a job this does not know');
-  // The jobs skipped are the two, by what plan said; the unit tests are on no condition.
+  // The jobs skipped are the two, by what plan said; the unit tests, and Chronos's own, are on no condition.
   const job = (name) => gates.slice(gates.indexOf(`\n  ${name}:\n`)).split(/\n(?= {2}[\w-]+:\n)/)[1];
   assert.match(job('e2e'), /^ {4}if: needs\.plan\.outputs\.browser == 'true'$/m); assert.match(job('same-checks'), /^ {4}if: .*needs\.plan\.outputs\.browser == 'true' \}\}$/m);
-  assert.doesNotMatch(job('unit'), /^ {4}if:/m);
+  assert.doesNotMatch(job('unit'), /^ {4}if:/m); assert.doesNotMatch(job('chronos'), /^ {4}if:/m);
 });
 
 test('the full set: every test with a sample is listed, the night’s run asks for it, and a run that was to have it and had not fails', () => {
