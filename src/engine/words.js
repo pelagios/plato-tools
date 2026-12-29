@@ -1860,7 +1860,7 @@ export const SCOPE_WORDS = {
     legend: 'When',
     start: 'From the year',
     end: 'To the year',
-    note: 'Years before the common era are negative (-500 for 500 BCE). Sent as start and end.',
+    note: 'Years before the common era are counted as ISO 8601 does, with a year 0: -499 for 500 BCE, 0 for 1 BCE. Sent as start and end.',
     undated: 'Include places with no dates',
     undatedWarn: 'WHG currently leaves out places with no dates whenever years are set',
     undatedNote: 'Unticked, a place with no dates is left out whenever years are given. Sent as undated, with the years only.',

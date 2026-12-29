@@ -115,7 +115,7 @@ export const PLAIN_SCOPE = {
     precedence: 'If your table gives regions (a county, then a parish) and you have matched them, each place is looked for inside its own regions instead.',
   },
   what: { note: 'Each kind you choose takes in the narrower kinds under it; its label says how many.' },
-  when: { note: 'Give years before the common era with a minus: -500 is 500 BCE.' },
+  when: { note: 'Give years before the common era with a minus, and one less than the year: -499 is 500 BCE, and 0 is 1 BCE.' },
   sources: { note: 'Choose none to search every source.' },
 };
 export const SCOPE_SAID = wordsOf(SCOPE_WORDS, PLAIN_SCOPE);

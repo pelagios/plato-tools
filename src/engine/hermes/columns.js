@@ -41,8 +41,8 @@ export const FIELDS = {
   source: { single: false, words: 'the source the row comes from: a title, or a web address' },
   locator: { single: true, words: "where in the row's source its statement is found: a page, a folio, a passage (book 2, chapter 1). It is the citation's locator. With no source column, the file is the source, and the locator is added to the row's place in it" },
   date: { single: true, words: 'the date as the source writes it' },
-  start: { single: true, words: 'the earliest date: a year (such as -0500 or 1066) or an ISO date' },
-  end: { single: true, words: 'the latest date: a year (such as -0500 or 1066) or an ISO date' },
+  start: { single: true, words: 'the earliest date: a year (such as 1066, or -0499 for 500 BCE: ISO 8601 has a year 0, so a year BCE is one less than its number) or an ISO date' },
+  end: { single: true, words: 'the latest date: a year (such as 1066, or -0499 for 500 BCE) or an ISO date' },
   within: { single: false, words: 'a region the place lies in (a parish, a county, a country…), with its level: 1 for the widest, then 2, 3…; given as {"field": "within", "level": 2}' },
   split: { single: false, words: 'several regions in one cell, narrowest first, such as "Rotherhithe, Surrey, England": split on a separator into levels, given as {"field": "split", "separator": ", ", "levels": [3, 2, 1], "firstIsName": true}' },
   // The columns of the World Historical Gazetteer's LP-TSV template that are none of the above (#42).

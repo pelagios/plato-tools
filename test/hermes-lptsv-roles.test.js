@@ -45,7 +45,9 @@ const LP = tsv([HEAD,
 const typesOf = (rec) => rec.attestations.flatMap((a) => a.types || []);
 const matchAtts = (rec) => rec.attestations.filter((a) => a.identities);
 
-test('a year BCE in an LP-TSV table is PLATO\'s: its documentation has -320 for 320 BCE, unlike Linked Places Format\'s ISO 8601 (#43)', async () => {
+// LP-TSV calls its start and end ISO 8601, and its documentation (tsv_0.5.md) gives "-320 for 320 BCE", which is not ISO 8601's
+// year for it (-0319). A year typed into a table is read as ISO 8601 and never shifted, so -320 is kept as -0320.
+test('a year BCE in an LP-TSV table is read as it is written, as ISO 8601, and is not shifted', async () => {
   const { records } = await readAll(tsv([['id', 'title', 'title_source', 'start', 'end', 'ccodes'], ['b1', 'Pella', 'S', '-320', '-168', 'GR']]));
   assert.deepEqual(records[0].attestations.flatMap((a) => a.timespans || []).map((t) => [t.startEarliest, t.endLatest]), [['-0320', '-0168']]);
 });
