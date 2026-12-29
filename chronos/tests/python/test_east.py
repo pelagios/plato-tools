@@ -216,7 +216,8 @@ def test_the_first_day_of_an_era_against_a_second_table():
             else:
                 assert era["status"] == "disputed" and row["begins"] in era["other_source"], era["id"]
             count += 1
-    assert count == sum(r["status"] in ("verified", "disputed") for r in table("east_eras")) > 600
+    # Where the very number of the year is disputed, test_western_xia_against_a_chronicle has the evidence.
+    assert count == sum(r["status"] in ("verified", "disputed") and not r["other_first_year"] for r in table("east_eras")) > 600
 
 
 def test_an_approximate_era_begins_with_a_month_or_a_year():
@@ -235,3 +236,29 @@ def test_an_approximate_era_begins_with_a_month_or_a_year():
         if jdn not in firsts:
             odd.append((era["id"], era["begins"]))
     assert not odd, odd
+
+
+def test_western_xia_against_a_chronicle():
+    """The chronicle heads each year with the year of the Liao or the Jin and that of Western Xia, side by side."""
+    with open(ROOT / "tests" / "data" / "xia_years.csv", encoding="utf-8") as handle:
+        rows, wrong = list(csv.DictReader(handle)), []
+    for row in rows:
+        beside = {r.date_from[:4] for r in read(row["beside"]).readings}
+        if not beside & {r.date_from[:4] for r in read(row["xia"]).readings}:
+            wrong.append((row["xia"], row["beside"]))
+    assert not wrong, wrong
+    assert len(rows) > 120
+
+
+def test_a_first_year_that_the_sources_dispute():
+    """A stele at Wuwei was set up in Tianyou min'an 5, 1094 (https://m.maigoo.com/citiao/139943.html).
+    The chronicle's count makes that year 1095. Both are given, and said to be disputed."""
+    readings = read("天祐民安五年").readings
+    assert [r.date_from[:4] for r in readings] == ["1094", "1095"]
+    for reading in readings:
+        assert reading.status == "disputed" and "sources disagree on the first year" in reading.assumptions[-1]
+
+
+def test_tianhan_of_han():
+    """Li Ling was defeated in Tianhan 2, 99 BC (https://en.wikipedia.org/wiki/Li_Ling)."""
+    assert [r.date_from for r in read("天漢二年").readings] == ["-0098-01-28"]

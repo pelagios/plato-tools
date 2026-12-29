@@ -16,6 +16,12 @@ the commit of PLATO the tools are checked against is pinned in `package.json`.
 
 ## [Unreleased]
 
+### Added
+
+- **Chronos: read a historical date.** Type a date as your source writes it (*the eve of St Bartholomew, 12 Edward III*) and see the day or days it can mean, with the reasons and what is assumed; choose from lists; see a year's calendar; or convert a pasted list. Regnal years, feasts, law terms and Roman dates, England best and then much of Europe; Japan, China, Korea, Vietnam, India and nine other calendars.
+- **Chronos reads a column of dates in a table**, on the page or with `plato-tools dates`: the earliest and latest day of each, in ISO 8601, beside the source's own words. Where the words fit several readings, you choose; what cannot be read keeps the reason.
+- **Chronos's tables and code are there for other projects**, in Python and JavaScript, in [chronos/](chronos/README.md) and under `https://plato.pelagios.org/tools/chronos/`.
+
 ### Fixed
 
 - **In Safari's engine, a button pressed straight after typing works at the first press** (a token or a language typed, then "Look up"); a second tab says that another tab is working, not "The object is in an invalid state"; the map's file is not lost by the reload for a permission; and a private window or a failed download is said in the page's own words. Checked in Playwright's WebKit, not in Safari itself.

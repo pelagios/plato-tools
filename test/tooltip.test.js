@@ -79,7 +79,7 @@ test('the pages give no element a title attribute, and their tooltips are there 
   const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   // Only the document's own <title>.
   assert.deepEqual(titles(index).map((m) => m[0]), ['<title>']);
-  assert.equal(tipsIn(index).length, 10);   // the ten tools' names, Methodos's and Peripleo's (planned) included
+  assert.equal(tipsIn(index).length, 11);   // the eleven tools' names, Methodos's and Peripleo's (planned) included
   // A tool's own name, small beside its plain one, says first what it is, then why it is called that.
   assert.ok(tipsIn(index).some((t) => t.startsWith('Methodos: the tool that does this. μέθοδος')));
   assert.ok(tipsIn(index).some((t) => t.startsWith('περιπλέω')));

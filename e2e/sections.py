@@ -66,6 +66,8 @@ SECTIONS = [
     ('open-map-export', 'open_map_export_checks', 60, 6),
     ('open-map-historical', 'open_map_historical_checks', 24, 1),
     ('open-map-workflow', 'open_map_workflow_checks', 24, 1),
+    ('chronos-desktop', 'chronos_desktop_checks', 60, 40),    # Chronos, at two sizes, each in light and dark
+    ('chronos-phone', 'chronos_phone_checks', 60, 40),
     ('site-layout', 'site_layout_checks', 5, 25),
     ('dev-server', 'dev_server_checks', 3, 2),
     ('webkit', 'webkit_checks', 60, 15),               # Playwright's WebKit, for what Safari does unlike the others

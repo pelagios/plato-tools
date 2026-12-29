@@ -138,6 +138,28 @@ No source has been found that settles these.
 - Cảnh Trị 景治 (Vietnam), from 1663-02-08 (`east_eras.csv`)
 - Bảo Thái 保泰 (Vietnam), from 1720-02-08 (`east_eras.csv`)
 - Gia Long 嘉隆 (Vietnam), from 1802-06-01 (`east_eras.csv`)
+- Xiandao 顯道 (China), from 1032-12-09 (`east_eras.csv`): Only one of the two sources gives the day
+- Kaiyun 開運 (China), from 1034-08-17 (`east_eras.csv`): Only one of the two sources gives the day
+- Guangyun 廣運 (China), from 1034-09-16 (`east_eras.csv`): Only one of the two sources gives the day
+- Daqing 大慶 (China), from 1036-12-21 (`east_eras.csv`): Only one of the two sources gives the day
+- Tianshoulifayanzuo 天授禮法延祚 (China), from 1038-11-10 (`east_eras.csv`): Only one of the two sources gives the day
+- Yansiningguo 延嗣寧國 (China), from 1049-02-05 (`east_eras.csv`): Only one of the two sources gives the day
+- Tianyouchuisheng 天祐垂聖 (China), from 1050-01-26 (`east_eras.csv`): Only one of the two sources gives the day
+- Fushengchengdao 福聖承道 (China), from 1053-01-23 (`east_eras.csv`): Only one of the two sources gives the day
+- Duodou 奲都 (China), from 1057-02-07 (`east_eras.csv`): Only one of the two sources gives the day
+- Gonghua 拱化 (China), from 1063-02-01 (`east_eras.csv`): Only one of the two sources gives the day
+- Qiandao 乾道 (China), from 1068-02-06 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1068 or 1067
+- Tianyizhiping 天儀治平 (China), from 1087-02-06 (`east_eras.csv`): Only one of the two sources gives the day
+- Zhengde 正德 (China), from 1127-05-13 (`east_eras.csv`): Only one of the two sources gives the day
+- Dade 大德 (China), from 1135-01-16 (`east_eras.csv`): Only one of the two sources gives the day
+- Daqing 大慶 (China), from 1140-01-22 (`east_eras.csv`): Only one of the two sources gives the day
+- Renqing 人慶 (China), from 1144-02-06 (`east_eras.csv`): Only one of the two sources gives the day
+- Tiansheng 天盛 (China), from 1149-02-10 (`east_eras.csv`): Only one of the two sources gives the day
+- Tianqing 天慶 (China), from 1194-01-24 (`east_eras.csv`): Only one of the two sources gives the day
+- Yingtian 應天 (China), from 1206-03-01 (`east_eras.csv`): Only one of the two sources gives the day
+- Huangjian 皇建 (China), from 1210-01-27 (`east_eras.csv`): Only one of the two sources gives the day
+- Guangding 光定 (China), from 1211-08-12 (`east_eras.csv`): Only one of the two sources gives the day
+- Baoyi 寶義 (China), from 1226-07-26 (`east_eras.csv`): Only one of the two sources gives the day
 - Chinese months, table of 103 (`east_months.csv`): only one table has been found for 7 to 23, 236 to 264
 - Chinese months, table of 223 (`east_months.csv`): only one table has been found for 222 to 280
 - Chinese months, table of 384 (`east_months.csv`): only one table has been found for 384 to 417
@@ -290,6 +312,38 @@ The sources differ. Each reading says how.
 - Hongwu 洪武 (China), from 1368-01-23 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1368-01-20
 - Tianshun 天順 (China), from 1457-02-11 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1457-02-15
 - Taichang 泰昌 (China), from 1620-08-28 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1621-01-22
+- Tiancilishengguoqing 天賜禮盛國慶 (China), from 1069-01-26 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1070 or 1069
+- Tiancilishengguoqing 天賜禮盛國慶 (China), from 1070-02-14 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1069. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Daan 大安 (China), from 1074-01-30 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1075
+- Daan 大安 (China), from 1075-01-20 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1074. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Tiananliding 天安禮定 (China), from 1085-01-29 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1086
+- Tiananliding 天安禮定 (China), from 1086-01-18 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1085. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Tianyouminan 天祐民安 (China), from 1090-02-03 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1091 or 1090
+- Tianyouminan 天祐民安 (China), from 1091-01-23 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1090. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Yongan 永安 (China), from 1098-02-04 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1099 or 1098
+- Yongan 永安 (China), from 1099-01-24 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1098. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Zhenguan 貞觀 (China), from 1101-01-31 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1102 or 1101
+- Zhenguan 貞觀 (China), from 1102-01-21 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1101. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Yongning 雍寧 (China), from 1114-02-08 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1115 or 1114
+- Yongning 雍寧 (China), from 1115-01-28 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1114. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Yuande 元德 (China), from 1119-02-12 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1120 or 1119
+- Yuande 元德 (China), from 1120-02-01 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1119. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Qianyou 乾祐 (China), from 1170-01-19 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1171 or 1170
+- Qianyou 乾祐 (China), from 1171-02-07 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1170
+- Qianding 乾定 (China), from 1223-09-26 (`east_eras.csv`): Dai Xizhang, Xi Xia ji (1924), begins it in 1224
+- Qianding 乾定 (China), from 1224-01-22 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1223
+- Yanqing 延慶 (China), from 1124-02-17 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1125, 1124, 1131 or 1132
+- Yanqing 延慶 (China), from 1125-02-05 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1124
+- Kangguo 康國 (China), from 1134-01-27 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1127 or 1134
+- Kangguo 康國 (China), from 1127-02-13 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1134
+- Xianqing 咸清 (China), from 1144-02-06 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1136 or 1144
+- Xianqing 咸清 (China), from 1136-02-04 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1144
+- Xuxing 續興 (China), from 1151-01-20 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1142 or 1151
+- Xuxing 續興 (China), from 1142-01-29 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1151
+- Chongfu 崇福 (China), from 1164-01-26 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1154 or 1164
+- Chongfu 崇福 (China), from 1154-02-14 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1164
+- Tianxi 天禧 (China), from 1178-01-21 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1168 or 1178
+- Tianxi 天禧 (China), from 1168-02-11 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1178
 - Chinese months, table of 8 (`east_months.csv`): the tables differ for 18, 23
 - Chinese months, table of 103 (`east_months.csv`): the tables differ for -26, 84, 165
 - Chinese months, table of 237 (`east_months.csv`): the tables differ for 237, 239

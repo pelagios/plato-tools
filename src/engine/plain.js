@@ -11,7 +11,7 @@
  */
 export const PLAIN_TOOLS = {
   Methodos: 'Guided steps', Hermes: 'Read my table', Elenchos: 'Check', Metaphrasis: 'Convert', Arithmos: 'Count and compare',
-  Krisis: 'Find in gazetteers', Chora: 'Map', Agora: 'Publish', Mneme: 'Compare versions',
+  Krisis: 'Find in gazetteers', Chora: 'Map', Agora: 'Publish', Mneme: 'Compare versions', Chronos: 'Read a historical date',
 };
 
 /**

@@ -211,6 +211,32 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
 
+  # Chronos's own checks (chronos/README.md): its Python tests, that its made files are up to date, and that its two programs,
+  # Python and JavaScript, give the same answers. (Its JavaScript tests are among the unit tests.)
+  chronos:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: pytest
+        run: python3 -m pip install --quiet --user --break-system-packages --retries 5 'pytest>=8,<10' 'pytest-xdist>=3,<4'
+      - name: The made files are up to date
+        run: node chronos/tools/build.mjs --check && python3 chronos/tools/build.py --check
+      - name: Python tests
+        working-directory: chronos
+        run: python3 -m pytest -q -n auto tests/python
+      - name: Python and JavaScript agree on some 20,000 wordings, and on 100,000 days in each calendar
+        shell: bash
+        run: |
+          python3 chronos/tools/agree_reader.py > wordings.log 2>&1 & w=$!
+          python3 chronos/tools/agree.py > days.log 2>&1 & d=$!
+          ok=0; wait $w || ok=1; wait $d || ok=1
+          tail -5 wordings.log; cat days.log; exit $ok
+
   # Every job above says what it ran came out as it must; this says that nothing was left out: every section listed was run to
   # its end, once in each mode; every check in the source was reached; and the same checks ran against the build and against the
   # page with no tools. A job whose record is missing, a section taken out of the list or stopped early, a check that the page
@@ -235,7 +261,7 @@ jobs:
   # A job skipped or cancelled is not a pass, so it runs whatever became of them. The one exception: the browser jobs, when
   # `plan` succeeded and said in so many words that they were not needed; they must then have been skipped, not have failed.
   gates:
-    needs: [plan, unit, e2e, same-checks]
+    needs: [plan, unit, chronos, e2e, same-checks]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -247,5 +273,5 @@ jobs:
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
           jq -e '(if .plan.outputs.browser == "false" then "skipped" else "success" end) as $browser
-            | keys == ["e2e", "plan", "same-checks", "unit"] and .plan.result == "success" and .unit.result == "success"
+            | keys == ["chronos", "e2e", "plan", "same-checks", "unit"] and .plan.result == "success" and .unit.result == "success" and .chronos.result == "success"
               and .e2e.result == $browser and .["same-checks"].result == $browser' <<<"$NEEDS" > /dev/null

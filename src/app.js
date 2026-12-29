@@ -19,6 +19,7 @@ import { wireKept, wireWorkingData, keptAtStart } from './page/kept.js';
 import { wireTools } from './page/tools.js';
 import { wireChora } from './page/chora-panel.js';
 import { wireGeoref } from './page/georef-panel.js';
+import { wireChronos } from './page/chronos-panel.js';
 import { mountWorkflows } from './page/methodos-host.js';
 import { wireLayout } from './page/workflow-layout.js';
 import { wireShareLink } from './page/share-link.js';
@@ -50,6 +51,7 @@ wireActions();
 wireTools();
 wireChora();
 wireGeoref();
+wireChronos();
 
 // Methodos, and the page as a workflow lays it out.
 mountWorkflows();

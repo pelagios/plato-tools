@@ -487,6 +487,10 @@ export function daysOf(found) {
     late = true;
     status = "approximate";
   }
+  if (era.other_first_year) {
+    notes.push(`The sources disagree on the first year of this name: ${era.first_year} here, ${era.other_first_year} by another count.`);
+    status = worse(status, "disputed");
+  }
   if (found.yearSign >= 0 && mod(year - 4, 60) !== found.yearSign) {
     throw new c.ImpossibleDate("the sign of the year in the cycle of sixty does not fit its number");
   }

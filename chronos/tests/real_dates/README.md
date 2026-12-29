@@ -1,6 +1,6 @@
 # 100 dates as English sources write them
 
-A test of whether the reader understands real wording. **The answers were worked out by hand and committed before any reader was written.** The commit that added this folder shows it.
+A test of whether the reader understands real wording. **The answers were worked out by hand before any reader was written.**
 
 ## Where they come from
 
@@ -33,7 +33,7 @@ Two libraries written by others, `convertdate` and `dateutil`, supplied days of 
 
 ## How it is scored
 
-A date is right if `expected` is among the readings given. The number of readings is published too, since a reader that offers every day in the year would always be right. Failures are published with the rest. An answer in this file is changed only if it is shown to be wrong, and `corrections.md` then records the old answer, the new one and the reason.
+A date is right if `expected` is among the readings given. The number of readings is published too, since a reader that offers every day in the year would always be right. Failures are published with the rest. An answer in this file is changed only if it is shown to be wrong, and the old answer, the new one and the reason are then recorded in the row's `note`.
 
 ## Other sets
 
@@ -43,6 +43,6 @@ A date is right if `expected` is among the readings given. The number of reading
 
 ## The emperors: `empire.csv`
 
-42 dates from charters and letters of German kings and emperors, 1037 to 1307, in the *Constitutiones et acta publica* of the Monumenta Germaniae historica (volumes 1 to 4). The documents also give the year of grace. It is left out here, so that the regnal years must decide. They were collected and committed before the reader knew any emperor.
+42 dates from charters and letters of German kings and emperors, 1037 to 1307, in the *Constitutiones et acta publica* of the Monumenta Germaniae historica (volumes 1 to 4). The documents also give the year of grace. It is left out here, so that the regnal years must decide. They were collected before the reader knew any emperor.
 
 They were taken in the order in which they stand in the volumes, wherever the clause gave a day and a regnal year and the editor's heading gave the same day. In some of them the year counted as king and the year counted as emperor cannot both be right. They were kept in, since that is how real documents are.

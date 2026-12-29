@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { cspPlugin } from './scripts/vite-csp.mjs';
 import { toolNamePlugin } from './scripts/vite-tool-name.mjs';
+import { chronosPlugin } from './scripts/vite-chronos.mjs';
 
 // The OPFS "SAHPool" storage mode of SQLite needs no cross-origin isolation headers,
 // which GitHub Pages cannot send, so no server headers are configured here.
@@ -11,7 +12,8 @@ export default defineConfig({
   // first script in its <head> (scripts/vite-csp.mjs).
   // And the map-image tool's name, written into its card and heading from the one place it is kept
   // (scripts/vite-tool-name.mjs).
-  plugins: [cspPlugin(), toolNamePlugin()],
+  // And Chronos's reader and tables at chronos/, for the page and for other projects (scripts/vite-chronos.mjs).
+  plugins: [cspPlugin(), toolNamePlugin(), chronosPlugin()],
   optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
   worker: { format: 'es' },
   build: {

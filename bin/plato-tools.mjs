@@ -35,6 +35,8 @@ const { PREVIEW_WORDS } = await import('../src/engine/words.js');
 const { clusterCounter, clustersInFile, checkClusters, splitMatching, CLUSTER_METHODS, DEFAULT_METHOD } = await import('../src/engine/hermes/cluster.js');
 const { columnValues } = await import('../src/engine/hermes/generic.js');
 
+const { datesCommand, DATES_HELP } = await import('../src/node/dates.js');
+
 const PKG = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 /**
@@ -146,7 +148,7 @@ Usage:
                                             numbers. Exit 1 if any fails, or any integrity
                                             constraint had nothing to evaluate; a warning does not
                                             change the exit status.
-  plato-tools project info [--json] FILE    list what a PLATO tools project (.platoproj, saved
+${DATES_HELP}  plato-tools project info [--json] FILE    list what a PLATO tools project (.platoproj, saved
                                             by Methodos on the page) holds, and check the size
                                             and SHA-256 of every part; exit 1 if it is refused
   plato-tools project info [--json] LINK    the same for a project shared from WHG, given its
@@ -511,6 +513,8 @@ function usage(message) {
 }
 
 async function main(argv) {
+  // Its options are its own (--place is not lookup's --places): parsed there.
+  if (argv[0] === 'dates') return datesCommand(argv.slice(1), usage);
   let parsed;
   try {
     parsed = parseArgs({
@@ -606,7 +610,7 @@ async function main(argv) {
   if (o.gazetteer || o.places || o['all-names'] || o.variants || o.countries || o.near || o.sources !== undefined || o.lang || o.batch || o['dry-run'] || o['token-env'] || o['gazetteer-iri']) return usage('--gazetteer, --token-env, --gazetteer-iri, --places, --all-names, --variants, --countries, --near, --sources, --lang, --batch and --dry-run are for lookup.');
   if (o.levels || o.level !== undefined || o.relax !== undefined || o.unconstrained) return usage('--levels, --level, --relax and --unconstrained are for lookup.');
   if (o.with || o.threshold || o['max-distance'] || o.top || o.qualifiers !== undefined || o.review || o.output || o.reviewer || o.orcid || o['others-title'] !== undefined || o['draft-answers'] !== undefined) return usage('--with, --threshold, --max-distance, --top, --qualifiers, --review, --output, --reviewer, --orcid, --others-title and --draft-answers are for match and apply.');
-  if (!reads && action !== 'compare') return usage(`"${action}" is not a command; the commands are check, convert, preview, cluster, compare, revise, publish, match, apply, lookup, wikidata, candidates, datacube and project.`);
+  if (!reads && action !== 'compare') return usage(`"${action}" is not a command; the commands are check, convert, preview, cluster, compare, revise, publish, match, apply, lookup, wikidata, candidates, datacube, dates and project.`);
   // Elenchos: candidate sets checked together, with no other input: the first is checked, with the others
   // (each is first made sure of below, so that a dataset given with --candidates is refused, not checked).
   const alone = action === 'check' && !args.length && !!o.candidates;

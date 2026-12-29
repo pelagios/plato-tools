@@ -15,7 +15,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test test/*.test.js",
+    "test": "node --test test/*.test.js chronos/tests/js/*.test.mjs",
     "vendor": "node scripts/vendor-plato.mjs --latest",
     "prebuild": "node scripts/vendor-plato.mjs && node scripts/fetch-reading-model.mjs && node scripts/build-info.mjs",
     "test:install": "node scripts/install-test.mjs"

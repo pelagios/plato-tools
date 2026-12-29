@@ -10445,9 +10445,9 @@ def front_page_checks(browser, url):
                   drawing: !!document.querySelector('#intro .plato-mark')?.offsetWidth, chora: !!document.getElementById('to-chora')?.offsetWidth })''')
             finally: ctx.close()
         s, h = out.get('shown', {}), out.get('hidden', {})
-        return (s and h and s['scroll'] <= 390 and h['scroll'] <= 390 and len(s['cards']) == 11 and len(set(s['cards'])) == 1
+        return (s and h and s['scroll'] <= 390 and h['scroll'] <= 390 and len(s['cards']) == 12 and len(set(s['cards'])) == 1
                 and s['drawing'] and not h['drawing'] and s['chora']), out
-    attempt('front page at 390 px: one column of the eleven cards, step 2 with Chora\'s row, and no sideways scroll, with the introduction shown or hidden', phone)
+    attempt('front page at 390 px: one column of the twelve cards, step 2 with Chora\'s row, and no sideways scroll, with the introduction shown or hidden', phone)
 
     def planned():
         # Peripleo is planned, not here: its card says so, links nowhere (bar its More), and choosing it
@@ -10501,17 +10501,17 @@ def front_page_checks(browser, url):
             chose = {'hash': page.evaluate('() => location.hash'), 'tool': page.evaluate('() => window.__plato.tool ?? null'),
                      'current': page.eval_on_selector_all('#toolbox [aria-current]', 'es => es.map((e) => e.dataset.tool)')}
             # Each card by its plain name (18 November 2026); its own name is the small label under it, read below.
-            want = [('Guided workflows', ['Guided steps']), ('Bring your data in', ['Read my table']), ('Check and convert', ['Check', 'Convert', 'Count and compare']),
+            want = [('Guided workflows', ['Guided steps']), ('Bring your data in', ['Read my table', 'Read a historical date']), ('Check and convert', ['Check', 'Convert', 'Count and compare']),
                     ('Identify and locate', ['Find in gazetteers', 'Map', GEOREF_NAME]), ('Publish and keep', ['Publish', 'Compare versions']), ('Explore', ['Peripleo'])]
             own = page.eval_on_selector_all('#toolbox .tool .label .greek-name', 'es => es.map((e) => e.textContent.trim())')
-            return ([(g['heading'], g['cards']) for g in got] == want and all(g['visible'] and g['list'] for g in got) and every == 11
+            return ([(g['heading'], g['cards']) for g in got] == want and all(g['visible'] and g['list'] for g in got) and every == 12
                     and first == {'name': 'Guided steps', 'coming': False, 'link': True}
                     and own == ['Methodos', 'Hermes', 'Elenchos', 'Metaphrasis', 'Arithmos', 'Krisis', 'Chora', 'Agora', 'Mneme']
                     and chose == {'hash': '#tool=check', 'tool': 'check', 'current': ['check']}
                     and vw == 1200 and rows.get('start') == rows.get('in') and rows.get('publish') == rows.get('explore')
                     and rows['in'] < rows['check'] < rows['locate'] < rows['publish'] and one_column), {'groups': got, 'first card': first, 'cards': every, 'Elenchos chosen': chose, 'heading tops at 1200 px': rows, 'width': vw, 'the rail at 1280 px (top, left)': rail}
         finally: ctx.close()
-    attempt('front page: the eleven cards are in six groups under plain headings, in the order decided, Methodos (a link to its interview) first, the groups of one sharing a row as cards below the steps and in one column as the tools rail, and a card in a group is still chosen', grouped)
+    attempt('front page: the twelve cards are in six groups under plain headings, in the order decided, Methodos (a link to its interview) first, the groups of one sharing a row as cards below the steps and in one column as the tools rail, and a card in a group is still chosen', grouped)
 
     def guide_links():
         # The masthead's Guide and step 1's temPlato link go where the guide has them: the presence is
@@ -10585,7 +10585,7 @@ def front_page_checks(browser, url):
                   and not again['open'] and again['said'] == 'More')
             return ok, {'closed': closed, 'opened': opened, 'step 2 and #tool kept': kept, 'before': before, 'first, closed by Enter': again}
         finally: ctx.close()
-    attempt('front page: each of the eleven cards has a closed "More"; opened, it shows its text and reads "Less", and leaves #tool= and step 2 as they were; Chora\'s tracing and Krisis\'s WHG lookup are in the present tense, with nothing "coming next"', card_details)
+    attempt('front page: each of the twelve cards has a closed "More"; opened, it shows its text and reads "Less", and leaves #tool= and step 2 as they were; Chora\'s tracing and Krisis\'s WHG lookup are in the present tense, with nothing "coming next"', card_details)
 
     def card_details_phone():
         # At a phone's width, with every card's More open, the cards stay one column, with no sideways scroll.
@@ -10594,9 +10594,9 @@ def front_page_checks(browser, url):
             page.evaluate("() => document.querySelectorAll('#toolbox details.more').forEach((d) => { d.open = true; })")
             r = page.evaluate('''() => ({ scroll: document.documentElement.scrollWidth, open: document.querySelectorAll('#toolbox details.more[open]').length,
               cards: [...document.querySelectorAll('#toolbox .tool')].map((t) => [Math.round(t.getBoundingClientRect().left), Math.round(t.getBoundingClientRect().right)]) })''')
-            return r['open'] == 11 and r['scroll'] <= 390 and len(r['cards']) == 11 and len(set(map(tuple, r['cards']))) == 1 and r['cards'][0][1] <= 390, r
+            return r['open'] == 12 and r['scroll'] <= 390 and len(r['cards']) == 12 and len(set(map(tuple, r['cards']))) == 1 and r['cards'][0][1] <= 390, r
         finally: ctx.close()
-    attempt('front page at 390 px: with every card\'s More open, one column of eleven cards and no sideways scroll', card_details_phone)
+    attempt('front page at 390 px: with every card\'s More open, one column of twelve cards and no sideways scroll', card_details_phone)
 
     # The acknowledgement of ISHI ends the footer: a rebase once dropped it unseen. The map's credits are
     # there too, since Chora came into the page (13 October 2026).
@@ -20366,5 +20366,248 @@ def webkit_checks(pw, url, tmp):
             return marked == ['Use it'] and page.is_visible('#columns-number'), marked
         finally: ctx.close()
     attempt('WebKit: at the columns, where the table\'s own numbers are offered as its ids, "Use it" is the one button marked, not "Number the rows instead"', lead)
+
+# ---- Chronos: a date as a source writes it (src/chronos/) ----------------------------------------------
+# The page as a historian meets it, at the size of a desk and of a phone, each in light and in dark: each part, by its address and by hand;
+# what it answers, against the days that the printed sources give (chronos/tests/vectors, chronos/tests/calendars.json); and the column of dates
+# in a table. CHRONOS_SHOTS=DIR keeps pictures of every view.
+CHRONOS_ASKED = [
+    ('the eve of St Bartholomew, 12 Edward III', ['Sunday 23 August 1338', 'Saturday 22 August 1338']),   # the feast was a Monday: Nicolas, p. 99
+    ('10 February 1688', ['Friday 10 February 1687/8', 'Sunday 10 February 1688/9']),
+    ('14 September 1752', ['Thursday 14 September 1752']),
+    ('Friday after the feast of the Translation of St Thomas the martyr, 10 Edward III', ['Friday 12 July 1336']),
+    ('20 November, 15 Edward I', ['Wednesday 20 November 1286', 'Thursday 20 November 1287']),
+    ('天正十年六月二日', ['Thursday 21 June 1582', 'Tuesday 17 June 1539']),     # the death of Oda Nobunaga, or an era of Vietnam
+    ('Saka 1702, Jyaishtha sukla 5', ['Wednesday 7 June 1780']),                 # Sewell and Dikshit, p. 82
+]
+CHRONOS_REFUSED = [('3 September 1752', 'no such day'), ('31 April 1400', 'April has no 31st day'), ('45 Henry VI', 'Henry VI')]
+CHRONOS_TABLE = 'ref,where,date\n1,Oxford,"Monday before St Bartholomew, 12 Edward III"\n2,Bath,10 February 1688\n3,Bath,10 February 1688\n4,Wells,23/08/1338\n5,Ely,\n6,Ely,June 1215\n'
+# Text and what is behind it, as WCAG measures them: every text shown in Chronos, its colours resolved by a canvas (color-mix comes back as color(srgb …)).
+CHRONOS_CONTRAST = """() => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); c.canvas.width = c.canvas.height = 1;
+  const rgba = (s) => { c.clearRect(0, 0, 1, 1); c.fillStyle = s; c.fillRect(0, 0, 1, 1); const d = c.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1), lum = (p) => p.slice(0, 3).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const behind = (e) => { const up = []; for (; e; e = e.parentElement) up.push(rgba(getComputedStyle(e).backgroundColor)); return up.reverse().reduce((b, p) => over(p, b), [255, 255, 255, 1]); };
+  const root = document.querySelector('#chronos-root dialog[open]') || document.getElementById('chronos'), bad = []; let n = 0;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let t; (t = walk.nextNode());) { const e = t.parentElement; if (!t.data.trim() || !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) || e.closest('.chronos-hidden, .visually-hidden, :disabled, option')) continue;
+    const s = getComputedStyle(e), b = behind(e), f = over(rgba(s.color), b), [hi, lo] = [lum(f), lum(b)].sort((x, y) => y - x), r = (hi + 0.05) / (lo + 0.05), px = parseFloat(s.fontSize); n++;
+    if (r < (px >= 24 || (px >= 18.66 && Number(s.fontWeight) >= 700) ? 3 : 4.5)) bad.push([t.data.trim().slice(0, 30), Math.round(r * 100) / 100, s.color]); }
+  return { n, bad: bad.slice(0, 8) }; }"""
+# What is wider than the window, and what can be pressed and is smaller than WCAG 2.2 asks (24 by 24; a link within a sentence is let be).
+CHRONOS_FITS = """() => { const root = document.getElementById('chronos'), small = [], over = document.documentElement.scrollWidth - innerWidth; let n = 0;
+  for (const e of root.querySelectorAll('button, select, input, textarea, summary, nav a, a.chronos-button')) { if (!e.checkVisibility()) continue; n++; const r = (e.closest('label') || e).getBoundingClientRect(); if (r.width < 24 || r.height < 24) small.push([e.id || e.textContent.trim().slice(0, 20), Math.round(r.width), Math.round(r.height)]); }
+  return { n, over, small }; }"""
+
+def chronos_checks(pw, url, tmp, size, scheme):
+    import re
+    base = url.rstrip('/') + '/'; phone = size == 'phone'; where = f'Chronos, {size}, {scheme}:'
+    shots = os.environ.get('CHRONOS_SHOTS')
+    browser = pw.chromium.launch(headless=True)
+    ctx = browser.new_context(viewport={'width': 360, 'height': 740} if phone else {'width': 1280, 'height': 800}, color_scheme=scheme, has_touch=phone, is_mobile=phone, reduced_motion='reduce', accept_downloads=True)
+    ctx.add_init_script('window.__plato_forceDownload = true;')
+    ctx.set_default_timeout(T(20) * 1000)
+    page = ctx.new_page(); errors = []; asked = []
+    page.on('pageerror', lambda e: errors.append(str(e)[:200])); page.on('request', lambda r: asked.append(r.url))
+    q = lambda s: page.locator(re.sub(r'([#.])(?=[a-z])', r'\1chronos-', s))                  # '#answer .written' is '#chronos-answer .chronos-written'
+    texts = lambda s: q(s).all_text_contents()
+    text = lambda s: q(s).first.text_content()
+    def shown(js, arg=None): page.wait_for_function(js, arg=arg)
+    def has(sel, words): shown('([s, w]) => new RegExp(w, "s").test(document.querySelector(s)?.textContent ?? "")', [re.sub(r'([#.])(?=[a-z])', r'\1chronos-', sel), words])
+    def open_(hash):
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base + hash)
+        page.wait_for_selector('#chronos-root[data-ready]')
+    def ask(words):
+        q('#question').fill(words); q('#question').press('Enter')
+        shown('(w) => new URLSearchParams(location.hash.slice(1)).get("q") === w', words)
+        page.wait_for_selector('#chronos-answer .chronos-reading, #chronos-answer .chronos-refusal'); page.wait_for_timeout(150)
+    def looks(name):
+        """The view as it stands: nothing wider than the window, nothing too small to press, no text too faint."""
+        if shots: pathlib.Path(shots).mkdir(parents=True, exist_ok=True); page.screenshot(path=f'{shots}/{size}-{scheme}-{name}.png', full_page=True)
+        f = page.evaluate(CHRONOS_FITS); c = page.evaluate(CHRONOS_CONTRAST)
+        return f['over'] <= 0 and f['n'] >= 5 and not f['small'] and c['n'] >= 5 and not c['bad'], {'view': name, **f, 'texts': c['n'], 'faint': c['bad']}
+    def all_look(*got): bad = [d for ok, d in got if not ok]; return not bad and bool(got), bad
+
+    def opened():
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base)
+        wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
+        title = page.title(); loaded = lambda: any('/chronos/tables.json' in u for u in asked); before = loaded()
+        page.click('#toolbox .tool-link[href="#chronos"]'); page.wait_for_selector('#chronos-root[data-ready]')
+        a = page.evaluate("() => ({ hash: location.hash, title: document.title, files: document.getElementById('files').checkVisibility(), version: document.getElementById('chronos-version').textContent, focus: document.activeElement.id })")
+        view = looks('start')
+        page.click('#chronos-leave')
+        b = page.evaluate("() => ({ hash: location.hash, title: document.title, files: document.getElementById('files').checkVisibility(), shown: document.getElementById('chronos').checkVisibility() })")
+        version = re.search(r'VERSION = "(\w+)"', (ROOT / 'chronos/js/version.mjs').read_text()).group(1)
+        return (not before and loaded() and a['hash'] == '#chronos' and 'Chronos' in a['title'] and not a['files'] and a['focus'] == 'chronos-h' and a['version'] == f'Version {version}' and view[0]
+                and b == {'hash': '', 'title': title, 'files': True, 'shown': False}), {'tables before': before, 'open': a, 'left': b, 'view': view[1]}
+    attempt(f'{where} opened from its card, with its tables loaded only then; "Leave" gives the page back, its title and address with it', opened)
+
+    def answers():
+        open_('#chronos'); bad = {}
+        for words, days in CHRONOS_ASKED:
+            ask(words); got = texts('#answer .written')
+            if got != days: bad[words] = got
+        for words, why in CHRONOS_REFUSED:
+            ask(words); got = texts('#answer .refusal')
+            if len(got) != 1 or why not in got[0] or q('#answer .reading').count(): bad[words] = got
+        view = looks('refusal')
+        return not bad and view[0], {'wrong': bad, 'view': view[1]}
+    attempt(f'{where} seven dates are answered with the days their sources give, every reading of each; and three that are no date are refused, with the reason', answers)
+
+    def one():
+        open_('#chronos=one'); ask(CHRONOS_ASKED[0][0]); names = lambda: texts('#answer .week li small')[:2]; st = {}
+        st['week'] = text('#answer .week .found b') == '23' and names() == ['Mon', 'Tue']
+        st['read aloud'] = 'Sunday 23 August 1338' in text('#answer-status')
+        st['two calendars'] = bool(re.search(r'Julian.*23 August 1338.*Gregorian.*31 August 1338', text('#answer .also'), re.S))
+        q('#formats').locator('summary').click(); page.check('#chronos-format-list [value="japan"]'); has('#answer .also', 'Kemmu 5|Engen 3')
+        st['both courts of Japan'] = all(x in text('#answer .also') for x in ('Kemmu 5', 'Engen 3'))
+        page.check('#chronos-format-list [value="hebrew"]'); page.check('#chronos-format-list [value="kalends"]'); has('#answer .also', 'Elul')
+        st['Kalends'] = '10 Kalends September 1338' in text('#answer .also')
+        page.uncheck('#chronos-format-list [value="gregorian"]'); page.check('[name="chronos-week-one"][value="Sunday"]')
+        shown('() => document.querySelector("#chronos-answer .chronos-week small")?.textContent === "Sun"')
+        st['a calendar taken away'] = 'Gregorian' not in text('#answer .also')
+        view = looks('one'); link = page.url[len(base):]
+        open_(link); page.wait_for_selector('#chronos-answer .chronos-week')
+        st['kept, and the address asks again'] = names() == ['Sun', 'Mon'] and 'Elul' in text('#answer .also') and texts('#answer .written') == CHRONOS_ASKED[0][1]
+        st['places'] = q('#place').locator('option').count() > 30 and q('#begins').locator('option').count() > 6
+        return all(st.values()) and view[0], {**st, 'view': view[1]}
+    attempt(f'{where} an answer shows its week, its assumptions and the calendars chosen; the choices are kept, and its address asks the same again', one)
+
+    def examples():
+        open_('#chronos'); got = {}
+        for e in texts('#examples a'): ask(e); got[e] = q('#answer .reading').count() > 0
+        ask('1212'); page.go_back(); shown('() => new URLSearchParams(location.hash.slice(1)).get("q") !== "1212"'); page.wait_for_timeout(300)
+        back = q('#question').input_value()
+        return len(got) >= 5 and all(ok == (e != '3 September 1752') for e, ok in got.items()) and back == list(got)[-1], {'examples': got, 'back': back}
+    attempt(f'{where} every example is answered, but the day that never was; and Back asks the question before', examples)
+
+    def panels():
+        open_('#chronos'); st = {}; views = []
+        for id_ in ('help', 'download', 'sources'):
+            page.focus(f'#chronos-root [data-opens={id_}]'); page.keyboard.press('Enter'); page.wait_for_timeout(80)
+            inside = page.evaluate('(i) => { const d = document.getElementById(i); return d.open && d.contains(document.activeElement); }', f'chronos-{id_}'); views.append(looks(id_))
+            page.keyboard.press('Escape'); page.wait_for_timeout(50)
+            st[id_] = inside and page.evaluate('(i) => !document.getElementById("chronos-" + i).open && document.activeElement.dataset.opens === i', id_)
+        st['sources listed'] = q('#sources-body').locator('li a').count() > 10
+        # Read, not only asked for: Vite's preview answers a file that is not there with the page itself.
+        HOLDS = {'notices.txt': 'when_exe, by T. Suga', 'tables.json': '"reigns"', 'chronos.mjs': 'export', 'LICENSE-DATA.txt': 'Stephen Gadd, Chronos', 'data/reigns.csv': 'source', 'version.mjs': 'VERSION'}
+        lost = []
+        for f, words in HOLDS.items():
+            r = page.request.get(base + 'chronos/' + f); body = r.text()
+            if not r.ok or words not in body or body.lstrip().lower().startswith('<!doctype'): lost.append(f)
+        ok, bad = all_look(*views)
+        return all(st.values()) and ok and not lost, {**st, 'views': bad, 'not served': lost}
+    attempt(f'{where} Help, Download and Sources open by the keyboard and close to where they were opened; the notices, the tables and the licences are served', panels)
+
+    def chosen():
+        open_('#chronos=choose'); st = {}
+        q('#ruler').select_option(label='Edward III'); q('#regnal-year').select_option('12'); q('#feast').select_option(label='St Bartholomew'); q('#near').select_option('the eve of')
+        has('#choose-body .written', '23 August 1338'); st['feast'] = text('#choose-body .written') == CHRONOS_ASKED[0][1][0]; v1 = looks('choose')
+        page.check('[name=chronos-by][value=date]'); q('#month').select_option(label='August'); q('#day').select_option('24'); has('#choose-body .written', '24 August 1338')
+        st['day'] = text('#choose-body .written') == 'Monday 24 August 1338' and not q('#feast').is_visible(); v2 = looks('choose-day')
+        open_(page.url[len(base):]); has('#choose-body .written', '1338')
+        st['its address'] = text('#choose-body .written') == 'Monday 24 August 1338' and q('#day').input_value() == '24'
+        q('#ruler').select_option(label='James I of Scotland'); q('#regnal-year').select_option('2'); has('#choose-body .written', '24 August 1407'); st['James I of Scotland'] = True
+        ok, bad = all_look(v1, v2)
+        return all(st.values()) and ok, {**st, 'views': bad}
+    attempt(f'{where} a ruler, a year and a feast or a day chosen from lists', chosen)
+
+    def calendar():
+        open_('#chronos=calendar&year=1338&style=julian'); page.wait_for_selector('.chronos-month'); st = {}
+        st['March to March'] = q('.month').count() == 13 and text('.month h3') == 'March 1338' and q('.month h3').last.text_content() == 'March 1338/9'
+        st['Easter'] = bool(re.search(r'Easter(Sunday )?12 April 1338', text('.facts')))
+        st['before the year began'] = q('#month-march td.outside').count() == 24 and q('#month-march-again td.outside').count() == 7 and page.evaluate("() => getComputedStyle(document.querySelector('#chronos-month-march td.chronos-outside')).fontStyle") == 'italic'
+        st['said in words'] = '1 to 24 March came before the year 1338 began' in text('#month-march') and 'ran from 25 March 1338 to 24 March 1338/9' in text('#calendar-body .notice')
+        monday = lambda: page.evaluate("() => [...document.querySelectorAll('#chronos-month-august td')].findIndex((d) => d.textContent === '24') % 7")
+        page.check('[name="chronos-week-calendar"][value="Sunday"]'); shown('() => document.querySelector("#chronos-month-august th").textContent === "Su"'); st['24 August, weeks from Sunday'] = monday() == 1
+        page.check('[name="chronos-week-calendar"][value="Monday"]'); shown('() => document.querySelector("#chronos-month-august th").textContent === "Mo"'); st['and from Monday'] = monday() == 0
+        st['regnal years'] = '12 Edward III, until 24 January 1338/9' in text('.facts'); view = looks('calendar')
+        q('#calendar-body .notice a').first.click(); shown('() => document.querySelectorAll(".chronos-month").length === 12')
+        st['from 1 January, if asked'] = text('.month h3') == 'January 1338' and q('td.outside').count() == 0 and q('#year-from').input_value() == '01-01'
+        open_('#chronos=one&q=10+February+1539%2F40'); page.wait_for_selector('#chronos-answer .chronos-written'); q('#answer a.button').first.click(); page.wait_for_selector('.chronos-month')
+        st['opened from an answer'] = q('#year').input_value() == '1539'
+        q('#home-calendar').select_option('venice'); has('#calendar-body .notice', 'Venice')
+        st['Venice'] = 'ran from 1 March 1539 to 29 February 1540' in text('#calendar-body .notice') and 'home=venice' in page.url
+        open_('#chronos'); st['the place is kept'] = q('#home-one').input_value() == 'venice' and 'Venice' in text('#place option')
+        open_('#chronos=one&q=10+June+12+Edward+III'); st['but not into a link without one'] = q('#home-one').input_value() == 'england'
+        open_('#chronos=calendar&year=1700&style=julian&home=france'); page.wait_for_selector('.chronos-month'); st['France in 1700'] = 'was not the calendar used in France' in text('#calendar-body .notice')
+        open_('#chronos=calendar'); page.wait_for_selector('.chronos-month'); q('#home-calendar').select_option('england')
+        open_('#chronos=calendar&year=1752&style=julian'); page.wait_for_selector('.chronos-month'); st['the lost days'] = 'after 2 was 14' in text('#month-september')
+        return all(st.values()) and view[0], {**{k: v for k, v in st.items() if not v}, 'view': view[1]}
+    attempt(f'{where} a year\'s calendar: when it began, Easter, regnal years, the week, the place and the eleven lost days', calendar)
+
+    def many():
+        open_('#chronos=list'); q('#lines').fill('\n'.join([CHRONOS_ASKED[0][0], '', CHRONOS_ASKED[1][0], CHRONOS_REFUSED[0][0]])); q('#list-form .main').click()
+        page.wait_for_selector('#chronos-save-csv:enabled'); page.wait_for_timeout(150); view = looks('list')
+        with page.expect_download() as dl: q('#save-csv').click()
+        out = tmp / f'chronos-{size}-{scheme}.csv'; dl.value.save_as(out); lines = out.read_bytes().decode('utf-8-sig').strip().split('\r\n')
+        return (len(lines) == 6 and all(d in lines[i + 1] for i, d in enumerate(('1338-08-23', '1338-08-22', '1688-02-10', '1689-02-10'))) and 'no such day' in lines[5] and view[0]), {'lines': lines, 'view': view[1]}
+    attempt(f'{where} a pasted list, one row of the CSV for each reading, and the refusal with its reason', many)
+
+    def table():
+        import csv, io
+        open_('#chronos=table'); first = looks('table-empty')[1]
+        f = tmp / f'deeds-{size}-{scheme}.csv'; f.write_text(CHRONOS_TABLE, encoding='utf-8'); q('#table-file').set_input_files(str(f)); has('#table-status', '6 rows'); st = {}
+        st['the column is found'] = q('#table-column').input_value() == 'date'
+        q('#table-read').click(); has('#table-status', 'rows? read|wait')
+        st['how it stands'] = text('#table-status').strip() == '2 of 6 rows read. 2 rows wait for you to choose a reading. 1 row could not be read. 1 row has no date.'
+        st['one question for two rows'] = q('#table-questions fieldset').count() == 1 and 'in 2 rows' in text('#table-questions legend') and q('#table-questions input').count() == 4
+        st['nothing is chosen beforehand'] = page.evaluate("() => document.querySelector('#chronos-table-questions input:checked').closest('label').textContent").startswith('Not settled')
+        st['the refusal says why'] = 'either order' in text('#table-refused')
+        def saved():
+            with page.expect_download() as dl: q('#table-save').click()
+            out = tmp / dl.value.suggested_filename; dl.value.save_as(out)
+            return dl.value.suggested_filename, list(csv.DictReader(io.StringIO(out.read_bytes().decode('utf-8-sig'))))
+        name, rows = saved(); st['its name'] = name == f'deeds-{size}-{scheme}-dates.csv'
+        st['a day'] = (rows[0]['earliest'], rows[0]['latest'], rows[0]['date_as_written'], rows[0]['where']) == ('1338-08-25', '1338-08-25', 'Monday before St Bartholomew, 12 Edward III', 'Oxford')
+        st['a month is a month'] = rows[5]['earliest'] == '1215-06'
+        st['what is not settled has no day'] = [r['earliest'] for r in rows[1:5]] == ['', '', '', ''] and rows[1]['date_status'] == 'to be chosen' and 'either order' in rows[3]['date_problem']
+        q('#table-questions input').nth(1).focus(); page.keyboard.press('Space') if page.evaluate('() => !document.activeElement.checked') else None; has('#table-status', '4 of 6'); view = looks('table')
+        _, rows = saved(); st['chosen for both rows'] = [r['earliest'] for r in rows[1:3]] == ['1689-02-20'] * 2 and 'chosen by the person' in rows[1]['date_explanation']
+        q('#table-begins').select_option('03-25'); st['another setting puts the reading away'] = not q('#table-save').is_visible() and 'changed' in (page.wait_for_timeout(150) or text('#table-status'))
+        g = tmp / 'not-a-table.json'; g.write_text('{"type":"FeatureCollection","features":[]}'); q('#table-file').set_input_files(str(g)); has('#table-status', 'not a table that Chronos can read'); st['no table'] = not q('#table-settings').is_visible()
+        return all(st.values()) and view[0] and first['over'] <= 0, {**{k: v for k, v in st.items() if not v}, 'view': view[1], 'said': text('#table-status')}
+    attempt(f'{where} a column of dates in a table: what fits several days is left until one is chosen, what cannot be read says why, and the table is saved whole', table)
+
+    def keyboard():
+        # From the card to an answer, to the next part, to a panel and out again, with no pointer.
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base); wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
+        page.focus('#toolbox .tool-link[href="#chronos"]'); page.keyboard.press('Enter'); page.wait_for_selector('#chronos-root[data-ready]'); seen = []
+        def tab(until_, most=40):
+            for _ in range(most):
+                page.keyboard.press('Tab')
+                at = page.evaluate("() => { const e = document.activeElement, s = getComputedStyle(e); return { id: e.id, view: e.dataset.view ?? null, ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2, seen: e.checkVisibility() }; }"); seen.append(at)
+                if until_(at): return at
+            raise RuntimeError(f'not reached by Tab: {[s["id"] or s["view"] for s in seen]}')
+        tab(lambda a: a['id'] == 'chronos-question'); page.keyboard.type('10 February 1688'); page.keyboard.press('Enter'); page.wait_for_selector('#chronos-answer .chronos-reading'); page.wait_for_timeout(200)
+        got = texts('#answer .written'); page.focus('#chronos-h')
+        tab(lambda a: a['view'] == 'table'); page.keyboard.press('Enter'); page.wait_for_selector('#chronos-view-table:not([hidden])'); page.wait_for_timeout(100)
+        at = page.evaluate('() => document.activeElement.id'); tab(lambda a: a['id'] == 'chronos-table-file')
+        ringless = [s['id'] or s['view'] for s in seen if not s['ring']]; unseen = [s['id'] for s in seen if not s['seen']]
+        page.focus('#chronos-h'); tab(lambda a: a['id'] == 'chronos-leave', 2); page.keyboard.press('Enter'); page.wait_for_function('() => document.getElementById("chronos").hidden')
+        return got == CHRONOS_ASKED[1][1] and at == 'chronos-table-title' and not ringless and not unseen, {'answer': got, 'focus on the next part': at, 'no ring': ringless, 'unseen': unseen}
+    attempt(f'{where} by the keyboard alone: opened, asked, answered, on to the table and left, each stop seen and ringed', keyboard)
+
+    def other_tools():
+        open_('#chronos=one&q=1212'); page.evaluate("() => { location.hash = '#tool=check'; }"); page.wait_for_function('() => document.getElementById("chronos").hidden')
+        gone = page.evaluate("() => [document.getElementById('files').checkVisibility(), document.title.includes('Chronos')]")
+        page.evaluate("() => { location.hash = '#chronos=one&q=14+September+1752'; }"); page.wait_for_function('() => !document.getElementById("chronos").hidden'); has('#answer .written', '14 September 1752')
+        return gone == [True, False] and page.url.endswith('q=14+September+1752'), {'files, title': gone, 'url': page.url}
+    attempt(f'{where} another tool\'s address puts it away, and its own address, followed again, asks the new question', other_tools)
+
+    def private():
+        away = [u for u in asked if not u.startswith(base) and not re.match(r'^(blob|about|data):', u)]
+        return len(asked) > 5 and any('/chronos/tables.json' in u for u in asked) and not away and not errors, {'asked': len(asked), 'elsewhere': away[:5], 'errors': errors[:5]}
+    attempt(f'{where} nothing was asked of any other address in all this, and no error was thrown', private)
+
+    def broken():
+        page.route(re.compile(r'/chronos/tables\.json'), lambda route: route.fulfill(status=404, body='')); open_('#chronos')
+        return q('#not-ready').is_visible() and 'did not load' in text('#not-ready'), text('#not-ready')
+    attempt(f'{where} when its tables do not arrive, it says that it cannot answer', broken)
+    browser.close()
+
+def chronos_desktop_checks(pw, url, tmp):
+    for scheme in ('light', 'dark'): chronos_checks(pw, url, tmp, 'desktop', scheme)
+def chronos_phone_checks(pw, url, tmp):
+    for scheme in ('light', 'dark'): chronos_checks(pw, url, tmp, 'phone', scheme)
 
 if __name__ == '__main__': main()

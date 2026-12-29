@@ -1,0 +1,237 @@
+/* Chronos (src/chronos/app.js), in the site's own type and colours. Red is kept for feasts, for the day found and for small
+   headings: feasts were written in red in a medieval calendar, which is where "red-letter day" comes from. Everything is
+   under .chronos-app, so that nothing here reaches the page around it. */
+.chronos-app {
+  --sheet: var(--card); --ink: var(--fg); --soft: var(--muted); --edge: var(--muted);
+  --blue: var(--accent); --blue-wash: color-mix(in srgb, var(--accent) 12%, var(--card)); --on-blue: var(--accent-fg);
+  --red: var(--err); --on-red: var(--card); --old: var(--font-headings); --plain: var(--font-text); --round: 6px;
+  color: var(--ink); font: 1rem/1.5 var(--plain);
+
+  section { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  [hidden] { display: none !important; }
+  h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; border: 0; }
+  h2, h3 { font: 600 1.25rem/1.3 var(--old); text-wrap: balance; }
+  p, li, dd { overflow-wrap: anywhere; }
+  a { color: var(--blue); text-underline-offset: .18em; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 3px; }
+  h2:focus, h3:focus { outline: none; }
+  .chronos-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Controls */
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { min-height: 2.75rem; padding: .4rem 1.1rem; border: 1px solid transparent; border-radius: var(--round); cursor: pointer; }
+  .chronos-main { background: var(--blue); color: var(--on-blue); font-weight: 600; }
+  .chronos-main:hover { background: color-mix(in srgb, var(--blue) 86%, var(--ink)); }
+  .chronos-second { background: var(--sheet); border-color: var(--edge); color: var(--blue); font-weight: 600; }
+  .chronos-second:hover, .chronos-quiet:hover { background: var(--blue-wash); }
+  .chronos-quiet { background: none; color: var(--blue); padding-inline: .7rem; }
+  a.chronos-button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .4rem .7rem; border-radius: var(--round); text-decoration: none; }
+  a.chronos-button:hover { background: var(--blue-wash); }
+  button:disabled { background: none; border-color: var(--line); color: var(--soft); cursor: not-allowed; }
+  input:not([type=radio], [type=checkbox]), select, textarea {
+    width: 100%; min-height: 2.75rem; padding: .5rem .7rem;
+    background: var(--sheet); border: 1px solid var(--edge); border-radius: var(--round);
+  }
+  select:disabled { color: var(--soft); border-color: var(--line); }
+  input[type=radio], input[type=checkbox] { flex: none; width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--blue); }
+  textarea { display: block; resize: vertical; font: 1.25rem/1.4 var(--old); }
+  .chronos-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .chronos-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .8rem 1rem; }
+  .chronos-field label { display: block; margin-bottom: .2rem; font-size: .9375rem; color: var(--soft); }
+  .chronos-across { grid-column: 1 / -1; }
+  .chronos-stack { display: grid; gap: .8rem; padding-bottom: .5rem; }
+  .chronos-ticks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0 1rem; }
+  .chronos-ticks label { margin: 0; }
+  .chronos-error { color: var(--red); font-size: .9375rem; }
+  .chronos-error:empty { display: none; }
+  [aria-invalid=true] { border: 2px solid var(--red) !important; }
+  .chronos-notice { margin-bottom: 1rem; padding: .7rem 1rem; background: var(--blue-wash); border-radius: var(--round); }
+
+  /* Top of the page */
+  .chronos-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 1rem; padding-top: .7rem; }
+  .chronos-panels { display: flex; flex-wrap: wrap; margin-left: -.7rem; }
+  .chronos-views { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 1.2rem; }
+  .chronos-views a {
+    flex: 1 1 auto; display: grid; place-items: center; min-height: 2.75rem; padding: .3rem .2rem;
+    border-bottom: 3px solid transparent; margin-bottom: -1px;
+    color: var(--ink); text-decoration: none; text-align: center; font-size: .9375rem;
+  }
+  .chronos-views a:hover { background: var(--blue-wash); }
+  .chronos-views a[aria-current] { border-bottom-color: var(--red); font-weight: 600; }
+
+  /* One date */
+  .chronos-view > * + * { margin-top: 1.4rem; }
+  .chronos-question { display: grid; gap: .8rem; align-content: start; }
+  summary { display: list-item; padding: .6rem 0; min-height: 2.75rem; color: var(--blue); cursor: pointer; }
+  summary span { color: var(--ink); }
+  details .chronos-fields { padding: .3rem 0 .5rem; }
+  .chronos-examples h2 { font-size: 1.0625rem; }
+  .chronos-examples ul { list-style: none; margin-top: .4rem; }
+  .chronos-examples li + li { border-top: 1px solid var(--line); }
+  .chronos-examples a { display: block; min-height: 2.75rem; padding: .65rem 0; font: 1.0625rem/1.4 var(--old); text-decoration: none; }
+  .chronos-examples a:hover { text-decoration: underline; }
+  .chronos-private { margin-top: .9rem; color: var(--soft); font-size: .9375rem; }
+  .chronos-answer-status { margin-bottom: .6rem; color: var(--soft); }
+  .chronos-answer-status:empty { display: none; }
+  .chronos-waiting { color: var(--soft); max-width: 34rem; }
+  .chronos-waiting p + p { margin-top: .5rem; }
+
+  .chronos-reading, .chronos-refusal { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--round); padding: 1rem 1rem 1.1rem; }
+  .chronos-reading + .chronos-reading { margin-top: 1rem; }
+  .chronos-reading > * + *, .chronos-refusal > * + * { margin-top: .9rem; }
+  .chronos-rubric { color: var(--red); font: 600 1.0625rem/1.3 var(--old); }
+  .chronos-written { font: 600 clamp(1.6rem, 1.2rem + 1.7vw, 2.25rem)/1.18 var(--old); text-wrap: balance; }
+  .chronos-reading .chronos-written { margin-top: 0; }
+  .chronos-rubric + .chronos-written { margin-top: .2rem !important; }
+  .chronos-reading .chronos-style { margin-top: .25rem; color: var(--soft); }
+  .chronos-all { margin: 0 0 1rem; padding-left: 1.5rem; }
+  .chronos-all li::marker { color: var(--red); font: 600 1.125rem/1 var(--old); }
+  .chronos-all button { min-height: 2rem; padding: .2rem .3rem; background: none; color: var(--blue); font: 600 1.125rem/1.3 var(--old); text-align: left; }
+  .chronos-all button:hover { text-decoration: underline; }
+  #chronos-choose-body .chronos-asked { margin-bottom: .8rem; }
+  .chronos-reason { font-size: 1.0625rem; max-width: 42rem; }
+  .chronos-assumes h4 { margin: 0 0 .2rem; font: 600 1rem/1.4 var(--plain); }
+  .chronos-assumes ul, .chronos-refusal ul { padding-left: 1.2rem; max-width: 42rem; }
+  .chronos-assumes li + li { margin-top: .2rem; }
+  .chronos-span { display: grid; grid-template-columns: auto 1fr; gap: .1rem .9rem; }
+  .chronos-span dt { color: var(--soft); }
+  .chronos-also { display: grid; gap: .1rem .9rem; margin-top: .2rem; max-width: 42rem; }
+  .chronos-also dt { color: var(--soft); }
+  .chronos-also dd { margin-bottom: .35rem; }
+  @media (min-width: 40rem) { .chronos-also { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } .chronos-also dd { margin: 0; } }
+  .chronos-others h4 { margin: 0; font: 600 1rem/1.4 var(--plain); }
+  .chronos-others p { margin-top: .3rem; color: var(--soft); font-size: .9375rem; }
+  .chronos-machine { border-top: 1px solid var(--line); padding-top: .7rem; font-size: .9375rem; color: var(--soft); }
+  .chronos-machine h4 { margin: 0; font: inherit; font-weight: 600; }
+  .chronos-machine dl { display: grid; grid-template-columns: auto 1fr; gap: .1rem .9rem; }
+  .chronos-machine dd { font-variant-numeric: tabular-nums; }
+  .chronos-reading { scroll-margin-top: 1rem; }
+  .chronos-reading .chronos-row { gap: 0 .2rem; margin-top: .5rem; margin-left: -.7rem; }
+
+  /* The day in its week, marked in red */
+  .chronos-week { list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 27rem; text-align: center; }
+  .chronos-week li { padding: .3rem 0 .45rem; border-top: 3px solid var(--line); }
+  .chronos-week small { display: block; color: var(--soft); font-size: .8125rem; }
+  .chronos-week b { display: grid; place-items: center; width: min(2.2rem, 100%); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; font: 1.125rem/1 var(--old); font-variant-numeric: lining-nums; }
+  .chronos-week .chronos-feast b { color: var(--red); }
+  .chronos-week li::after { content: ""; display: block; width: .35rem; height: .35rem; margin: .1rem auto 0; border-radius: 50%; }
+  .chronos-week .chronos-feast::after { background: var(--red); }
+  .chronos-week .chronos-found { border-top-color: var(--red); }
+  .chronos-week .chronos-found b { background: var(--red); color: var(--on-red); font-weight: 700; }
+  .chronos-week-feasts { margin-top: .3rem !important; font-size: .9375rem; color: var(--soft); max-width: 42rem; }
+
+  /* Calendar */
+  .chronos-bar { display: flex; flex-wrap: wrap; gap: .8rem 1.5rem; align-items: end; }
+  .chronos-bar h2, .chronos-bar .chronos-error { flex-basis: 100%; }
+  .chronos-bar .chronos-year { width: 7rem; }
+  fieldset { min-width: 0; }
+  legend { padding: 0; font-size: .9375rem; color: var(--soft); }
+  fieldset label { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; margin-right: 1rem; }
+  fieldset small { color: var(--soft); font-size: .9375rem; }
+  .chronos-year-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem 1rem; }
+  .chronos-year-head h3 { font-size: 1.6rem; }
+  .chronos-facts { display: grid; gap: .1rem .9rem; margin-top: .6rem; }
+  .chronos-facts dt { color: var(--soft); }
+  .chronos-facts dd { margin-bottom: .4rem; }
+  @media (min-width: 40rem) { .chronos-facts { grid-template-columns: auto 1fr; } .chronos-facts dd { margin: 0; } }
+  .chronos-jump { display: flex; flex-wrap: wrap; margin: .6rem 0 0 -.6rem; }
+  .chronos-jump a { min-width: 2.75rem; min-height: 2.75rem; padding: 0 .6rem; display: grid; place-items: center; text-decoration: none; }
+  .chronos-jump a:hover { background: var(--blue-wash); }
+  .chronos-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 1rem; margin-top: 1rem; }
+  .chronos-month { padding: .9rem 1rem 1rem; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--round); scroll-margin-top: 1rem; }
+  .chronos-month table { width: 100%; margin-top: .4rem; border-collapse: collapse; table-layout: fixed; text-align: center; font-variant-numeric: lining-nums tabular-nums; }
+  .chronos-month th { font-weight: 400; font-size: .8125rem; color: var(--soft); }
+  .chronos-month th abbr { text-decoration: none; }
+  .chronos-month td { height: 2rem; padding: 0; }
+  .chronos-month td b { color: var(--red); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; }
+  .chronos-field small { display: block; margin-top: .25rem; max-width: 34rem; color: var(--soft); }
+  .chronos-year-head { margin-bottom: .7rem; }
+  .chronos-month td.chronos-outside { color: var(--soft); font-style: italic; }
+  .chronos-month .chronos-partial { margin-top: .4rem; font-size: .875rem; color: var(--soft); }
+  .chronos-feasts { list-style: none; margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--line); font-size: .9375rem; line-height: 1.4; }
+  .chronos-feasts li { display: grid; grid-template-columns: 1.6rem 1fr; padding: .1rem 0; }
+  .chronos-feasts b { color: var(--red); font-variant-numeric: lining-nums tabular-nums; }
+  .chronos-gap { margin-top: .4rem; font-size: .9375rem; color: var(--soft); }
+
+  /* Many dates */
+  .chronos-wide { max-width: 48rem; }
+  #chronos-lines { font-size: 1.0625rem; }
+  .chronos-many { list-style: none; border-top: 1px solid var(--line); }
+  .chronos-many:empty { border: 0; }
+  .chronos-many li { display: grid; gap: .1rem 2rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+  .chronos-many .chronos-asked { color: var(--soft); }
+  .chronos-many .chronos-found { font: 600 1.125rem/1.4 var(--old); }
+  .chronos-many .chronos-found small { font: .9375rem/1.4 var(--plain); color: var(--soft); }
+
+
+  /* A table */
+  #chronos-table-result > * + * { margin-top: 1.6rem; }
+  .chronos-table-notes { padding-left: 1.2rem; }
+  .chronos-table-notes:empty { display: none; }
+  .chronos-table-questions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: .8rem; margin-block: .8rem; list-style: none; }
+  .chronos-table-questions fieldset { height: 100%; padding: .6rem .9rem .8rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--sheet); }
+  .chronos-table-questions legend { font-weight: 600; overflow-wrap: anywhere; }
+  .chronos-table-questions legend small { font-weight: 400; }
+  .chronos-table-questions label { display: flex; gap: .6rem; align-items: baseline; min-height: 2.2rem; padding: .3rem 0; }
+  .chronos-table-questions input { translate: 0 .15rem; }
+  .chronos-table-questions small { color: var(--soft); font-size: .9375rem; }
+  .chronos-table-scroll { margin-top: .6rem; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--round); }
+  .chronos-table-scroll table { width: 100%; border-collapse: collapse; }
+  .chronos-table-scroll :is(th, td) { padding: .4rem .7rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  .chronos-table-scroll td:is(:nth-child(3), :nth-child(4)) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  /* Panels */
+  dialog {
+    width: min(42rem, 100vw); max-width: none; max-height: min(88vh, 52rem); padding: 0; overflow: hidden;
+    background: var(--sheet); color: var(--ink); border: 1px solid var(--line); border-radius: 10px;
+  }
+  dialog[open] { display: flex; flex-direction: column; }
+  dialog::backdrop { background: rgb(8 12 20 / .6); }
+  .chronos-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem .6rem .6rem 1.3rem; border-bottom: 1px solid var(--line); }
+  .chronos-dialog-head h2 { font-size: 1.4rem; }
+  .chronos-dialog-body { overflow-y: auto; overscroll-behavior: contain; padding: 1.1rem 1.3rem 1.6rem; }
+  .chronos-dialog-body h3 { margin-top: 1.5rem; font-size: 1.125rem; color: var(--red); }
+  .chronos-dialog-body h3:first-child { margin-top: 0; }
+  .chronos-dialog-body p, .chronos-dialog-body ul, .chronos-dialog-body ol, .chronos-dialog-body dl { margin-top: .4rem; }
+  .chronos-dialog-body ul, .chronos-dialog-body ol { padding-left: 1.3rem; }
+  .chronos-dialog-body li + li { margin-top: .3rem; }
+  .chronos-terms dt { font-weight: 600; }
+  .chronos-terms dd { margin-bottom: .4rem; color: var(--soft); }
+  .chronos-dialog-body .chronos-works { list-style: none; padding: 0; }
+  .chronos-works li + li { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+  .chronos-works p { margin-top: .1rem; color: var(--soft); font-size: .9375rem; }
+  @media (max-width: 40rem) {
+    dialog { width: 100vw; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+    .chronos-waiting { display: none; }
+    #chronos-view-choose .chronos-waiting { display: block; }
+    .chronos-dialog-head h2 { font-size: 1.25rem; }
+    .chronos-top { gap: 0; }
+  }
+
+  @media (min-width: 40rem) {
+    .chronos-views a { flex: none; padding-inline: 1.1rem; font-size: 1rem; }
+    .chronos-reading, .chronos-refusal { padding: 1.4rem 1.6rem; }
+    .chronos-many li { grid-template-columns: 2fr 3fr; }
+  }
+  @media (min-width: 60rem) {
+    .chronos-views { margin-bottom: 1.8rem; }
+    .chronos-ask { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto 1fr; gap: 1.6rem 3rem; }
+    .chronos-ask > * { margin-top: 0; }
+    .chronos-ask > .chronos-answer { grid-column: 2; grid-row: 1 / span 2; }
+    .chronos-ask > .chronos-examples { grid-column: 1; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    button, .chronos-views a { transition: background-color .12s; }
+  }
+  @media (forced-colors: active) {
+    .chronos-week .chronos-found b { outline: 3px solid; }
+    .chronos-week .chronos-feast::after { background: CanvasText; }
+    .chronos-views a[aria-current] { border-bottom-color: Highlight; }
+  }
+  @media print {
+    .chronos-top .chronos-panels, .chronos-views, form, .chronos-jump, .chronos-examples, .chronos-reading .chronos-row, .chronos-year-head button { display: none !important; }
+    .chronos-month, .chronos-reading { break-inside: avoid; }
+  }
+}
+html:has(.chronos-app dialog[open]) { overflow: hidden; }

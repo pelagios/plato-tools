@@ -558,6 +558,10 @@ def days_of(match):
                      "to have been still in use where the news had not come.")
         late = True
         status = "approximate"
+    if era["other_first_year"]:
+        notes.append(f"The sources disagree on the first year of this name: {era['first_year']} here, "
+                     f"{era['other_first_year']} by another count.")
+        status = max(status, "disputed", key=WORST.index)
     if match.year_sign >= 0 and (year - 4) % 60 != match.year_sign:
         raise c.ImpossibleDate("the sign of the year in the cycle of sixty does not fit its number")
     if match.gregorian and name != "gregorian":
