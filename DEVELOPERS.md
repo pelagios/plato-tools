@@ -168,40 +168,60 @@ they are tested, and the conventions to keep. For what the tools are and how to 
   (`flat-date-open`); the ten tables report a bound whose exactness `from` and `to` cannot say
   (`tables-date-exact`). `undated` alone in a table's `date` column is the tables' word for no date,
   and is read as none.
-- **Years before the common era** (#43, decided 22 December 2026; `src/lib/years.js`). PLATO's are historical:
-  `-0500` is 500 BCE, `-0001` is 1 BCE, and there is no year 0. ISO 8601 and XSD 1.1 are
-  astronomical: `0000` is 1 BCE and `-0499` is 500 BCE. A date is turned where it crosses, and only there:
+- **Dates are strict ISO 8601** (decided 29 December 2026, reversing #43's decision of 22 December that PLATO's
+  years were historical; `src/lib/years.js`). Two parts:
 
-  | Boundary | Numbering | Turned in |
+  1. **Years are astronomical.** `0000` is 1 BCE, `-0001` is 2 BCE and `-0499` is 500 BCE. The year 0 is a year
+     like any other: no check warns of it, it is typed `xsd:gYear`, it has a `refPeriod`, and LPF has it.
+  2. **Days are in the Gregorian calendar, carried back before 1582** (proleptic). The tools do not convert a
+     day, and cannot tell which calendar a file's days are in: see "29 February" below.
+
+  Linked Places Format, XSD, EDTF, schema.org and IIIF count the same way, so **no boundary converts a date**.
+  `toAstronomical`, `toHistorical`, `inYearZero`, `dateOf` and `wasUnconverted` are gone, and nothing replaces
+  them; a new boundary must pass a date on as it is.
+
+  | Boundary | What crosses |
+  |---|---|
+  | Linked Places Format, in and out: a `when`'s dates, a citation's `year` (`lpf.js`) | the date as it is; a year as a number (`-499`, `0`) is the same year as a string |
+  | RDF: a bound typed `xsd:gYear`, `date` or `dateTime` by its shape (`typedDate`, `boundDatatype`), or a plain string (`--no-typing`, JSON-LD through the context, a month); `dcat:startDate` and `endDate` | the same value either way |
+  | The Data Cube's `sdmx-dimension:refPeriod` (`refPeriod` in `cube.js`) | the same value |
+  | A gazetteer's record adopted in Chora (an LPF `when`), and shown before it is (`chora/adopt.js`, `adopt-ui.js`) | the same value |
+  | A IIIF manifest's `navDate`, as the date of a map traced (`navDateWords` in `chora/seed.js`) | the same value |
+  | `temporalCoverage` (schema.org), and DataCite's and Zenodo's coverage (`coverage` in `agora/fair.js`) | the same value |
+  | The spreadsheet tables, the flat table, a table of figures, a table of places, plain GeoJSON's properties | the same value: **a year a person types is read as ISO 8601**, and the page's words say so with an example ("-0499 for 500 BCE"). Nothing typed is ever shifted |
+  | The LP-TSV template, read as a table of places | the same value. Its documentation (`tsv_0.5.md`, in the Linked Places Format repository) calls `start` and `end` ISO 8601 and yet gives "-320 for 320 BCE", which ISO 8601 writes `-0319`. The tools follow the first and do not shift: `-320` is kept as `-0320` (`test/hermes-lptsv-roles.test.js`). Not settled with the format's maintainers |
+  | A third party's file read as a table or as TEI (Pleiades' `minDate`, an EpiDoc `notBefore-custom`) | the same value, whatever numbering its maker used: the tools cannot know it |
+  | WHG's search (a Scope's years) | typed and shown as ISO 8601 (`-499` is "500 BCE"), and sent as typed. #43 reported that WHG counts historically (not verified here): if so, a Scope's bound before the common era is a year out at WHG. Not settled |
+  | Wikidata: an item's description (`500 BCE`), from the stored years by `displayDates`; no date is read from it, and no dated statement written but the day it was looked at | words |
+
+  **As a person reads it**, a stored year BCE is in words, one more than the stored year's size, by `displayDate`,
+  `displayDates` (a range), `displayEnds`, `displayLabel` and `displayEdtf` in the same file: `-0499` is "500 BCE",
+  `0000` is "1 BCE", `-0043-03-15` is "15 March 44 BCE", and ranges are "500–200 BCE", "50 BCE–70 CE". On a
+  published site's pages (`agora/site/html.js`), Chora's card, timeline and adopt panel, a place's own row in the
+  review (`krisis/evidence.js`), a Scope's years and a Wikidata description. A date of the common era and deep
+  time (a year of `-100000` or earlier, a round figure) are written as stored; so is every date in a file, in an
+  attribute a program reads, and in a box it is typed into. A label in the source's words stays; one that only
+  repeats the stored years ("-499") is written as they are.
+
+  **29 February.** `daysIn` in `engine/impossible.js` accepts 29 February in every fourth year up to 1923,
+  which is wherever the Julian calendar has it, and so more than the Gregorian (which lacks it in 1700, 1500 and
+  -100). That is deliberate: files written before this rule hold Julian days (`1700-02-29` is a good English
+  date), and nothing in a file says which calendar its days are in, so the check cannot call one impossible.
+  Before the common era the leap years are 0 (1 BCE), -4 (5 BCE), -8 and so on.
+
+  **Files written before this rule.** Nothing in a file says how its years were counted, so no reader shifts a
+  year. What a user has, and what to do:
+
+  | The file | Its years BCE, read now | What to do |
   |---|---|---|
-  | Linked Places Format, in and out: a `when`'s dates, a citation's `year` | astronomical | `lpf.js` (`bound`, `timespanToLpf`, `citationsToSources`, `citationYear`) |
-  | RDF: a bound typed `xsd:gYear`, `gYearMonth`, `date`, `dateTime` or `dateTimeStamp`; `dcat:startDate` and `endDate` read back | astronomical | `typedDate` in `json2rdf.js`, `dateOf` in `rdf2json.js` |
-  | RDF: a bound that is a plain string (`--no-typing`, JSON-LD through the context, a month) | PLATO's | not turned |
-  | The Data Cube's `sdmx-dimension:refPeriod` | astronomical | `refPeriod` in `cube.js` |
-  | A gazetteer's record adopted in Chora (an LPF `when`), and shown before it is | astronomical | `chora/adopt.js`, `adopt-ui.js` |
-  | A IIIF manifest's `navDate`, as the date of a map traced | astronomical | `navDateWords` in `chora/seed.js` |
-  | `temporalCoverage` (schema.org), and DataCite's and Zenodo's coverage | astronomical | `coverage` in `agora/fair.js` |
-  | The spreadsheet tables, the flat table, a table of figures | PLATO's | not turned |
-  | A table of places, and plain GeoJSON's properties | PLATO's | not turned |
-  | The LP-TSV template, read as a table of places | historical | not turned: its documentation (`tsv_0.5.md`, in the Linked Places Format repository) asks for "a negative integer, e.g. -320 for 320 BCE", though it calls `start` and `end` ISO 8601; `test/hermes-lptsv-roles.test.js` |
-  | WHG's search (a Scope's years) | historical, as #43 reports | not turned |
-  | Wikidata: an item's description (`500 BCE`); no date is read from it, and no dated statement written but the day it was looked at | words | not turned |
+  | PLATO JSON, the spreadsheet tables, a flat table, untyped RDF, written at any time before this change with `-0500` meaning 500 BCE | one year too early | in a copy, add one to each year before the common era: `-0500` becomes `-0499`, `-0001` becomes `0000` |
+  | Typed RDF (a published site's `.nt.gz` among it) or LPF that the tools wrote before 23 December 2026 | one year too early (they had the same years as the JSON) | the same; or write them again from the corrected JSON |
+  | Typed RDF or LPF that the tools wrote between 23 and 29 December 2026 (commits c69212ed to this change) | right: they were converted to ISO 8601 as they were written | nothing. Reading one with these tools and writing PLATO JSON gives a corrected file |
+  | Any file whose years BCE were written as ISO 8601 has them (and warned of for its year 0 in that week) | right | nothing |
+  | A day before 1582, or an English day before 14 September 1752, in the source's Julian calendar | not ISO 8601's day | convert the day (PLATO's `scripts/gregorian_days.py`), and keep the source's wording in `sourceLabel` |
 
-  **As a person reads it**, a stored year BCE is in words, by `displayDate`, `displayDates` (a range) and
-  `displayLabel` in the same file: "500 BCE", "15 March 44 BCE", "500–200 BCE", "50 BCE–70 CE". On a published site's
-  pages (`agora/site/html.js`), Chora's card, timeline and adopt panel, a place's own row in the review
-  (`krisis/evidence.js`) and a Scope's years. A date of the common era, deep time and the year 0 are written as
-  stored; so is every date in a file, in an attribute a program reads, and in a box it is typed into. A label in the
-  source's words stays; one that only repeats the stored years ("-500") is written as they are.
-
-  A year of `-100000` or earlier is never turned, in either direction: it is a round figure, and WHG does the same, as #43 reports (not verified here).
-  So a PLATO date always comes back from another format as it went; of the other formats' years only
-  `-99999` does not, being read as `-100000`. Only the year is turned: a day stays the day it was, in whatever
-  calendar the source used. A date in the year 0 in PLATO data is warned of (`date-year-zero`), is given no
-  datatype in RDF, has no `refPeriod`, and is left out of LPF and reported (`lpf-year-zero`), since nobody can say which year was meant.
-  Typed RDF (a published site's `.nt.gz` among it) and LPF with years BCE that the tools wrote before 23 December 2026
-  read a year early now: write them again from the PLATO JSON or the tables. The version check says so
-  where it meets one, and a revision refuses it (see The version check, below). `test/years.test.js` has each boundary both ways.
+  The version check says when one version looks like the first two rows, and a revision refuses it (see The
+  version check, below). `test/years.test.js` has each boundary both ways, with 1 BCE, 2 BCE, 500 BCE and a day.
 - **What the LPF reader does not read** is reported by name (`lpf-member`; `READS` in `lpf.js` lists
   what it does, so a member read from now on is added there). A prefixed identifier goes through
   `canonicalAddress`, so `wd:Q84` and `gn:2643743` become the addresses every other reader gives them;
@@ -1284,7 +1304,7 @@ conversion, for what the JSON Schema cannot say. Its words are in `CHECK_TEXT` (
   it has problems of its own, and Chora's save (`save.js`), whose drawings go to the first of the two, makes this
   one a warning, or its file would be refused by the locating of places and by the workflow's step.
 - **The rest are warnings**: a date no calendar has (29 February is allowed in a Julian leap year up
-  to 1923, which before the common era is 1 BCE, 5 BCE, 9 BCE and so on), a date in the year 0 (see Years before the common era, above), a start after its end (1300 is not after
+  to 1923, though PLATO's days are Gregorian, since a file's calendar cannot be told: see Dates are strict ISO 8601, above), a start after its end (1300 is not after
   1300-05-01) or bounds out of order (only a start's latest and an end's earliest may cross), a position off the earth, one that would be on it the other way round, a `reprPoint`
   far from its shape that would be in it the other way round, a ring not closed, a place matched with
   itself or `ContainedIn` itself, and one source's address with two titles (not in LPF, whose
@@ -1315,17 +1335,20 @@ What it reports, and why, is in the guide:
   (`licence-changed`), where the earlier is published, and not for another spelling of the same address
   (http, a last slash): the one change to a dataset's description of itself that changes what a reader
   may do with it.
-- **Years BCE a year out** (#43). Typed RDF and LPF that the tools wrote before 23 December 2026 have PLATO's year
-  where those formats count another, so each year BCE reads one too early. A version read from RDF or
-  LPF (`wasUnconverted` in `lib/years.js`) is therefore also digested with its years BCE a year later
-  (`aYearLater`; the ledger's table `m`), and what the other version says exactly so is reported as
-  `years-one-out`, a warning beside the changes it accounts for, naming the version at fault. The same difference between
-  two versions given as JSON or tables, which never had the fault, is a correction and is not remarked on.
+- **Years BCE a year out.** A file written while PLATO's years were historical (`-0500` for 500 BCE; see Dates
+  are strict ISO 8601, above, for which files those are) reads each year BCE one too early. It may be either
+  version, in any format, so every version is also digested with its years BCE a year later (`aYearLater` in
+  `lib/years.js`: `-0500` to `-0499`, `-0001` to `0000`; the ledger's table `m`), and what the other version says
+  exactly so is reported as `years-one-out`, a warning beside the changes it accounts for, naming the version
+  with the earlier years. The message says what to do: in a copy of that file, add one to each year BCE.
   `revise.js` looks for the same, place by place, before it replaces anything, and refuses
   (`years-one-out`, an error): otherwise every date BCE in the release would be superseded. It looks in
   every record of a place given twice, and takes the attestations of one address together as well as each
-  alone, since in RDF they are one node. Untyped RDF
-  never had the fault either, but is not told apart; giving the JSON gets past a wrong guess.
+  alone, since in RDF they are one node. **A date really corrected by exactly one year, before the common era,
+  cannot be told from this**: the version check warns of it too (and still reports the change), and a revision
+  refuses it. Until 29 December 2026 only RDF and LPF were suspected, and the same difference between two JSON
+  files was taken as a correction; that way out is gone, because JSON is now the likeliest file to be a year
+  out. A correction by more than a year, or in the common era, is taken as before.
 - **Facets by address.** A named node that an earlier attestation points to by `attests_*` (other
   than `attests_about`) or `has_citation` is part of what it says (PLATO's `plato:Gazetteer`), so a
   lost statement about it is a breach, and an added one a warning. A facet no longer described that
