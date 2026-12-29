@@ -10506,7 +10506,7 @@ def front_page_checks(browser, url):
             own = page.eval_on_selector_all('#toolbox .tool .label .greek-name', 'es => es.map((e) => e.textContent.trim())')
             return ([(g['heading'], g['cards']) for g in got] == want and all(g['visible'] and g['list'] for g in got) and every == 12
                     and first == {'name': 'Guided steps', 'coming': False, 'link': True}
-                    and own == ['Methodos', 'Hermes', 'Elenchos', 'Metaphrasis', 'Arithmos', 'Krisis', 'Chora', 'Agora', 'Mneme']
+                    and own == ['Methodos', 'Hermes', 'Chronos', 'Elenchos', 'Metaphrasis', 'Arithmos', 'Krisis', 'Chora', 'Agora', 'Mneme']
                     and chose == {'hash': '#tool=check', 'tool': 'check', 'current': ['check']}
                     and vw == 1200 and rows.get('start') == rows.get('in') and rows.get('publish') == rows.get('explore')
                     and rows['in'] < rows['check'] < rows['locate'] < rows['publish'] and one_column), {'groups': got, 'first card': first, 'cards': every, 'Elenchos chosen': chose, 'heading tops at 1200 px': rows, 'width': vw, 'the rail at 1280 px (top, left)': rail}
@@ -10576,7 +10576,7 @@ def front_page_checks(browser, url):
             guide = 'https://plato.pelagios.org/guide/'
             by = {c['name']: c for c in opened}
             chora, krisis, peripleo, methodos = by.get('Map', {}), by.get('Find in gazetteers', {}), by.get('Peripleo', {}), by.get('Guided steps', {})
-            ok = (len(closed) == 11 and all(c['has'] and not c['open'] and c['said'] == 'More' and c['body'] == 0 and c['named'] and not c['insideLink'] for c in closed)
+            ok = (len(closed) == 12 and all(c['has'] and not c['open'] and c['said'] == 'More' and c['body'] == 0 and c['named'] and not c['insideLink'] for c in closed)
                   and all(c['open'] and c['said'] == 'Less' and c['body'] > 60 for c in opened) and kept
                   and all(c['links'] and c['links'][-1].startswith(guide) for c in opened if c['name'] not in ('Peripleo', 'Guided steps', GEOREF_NAME))   # the map-image tool has no page in the guide yet and peripleo.get('links') == []
                   and methodos.get('links') == ['https://github.com/pelagios/plato-tools/issues']
