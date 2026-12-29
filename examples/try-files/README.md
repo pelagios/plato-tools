@@ -116,6 +116,16 @@ page's file box, they are refused, because they are maps, not datasets of places
 `scale-5000.jsonl.gz`: 5,000 made-up places at random points in a box around Britain (210 KB gzipped), for trying size. Check:
 no problems; 5,000 places, 5,000 attestations (about a second on the command line).
 
+## 10-dates (Chronos)
+
+`deeds.csv` (made for this set) has nine dates as sources write them. On the page, open **Read a historical date**, then **Table**; on
+the command line, `plato-tools dates --column date deeds.csv`.
+
+| Settings | Expect |
+|---|---|
+| as they are | 3 of 9 rows read; 3 wait for you to choose a reading (two of them ask the same, and one choice settles both); 2 could not be read; 1 has no date |
+| `country` given as the column of places | 4 of 9 rows read; 2 wait, since Scotland began its year on 1 January from 1600 |
+
 ## 9-workflows
 
 A **workflow** leads you through the tools step by step. Start **Map your data** with the button at the

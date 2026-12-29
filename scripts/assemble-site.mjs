@@ -11,7 +11,7 @@
 // published anywhere any more; these pages only keep the old links working.
 //
 //   /index.html   PLATO's own root page as published, with one script put first in it: an address with a
-//                 query, or with a fragment that is the tools' (#chora, #tool=check, #methodos,
+//                 query, or with a fragment that is the tools' (#chora, #chronos, #tool=check, #methodos,
 //                 #whg-shared=<token>), goes to /tools/ with the same query and fragment. Anything else is
 //                 PLATO's page's to decide. While PLATO's page is still the plain refresh to index-en.html
 //                 (or there is none), the page is written here instead: no fragment, to guide/; a fragment
@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 // The fragments that are the tools' (src/app.js: toolFromHash, choraInHash, sharedToken, #methodos). PLATO's
 // specification has no anchor of these names (its terms' anchors are the terms' names).
 const TOOLS_FRAGMENT = `var s=location.search,h=location.hash,k;try{k=new URLSearchParams(h.slice(1))}catch(e){k=null}
-var tools=!!s||!!k&&(k.has('chora')||k.has('tool')||k.has('methodos')||k.has('whg-shared'));`;
+var tools=!!s||!!k&&(k.has('chora')||k.has('chronos')||k.has('tool')||k.has('methodos')||k.has('whg-shared'));`;
 
 // Put first in PLATO's page. After sending the address to the tools it has the rest of the page read as
 // text (<plaintext>), so that no refresh or script further down sends it anywhere else afterwards.

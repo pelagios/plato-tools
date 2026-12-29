@@ -1,0 +1,651 @@
+{
+ "about": "Wordings asked for by other work, and faults that it reported.",
+ "cases": [
+  {
+   "id": "twice-midsummer",
+   "wording": "Tuesday before Midsummer, 20 June, 14 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1340-06-20",
+     "to": "1340-06-20"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "twice-assumption",
+   "wording": "Friday before the Assumption, 12 August, 17 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1289-08-12",
+     "to": "1289-08-12"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "twice-whitsunday",
+   "wording": "Thursday after Whitsunday [27 May] 33 Henry III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1249-05-27",
+     "to": "1249-05-27"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "twice-ascension",
+   "wording": "Friday after Ascension day [3 June] 45 Henry III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1261-06-03",
+     "to": "1261-06-03"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "twice-all-saints",
+   "wording": "Sunday after All Saints [6 November] 52 Henry III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1267-11-06",
+     "to": "1267-11-06"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "twice-epiphany",
+   "wording": "Thursday, the octaves of Epiphany, to wit, on 13 January, 7 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1334-01-13",
+     "to": "1334-01-13"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "twice-namely",
+   "wording": "Thursday in Whitsun week, namely 6 June 44 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1370-06-06",
+     "to": "1370-06-06"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "twice-differ",
+   "wording": "Friday before the Assumption, 13 August, 17 Edward I",
+   "expect": [],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026",
+   "note": "The Friday was the 12th: the two halves do not agree",
+   "refuse": true
+  },
+  {
+   "id": "conception-alone",
+   "wording": "Sunday the feast of the Conception, 19 Edward II",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1325-12-08",
+     "to": "1325-12-08"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "conception-after",
+   "wording": "Wednesday after the Conception, 1 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1327-12-09",
+     "to": "1327-12-09"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "nativity-virgin",
+   "wording": "Friday after the Nativity of the Virgin, 26 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1352-09-14",
+     "to": "1352-09-14"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "martin-november",
+   "wording": "The morrow of St Martin in November, 12 Edward II",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1318-11-12",
+     "to": "1318-11-12"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "lent-week-1",
+   "wording": "Tuesday in the first week of Lent, 21 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1347-02-20",
+     "to": "1347-02-20"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "N. H. Nicolas, p. 118: the Latin weeks are named from the Sunday that begins them. Asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "lent-week-3",
+   "wording": "Monday in the third week of Lent, 37 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1363-03-06",
+     "to": "1363-03-06"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "N. H. Nicolas, p. 118: the Latin weeks are named from the Sunday that begins them. Asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "before-lent",
+   "wording": "Saturday before Lent, 20 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1292-02-16",
+     "to": "1292-02-16"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "whitsunweek",
+   "wording": "Friday in Whitsunweek, 28 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-06-03",
+     "to": "1300-06-03"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "month-from-easter",
+   "wording": "Sunday a month from Easter day, 19 Edward II",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1326-04-20",
+     "to": "1326-04-20"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "edmund-king-monday",
+   "wording": "Monday after St. Edmund the King, 20 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1291-11-26",
+     "to": "1291-11-26"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026",
+   "note": "The fault: 17 November 1292, after the archbishop, was also given"
+  },
+  {
+   "id": "edmund-king-friday",
+   "wording": "Friday after St. Edmund the King, 20 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1291-11-23",
+     "to": "1291-11-23"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "edmund-king-martyr",
+   "wording": "Monday before St. Edmund the King and Martyr, 20 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1292-11-17",
+     "to": "1292-11-17"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "bennet",
+   "wording": "Friday after St. Bennet, 17 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1289-03-25",
+     "to": "1289-03-25"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "bennet-translation",
+   "wording": "Tuesday after the Translation of St. Bennet, 44 Henry III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1260-07-13",
+     "to": "1260-07-13"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "late-katherine",
+   "wording": "Wednesday before St. Katherine, 57 Henry III",
+   "expect": [],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026",
+   "note": "After the king had died. The refusal names the day that would be meant",
+   "refuse": true
+  },
+  {
+   "id": "nameless-day",
+   "wording": "day, 11 Edward I",
+   "expect": [],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026",
+   "refuse": true
+  },
+  {
+   "id": "leo",
+   "wording": "St. Leo the Pope, 16 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1288-06-28",
+     "to": "1288-06-28"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "nicholas-confessor",
+   "wording": "St. Nicholas the Confessor, 16 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1287-12-06",
+     "to": "1287-12-06"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "edmund-confessor",
+   "wording": "St. Edmund the Confessor, 16 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1288-11-16",
+     "to": "1288-11-16"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "wilfrid-york",
+   "wording": "St. Wilfrid Archbishop of York, 16 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1288-10-12",
+     "to": "1288-10-12"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "nativity-mary-virgin",
+   "wording": "the Nativity of St. Mary the Virgin, 16 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1288-09-08",
+     "to": "1288-09-08"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "gordian",
+   "wording": "SS. Gordianus and Epimachus, 16 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1288-05-10",
+     "to": "1288-05-10"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "tecla",
+   "wording": "Wednesday St. Tecla, 23 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1349-09-23",
+     "to": "1349-09-23"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "souls",
+   "wording": "Thursday after the Commemoration of Souls, 37 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1363-11-09",
+     "to": "1363-11-09"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "quasimodo-geniti",
+   "wording": "the Sunday when Quasimodo geniti is sung, 16 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1288-04-04",
+     "to": "1288-04-04"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "martin-yeme",
+   "wording": "St. Martin in Yeme, 29 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1355-11-11",
+     "to": "1355-11-11"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "middle-lent",
+   "wording": "Sunday in the middle of Lent, 26 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1352-03-18",
+     "to": "1352-03-18"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "commencement",
+   "wording": "1 June, at the commencement of 10 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1282-06-01",
+     "to": "1282-06-01"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "term-asked",
+   "wording": "Easter 34 Eliz",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1592-04-12",
+     "to": "1592-05-08"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "J. E. W. Wallis, English Regnal Years and Titles (1921), p. 84, for the term Asked for by another project, 29 December 2026",
+   "law_term": true
+  },
+  {
+   "id": "term-not-asked",
+   "wording": "Easter 34 Eliz",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1592-03-26",
+     "to": "1592-03-26"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "exeunte-30",
+   "wording": "tertia die exeunte mense Septembris 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-09-28",
+     "to": "1300-09-28"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "N. H. Nicolas, p. 119"
+  },
+  {
+   "id": "exeunte-31",
+   "wording": "Tertia die exeunte Octobris 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-10-29",
+     "to": "1300-10-29"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "N. H. Nicolas, p. 119"
+  },
+  {
+   "id": "exeunte-15",
+   "wording": "xv die exeunte Januario 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-01-17",
+     "to": "1300-01-17"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "N. H. Nicolas, p. 32 note",
+   "year_begins": "01-01"
+  },
+  {
+   "id": "intrante",
+   "wording": "Die xiv. intrante Maio 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-05-14",
+     "to": "1300-05-14"
+    }
+   ],
+   "source": "Calendar of Inquisitions Post Mortem (wording); the day by the feast in N. H. Nicolas, The Chronology of History (1833), and the weekday by the convertdate library",
+   "source_place": "N. H. Nicolas, p. 119"
+  },
+  {
+   "id": "month-first-july-3-1552",
+   "wording": "July 3 1552",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1552-07-03",
+     "to": "1552-07-03"
+    }
+   ],
+   "source": "Calendar of Patent Rolls, Henry III, vol. 1 (the order of the words)",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "month-first-july-3-1233",
+   "wording": "July 3 1233",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1233-07-03",
+     "to": "1233-07-03"
+    }
+   ],
+   "source": "Calendar of Patent Rolls, Henry III, vol. 1 (the order of the words)",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "month-first-july-2-1234",
+   "wording": "July 2 1234",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1234-07-02",
+     "to": "1234-07-02"
+    }
+   ],
+   "source": "Calendar of Patent Rolls, Henry III, vol. 1 (the order of the words)",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "month-first-july-iii-1552",
+   "wording": "July iii 1552",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1552-07-03",
+     "to": "1552-07-03"
+    }
+   ],
+   "source": "Calendar of Patent Rolls, Henry III, vol. 1 (the order of the words)",
+   "source_place": "asked for by another project, 29 December 2026"
+  },
+  {
+   "id": "mar-queen-mary",
+   "wording": "10 June 1 Mar",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1554-06-10",
+     "to": "1554-06-10"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 37"
+  },
+  {
+   "id": "rome-apud-petrum",
+   "wording": "Datum Rome apud Sanctum Petrum vij id. Januarii, pontificatus nostri anno secundo [Johannis XXIII]",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1412-01-07",
+     "to": "1412-01-07"
+    }
+   ],
+   "source": "tests/real_dates/europe.csv",
+   "source_place": "number 14"
+  },
+  {
+   "id": "mil-quatre-cens",
+   "wording": "le IIe jour d'avril, l'an de grâce mil quatre cens et huit, avent Pasques",
+   "place": "france",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1409-04-02",
+     "to": "1409-04-02"
+    }
+   ],
+   "source": "tests/real_dates/europe.csv",
+   "source_place": "number 23"
+  },
+  {
+   "id": "david-ii-late",
+   "wording": "27 July 37 David II",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1365-07-27",
+     "to": "1365-07-27"
+    },
+    {
+     "calendar": "julian",
+     "from": "1366-07-27",
+     "to": "1366-07-27"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "pp. 337-338"
+  }
+ ]
+}

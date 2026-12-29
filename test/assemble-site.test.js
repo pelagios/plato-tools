@@ -28,7 +28,7 @@ test('the root page: PLATO\'s own with the forwarding first in it, or written he
   assert.equal(rootPage(OLD), ROOT_PAGE);
   assert.equal(rootPage(null), ROOT_PAGE);
   assert.equal(rootPage(NEW), '<!DOCTYPE html>' + FORWARD_SCRIPT + NEW.slice('<!DOCTYPE html>'.length));
-  for (const page of [ROOT_PAGE, FORWARD_SCRIPT]) for (const k of ['chora', 'tool', 'methodos', 'whg-shared']) assert.ok(page.includes(`k.has('${k}')`), k);
+  for (const page of [ROOT_PAGE, FORWARD_SCRIPT]) for (const k of ['chora', 'chronos', 'tool', 'methodos', 'whg-shared']) assert.ok(page.includes(`k.has('${k}')`), k);
   assert.match(ROOT_PAGE, /'index-en\.html'\+h:'guide\/'/);
   for (const page of [ROOT_PAGE, FORWARD_SCRIPT, NOT_FOUND_PAGE]) assert.doesNotMatch(page, /pelagios\.org/, 'no address is written into the pages: they work wherever the site is');
 });

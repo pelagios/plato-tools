@@ -6,6 +6,7 @@ import { choose, files, input } from './files.js';
 import { keepChoice } from './kept.js';
 import { tool, setHash, focusStep1 } from './tools.js';
 import { leaveGeoref } from './georef-panel.js';
+import { leaveChronos } from './chronos-panel.js';
 import { methodos } from './methodos-host.js';
 import { foldFiles } from './workflow-layout.js';
 import { refusedToo, whgLookup } from './lookup-service.js';
@@ -27,7 +28,7 @@ export const choraInHash = () => { try { return new URLSearchParams(location.has
 export async function openChora() {
   if (choraShown()) return;
   $('chora').hidden = false; document.body.dataset.chora = ''; toolsShown(false); methodos?.mapShown();
-  leaveGeoref();   // one of the two in the centre at a time
+  leaveGeoref(); leaveChronos();   // one of them in the centre at a time
   $('toolbox').querySelector('.tool-link[href="#chora"]')?.setAttribute('aria-current', 'true');   // its card marked, as a tool's is when chosen
   if (files.length && input?.format && input.reason === undefined) foldFiles(true);   // step 1, its file recognised: one line above the map
   setHash(tool);

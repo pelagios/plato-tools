@@ -1,0 +1,83 @@
+country,event,wording,month,leap,day,western,calendar,set_aside,source,quote
+korea,birth of Heonjong,음력 6월 27일,6,0,27,1084-08-01,julian,,https://ko.wikipedia.org/wiki/%ED%97%8C%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"1084년 8월 7일 (음력 6월 27일), 율리우스력 8월 1일"
+korea,death of Heonjong,윤2월 19일,2,1,19,1097-04-04,julian,,https://ko.wikipedia.org/wiki/%ED%97%8C%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"1097년 4월 10일 (윤2월 19일), 율리우스력 4월 4일"
+korea,court debates Yun Seondo's release,음력 윤4월 17일,4,1,17,1667-06-08,unstated,,https://ko.wikipedia.org/wiki/%EC%9C%A4%EC%84%A0%EB%8F%84,1667년 6월 8일(음력 윤4월 17일)
+korea,birth of Prince Yeongsan,음력 윤9월 24일,9,1,24,1490-11-06,unstated,,https://ko.wikipedia.org/wiki/%EC%98%81%EC%82%B0%EA%B5%B0_(%EC%99%95%EC%A1%B1),1490년 11월 6일(음력 윤9월 24일)
+korea,death of Crown Prince Sado,음력 윤5월 21일,5,1,21,1762-07-01,unstated,The page gives the Julian day (New Style 12 July 1762).,https://ko.wikipedia.org/wiki/%EC%9E%A5%EC%A1%B0_(%EC%A1%B0%EC%84%A0),1762년 7월 1일 (음력 윤5월 21일)
+korea,birth of Crown Prince Sado,음력 1월 21일,1,0,21,1735-02-13,unstated,,https://ko.wikipedia.org/wiki/%EC%9E%A5%EC%A1%B0_(%EC%A1%B0%EC%84%A0),1735년 2월 13일(음력 1월 21일)
+korea,birth of Deposed Queen Yun,음력 윤6월 1일,6,1,1,1455-07-15,unstated,,https://ko.wikipedia.org/wiki/%ED%8F%90%EB%B9%84_%EC%9C%A4%EC%94%A8,1455년 7월 15일 (음력 윤6월 1일)
+korea,birth of Gojong of Goryeo,음력 1월 18일,1,0,18,1192-02-03,julian,,https://ko.wikipedia.org/wiki/%EA%B3%A0%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"1192년 2월 10일(음력 1월 18일), 율리우스력 2월 3일"
+korea,accession of Gojong of Goryeo,음력 8월 10일,8,0,10,1213-08-27,julian,,https://ko.wikipedia.org/wiki/%EA%B3%A0%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"1213년 9월 3일(음력 8월 10일), 율리우스력 8월 27일"
+korea,birth of Gongmin,음력 5월 6일,5,0,6,1330-05-23,julian,,https://ko.wikipedia.org/wiki/%EA%B3%B5%EB%AF%BC%EC%99%95,"1330년 5월 31일 (음력 5월 6일), 율리우스력 5월 23일"
+korea,death of Gongmin,음력 9월 22일,9,0,22,1374-10-27,julian,,https://ko.wikipedia.org/wiki/%EA%B3%B5%EB%AF%BC%EC%99%95,"1374년 11월 4일 (음력 9월 22일, 율리우스력 10월 27일)"
+korea,accession of Gongmin,음력 1351년 12월 27일,12,0,27,1352-01-14,julian,,https://ko.wikipedia.org/wiki/%EA%B3%B5%EB%AF%BC%EC%99%95,"1352년 1월 22일(음력 1351년 12월 27일, 율리우스력 1352년 1월 14일)"
+korea,death of Gwangjong,음력 5월 23일,5,0,23,0975-07-04,julian,,https://ko.wikipedia.org/wiki/%EA%B4%91%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"975년 7월 9일 (음력 5월 23일, 율리우스력 7월 4일"
+korea,accession of Gwangjong,음력 3월 13일,3,0,13,0949-04-13,julian,,https://ko.wikipedia.org/wiki/%EA%B4%91%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"949년 4월 18일(음력 3월 13일, 율리우스력 4월 13일)"
+korea,birth of Deokjong,음력 5월 2일,5,0,2,1016-06-09,julian,,https://ko.wikipedia.org/wiki/%EB%8D%95%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"1016년 6월 15일 (음력 5월 2일), 율리우스력 6월 9일"
+korea,death of Deokjong,음력 9월 17일,9,0,17,1034-10-31,julian,,https://ko.wikipedia.org/wiki/%EB%8D%95%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"1034년 11월 6일 (음력 9월 17일), 율리우스력 10월 31일"
+korea,death of Munjong of Goryeo,음력 7월 18일,7,0,18,1083-09-02,julian,,https://ko.wikipedia.org/wiki/%EB%AC%B8%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"1083년 9월 8일 (음력 7월 18일), 율리우스력 9월 2일"
+korea,accession of Munjong of Goryeo,음력 5월 18일,5,0,18,1046-06-24,julian,,https://ko.wikipedia.org/wiki/%EB%AC%B8%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"1046년 6월 30일 (음력 5월 18일), 율리우스력 6월 24일"
+korea,birth of Sukjong of Goryeo,음력 7월 28일,7,0,28,1054-09-02,julian,,https://ko.wikipedia.org/wiki/%EC%88%99%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"1054년 9월 8일 (음력 7월 28일), 율리우스력 9월 2일"
+korea,death of Sukjong of Goryeo,음력 10월 2일,10,0,2,1105-11-10,julian,,https://ko.wikipedia.org/wiki/%EC%88%99%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"1105년 11월 17일 (음력 10월 2일), 율리우스력 11월 10일"
+korea,birth of Sunjong of Goryeo,1047년 음력 12월 9일,12,0,9,1047-12-28,julian,,https://ko.wikipedia.org/wiki/%EC%88%9C%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"1048년 1월 3일 (1047년 음력 12월 9일), 율리우스력 1047년 12월 28일"
+korea,death of Sunjong of Goryeo,음력 10월 23일,10,0,23,1083-12-05,julian,,https://ko.wikipedia.org/wiki/%EC%88%9C%EC%A2%85_(%EA%B3%A0%EB%A0%A4),"1083년 12월 11일 (음력 10월 23일), 율리우스력 12월 5일"
+korea,birth of Myeongjong of Goryeo,음력 10월 17일,10,0,17,1131-11-08,unstated,,https://ko.wikipedia.org/wiki/%EB%AA%85%EC%A2%85_(%EA%B3%A0%EB%A0%A4),1131년 11월 8일 (음력 10월 17일)
+korea,birth of Seongjong of Goryeo,960년 음력 12월 26일,12,0,26,0961-01-15,unstated,,https://ko.wikipedia.org/wiki/%EC%84%B1%EC%A2%85_(%EA%B3%A0%EB%A0%A4),961년 1월 15일 (960년 음력 12월 26일)
+korea,birth of Gongyang,음력 2월 5일,2,0,5,1345-03-09,unstated,,https://ko.wikipedia.org/wiki/%EA%B3%B5%EC%96%91%EC%99%95,1345년 3월 9일 (음력 2월 5일)
+korea,birth of Sejong,태조 6년 음력 4월 10일,4,0,10,1397-05-15,unstated,,https://ko.wikipedia.org/wiki/%EC%84%B8%EC%A2%85,1397년(태조 6년) 5월 15일(음력 4월 10일)
+korea,death of Sejong,음력 2월 17일,2,0,17,1450-03-30,unstated,,https://ko.wikipedia.org/wiki/%EC%84%B8%EC%A2%85,1450년 3월 30일 (음력 2월 17일)
+korea,Battle of Myeongnyang,1597년(선조 30) 음력 9월 16일,9,0,16,1597-10-26,unstated,"By the Chinese months. The Korean months, after the Korea Astronomy Observatory, give 25 October, as does the abstract of a Korean paper (koreascience.kr, JAKO201124359116088).",https://ko.wikipedia.org/wiki/%EB%AA%85%EB%9F%89_%ED%95%B4%EC%A0%84,1597년(선조 30) 음력 9월 16일(양력 10월 26일)
+korea,Yi Sun-sin collects ships at Hoeryeongpo,음력 8월 18일,8,0,18,1597-09-28,unstated,,https://ko.wikipedia.org/wiki/%EB%AA%85%EB%9F%89_%ED%95%B4%EC%A0%84,1597년 9월 28일(음력 8월 18일)
+korea,Japanese attack on Busanpo,음력 4월 13일,4,0,13,1592-05-23,unstated,,https://ko.wikipedia.org/wiki/%EC%9D%B4%EC%88%9C%EC%8B%A0,1592년(선조) 5월 23일(음력 4월 13일)
+korea,Battle of Okpo,음력 5월 7일,5,0,7,1592-06-16,unstated,,https://ko.wikipedia.org/wiki/%EC%9D%B4%EC%88%9C%EC%8B%A0,1592년 6월 16일(음력 5월 7일)
+korea,birth of Injo,음력 11월 7일,11,0,7,1595-12-07,unstated,,https://ko.wikipedia.org/wiki/%EC%9D%B8%EC%A1%B0,1595년 12월 7일(음력 11월 7일)
+korea,Injo coup,광해군 15년 음력 3월 12일,3,0,12,1623-04-11,unstated,,https://ko.wikipedia.org/wiki/%EC%9D%B8%EC%A1%B0,1623년 4월 11일(광해군 15년 음력 3월 12일)
+korea,start of the Manchu invasion,1636년 12월 8일,12,0,8,1637-01-03,unstated,,https://ko.wikipedia.org/wiki/%EB%B3%91%EC%9E%90%ED%98%B8%EB%9E%80,1636년 12월 8일(양력 1637년 1월 3일)
+korea,death of Cheoljong,1863년(철종 14) 12월 8일,12,0,8,1864-01-04,unstated,The page gives the Julian day (New Style 16 January 1864).,https://ko.wikipedia.org/wiki/%EA%B3%A0%EC%A2%85_(%EB%8C%80%ED%95%9C%EC%A0%9C%EA%B5%AD),1863년(철종 14) 12월 8일(양력 1864년 1월 4일)
+korea,birth of Sukjong of Joseon,현종 2년 음력 8월 15일,8,0,15,1661-10-07,unstated,,https://ko.wikipedia.org/wiki/%EC%88%99%EC%A2%85_(%EC%A1%B0%EC%84%A0),1661년(현종 2년) 10월 7일(음력 8월 15일)
+korea,birth of Jeongjong of Joseon,공민왕 6년 음력 7월 1일,7,0,1,1357-07-18,unstated,,https://ko.wikipedia.org/wiki/%EC%A0%95%EC%A2%85_(%EC%A1%B0%EC%84%A0),공민왕 6년(1357) 7월 18일(음력 7월 1일)
+korea,birth of Taejong,공민왕 16년 음력 5월 16일,5,0,16,1367-06-13,unstated,,https://ko.wikipedia.org/wiki/%ED%83%9C%EC%A2%85_(%EC%A1%B0%EC%84%A0),1367년(공민왕 16년) 6월 13일(음력 5월 16일)
+korea,birth of Cheoljong,순조 31년 음력 6월 17일,6,0,17,1831-07-25,unstated,,https://ko.wikipedia.org/wiki/%EC%B2%A0%EC%A2%85_(%EC%A1%B0%EC%84%A0),1831년(순조 31년) 7월 25일(음력 6월 17일)
+korea,death of Crown Prince Sohyeon,음력 4월 26일,4,0,26,1645-05-21,unstated,,https://ko.wikipedia.org/wiki/%EC%86%8C%ED%98%84%EC%84%B8%EC%9E%90,1645년 5월 21일(음력 4월 26일)
+korea,state renamed Joseon,음력 2월 15일,2,0,15,1393-03-27,unstated,,https://ko.wikipedia.org/wiki/%ED%83%9C%EC%A1%B0_(%EC%A1%B0%EC%84%A0),1393년 3월 27일(음력 2월 15일)
+vietnam,Tôn Thất Quảng made minister,Ngày 30 tháng 5 nhuận năm Bảo Đại thứ 8,5,1,30,1933-07-22,unstated,No month table for Vietnam after 1883 has been found.,https://vi.wikipedia.org/wiki/T%C3%B4n_Th%E1%BA%A5t_Qu%E1%BA%A3ng,Ngày 30 tháng 5 nhuận năm Bảo Đại thứ 8 (tức ngày 22 tháng 7 năm 1933)
+vietnam,Tôn Thất Quảng retires,Ngày 28 tháng 3 năm Bảo Đại 17,3,0,28,1942-05-12,unstated,No month table for Vietnam after 1883 has been found.,https://vi.wikipedia.org/wiki/T%C3%B4n_Th%E1%BA%A5t_Qu%E1%BA%A3ng,Ngày 28 tháng 3 năm Bảo Đại 17 (tức ngày 12 tháng 5 năm 1942)
+vietnam,birth of Lê Ngọc Bình,12 tháng 12 năm Cảnh Hưng 45,12,0,12,1785-01-22,unstated,,https://vi.wikipedia.org/wiki/L%C3%AA_Ng%E1%BB%8Dc_B%C3%ACnh,12 tháng 12 năm Cảnh Hưng 45 (tức ngày 22 tháng 1 năm 1785)
+vietnam,death of Lê Quý Đôn,14 tháng 4 năm Giáp Thìn niên hiệu Cảnh Hưng thứ 45,4,0,14,1784-06-11,unstated,The page does not agree with its own lunar day by either calendar.,https://vi.wikipedia.org/wiki/L%C3%AA_Qu%C3%BD_%C4%90%C3%B4n,14 tháng 4 năm Giáp Thìn niên hiệu Cảnh Hưng thứ 45 (tức 11 tháng 6 năm 1784)
+vietnam,Từ Dụ accepts her title,15 tháng 4 năm Tự Đức thứ 2,4,0,15,1849-05-07,unstated,,https://vi.wikipedia.org/wiki/T%E1%BB%AB_D%E1%BB%A5,15 tháng 4 năm Tự Đức thứ 2 (tức 7 tháng 5 năm 1849)
+vietnam,birth of Tự Đức,25 tháng 8 năm Kỷ Sửu,8,0,25,1829-09-22,unstated,,https://vi.wikipedia.org/wiki/T%E1%BB%AB_D%E1%BB%A5,25 tháng 8 năm Kỷ Sửu (tức 22 tháng 9 năm 1829)
+vietnam,birth of Lê Chiêu Tông,4 tháng 10 năm Đoan Khánh thứ hai,10,0,4,1506-11-18,unstated,Later by two weeks than any table gives.,https://vi.wikipedia.org/wiki/L%C3%AA_Chi%C3%AAu_T%C3%B4ng,4 tháng 10 năm Đoan Khánh thứ hai (theo dương lịch là ngày 18 tháng 11 năm 1506)
+vietnam,killing of Lê Chiêu Tông,18 tháng 12 âm lịch năm 1526,12,0,18,1527-01-19,unstated,,https://vi.wikipedia.org/wiki/L%C3%AA_Chi%C3%AAu_T%C3%B4ng,"Ngày 18 tháng 12 âm lịch năm 1526, dương lịch là ngày 19 tháng 1 năm 1527"
+vietnam,birth of Lý Thánh Tông,25 tháng 2 năm Quý Hợi niên hiệu Thuận Thiên thứ 14,2,0,25,1023-03-30,unstated,The lunar and the western day are five days apart from any table.,https://vi.wikipedia.org/wiki/L%C3%BD_Th%C3%A1nh_T%C3%B4ng,25 tháng 2 năm Quý Hợi niên hiệu Thuận Thiên thứ 14 (tức ngày 30 tháng 3 năm 1023)
+vietnam,birth of Trần Thái Tông,"16 tháng 6 năm Mậu Dần, niên hiệu Kiến Gia thứ 8",6,0,16,1218-07-10,unstated,,https://vi.wikipedia.org/wiki/Tr%E1%BA%A7n_Th%C3%A1i_T%C3%B4ng,"16 tháng 6 năm Mậu Dần, niên hiệu Kiến Gia thứ 8 thời Lý Huệ Tông (tức là ngày 10 tháng 7 năm 1218)"
+vietnam,abdication of Chiêu Hoàng,21 tháng 10 năm Ất Dậu,10,0,21,1225-11-22,unstated,,https://vi.wikipedia.org/wiki/Tr%E1%BA%A7n_Th%C3%A1i_T%C3%B4ng,21 tháng 10 năm Ất Dậu (tức ngày 22 tháng 11 năm 1225)
+vietnam,birth of Trần Thánh Tông,"25 tháng 9 năm Canh Tý, niên hiệu Thiên Ứng Chính Bình thứ 9",9,0,25,1240-10-12,unstated,,https://vi.wikipedia.org/wiki/Tr%E1%BA%A7n_Th%C3%A1nh_T%C3%B4ng,"25 tháng 9 năm Canh Tý, niên hiệu Thiên Ứng Chính Bình thứ 9 thời Trần Thái Tông (tức là ngày 12 tháng 10 năm 1240)"
+vietnam,Trần Thái Tông abdicates,24 tháng Hai niên hiệu Nguyên Phong thứ 8,2,0,24,1258-03-30,unstated,,https://vi.wikipedia.org/wiki/Tr%E1%BA%A7n_Th%C3%A1nh_T%C3%B4ng,24 tháng Hai niên hiệu Nguyên Phong thứ 8 (tức ngày 30 tháng 3 năm 1258 dương lịch)
+vietnam,birth of Trần Nhân Tông,11 tháng 11 âm lịch năm Mậu Ngọ niên hiệu Thiệu Long năm thứ 1,11,0,11,1258-12-07,unstated,,https://vi.wikipedia.org/wiki/Tr%E1%BA%A7n_Nh%C3%A2n_T%C3%B4ng,11 tháng 11 âm lịch năm Mậu Ngọ niên hiệu Thiệu Long năm thứ 1 (tức ngày 7 tháng 12 năm 1258)
+vietnam,accession of Trần Anh Tông,9 tháng 3 âm lịch năm Quý Tỵ,3,0,9,1293-04-16,unstated,,https://vi.wikipedia.org/wiki/Tr%E1%BA%A7n_Anh_T%C3%B4ng,"9 tháng 3 âm lịch năm Quý Tỵ, tức ngày 16 tháng 4 năm 1293"
+vietnam,death of Trần Anh Tông,16 tháng 3 âm lịch năm Canh Thân,3,0,16,1320-04-21,unstated,Three days from any table.,https://vi.wikipedia.org/wiki/Tr%E1%BA%A7n_Anh_T%C3%B4ng,16 tháng 3 âm lịch năm Canh Thân (nhằm ngày 21 tháng 4 năm 1320)
+vietnam,Nghệ Tông abdicates,"Năm Thiệu Khánh thứ 3 (1372), ngày 9 tháng 11 âm lịch",11,0,9,1372-12-04,unstated,,https://vi.wikipedia.org/wiki/Tr%E1%BA%A7n_Ngh%E1%BB%87_T%C3%B4ng,"Năm Thiệu Khánh thứ 3 (1372), ngày 9 tháng 11 âm lịch (tức ngày 4 tháng 12 dương lịch)"
+vietnam,birth of Lê Lợi,6 tháng 8 âm lịch năm Ất Sửu,8,0,6,1385-09-10,unstated,,https://vi.wikipedia.org/wiki/L%C3%AA_Th%C3%A1i_T%E1%BB%95,6 tháng 8 âm lịch năm Ất Sửu (tức ngày 10 tháng 9 năm 1385)
+vietnam,Vương Thông oath,22 tháng 11 năm Đinh Mùi,11,0,22,1427-12-10,unstated,,https://vi.wikipedia.org/wiki/L%C3%AA_Th%C3%A1i_T%E1%BB%95,"22 tháng 11 năm Đinh Mùi, tức 10 tháng 12 năm 1427"
+vietnam,accession of Lê Thái Tông,8 tháng 9 âm lịch năm 1433,9,0,8,1433-10-20,unstated,,https://vi.wikipedia.org/wiki/L%C3%AA_Th%C3%A1i_T%C3%B4ng,8 tháng 9 âm lịch (20 tháng 10 dương lịch) năm 1433
+vietnam,accession of Lê Nhân Tông,12 tháng 8 âm lịch năm 1442,8,0,12,1442-09-15,unstated,,https://vi.wikipedia.org/wiki/L%C3%AA_Nh%C3%A2n_T%C3%B4ng,12 tháng 8 âm lịch (15 tháng 9 dương lịch) năm 1442
+vietnam,birth of Lê Thánh Tông,20 tháng 7 âm lịch năm Nhâm Tuất,7,0,20,1442-08-25,unstated,,https://vi.wikipedia.org/wiki/L%C3%AA_Th%C3%A1nh_T%C3%B4ng,20 tháng 7 âm lịch năm Nhâm Tuất (25 tháng 8 năm 1442)
+vietnam,birth of Lê Hiến Tông,10 tháng 8 âm lịch năm Tân Tỵ (1461),8,0,10,1461-09-06,unstated,Seven days from any table.,https://vi.wikipedia.org/wiki/L%C3%AA_Hi%E1%BA%BFn_T%C3%B4ng,10 tháng 8 âm lịch (6 tháng 9 dương lịch) năm Tân Tỵ (1461)
+vietnam,accession of Lê Túc Tông,6 tháng 6 âm lịch năm 1504,6,0,6,1504-07-17,unstated,,https://vi.wikipedia.org/wiki/L%C3%AA_T%C3%BAc_T%C3%B4ng,6 tháng 6 âm lịch (17 tháng 7 dương lịch) năm 1504
+vietnam,Túc Tông's edict,6 tháng 12 âm lịch năm 1504,12,0,6,1505-01-10,unstated,,https://vi.wikipedia.org/wiki/L%C3%AA_T%C3%BAc_T%C3%B4ng,6 tháng 12 âm lịch năm 1504 (10 tháng 1 dương lịch năm 1505)
+vietnam,suicide of Lê Uy Mục,ngày 1 tháng 12 năm 1509 âm lịch,12,0,1,1510-01-20,unstated,,https://vi.wikipedia.org/wiki/L%C3%AA_Uy_M%E1%BB%A5c,ngày 1 tháng 12 năm 1509 âm lịch (tức ngày 20 tháng 1 năm 1510 dương lịch)
+vietnam,death of Lê Hiển Tông,17 tháng 7 âm lịch (1786),7,0,17,1786-08-10,unstated,,https://vi.wikipedia.org/wiki/L%C3%AA_Hi%E1%BB%83n_T%C3%B4ng,17 tháng 7 âm lịch (tức ngày 10 tháng 8 dương lịch) cùng năm đó (1786)
+vietnam,birth of Lý Thái Tổ,12 tháng 2 âm lịch năm Giáp Tuất,2,0,12,0974-03-08,unstated,,https://vi.wikipedia.org/wiki/L%C3%BD_Th%C3%A1i_T%E1%BB%95,12 tháng 2 âm lịch năm Giáp Tuất (tức ngày 8 tháng 3 năm 974)
+vietnam,death of Lý Thần Tông,26 tháng 9 năm Mậu Ngọ,9,0,26,1138-10-31,unstated,,https://vi.wikipedia.org/wiki/L%C3%BD_Th%E1%BA%A7n_T%C3%B4ng,26 tháng 9 năm Mậu Ngọ (tức ngày 31 tháng 10 năm 1138)
+vietnam,birth of Lý Cao Tông,25 tháng 5 năm Quý Tỵ,5,0,25,1173-07-06,unstated,,https://vi.wikipedia.org/wiki/L%C3%BD_Cao_T%C3%B4ng,25 tháng 5 năm Quý Tỵ (tức ngày 6 tháng 7 năm 1173)
+vietnam,birth of Mạc Đăng Dung,23 tháng 11 năm Quý Mão,11,0,23,1483-12-22,unstated,,https://vi.wikipedia.org/wiki/M%E1%BA%A1c_Th%C3%A1i_T%E1%BB%95,23 tháng 11 năm Quý Mão (tức ngày 22 tháng 12 năm 1483)
+vietnam,birth of Trịnh Tùng,12 tháng 11 ÂL năm Canh Tuất niên hiệu Thuận Bình thứ 2 (1550),11,0,12,1550-12-19,unstated,,https://vi.wikipedia.org/wiki/Tr%E1%BB%8Bnh_T%C3%B9ng,"12 tháng 11 ÂL năm Canh Tuất niên hiệu Thuận Bình thứ 2 (1550), tức 19 tháng 12 năm 1550"
+vietnam,birth of Nguyễn Phúc Tần,19 tháng 6 năm Canh Thân,6,0,19,1620-07-18,unstated,,https://vi.wikipedia.org/wiki/Nguy%E1%BB%85n_Ph%C3%BAc_T%E1%BA%A7n,19 tháng 6 năm Canh Thân (tức là ngày 18 tháng 7 năm 1620)
+vietnam,birth of Nguyễn Công Trứ,"mồng 1, tháng 11, năm Mậu Tuất",11,0,1,1778-12-19,unstated,,https://vi.wikipedia.org/wiki/Nguy%E1%BB%85n_C%C3%B4ng_Tr%E1%BB%A9,"mồng 1, tháng 11, năm Mậu Tuất (tức ngày 19 tháng 12 năm 1778)"
+vietnam,birth of Nguyễn Ánh,15 tháng giêng năm Nhâm Ngọ,1,0,15,1762-02-08,unstated,,https://vi.wikipedia.org/wiki/Gia_Long,15 tháng giêng năm Nhâm Ngọ (tức ngày 8 tháng 2 năm 1762)
+vietnam,death of Gia Long,19 tháng Chạp năm Kỷ Mão,12,0,19,1820-02-03,unstated,,https://vi.wikipedia.org/wiki/Gia_Long,19 tháng Chạp năm Kỷ Mão (tức ngày 3 tháng 2 năm 1820)
+vietnam,death of Minh Mạng,28 tháng 12 năm Canh Tý,12,0,28,1841-01-20,unstated,,https://vi.wikipedia.org/wiki/Minh_M%E1%BA%A1ng,"28 tháng 12 năm Canh Tý, tức ngày 20 tháng 1 năm 1841"
+vietnam,death of Thiệu Trị,27 tháng 9 năm Đinh Mùi,9,0,27,1847-11-04,unstated,,https://vi.wikipedia.org/wiki/Thi%E1%BB%87u_Tr%E1%BB%8B,"27 tháng 9 năm Đinh Mùi, tức 4 tháng 11 năm 1847"
+vietnam,death of Tự Đức,16 tháng 6 năm Quý Mùi,6,0,16,1883-07-19,unstated,,https://vi.wikipedia.org/wiki/T%E1%BB%B1_%C4%90%E1%BB%A9c,"16 tháng 6 năm Quý Mùi, tức ngày 19 tháng 7 năm 1883"
+vietnam,death of Khải Định,20 tháng 9 năm Ất Sửu,9,0,20,1925-11-06,unstated,No month table for Vietnam after 1883 has been found.,https://vi.wikipedia.org/wiki/Kh%E1%BA%A3i_%C4%90%E1%BB%8Bnh,20 tháng 9 năm Ất Sửu tức 6 tháng 11 năm 1925
+vietnam,birth of Duy Tân,26 tháng 8 năm Canh Tý,8,0,26,1900-09-19,unstated,No month table for Vietnam after 1883 has been found.,https://vi.wikipedia.org/wiki/Duy_T%C3%A2n,"26 tháng 8 năm Canh Tý, tức 19 tháng 9 năm 1900"

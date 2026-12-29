@@ -6,6 +6,7 @@ import { input } from './files.js';
 import { expertFold } from './plain-folds.js';
 import { choraShown, choraInHash, openChora, leaveChora } from './chora-panel.js';
 import { georefShown, georefInHash, openGeoref, leaveGeoref } from './georef-panel.js';
+import { chronosShown, chronosInHash, openChronos, leaveChronos } from './chronos-panel.js';
 import { methodos, workflowStep } from './methodos-host.js';
 import { sharedFromAddress, openShared } from './share-link.js';
 
@@ -118,7 +119,7 @@ function leaveFigures() {
 }
 export function setHash(key) {
   // While Chora is on screen the address is #chora, so that a reload or a link comes back to it.
-  const hash = choraShown() ? '#chora' : georefShown() ? '#georef' : key ? `#tool=${key}` : '';
+  const hash = choraShown() ? '#chora' : georefShown() ? '#georef' : chronosShown() ? (chronosInHash() ? location.hash : '#chronos') : key ? `#tool=${key}` : '';
   if (hash === location.hash) return;   // as it is: no entry rewritten for nothing
   try { history.replaceState(history.state, '', location.pathname + location.search + hash); } catch {}
 }
@@ -136,7 +137,7 @@ export function wireTools() {
     const a = e.target.closest('.tool-link[data-tool]');
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
     e.preventDefault();
-    leaveChora(); leaveGeoref();               // a tool chosen while the map (or the map-image tool) is shown: back to the steps
+    leaveChora(); leaveGeoref(); leaveChronos();   // a tool chosen while the map (or another tool of the centre) is shown: back to the steps
     if (a.dataset.tool === 'read') {          // Hermes: to the drop zone, with every action still offered
       chooseTool('read'); setHash(null);
       $('drop').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center' });
@@ -149,8 +150,10 @@ export function wireTools() {
     if (/whg-shared=/.test(location.hash)) { openShared(sharedFromAddress()); return; }   // a share link pasted into the address bar
     if (choraInHash()) { openChora(); return; }
     if (georefInHash()) { openGeoref(); return; }
+    if (chronosInHash()) { openChronos(); return; }
     if (choraShown()) leaveChora();
     if (georefShown()) leaveGeoref();
+    if (chronosShown()) leaveChronos();
     chooseTool(toolFromHash()); if (location.hash === '#methodos') methodos.open();
   });
   chooseTool(toolFromHash());

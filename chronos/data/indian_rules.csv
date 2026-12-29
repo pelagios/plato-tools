@@ -1,0 +1,60 @@
+rule,key,value,source,source_place,status,note
+surya,days,1577917828,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 1, verses 29-37; https://archive.org/details/surya-siddhanta-burgess-translation",verified,"Days in an age of 4,320,000 years"
+surya,years,4320000,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 1, verses 29-37; https://archive.org/details/surya-siddhanta-burgess-translation",verified,Turns of the sun in the age
+surya,moon,57753336,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 1, verses 29-37; https://archive.org/details/surya-siddhanta-burgess-translation",verified,Turns of the moon
+surya,moon_apsis,488203,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 1, verses 29-37; https://archive.org/details/surya-siddhanta-burgess-translation",verified,Turns of the moon’s apsis
+surya,moon_apsis_later,488199,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 9, Art. 21, and p. 8; https://archive.org/details/indiancalendarwi00seweuoft",verified,With the correction (bija) used after AD 1500
+surya,later_from,1680467,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 9, Art. 21; https://archive.org/details/indiancalendarwi00seweuoft",verified,"1 January 1500, in days from the start of the Kali age"
+surya,sun_apsis,0.387,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 1, verse 41; https://archive.org/details/surya-siddhanta-burgess-translation",verified,387 turns in a thousand ages
+surya,ages_before,452.75,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 1, verses 45-47; https://archive.org/details/surya-siddhanta-burgess-translation",verified,Ages from the creation of the planets’ motions to the Kali age
+surya,moon_apsis_start,0.25,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 1, verse 58; https://archive.org/details/surya-siddhanta-burgess-translation",verified,"Place at the start of the Kali age, in turns"
+surya,sun_epicycle,14,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 34-39; https://archive.org/details/surya-siddhanta-burgess-translation",verified,Degrees
+surya,moon_epicycle,32,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 34-39; https://archive.org/details/surya-siddhanta-burgess-translation",verified,Degrees
+surya,epicycle_change,20,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 34-39; https://archive.org/details/surya-siddhanta-burgess-translation",verified,Minutes by which it is smaller at the odd quadrants
+surya,starts,0,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 6, Art. 16; https://archive.org/details/indiancalendarwi00seweuoft",verified,"The age begins at midnight, 17 to 18 February 3102 BC"
+arya,days,1577917500,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. 6-7, Arts. 16-17; https://archive.org/details/indiancalendarwi00seweuoft",verified,
+arya,years,4320000,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. 6-7, Arts. 16-17; https://archive.org/details/indiancalendarwi00seweuoft",verified,
+arya,starts,0.25,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. 6-7, Arts. 16-17; https://archive.org/details/indiancalendarwi00seweuoft",verified,"The age begins at sunrise, 18 February 3102 BC"
+arya,sun_apsis_place,78,"W. E. Clark (translator), The Âryabhatîya of Âryabhata (1930)","chapter 1, verse 7; https://archive.org/details/The_Aryabhatiya_of_Aryabhata_Clark_1930",verified,Degrees; it does not move
+arya,sun_epicycle,13.5,"W. E. Clark (translator), The Âryabhatîya of Âryabhata (1930)","chapter 1, verse 8; https://archive.org/details/The_Aryabhatiya_of_Aryabhata_Clark_1930",verified,Degrees: three times four and a half
+bengal,follows,surya,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. 8-9 and 12, Arts. 20, 21 and 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,
+bengal,limit,0.75,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 12, Art. 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,"If the sun enters the sign before this part of the day, counted from sunrise, has gone"
+bengal,days_after,1,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 12, Art. 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,"the month begins so many days later; if after it, one day more"
+bengal,minutes,50,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",Table XI; https://archive.org/details/indiancalendarwi00seweuoft,verified,Minutes by which local time is ahead of Ujjain
+orissa,follows,surya,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. 8-9 and 12, Arts. 20, 21 and 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,
+orissa,limit,1,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 12, Art. 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,"If the sun enters the sign before this part of the day, counted from sunrise, has gone"
+orissa,days_after,0,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 12, Art. 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,"the month begins so many days later; if after it, one day more"
+orissa,minutes,0,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 12, Art. 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,Minutes by which local time is ahead of Ujjain
+tamil,follows,arya,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. 8-9 and 12, Arts. 20, 21 and 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,
+tamil,limit,0.5,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 12, Art. 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,"If the sun enters the sign before this part of the day, counted from sunrise, has gone"
+tamil,days_after,0,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 12, Art. 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,"the month begins so many days later; if after it, one day more"
+tamil,minutes,0,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 12, Art. 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,Minutes by which local time is ahead of Ujjain
+malabar,follows,arya,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. 8-9 and 12, Arts. 20, 21 and 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,
+malabar,limit,0.3,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 12, Art. 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,"If the sun enters the sign before this part of the day, counted from sunrise, has gone"
+malabar,days_after,0,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 12, Art. 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,"the month begins so many days later; if after it, one day more"
+malabar,minutes,0,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 12, Art. 28; https://archive.org/details/indiancalendarwi00seweuoft",verified,Minutes by which local time is ahead of Ujjain
+sine,0,0,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,1,225,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,2,449,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,3,671,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,4,890,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,5,1105,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,6,1315,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,7,1520,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,8,1719,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,9,1910,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,10,2093,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,11,2267,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,12,2431,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,13,2585,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,14,2728,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,15,2859,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,16,2978,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,17,3084,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,18,3177,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,19,3256,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,20,3321,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,21,3372,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,22,3409,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,23,3431,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,
+sine,24,3438,"E. Burgess (translator), Sûrya-Siddhânta (1860)","chapter 2, verses 17-22; https://archive.org/details/surya-siddhanta-burgess-translation",verified,

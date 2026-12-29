@@ -609,7 +609,7 @@ test('an evidence span is shown as the dates of the texts that mention the place
   assert.doesNotMatch(other, /<dt>When<\/dt>/);
   // The absences are paired with a presence: an ordinary attestation's dates are still under When.
   const ordinary = article(windsor.attestations[1]['@id'].split('#')[1]);
-  assert.match(ordinary, /<dt>When<\/dt><dd>1215-06-01 to 1215-06-03, “from the 1st to the 3d of June 1215”<\/dd>/);
+  assert.match(ordinary, /<dt>When<\/dt><dd>1215-06-08 to 1215-06-10, “from the 1st to the 3d of June 1215”<\/dd>/);
   assert.doesNotMatch(ordinary, /Mentioned in texts|Dated as/);
 });
 

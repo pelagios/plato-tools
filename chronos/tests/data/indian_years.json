@@ -1,0 +1,497 @@
+{
+ "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+ "source_place": "Table I, pp. liv and lxxix; https://archive.org/details/indiancalendarwi00seweuoft",
+ "note": "Read by eye from the page images. Years are current. The times are hours and minutes after mean sunrise at Ujjain; a time over 24 hours belongs to the next day. Lunation parts are ten-thousandths of the way from new moon to new moon.",
+ "years": [
+  {
+   "kali_current": 4618,
+   "sun_enters_mesha": "1516-03-27",
+   "arya": [
+    4,
+    20
+   ],
+   "surya": [
+    6,
+    11
+   ],
+   "chaitra_sukla_1": "1516-03-04",
+   "weekday": "Tuesday",
+   "lunation_parts": 158
+  },
+  {
+   "kali_current": 4619,
+   "sun_enters_mesha": "1517-03-27",
+   "arya": [
+    10,
+    32
+   ],
+   "surya": [
+    12,
+    24
+   ],
+   "chaitra_sukla_1": "1517-03-23",
+   "weekday": "Monday",
+   "lunation_parts": 239
+  },
+  {
+   "kali_current": 4620,
+   "sun_enters_mesha": "1518-03-27",
+   "arya": [
+    16,
+    45
+   ],
+   "surya": [
+    18,
+    37
+   ],
+   "chaitra_sukla_1": "1518-03-12",
+   "weekday": "Friday",
+   "lunation_parts": 155
+  },
+  {
+   "kali_current": 4621,
+   "sun_enters_mesha": "1519-03-27",
+   "arya": [
+    22,
+    57
+   ],
+   "surya": [
+    24,
+    49
+   ],
+   "chaitra_sukla_1": "1519-03-02",
+   "weekday": "Wednesday",
+   "lunation_parts": 323
+  },
+  {
+   "kali_current": 4622,
+   "sun_enters_mesha": "1520-03-27",
+   "arya": [
+    5,
+    10
+   ],
+   "surya": [
+    7,
+    2
+   ],
+   "chaitra_sukla_1": "1520-03-20",
+   "weekday": "Tuesday",
+   "lunation_parts": 306
+  },
+  {
+   "kali_current": 4623,
+   "sun_enters_mesha": "1521-03-27",
+   "arya": [
+    11,
+    22
+   ],
+   "surya": [
+    13,
+    15
+   ],
+   "chaitra_sukla_1": "1521-03-09",
+   "weekday": "Saturday",
+   "lunation_parts": 53
+  },
+  {
+   "kali_current": 4624,
+   "sun_enters_mesha": "1522-03-27",
+   "arya": [
+    17,
+    35
+   ],
+   "surya": [
+    19,
+    27
+   ],
+   "chaitra_sukla_1": "1522-02-27",
+   "weekday": "Thursday",
+   "lunation_parts": 221
+  },
+  {
+   "kali_current": 4625,
+   "sun_enters_mesha": "1523-03-27",
+   "arya": [
+    23,
+    47
+   ],
+   "surya": [
+    25,
+    40
+   ],
+   "chaitra_sukla_1": "1523-03-18",
+   "weekday": "Wednesday",
+   "lunation_parts": 255
+  },
+  {
+   "kali_current": 4626,
+   "sun_enters_mesha": "1524-03-27",
+   "arya": [
+    6,
+    0
+   ],
+   "surya": [
+    7,
+    52
+   ],
+   "chaitra_sukla_1": "1524-03-06",
+   "weekday": "Sunday",
+   "lunation_parts": 217
+  },
+  {
+   "kali_current": 4627,
+   "sun_enters_mesha": "1525-03-27",
+   "arya": [
+    12,
+    12
+   ],
+   "surya": [
+    14,
+    5
+   ],
+   "chaitra_sukla_1": "1525-03-25",
+   "weekday": "Saturday",
+   "lunation_parts": 306
+  },
+  {
+   "kali_current": 4628,
+   "sun_enters_mesha": "1526-03-27",
+   "arya": [
+    18,
+    25
+   ],
+   "surya": [
+    20,
+    18
+   ],
+   "chaitra_sukla_1": "1526-03-14",
+   "weekday": "Wednesday",
+   "lunation_parts": 294
+  },
+  {
+   "kali_current": 4629,
+   "sun_enters_mesha": "1527-03-28",
+   "arya": [
+    0,
+    37
+   ],
+   "surya": [
+    2,
+    30
+   ],
+   "chaitra_sukla_1": "1527-03-03",
+   "weekday": "Sunday",
+   "lunation_parts": 185
+  },
+  {
+   "kali_current": 4630,
+   "sun_enters_mesha": "1528-03-27",
+   "arya": [
+    6,
+    50
+   ],
+   "surya": [
+    8,
+    43
+   ],
+   "chaitra_sukla_1": "1528-03-21",
+   "weekday": "Saturday",
+   "lunation_parts": 187
+  },
+  {
+   "kali_current": 4631,
+   "sun_enters_mesha": "1529-03-27",
+   "arya": [
+    13,
+    2
+   ],
+   "surya": [
+    14,
+    55
+   ],
+   "chaitra_sukla_1": "1529-03-11",
+   "weekday": "Thursday",
+   "lunation_parts": 310
+  },
+  {
+   "kali_current": 4632,
+   "sun_enters_mesha": "1530-03-27",
+   "arya": [
+    19,
+    15
+   ],
+   "surya": [
+    21,
+    8
+   ],
+   "chaitra_sukla_1": "1530-02-28",
+   "weekday": "Monday",
+   "lunation_parts": 70
+  },
+  {
+   "kali_current": 4633,
+   "sun_enters_mesha": "1531-03-28",
+   "arya": [
+    1,
+    27
+   ],
+   "surya": [
+    3,
+    21
+   ],
+   "chaitra_sukla_1": "1531-03-19",
+   "weekday": "Sunday",
+   "lunation_parts": 77
+  },
+  {
+   "kali_current": 4634,
+   "sun_enters_mesha": "1532-03-27",
+   "arya": [
+    7,
+    40
+   ],
+   "surya": [
+    9,
+    33
+   ],
+   "chaitra_sukla_1": "1532-03-08",
+   "weekday": "Friday",
+   "lunation_parts": 301
+  },
+  {
+   "kali_current": 4635,
+   "sun_enters_mesha": "1533-03-27",
+   "arya": [
+    13,
+    52
+   ],
+   "surya": [
+    15,
+    46
+   ],
+   "chaitra_sukla_1": "1533-03-26",
+   "weekday": "Wednesday",
+   "lunation_parts": 58
+  },
+  {
+   "kali_current": 4636,
+   "sun_enters_mesha": "1534-03-27",
+   "arya": [
+    20,
+    5
+   ],
+   "surya": [
+    21,
+    58
+   ],
+   "chaitra_sukla_1": "1534-03-15",
+   "weekday": "Sunday",
+   "lunation_parts": 64
+  },
+  {
+   "kali_current": 4637,
+   "sun_enters_mesha": "1535-03-28",
+   "arya": [
+    2,
+    17
+   ],
+   "surya": [
+    4,
+    11
+   ],
+   "chaitra_sukla_1": "1535-03-04",
+   "weekday": "Thursday",
+   "lunation_parts": 15
+  },
+  {
+   "kali_current": 4638,
+   "sun_enters_mesha": "1536-03-27",
+   "arya": [
+    8,
+    30
+   ],
+   "surya": [
+    10,
+    24
+   ],
+   "chaitra_sukla_1": "1536-03-22",
+   "weekday": "Wednesday",
+   "lunation_parts": 44
+  },
+  {
+   "kali_current": 4639,
+   "sun_enters_mesha": "1537-03-27",
+   "arya": [
+    14,
+    42
+   ],
+   "surya": [
+    16,
+    36
+   ],
+   "chaitra_sukla_1": "1537-03-12",
+   "weekday": "Monday",
+   "lunation_parts": 197
+  },
+  {
+   "kali_current": 4640,
+   "sun_enters_mesha": "1538-03-27",
+   "arya": [
+    20,
+    55
+   ],
+   "surya": [
+    22,
+    49
+   ],
+   "chaitra_sukla_1": "1538-03-02",
+   "weekday": "Saturday",
+   "lunation_parts": 315
+  },
+  {
+   "kali_current": 4641,
+   "sun_enters_mesha": "1539-03-28",
+   "arya": [
+    3,
+    7
+   ],
+   "surya": [
+    5,
+    2
+   ],
+   "chaitra_sukla_1": "1539-03-21",
+   "weekday": "Friday",
+   "lunation_parts": 296
+  },
+  {
+   "kali_current": 4642,
+   "sun_enters_mesha": "1540-03-27",
+   "arya": [
+    9,
+    20
+   ],
+   "surya": [
+    11,
+    14
+   ],
+   "chaitra_sukla_1": "1540-03-09",
+   "weekday": "Tuesday",
+   "lunation_parts": 108
+  },
+  {
+   "kali_current": 4643,
+   "sun_enters_mesha": "1541-03-27",
+   "arya": [
+    15,
+    32
+   ],
+   "surya": [
+    17,
+    27
+   ],
+   "chaitra_sukla_1": "1541-02-26",
+   "weekday": "Saturday",
+   "lunation_parts": 41
+  },
+  {
+   "kali_current": 4644,
+   "sun_enters_mesha": "1542-03-27",
+   "arya": [
+    21,
+    45
+   ],
+   "surya": [
+    23,
+    39
+   ],
+   "chaitra_sukla_1": "1542-03-17",
+   "weekday": "Friday",
+   "lunation_parts": 124
+  },
+  {
+   "kali_current": 4645,
+   "sun_enters_mesha": "1543-03-28",
+   "arya": [
+    3,
+    57
+   ],
+   "surya": [
+    5,
+    52
+   ],
+   "chaitra_sukla_1": "1543-03-06",
+   "weekday": "Tuesday",
+   "lunation_parts": 127
+  },
+  {
+   "kali_current": 4646,
+   "sun_enters_mesha": "1544-03-27",
+   "arya": [
+    10,
+    10
+   ],
+   "surya": [
+    12,
+    5
+   ],
+   "chaitra_sukla_1": "1544-03-24",
+   "weekday": "Monday",
+   "lunation_parts": 194
+  },
+  {
+   "kali_current": 4647,
+   "sun_enters_mesha": "1545-03-27",
+   "arya": [
+    16,
+    22
+   ],
+   "surya": [
+    18,
+    17
+   ],
+   "chaitra_sukla_1": "1545-03-13",
+   "weekday": "Friday",
+   "lunation_parts": 67
+  },
+  {
+   "kali_current": 4648,
+   "sun_enters_mesha": "1546-03-27",
+   "arya": [
+    22,
+    35
+   ],
+   "surya": [
+    24,
+    30
+   ],
+   "chaitra_sukla_1": "1546-03-03",
+   "weekday": "Wednesday",
+   "lunation_parts": 206
+  }
+ ],
+ "added_months": {
+  "first": 4236,
+  "last": 4268,
+  "months": {
+   "4236": 3,
+   "4239": 1,
+   "4241": 5,
+   "4244": 4,
+   "4247": 2,
+   "4249": 6,
+   "4252": 4,
+   "4255": 3,
+   "4257": 12,
+   "4260": 5,
+   "4263": 4,
+   "4266": 2,
+   "4268": 6
+  }
+ },
+ "suppressed": {
+  "source_place": "p. 71, example 4",
+  "kali_current": 4924,
+  "added": 7,
+  "left_out": 10
+ }
+}

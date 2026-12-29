@@ -15,7 +15,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test test/*.test.js",
+    "test": "node --test test/*.test.js chronos/tests/js/*.test.mjs",
     "vendor": "node scripts/vendor-plato.mjs --latest",
     "prebuild": "node scripts/vendor-plato.mjs && node scripts/fetch-reading-model.mjs && node scripts/build-info.mjs",
     "test:install": "node scripts/install-test.mjs"
@@ -51,7 +51,7 @@
   },
   "plato": {
     "repository": "https://github.com/pelagios/place-attestation-ontology",
-    "commit": "fe71bb66c136c344aa7f4ed96d6c55b38e7ee8da",
+    "commit": "09eee4323f93f49fdd0a59695f629c2daeda3be4",
     "tag": null
   }
 }

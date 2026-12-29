@@ -1,0 +1,330 @@
+<div class="chronos-panels" role="group" aria-label="More about this page">
+    <button type="button" class="chronos-quiet" data-opens="help" aria-haspopup="dialog">How to use</button>
+    <button type="button" class="chronos-quiet" data-opens="download" aria-haspopup="dialog">Download</button>
+    <button type="button" class="chronos-quiet" data-opens="sources" aria-haspopup="dialog">Sources</button>
+  </div>
+<nav class="chronos-views" aria-label="Ways to convert">
+  <a href="#chronos=one" data-view="one" aria-current="page">One date</a>
+  <a href="#chronos=choose" data-view="choose">Choose</a>
+  <a href="#chronos=calendar" data-view="calendar">Calendar</a>
+  <a href="#chronos=list" data-view="list">Many dates</a>
+  <a href="#chronos=table" data-view="table">Table</a>
+</nav>
+
+<div>
+  <div id="chronos-not-ready" class="chronos-notice" role="status" hidden></div>
+
+  <!-- One date -->
+  <section id="chronos-view-one" class="chronos-view chronos-ask" aria-labelledby="chronos-one-title">
+    <form id="chronos-one-form" class="chronos-question">
+      <h2 id="chronos-one-title"><label for="chronos-question">Type a date as your source has it</label></h2>
+      <textarea id="chronos-question" rows="2" maxlength="400" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></textarea>
+      <div class="chronos-row">
+        <button type="submit" class="chronos-main" id="chronos-convert">Convert</button>
+        <button type="button" class="chronos-quiet" id="chronos-clear" hidden>Clear</button>
+      </div>
+      <details id="chronos-more">
+        <summary>If you know more<span id="chronos-more-set"></span></summary>
+        <div class="chronos-fields">
+          <p class="chronos-field"><label for="chronos-begins">The year begins on</label>
+            <select id="chronos-begins">
+              <option value="">Not known</option>
+            </select></p>
+          <p class="chronos-field"><label for="chronos-place">Place</label>
+            <select id="chronos-place">
+              <option value="">Not stated</option>
+            </select></p>
+          <p class="chronos-field"><label for="chronos-year-given">Year, if the date leaves it out</label>
+            <input id="chronos-year-given" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="chronos-year-given-error">
+            <span id="chronos-year-given-error" class="chronos-error"></span></p>
+        </div>
+      </details>
+      <details id="chronos-formats">
+        <summary>Settings<span id="chronos-formats-set"></span></summary>
+        <div class="chronos-stack">
+          <p class="chronos-field"><label for="chronos-home-one">Where your sources come from</label>
+            <select id="chronos-home-one" class="chronos-home" aria-describedby="chronos-home-note"></select>
+            <small id="chronos-home-note">Used when a date names no place and no ruler. It settles which calendar was in use and when the year began.</small></p>
+          <fieldset>
+            <legend>Calendars to show with each answer</legend>
+            <div id="chronos-format-list" class="chronos-ticks"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Weeks start on</legend>
+            <label><input type="radio" name="chronos-week-one" value="Monday" checked> Monday</label>
+            <label><input type="radio" name="chronos-week-one" value="Sunday"> Sunday</label>
+          </fieldset>
+          <p class="chronos-private">These choices are kept in this browser for your next visit.</p>
+        </div>
+      </details>
+    </form>
+
+    <section id="chronos-answer" class="chronos-answer" aria-labelledby="chronos-answer-title">
+      <h2 id="chronos-answer-title" class="chronos-hidden">Answer</h2>
+      <p id="chronos-answer-status" class="chronos-answer-status" role="status" aria-live="polite" aria-atomic="true"></p>
+      <div id="chronos-answer-body">
+        <div class="chronos-waiting">
+          <p>The answer appears here.</p>
+          <p>You will see the day of the week and the date first, then how it was worked out. If the words fit more than one day, you will see them all.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="chronos-examples">
+      <h2>Try one of these</h2>
+      <ul id="chronos-examples"></ul>
+      <p class="chronos-private">Nothing you type leaves your browser.</p>
+    </div>
+  </section>
+
+  <!-- Choose from lists -->
+  <section id="chronos-view-choose" class="chronos-view chronos-ask" aria-labelledby="chronos-choose-title" hidden>
+    <form id="chronos-choose-form" class="chronos-question">
+      <h2 id="chronos-choose-title" tabindex="-1">Choose a ruler, a year and a day</h2>
+      <p class="chronos-notice" data-needs="rulers" hidden>The list of rulers is not ready yet.</p>
+      <p class="chronos-notice" data-needs="feasts" hidden>The list of feasts is not ready yet.</p>
+      <div class="chronos-fields">
+        <p class="chronos-field"><label for="chronos-ruler">Ruler</label>
+          <select id="chronos-ruler"><option value="">Choose a ruler</option></select></p>
+        <p class="chronos-field"><label for="chronos-regnal-year">Year of the reign</label>
+          <select id="chronos-regnal-year" disabled><option value="">Choose a ruler first</option></select></p>
+        <fieldset class="chronos-across">
+          <legend>Find the day by</legend>
+          <label><input type="radio" name="chronos-by" value="feast" checked> Feast</label>
+          <label><input type="radio" name="chronos-by" value="date"> Month and day</label>
+        </fieldset>
+        <p class="chronos-field" data-by="date" hidden><label for="chronos-month">Month</label>
+          <select id="chronos-month"><option value="">No month: the whole year</option></select></p>
+        <p class="chronos-field" data-by="date" hidden><label for="chronos-day">Day</label>
+          <select id="chronos-day" disabled><option value="">The whole month</option></select></p>
+        <p class="chronos-field" data-by="feast"><label for="chronos-feast">Feast</label>
+          <select id="chronos-feast"><option value="">No feast: the whole year</option></select></p>
+        <p class="chronos-field" data-by="feast"><label for="chronos-near">Which day</label>
+          <select id="chronos-near" disabled>
+            <option value="">The feast itself</option>
+            <option value="the eve of">The eve (the day before)</option>
+            <option value="the morrow of">The morrow (the day after)</option>
+            <option value="the octave of">The octave (a week after)</option>
+          </select></p>
+      </div>
+    </form>
+    <section id="chronos-choose-answer" class="chronos-answer" aria-labelledby="chronos-choose-answer-title">
+      <h2 id="chronos-choose-answer-title" class="chronos-hidden">Answer</h2>
+      <p id="chronos-choose-status" class="chronos-answer-status" role="status" aria-live="polite" aria-atomic="true"></p>
+      <div id="chronos-choose-body">
+        <div class="chronos-waiting"><p>Choose a ruler and a year. The answer appears here.</p></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- Calendar of a year -->
+  <section id="chronos-view-calendar" class="chronos-view" aria-labelledby="chronos-calendar-title" hidden>
+    <form id="chronos-calendar-form" class="chronos-bar" novalidate>
+      <h2 id="chronos-calendar-title" tabindex="-1">Calendar for any year</h2>
+      <p class="chronos-field chronos-year"><label for="chronos-year">Year (AD)</label>
+        <input id="chronos-year" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="chronos-year-error"></p>
+      <fieldset>
+        <legend>Calendar</legend>
+        <label><input type="radio" name="chronos-style" value="julian" checked> Old Style <small>(Julian)</small></label>
+        <label><input type="radio" name="chronos-style" value="gregorian"> New Style <small>(Gregorian)</small></label>
+      </fieldset>
+      <p class="chronos-field"><label for="chronos-home-calendar">Place</label>
+        <select id="chronos-home-calendar" class="chronos-home"></select></p>
+      <p class="chronos-field"><label for="chronos-year-from">The year begins on</label>
+        <select id="chronos-year-from">
+          <option value="">As was usual there</option>
+        </select></p>
+      <fieldset>
+        <legend>Weeks start on</legend>
+        <label><input type="radio" name="chronos-week-calendar" value="Monday" checked> Monday</label>
+        <label><input type="radio" name="chronos-week-calendar" value="Sunday"> Sunday</label>
+      </fieldset>
+      <button type="submit" class="chronos-main">Show the year</button>
+      <p id="chronos-year-error" class="chronos-error"></p>
+    </form>
+    <p id="chronos-calendar-status" class="chronos-hidden" role="status" aria-live="polite"></p>
+    <div id="chronos-calendar-body"></div>
+  </section>
+
+  <!-- Many dates -->
+  <section id="chronos-view-list" class="chronos-view" aria-labelledby="chronos-list-title" hidden>
+    <form id="chronos-list-form" class="chronos-question chronos-wide">
+      <h2 id="chronos-list-title"><label for="chronos-lines">Paste your dates, one to a line</label></h2>
+      <textarea id="chronos-lines" rows="7" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+      <div class="chronos-fields">
+        <p class="chronos-field"><label for="chronos-list-begins">The year begins on</label>
+          <select id="chronos-list-begins">
+            <option value="">Not known</option>
+          </select></p>
+        <p class="chronos-field"><label for="chronos-list-place">Place</label>
+          <select id="chronos-list-place">
+            <option value="">Not stated</option>
+          </select></p>
+      </div>
+      <div class="chronos-row">
+        <button type="submit" class="chronos-main">Convert the list</button>
+        <button type="button" class="chronos-second" id="chronos-save-csv" disabled>Save as CSV</button>
+        <button type="button" class="chronos-quiet" id="chronos-list-link" hidden>Copy link</button>
+      </div>
+    </form>
+    <section aria-labelledby="chronos-list-answer-title">
+      <h2 id="chronos-list-answer-title" class="chronos-hidden">Converted list</h2>
+      <p id="chronos-list-status" class="chronos-answer-status" role="status" aria-live="polite" aria-atomic="true"></p>
+      <ol id="chronos-list-body" class="chronos-many"></ol>
+    </section>
+  </section>
+
+  <!-- A column of dates in a table -->
+  <section id="chronos-view-table" class="chronos-view" aria-labelledby="chronos-table-title" hidden>
+    <form id="chronos-table-form" class="chronos-question chronos-wide">
+      <h2 id="chronos-table-title">Read a column of dates in a table</h2>
+      <p class="chronos-field"><label for="chronos-table-file">Your table: a CSV file, or a workbook (.xlsx or .ods)</label>
+        <input id="chronos-table-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.ods,text/csv" aria-describedby="chronos-table-file-note">
+        <small id="chronos-table-file-note">It is read in your browser, and sent nowhere.</small></p>
+      <div id="chronos-table-settings" class="chronos-stack" hidden>
+        <ul id="chronos-table-notes" class="chronos-table-notes"></ul>
+        <div class="chronos-fields">
+          <p class="chronos-field" id="chronos-table-sheet-field" hidden><label for="chronos-table-sheet">Sheet</label>
+            <select id="chronos-table-sheet"></select></p>
+          <p class="chronos-field"><label for="chronos-table-column">Column of dates</label>
+            <select id="chronos-table-column"></select></p>
+          <p class="chronos-field"><label for="chronos-table-begins">The year begins on</label>
+            <select id="chronos-table-begins">
+              <option value="">Not known</option>
+            </select></p>
+          <p class="chronos-field"><label for="chronos-table-place">Place</label>
+            <select id="chronos-table-place">
+              <option value="">Not stated</option>
+            </select></p>
+        </div>
+        <details id="chronos-table-more">
+          <summary>If a column says this for each row</summary>
+          <div class="chronos-fields">
+            <p class="chronos-field"><label for="chronos-table-from-place">Column of places</label>
+              <select id="chronos-table-from-place"></select></p>
+            <p class="chronos-field"><label for="chronos-table-from-begins">Column of when the year begins</label>
+              <select id="chronos-table-from-begins"></select></p>
+            <p class="chronos-field"><label for="chronos-table-from-year">Column of years, if the dates leave them out</label>
+              <select id="chronos-table-from-year"></select></p>
+          </div>
+          <p>Where a cell is empty, the choice above is used. The names must be those in the lists above.</p>
+        </details>
+        <div class="chronos-row"><button type="submit" class="chronos-main" id="chronos-table-read">Read the column</button></div>
+      </div>
+    </form>
+    <p id="chronos-table-status" class="chronos-answer-status" role="status" aria-live="polite" aria-atomic="true"></p>
+    <p id="chronos-table-progress"></p>
+    <div id="chronos-table-result" hidden>
+      <p id="chronos-table-early" class="chronos-notice" hidden></p>
+      <section id="chronos-table-questions-part" aria-labelledby="chronos-table-questions-title">
+        <h3 id="chronos-table-questions-title">Which day is meant?</h3>
+        <p>These words fit more than one reading. Your source may show which is meant. A choice holds for every row with the same words and settings.</p>
+        <ol id="chronos-table-questions" class="chronos-table-questions"></ol>
+        <button type="button" class="chronos-second" id="chronos-table-more-questions" hidden>Show more</button>
+      </section>
+      <section id="chronos-table-refused-part" aria-labelledby="chronos-table-refused-title">
+        <h3 id="chronos-table-refused-title">Not read</h3>
+        <ol id="chronos-table-refused" class="chronos-many"></ol>
+        <button type="button" class="chronos-second" id="chronos-table-more-refused" hidden>Show more</button>
+      </section>
+      <section aria-labelledby="chronos-table-rows-title">
+        <h3 id="chronos-table-rows-title">The rows</h3>
+        <div class="chronos-table-scroll" tabindex="0" role="region" aria-labelledby="chronos-table-rows-title">
+          <table><thead><tr><th scope="col">Row</th><th scope="col">Your source</th><th scope="col">Earliest</th><th scope="col">Latest</th><th scope="col">In full</th></tr></thead>
+            <tbody id="chronos-table-rows"></tbody></table>
+        </div>
+      </section>
+      <div class="chronos-row chronos-table-save"><button type="button" class="chronos-main" id="chronos-table-save">Save the table (CSV)</button> <span id="chronos-table-left"></span></div>
+    </div>
+  </section>
+</div>
+
+
+<dialog id="chronos-help" aria-labelledby="chronos-help-title">
+  <div class="chronos-dialog-head"><h2 id="chronos-help-title" tabindex="-1" autofocus>How to use this page</h2>
+    <button type="button" class="chronos-quiet" data-closes>Close</button></div>
+  <div class="chronos-dialog-body">
+    <h3>Ask about one date</h3>
+    <p>Type the date as your source has it, then press Enter or Convert. Write abbreviations out in full if they are not understood.</p>
+    <p>If the date leaves out the year, or you know when the writer’s year began, open “If you know more”.</p>
+    <p>Dates from Japan, China, Korea, Vietnam and India can be typed too, as in “天正十年六月二日”, “Tenshō 10, 6th month, day 2” or “Śaka 1702, Jyaishṭha śukla 5”.</p>
+    <p>Years of kings are known for England, Scotland, France and the German emperors, and for some kings of Castile, Portugal, Sicily, Naples, Hungary and Bohemia: “X. Kal. Octobris anno regni nostri V [Sancho I]”. Name the ruler in square brackets if the clause does not.</p>
+    <h3>Read the answer</h3>
+    <ul>
+      <li><strong>The date comes first.</strong> The year is counted from 1 January, as historians now write it. Between 1 January and 24 March both years are shown while the English year began on 25 March, as in 10 February 1688/9.</li>
+      <li><strong>Several readings</strong> mean that the words fit more than one day. Your source may show which is meant.</li>
+      <li><strong>“This answer assumes”</strong> lists what your source did not say.</li>
+      <li><strong>The week</strong> shows the day among its neighbours. A red dot marks a day with a feast.</li>
+      <li><strong>The same day in other calendars</strong> is shown if you ask for it. Open “Settings” and tick the calendars you want.</li>
+      <li><strong>If your sources are not English</strong>, choose their place in “Settings” or in the calendar. It is England until you change it. A ruler or a place named in the date itself always comes first.</li>
+      <li><strong>Values for computers</strong> are for databases and spreadsheets. The ISO date (ISO 8601) uses today’s calendar carried back in time, so do not quote it as the date of an old document. It counts 1 BC as the year 0000, and 2 BC as −0001.</li>
+    </ul>
+    <h3>How sure is it?</h3>
+    <dl class="chronos-terms" id="chronos-status-terms"></dl>
+    <h3>Words you may meet</h3>
+    <dl class="chronos-terms">
+      <dt>Regnal year</dt><dd>A year counted from the start of a ruler’s reign. “12 Edward III” is the twelfth year of Edward III.</dd>
+      <dt>Old Style</dt><dd>The Julian calendar.</dd>
+      <dt>New Style</dt><dd>The Gregorian calendar, which is the one in use today.</dd>
+      <dt>Eve, morrow</dt><dd>The day before a feast, and the day after it.</dd>
+      <dt>Octave</dt><dd>The eighth day, counting the feast itself as the first. It falls a week after the feast.</dd>
+    </dl>
+    <h3>The other pages</h3>
+    <ul>
+      <li><strong>Choose</strong> lets you pick a ruler and a year, and then a feast or a day of the month, from lists.</li>
+      <li><strong>Calendar</strong> shows a whole year with its feasts.</li>
+      <li><strong>Many dates</strong> converts a pasted list, which you can save.</li>
+      <li><strong>Table</strong> reads a column of dates in a CSV file or workbook. It adds the earliest and latest day of each to your table, beside the words of your source, and asks you where the words fit several days.</li>
+    </ul>
+    <h3>Come back to a question</h3>
+    <p>The address of the page changes with each question. Bookmark it, or use “Copy link”, to open the same question again.</p>
+    <h3>Your privacy</h3>
+    <p>Everything is worked out in your browser. Nothing you type is sent anywhere. A link you copy does contain the date you typed. The place and the calendars you choose, and the first day of your week, are kept in this browser and nowhere else.</p>
+  </div>
+</dialog>
+
+<dialog id="chronos-download" aria-labelledby="chronos-download-title">
+  <div class="chronos-dialog-head"><h2 id="chronos-download-title" tabindex="-1" autofocus>Download</h2>
+    <button type="button" class="chronos-quiet" data-closes>Close</button></div>
+  <div class="chronos-dialog-body">
+    <h3>Save your results</h3>
+    <ol>
+      <li>Open <a href="#chronos=list" data-closes>Many dates</a> and paste your dates, one to a line.</li>
+      <li>Press “Convert the list”.</li>
+      <li>Press “Save as CSV”.</li>
+    </ol>
+    <p>A CSV file opens in Excel, LibreOffice and other spreadsheets. It has one row for each reading, so a date with two readings fills two rows. Dates that could not be converted are kept, with the reason.</p>
+    <p>To add the days to a table that you have already, with one row for each of its rows, use <a href="#chronos=table" data-closes>Table</a>.</p>
+    <h3>Get the code and the tables</h3>
+    <p>The tables of rulers, feasts and other facts are plain CSV files. The code is in Python and JavaScript.</p>
+    <ul>
+      <li><a href="https://github.com/pelagios/plato-tools/tree/main/chronos/data">Look through the tables</a></li>
+      <li><a href="https://github.com/pelagios/plato-tools/tree/main/chronos">Code and tables on GitHub</a>, with how to use them in your own program</li>
+    </ul>
+    <h3>What you may do with them</h3>
+    <p>You may use, share and adapt all of it, for any purpose, with credit to Stephen Gadd. Please write the credit like this, and say if you changed anything:</p>
+    <p>Stephen Gadd, <cite>Chronos: historical dates</cite> (2026), <a href="https://plato.pelagios.org/tools/#chronos">plato.pelagios.org/tools/#chronos</a>, licensed under CC BY 4.0</p>
+    <p>Keep the <a href="./chronos/notices.txt">notices of others’ work</a> with the tables for China, Japan, Korea and Vietnam.</p>
+    <p>There are two licences:</p>
+    <ul>
+      <li>The tables, text and logo: <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>.</li>
+      <li>The code: <a href="https://opensource.org/license/bsd-3-clause" rel="license">BSD 3-Clause Licence</a>.</li>
+    </ul>
+  </div>
+</dialog>
+
+<dialog id="chronos-sources" aria-labelledby="chronos-sources-title">
+  <div class="chronos-dialog-head"><h2 id="chronos-sources-title" tabindex="-1" autofocus>Sources and background</h2>
+    <button type="button" class="chronos-quiet" data-closes>Close</button></div>
+  <div class="chronos-dialog-body">
+    <h3>How a date is worked out</h3>
+    <p>Three questions are kept apart: which calendar was in use, on which day the year began, and which place the source comes from. The answer to one does not settle the others.</p>
+    <p>The page looks up reigns and feasts in tables. Each row of a table names its source. A row that has not been checked is marked, and so is any answer that depends on it.</p>
+    <p>If a date is impossible, the page says why. If it could mean several days, the page gives them all.</p>
+    <h3>Work by others</h3>
+    <p>The tables for China, Japan, Korea and Vietnam are taken for the most part from work that others let everyone use. Their <a href="./chronos/notices.txt">notices</a> must stay with any copy.</p>
+    <h3>Works consulted</h3>
+    <div id="chronos-sources-body"><p>The list of sources is not ready yet.</p></div>
+  </div>
+</dialog>
+<p class="chronos-private">Free to use, share and adapt, with credit to Stephen Gadd: the tables, text and logo under <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>, the code under the <a href="https://opensource.org/license/bsd-3-clause" rel="license">BSD 3-Clause Licence</a>. <a href="https://plato.pelagios.org/guide/chronos.html">How to use it, in the guide</a>. <span id="chronos-version"></span></p>

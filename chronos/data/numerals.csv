@@ -1,0 +1,496 @@
+word,value,language,use,source,source_place,status
+primus,1,latin,,ordinary Latin,,verified
+primi,1,latin,,ordinary Latin,,verified
+primo,1,latin,,ordinary Latin,,verified
+primum,1,latin,,ordinary Latin,,verified
+prima,1,latin,,ordinary Latin,,verified
+prime,1,latin,,ordinary Latin,,verified
+primam,1,latin,,ordinary Latin,,verified
+secundus,2,latin,,ordinary Latin,,verified
+secundi,2,latin,,ordinary Latin,,verified
+secundo,2,latin,,ordinary Latin,,verified
+secundum,2,latin,,ordinary Latin,,verified
+secunda,2,latin,,ordinary Latin,,verified
+secunde,2,latin,,ordinary Latin,,verified
+secundam,2,latin,,ordinary Latin,,verified
+tertius,3,latin,,ordinary Latin,,verified
+tertii,3,latin,,ordinary Latin,,verified
+tertio,3,latin,,ordinary Latin,,verified
+tertium,3,latin,,ordinary Latin,,verified
+tertia,3,latin,,ordinary Latin,,verified
+tertie,3,latin,,ordinary Latin,,verified
+tertiam,3,latin,,ordinary Latin,,verified
+tercius,3,latin,,ordinary Latin,,verified
+tercii,3,latin,,ordinary Latin,,verified
+tercio,3,latin,,ordinary Latin,,verified
+tercium,3,latin,,ordinary Latin,,verified
+tercia,3,latin,,ordinary Latin,,verified
+tercie,3,latin,,ordinary Latin,,verified
+terciam,3,latin,,ordinary Latin,,verified
+quartus,4,latin,,ordinary Latin,,verified
+quarti,4,latin,,ordinary Latin,,verified
+quarto,4,latin,,ordinary Latin,,verified
+quartum,4,latin,,ordinary Latin,,verified
+quarta,4,latin,,ordinary Latin,,verified
+quarte,4,latin,,ordinary Latin,,verified
+quartam,4,latin,,ordinary Latin,,verified
+quintus,5,latin,,ordinary Latin,,verified
+quinti,5,latin,,ordinary Latin,,verified
+quinto,5,latin,,ordinary Latin,,verified
+quintum,5,latin,,ordinary Latin,,verified
+quinta,5,latin,,ordinary Latin,,verified
+quinte,5,latin,,ordinary Latin,,verified
+quintam,5,latin,,ordinary Latin,,verified
+sextus,6,latin,,ordinary Latin,,verified
+sexti,6,latin,,ordinary Latin,,verified
+sexto,6,latin,,ordinary Latin,,verified
+sextum,6,latin,,ordinary Latin,,verified
+sexta,6,latin,,ordinary Latin,,verified
+sexte,6,latin,,ordinary Latin,,verified
+sextam,6,latin,,ordinary Latin,,verified
+septimus,7,latin,,ordinary Latin,,verified
+septimi,7,latin,,ordinary Latin,,verified
+septimo,7,latin,,ordinary Latin,,verified
+septimum,7,latin,,ordinary Latin,,verified
+septima,7,latin,,ordinary Latin,,verified
+septime,7,latin,,ordinary Latin,,verified
+septimam,7,latin,,ordinary Latin,,verified
+octavus,8,latin,,ordinary Latin,,verified
+octavi,8,latin,,ordinary Latin,,verified
+octavo,8,latin,,ordinary Latin,,verified
+octavum,8,latin,,ordinary Latin,,verified
+octava,8,latin,,ordinary Latin,,verified
+octave,8,latin,,ordinary Latin,,verified
+octavam,8,latin,,ordinary Latin,,verified
+octauus,8,latin,,ordinary Latin,,verified
+octaui,8,latin,,ordinary Latin,,verified
+octauo,8,latin,,ordinary Latin,,verified
+octauum,8,latin,,ordinary Latin,,verified
+octaua,8,latin,,ordinary Latin,,verified
+octaue,8,latin,,ordinary Latin,,verified
+octauam,8,latin,,ordinary Latin,,verified
+nono,9,latin,,ordinary Latin,,verified
+nona,9,latin,,ordinary Latin,,verified
+decimus,10,latin,,ordinary Latin,,verified
+decimi,10,latin,,ordinary Latin,,verified
+decimo,10,latin,,ordinary Latin,,verified
+decimum,10,latin,,ordinary Latin,,verified
+decima,10,latin,,ordinary Latin,,verified
+decime,10,latin,,ordinary Latin,,verified
+decimam,10,latin,,ordinary Latin,,verified
+undecimus,11,latin,,ordinary Latin,,verified
+undecimi,11,latin,,ordinary Latin,,verified
+undecimo,11,latin,,ordinary Latin,,verified
+undecimum,11,latin,,ordinary Latin,,verified
+undecima,11,latin,,ordinary Latin,,verified
+undecime,11,latin,,ordinary Latin,,verified
+undecimam,11,latin,,ordinary Latin,,verified
+duodecimus,12,latin,,ordinary Latin,,verified
+duodecimi,12,latin,,ordinary Latin,,verified
+duodecimo,12,latin,,ordinary Latin,,verified
+duodecimum,12,latin,,ordinary Latin,,verified
+duodecima,12,latin,,ordinary Latin,,verified
+duodecime,12,latin,,ordinary Latin,,verified
+duodecimam,12,latin,,ordinary Latin,,verified
+vicesimus,20,latin,,ordinary Latin,,verified
+vicesimi,20,latin,,ordinary Latin,,verified
+vicesimo,20,latin,,ordinary Latin,,verified
+vicesimum,20,latin,,ordinary Latin,,verified
+vicesima,20,latin,,ordinary Latin,,verified
+vicesime,20,latin,,ordinary Latin,,verified
+vicesimam,20,latin,,ordinary Latin,,verified
+vigesimus,20,latin,,ordinary Latin,,verified
+vigesimi,20,latin,,ordinary Latin,,verified
+vigesimo,20,latin,,ordinary Latin,,verified
+vigesimum,20,latin,,ordinary Latin,,verified
+vigesima,20,latin,,ordinary Latin,,verified
+vigesime,20,latin,,ordinary Latin,,verified
+vigesimam,20,latin,,ordinary Latin,,verified
+tricesimus,30,latin,,ordinary Latin,,verified
+tricesimi,30,latin,,ordinary Latin,,verified
+tricesimo,30,latin,,ordinary Latin,,verified
+tricesimum,30,latin,,ordinary Latin,,verified
+tricesima,30,latin,,ordinary Latin,,verified
+tricesime,30,latin,,ordinary Latin,,verified
+tricesimam,30,latin,,ordinary Latin,,verified
+trigesimus,30,latin,,ordinary Latin,,verified
+trigesimi,30,latin,,ordinary Latin,,verified
+trigesimo,30,latin,,ordinary Latin,,verified
+trigesimum,30,latin,,ordinary Latin,,verified
+trigesima,30,latin,,ordinary Latin,,verified
+trigesime,30,latin,,ordinary Latin,,verified
+trigesimam,30,latin,,ordinary Latin,,verified
+quadragesimus,40,latin,,ordinary Latin,,verified
+quadragesimi,40,latin,,ordinary Latin,,verified
+quadragesimo,40,latin,,ordinary Latin,,verified
+quadragesimum,40,latin,,ordinary Latin,,verified
+quadragesime,40,latin,,ordinary Latin,,verified
+quadragesimam,40,latin,,ordinary Latin,,verified
+quinquagesimus,50,latin,,ordinary Latin,,verified
+quinquagesimi,50,latin,,ordinary Latin,,verified
+quinquagesimo,50,latin,,ordinary Latin,,verified
+quinquagesimum,50,latin,,ordinary Latin,,verified
+quinquagesime,50,latin,,ordinary Latin,,verified
+quinquagesimam,50,latin,,ordinary Latin,,verified
+sexagesimus,60,latin,,ordinary Latin,,verified
+sexagesimi,60,latin,,ordinary Latin,,verified
+sexagesimo,60,latin,,ordinary Latin,,verified
+sexagesimum,60,latin,,ordinary Latin,,verified
+sexagesime,60,latin,,ordinary Latin,,verified
+sexagesimam,60,latin,,ordinary Latin,,verified
+septuagesimus,70,latin,,ordinary Latin,,verified
+septuagesimi,70,latin,,ordinary Latin,,verified
+septuagesimo,70,latin,,ordinary Latin,,verified
+septuagesimum,70,latin,,ordinary Latin,,verified
+septuagesime,70,latin,,ordinary Latin,,verified
+septuagesimam,70,latin,,ordinary Latin,,verified
+octogesimus,80,latin,,ordinary Latin,,verified
+octogesimi,80,latin,,ordinary Latin,,verified
+octogesimo,80,latin,,ordinary Latin,,verified
+octogesimum,80,latin,,ordinary Latin,,verified
+octogesima,80,latin,,ordinary Latin,,verified
+octogesime,80,latin,,ordinary Latin,,verified
+octogesimam,80,latin,,ordinary Latin,,verified
+nonagesimus,90,latin,,ordinary Latin,,verified
+nonagesimi,90,latin,,ordinary Latin,,verified
+nonagesimo,90,latin,,ordinary Latin,,verified
+nonagesimum,90,latin,,ordinary Latin,,verified
+nonagesima,90,latin,,ordinary Latin,,verified
+nonagesime,90,latin,,ordinary Latin,,verified
+nonagesimam,90,latin,,ordinary Latin,,verified
+centesimus,100,latin,,ordinary Latin,,verified
+centesimi,100,latin,,ordinary Latin,,verified
+centesimo,100,latin,,ordinary Latin,,verified
+centesimum,100,latin,,ordinary Latin,,verified
+centesima,100,latin,,ordinary Latin,,verified
+centesime,100,latin,,ordinary Latin,,verified
+centesimam,100,latin,,ordinary Latin,,verified
+ducentesimus,200,latin,,ordinary Latin,,verified
+ducentesimi,200,latin,,ordinary Latin,,verified
+ducentesimo,200,latin,,ordinary Latin,,verified
+ducentesimum,200,latin,,ordinary Latin,,verified
+ducentesima,200,latin,,ordinary Latin,,verified
+ducentesime,200,latin,,ordinary Latin,,verified
+ducentesimam,200,latin,,ordinary Latin,,verified
+trecentesimus,300,latin,,ordinary Latin,,verified
+trecentesimi,300,latin,,ordinary Latin,,verified
+trecentesimo,300,latin,,ordinary Latin,,verified
+trecentesimum,300,latin,,ordinary Latin,,verified
+trecentesima,300,latin,,ordinary Latin,,verified
+trecentesime,300,latin,,ordinary Latin,,verified
+trecentesimam,300,latin,,ordinary Latin,,verified
+tricentesimus,300,latin,,ordinary Latin,,verified
+tricentesimi,300,latin,,ordinary Latin,,verified
+tricentesimo,300,latin,,ordinary Latin,,verified
+tricentesimum,300,latin,,ordinary Latin,,verified
+tricentesima,300,latin,,ordinary Latin,,verified
+tricentesime,300,latin,,ordinary Latin,,verified
+tricentesimam,300,latin,,ordinary Latin,,verified
+quadringentesimus,400,latin,,ordinary Latin,,verified
+quadringentesimi,400,latin,,ordinary Latin,,verified
+quadringentesimo,400,latin,,ordinary Latin,,verified
+quadringentesimum,400,latin,,ordinary Latin,,verified
+quadringentesima,400,latin,,ordinary Latin,,verified
+quadringentesime,400,latin,,ordinary Latin,,verified
+quadringentesimam,400,latin,,ordinary Latin,,verified
+quingentesimus,500,latin,,ordinary Latin,,verified
+quingentesimi,500,latin,,ordinary Latin,,verified
+quingentesimo,500,latin,,ordinary Latin,,verified
+quingentesimum,500,latin,,ordinary Latin,,verified
+quingentesima,500,latin,,ordinary Latin,,verified
+quingentesime,500,latin,,ordinary Latin,,verified
+quingentesimam,500,latin,,ordinary Latin,,verified
+sexcentesimus,600,latin,,ordinary Latin,,verified
+sexcentesimi,600,latin,,ordinary Latin,,verified
+sexcentesimo,600,latin,,ordinary Latin,,verified
+sexcentesimum,600,latin,,ordinary Latin,,verified
+sexcentesima,600,latin,,ordinary Latin,,verified
+sexcentesime,600,latin,,ordinary Latin,,verified
+sexcentesimam,600,latin,,ordinary Latin,,verified
+sescentesimus,600,latin,,ordinary Latin,,verified
+sescentesimi,600,latin,,ordinary Latin,,verified
+sescentesimo,600,latin,,ordinary Latin,,verified
+sescentesimum,600,latin,,ordinary Latin,,verified
+sescentesima,600,latin,,ordinary Latin,,verified
+sescentesime,600,latin,,ordinary Latin,,verified
+sescentesimam,600,latin,,ordinary Latin,,verified
+septingentesimus,700,latin,,ordinary Latin,,verified
+septingentesimi,700,latin,,ordinary Latin,,verified
+septingentesimo,700,latin,,ordinary Latin,,verified
+septingentesimum,700,latin,,ordinary Latin,,verified
+septingentesima,700,latin,,ordinary Latin,,verified
+septingentesime,700,latin,,ordinary Latin,,verified
+septingentesimam,700,latin,,ordinary Latin,,verified
+octingentesimus,800,latin,,ordinary Latin,,verified
+octingentesimi,800,latin,,ordinary Latin,,verified
+octingentesimo,800,latin,,ordinary Latin,,verified
+octingentesimum,800,latin,,ordinary Latin,,verified
+octingentesima,800,latin,,ordinary Latin,,verified
+octingentesime,800,latin,,ordinary Latin,,verified
+octingentesimam,800,latin,,ordinary Latin,,verified
+nongentesimus,900,latin,,ordinary Latin,,verified
+nongentesimi,900,latin,,ordinary Latin,,verified
+nongentesimo,900,latin,,ordinary Latin,,verified
+nongentesimum,900,latin,,ordinary Latin,,verified
+nongentesima,900,latin,,ordinary Latin,,verified
+nongentesime,900,latin,,ordinary Latin,,verified
+nongentesimam,900,latin,,ordinary Latin,,verified
+millesimus,1000,latin,,ordinary Latin,,verified
+millesimi,1000,latin,,ordinary Latin,,verified
+millesimo,1000,latin,,ordinary Latin,,verified
+millesimum,1000,latin,,ordinary Latin,,verified
+millesima,1000,latin,,ordinary Latin,,verified
+millesime,1000,latin,,ordinary Latin,,verified
+millesimam,1000,latin,,ordinary Latin,,verified
+ung,1,french,,ordinary French,,verified
+premier,1,french,,ordinary French,,verified
+deux,2,french,,ordinary French,,verified
+trois,3,french,,ordinary French,,verified
+quatre,4,french,,ordinary French,,verified
+cinq,5,french,,ordinary French,,verified
+six,6,french,,ordinary French,,verified
+sept,7,french,,ordinary French,,verified
+huit,8,french,,ordinary French,,verified
+neuf,9,french,,ordinary French,,verified
+dix,10,french,,ordinary French,,verified
+onze,11,french,,ordinary French,,verified
+douze,12,french,,ordinary French,,verified
+treize,13,french,,ordinary French,,verified
+quatorze,14,french,,ordinary French,,verified
+quinze,15,french,,ordinary French,,verified
+seize,16,french,,ordinary French,,verified
+vingt,20,french,,ordinary French,,verified
+trente,30,french,,ordinary French,,verified
+quarante,40,french,,ordinary French,,verified
+cinquante,50,french,,ordinary French,,verified
+soixante,60,french,,ordinary French,,verified
+mil,1000,french,,ordinary French,,verified
+mille,1000,french,,ordinary French,,verified
+cens,100,french,times,ordinary French,,verified
+cent,100,french,times,ordinary French,,verified
+cents,100,french,times,ordinary French,,verified
+uno,1,spanish,,ordinary Spanish,,verified
+primero,1,spanish,,ordinary Spanish,,verified
+dos,2,spanish,,ordinary Spanish,,verified
+tres,3,spanish,,ordinary Spanish,,verified
+quatro,4,spanish,,ordinary Spanish,,verified
+cuatro,4,spanish,,ordinary Spanish,,verified
+cinco,5,spanish,,ordinary Spanish,,verified
+seis,6,spanish,,ordinary Spanish,,verified
+siete,7,spanish,,ordinary Spanish,,verified
+ocho,8,spanish,,ordinary Spanish,,verified
+nueve,9,spanish,,ordinary Spanish,,verified
+diez,10,spanish,,ordinary Spanish,,verified
+onze,11,spanish,,ordinary Spanish,,verified
+doze,12,spanish,,ordinary Spanish,,verified
+doce,12,spanish,,ordinary Spanish,,verified
+treze,13,spanish,,ordinary Spanish,,verified
+trece,13,spanish,,ordinary Spanish,,verified
+catorze,14,spanish,,ordinary Spanish,,verified
+catorce,14,spanish,,ordinary Spanish,,verified
+quinze,15,spanish,,ordinary Spanish,,verified
+quince,15,spanish,,ordinary Spanish,,verified
+veinte,20,spanish,,ordinary Spanish,,verified
+veynte,20,spanish,,ordinary Spanish,,verified
+treinta,30,spanish,,ordinary Spanish,,verified
+treynta,30,spanish,,ordinary Spanish,,verified
+quarenta,40,spanish,,ordinary Spanish,,verified
+cuarenta,40,spanish,,ordinary Spanish,,verified
+cinquenta,50,spanish,,ordinary Spanish,,verified
+cincuenta,50,spanish,,ordinary Spanish,,verified
+sesenta,60,spanish,,ordinary Spanish,,verified
+sessenta,60,spanish,,ordinary Spanish,,verified
+setenta,70,spanish,,ordinary Spanish,,verified
+ochenta,80,spanish,,ordinary Spanish,,verified
+noventa,90,spanish,,ordinary Spanish,,verified
+ciento,100,spanish,,ordinary Spanish,,verified
+cient,100,spanish,,ordinary Spanish,,verified
+docientos,200,spanish,,ordinary Spanish,,verified
+dosientos,200,spanish,,ordinary Spanish,,verified
+doscientos,200,spanish,,ordinary Spanish,,verified
+dozientos,200,spanish,,ordinary Spanish,,verified
+trecientos,300,spanish,,ordinary Spanish,,verified
+trescientos,300,spanish,,ordinary Spanish,,verified
+trezientos,300,spanish,,ordinary Spanish,,verified
+quatrocientos,400,spanish,,ordinary Spanish,,verified
+cuatrocientos,400,spanish,,ordinary Spanish,,verified
+quinientos,500,spanish,,ordinary Spanish,,verified
+seiscientos,600,spanish,,ordinary Spanish,,verified
+setecientos,700,spanish,,ordinary Spanish,,verified
+ochocientos,800,spanish,,ordinary Spanish,,verified
+novecientos,900,spanish,,ordinary Spanish,,verified
+mil,1000,spanish,,ordinary Spanish,,verified
+mill,1000,spanish,,ordinary Spanish,,verified
+deuxieme,2,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+deuxiesme,2,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+deuxsieme,2,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+deuxsiesme,2,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+troisieme,3,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+troisiesme,3,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+troizieme,3,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+troiziesme,3,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+quatrieme,4,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+quatriesme,4,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+quatreieme,4,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+quatreiesme,4,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+cinquieme,5,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+cinquiesme,5,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+sixieme,6,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+sixiesme,6,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+sizieme,6,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+siziesme,6,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+sisieme,6,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+sisiesme,6,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+septieme,7,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+septiesme,7,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+huitieme,8,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+huitiesme,8,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+huictieme,8,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+huictiesme,8,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+neuvieme,9,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+neuviesme,9,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+neufvieme,9,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+neufviesme,9,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+neufieme,9,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+neufiesme,9,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+dixieme,10,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+dixiesme,10,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+dizieme,10,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+diziesme,10,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+onzieme,11,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+onziesme,11,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+unzieme,11,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+unziesme,11,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+douzieme,12,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+douziesme,12,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+treizieme,13,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+treiziesme,13,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+treisieme,13,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+treisiesme,13,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+quatorzieme,14,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+quatorziesme,14,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+quinzieme,15,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+quinziesme,15,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+seizieme,16,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+seiziesme,16,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+sezieme,16,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+seziesme,16,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtieme,20,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtiesme,20,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+trentieme,30,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+trentiesme,30,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+quarantieme,40,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+quarantiesme,40,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+cinquantieme,50,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+cinquantiesme,50,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+soixantieme,60,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+soixantiesme,60,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtquatrieme,24,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtquatriesme,24,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+premiere,1,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+second,2,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+seconde,2,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+segont,2,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+tiers,3,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+quart,4,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+quint,5,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+unieme,1,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+uniesme,1,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+dixsept,17,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+dixseptieme,17,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+dixseptiesme,17,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+dixhuit,18,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+dixhuitieme,18,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+dixhuitiesme,18,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+dixneuf,19,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+dixneufieme,19,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+dixneufiesme,19,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtunieme,21,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtuniesme,21,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtdeuxieme,22,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtdeuxiesme,22,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingttroisieme,23,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingttroisiesme,23,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtcinquieme,25,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtcinquiesme,25,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtsixieme,26,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtsixiesme,26,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtseptieme,27,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtseptiesme,27,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingthuitieme,28,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingthuitiesme,28,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtneufieme,29,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+vingtneufiesme,29,french,,forms in tests/real_dates/france.csv and ordinary French,,verified
+〇,0,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+零,0,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+一,1,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+二,2,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+三,3,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+四,4,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+五,5,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+六,6,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+七,7,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+八,8,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+九,9,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+十,10,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+廿,20,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+卄,20,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+卅,30,han,,"Unicode Unihan database, numeric values",https://www.unicode.org/charts/unihan.html,verified
+元,1,han,,ordinary Chinese and Japanese,,verified
+正,1,han,,ordinary Chinese and Japanese,,verified
+臘,12,han,,ordinary Chinese and Japanese,,verified
+segundo,2,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+tercero,3,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+quinto,5,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+sexto,6,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+septimo,7,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+octavo,8,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+noveno,9,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+deceno,10,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+decimo,10,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+onzeno,11,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+doceno,12,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+treceno,13,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+septeno,7,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+veinteno,20,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+sex,6,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+un,1,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+veynti,20,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+dies,10,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+cuarto,4,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+quarto,4,spanish,,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)",,verified
+terciodecimo,13,latin,,"ordinary Latin, written as one word",,verified
+terciodecimi,13,latin,,"ordinary Latin, written as one word",,verified
+terciodecima,13,latin,,"ordinary Latin, written as one word",,verified
+terciodecimum,13,latin,,"ordinary Latin, written as one word",,verified
+terciodecimus,13,latin,,"ordinary Latin, written as one word",,verified
+quartodecimo,14,latin,,"ordinary Latin, written as one word",,verified
+quartodecimi,14,latin,,"ordinary Latin, written as one word",,verified
+quartodecima,14,latin,,"ordinary Latin, written as one word",,verified
+quartodecimum,14,latin,,"ordinary Latin, written as one word",,verified
+quartodecimus,14,latin,,"ordinary Latin, written as one word",,verified
+quintodecimo,15,latin,,"ordinary Latin, written as one word",,verified
+quintodecimi,15,latin,,"ordinary Latin, written as one word",,verified
+quintodecima,15,latin,,"ordinary Latin, written as one word",,verified
+quintodecimum,15,latin,,"ordinary Latin, written as one word",,verified
+quintodecimus,15,latin,,"ordinary Latin, written as one word",,verified
+sextodecimo,16,latin,,"ordinary Latin, written as one word",,verified
+sextodecimi,16,latin,,"ordinary Latin, written as one word",,verified
+sextodecima,16,latin,,"ordinary Latin, written as one word",,verified
+sextodecimum,16,latin,,"ordinary Latin, written as one word",,verified
+sextodecimus,16,latin,,"ordinary Latin, written as one word",,verified
+septimodecimo,17,latin,,"ordinary Latin, written as one word",,verified
+septimodecimi,17,latin,,"ordinary Latin, written as one word",,verified
+septimodecima,17,latin,,"ordinary Latin, written as one word",,verified
+septimodecimum,17,latin,,"ordinary Latin, written as one word",,verified
+septimodecimus,17,latin,,"ordinary Latin, written as one word",,verified
+octodecimo,18,latin,,"ordinary Latin, written as one word",,verified
+octodecimi,18,latin,,"ordinary Latin, written as one word",,verified
+octodecima,18,latin,,"ordinary Latin, written as one word",,verified
+octodecimum,18,latin,,"ordinary Latin, written as one word",,verified
+octodecimus,18,latin,,"ordinary Latin, written as one word",,verified
+nonodecimo,19,latin,,"ordinary Latin, written as one word",,verified
+nonodecimi,19,latin,,"ordinary Latin, written as one word",,verified
+nonodecima,19,latin,,"ordinary Latin, written as one word",,verified
+nonodecimum,19,latin,,"ordinary Latin, written as one word",,verified
+nonodecimus,19,latin,,"ordinary Latin, written as one word",,verified

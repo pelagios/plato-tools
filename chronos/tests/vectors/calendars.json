@@ -1,0 +1,260 @@
+{
+ "about": "Dates in calendars other than the Julian and Gregorian.",
+ "cases": [
+  {
+   "id": "islamic-epoch-friday",
+   "wording": "Friday 1 Muharram 1 A.H.",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "0622-07-16",
+     "to": "0622-07-16"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",
+   "source_place": "pp. 258-259: Friday 16 July by the common reckoning, Thursday 15 July by the astronomers"
+  },
+  {
+   "id": "islamic-epoch-thursday",
+   "wording": "Thursday 1 Muharram 1 A.H.",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "0622-07-15",
+     "to": "0622-07-15"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",
+   "source_place": "pp. 258-259"
+  },
+  {
+   "id": "islamic-both",
+   "wording": "1 Muharram 1 A.H.",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "0622-07-16",
+     "to": "0622-07-16"
+    },
+    {
+     "calendar": "julian",
+     "from": "0622-07-15",
+     "to": "0622-07-15"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",
+   "source_place": "pp. 258-259"
+  },
+  {
+   "id": "hebrew-1298",
+   "wording": "7 Iyar 5058 AM",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1298-04-20",
+     "to": "1298-04-20"
+    }
+   ],
+   "source": "E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",
+   "source_place": "Appendix C"
+  },
+  {
+   "id": "coptic-1298",
+   "wording": "25 Parmouti 1014 of the Martyrs",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1298-04-20",
+     "to": "1298-04-20"
+    }
+   ],
+   "source": "E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",
+   "source_place": "Appendix C"
+  },
+  {
+   "id": "ethiopic-1298",
+   "wording": "25 Miyazya 1290 of the Incarnation",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1298-04-20",
+     "to": "1298-04-20"
+    }
+   ],
+   "source": "E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",
+   "source_place": "Appendix C"
+  },
+  {
+   "id": "islamic-1298",
+   "wording": "Sunday 7 Rajab 697 AH",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1298-04-20",
+     "to": "1298-04-20"
+    }
+   ],
+   "source": "E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",
+   "source_place": "Appendix C"
+  },
+  {
+   "id": "persian-1996",
+   "wording": "1 Farvardin 1375",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1996-03-20",
+     "to": "1996-03-20"
+    }
+   ],
+   "source": "M. Heydari-Malayeri, A concise review of the Iranian calendar (2004)",
+   "source_place": "https://arxiv.org/abs/astro-ph/0409620"
+  },
+  {
+   "id": "republican-delescluze",
+   "wording": "28 floréal an 79",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1871-05-18",
+     "to": "1871-05-18"
+    }
+   ],
+   "source": "Papers of the Paris Commune, dated in both calendars",
+   "source_place": "https://bibliotheques-numeriques.defense.gouv.fr/"
+  },
+  {
+   "id": "republican-commune",
+   "wording": "26 Floréal 79",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1871-05-16",
+     "to": "1871-05-16"
+    }
+   ],
+   "source": "Papers of the Paris Commune, dated in both calendars",
+   "source_place": "https://bibliotheques-numeriques.defense.gouv.fr/"
+  },
+  {
+   "id": "republican-first",
+   "wording": "1er vendémiaire an II",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1793-09-22",
+     "to": "1793-09-22"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "Tafel V"
+  },
+  {
+   "id": "republican-sixth-day",
+   "wording": "6e jour complémentaire an III",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1795-09-22",
+     "to": "1795-09-22"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "Tafel V"
+  },
+  {
+   "id": "republican-ten-days",
+   "wording": "décadi 21 prairial an II",
+   "expect": [],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "The tenth day of the ten was the 10th, 20th or 30th",
+   "refuse": true
+  },
+  {
+   "id": "republican-year",
+   "wording": "an VIII",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1799-09-23",
+     "to": "1800-09-22"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "Tafel V"
+  },
+  {
+   "id": "republican-after",
+   "wording": "1 Brumaire an XV",
+   "expect": [],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 173: ended on 31 December 1805",
+   "refuse": true
+  },
+  {
+   "id": "saka-epoch",
+   "wording": "1 Chaitra 1879 Saka",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1957-03-22",
+     "to": "1957-03-22"
+    }
+   ],
+   "source": "Government of India, Know India: national calendar",
+   "source_place": "https://knowindia.india.gov.in/national-identity-elements/national-calendar.php"
+  },
+  {
+   "id": "thai-1941",
+   "wording": "1 January 2484 BE",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1941-01-01",
+     "to": "1941-01-01"
+    }
+   ],
+   "source": "Announcement of 1940 on the first day of January as New Year’s Day",
+   "source_place": "https://en.wikisource.org/wiki/Translation:Announcement_Promulgating_the_Use_of_the_First_Day_of_January_as_the_New_Year%27s_Day"
+  },
+  {
+   "id": "thai-short-year",
+   "wording": "2483 BE",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1940-04-01",
+     "to": "1940-12-31"
+    }
+   ],
+   "source": "Announcement of 1940 on the first day of January as New Year’s Day",
+   "source_place": "the year 2483 had nine months; https://en.wikisource.org/wiki/Translation:Announcement_Promulgating_the_Use_of_the_First_Day_of_January_as_the_New_Year%27s_Day"
+  },
+  {
+   "id": "am-two-counts",
+   "wording": "5784 AM",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "2023-09-16",
+     "to": "2024-10-02"
+    },
+    {
+     "calendar": "julian",
+     "from": "0275-09-01",
+     "to": "0276-08-31"
+    }
+   ],
+   "source": "E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008); F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3",
+   "source_place": "The Jewish year 5784 began on 16 September 2023; the Byzantine year is that of AD less 5508"
+  },
+  {
+   "id": "may-be",
+   "wording": "there may be 2500",
+   "expect": [],
+   "source": "ordinary English",
+   "source_place": "not a date in the Buddhist era",
+   "refuse": true
+  }
+ ]
+}

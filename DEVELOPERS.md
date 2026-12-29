@@ -4662,6 +4662,26 @@ source file with its sha256), 322 MB, grey WebP tiles of 256 pixels: zooms 0 to 
   it: every tile left half flat, upper right in shadow, lower right lit), served to the page by a route that
   honours ranges (206, `Content-Range`).
 
+## Chronos, historical dates
+
+`chronos/` holds the whole of the reader, for anyone to use without the rest: `data/` (the CSV tables, the one place where facts
+are edited), `python/`, `js/`, and its own tests and tools. [chronos/README.md](chronos/README.md) says what it reads, how to call it
+and how to change a fact. The two programs, Python and JavaScript, must agree: `chronos/tools/agree_reader.py` asks both some 20,000
+wordings, and `agree.py` compares 100,000 days in each calendar.
+
+- **The tables on the page.** `scripts/vite-chronos.mjs` serves `chronos/` beside the page, in development and in the build: the
+  modules as they are, `tables.json` made at that moment from the CSV files (it is never committed), the tables, the notices and
+  the licences. Their names carry no hash, since other projects import them by address.
+- **The page** is `src/chronos/` (`app.js`, `table.js`, `view.html`, `chronos.css`), loaded the first time it is opened, by
+  `src/page/chronos-panel.js`. Every id and class in it begins with `chronos-`, and every rule of its styles is under `.chronos-app`.
+  Its address keeps the question: `#chronos=one&q=…`.
+- **A column of dates** is `src/engine/chronos/column.js`, used by the page and by `plato-tools dates`. Two rules hold there.
+  Days are written in strict ISO 8601, the Gregorian calendar carried back, with a year `0000` for 1 BC; but a whole year or
+  month of the source's calendar is written as that year or month (`1212`, `1215-06`), not as days that begin a week into it. And
+  nothing is settled that the words do not settle: a date with several readings has no days until a person chooses.
+- **`chronos/js/version.mjs` and `chronos/data/UNVERIFIED.md` are made**, by `node chronos/tools/build.mjs` and
+  `python chronos/tools/build.py`; each with `--check` says whether it is up to date, which the gates ask.
+
 ## Gazetteer lookup
 
 Krisis can also look the subject places up in a gazetteer, through its W3C reconciliation service (the
@@ -6649,6 +6669,7 @@ are made every time.
   - `test/fixtures/tei/keys-constructed.xml`
   - `test/fixtures/tei/isicily-ISic000934.xml`
   - `test/fixtures/generic/gazetteer-ids.csv`
+  - `chronos`
 - **The example files** offered on the page and in the README are `examples/try-files/`, zipped into
   `public/try/` by `python3 scripts/build-try-zip.py` (the same bytes each time). `test/try-files.test.js` runs every
   one and holds it to what its README says, fails if a file is added with nothing expected of it, if the zip is

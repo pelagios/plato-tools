@@ -1173,6 +1173,11 @@ body[data-georef]:not(.scope-editing) main.layout > :is(#workflow-head, #georef)
 body[data-georef].scope-editing main.layout > #toolbox { display: none; }
 @media (min-width: 78rem) { body[data-georef] main.layout > :not(#toolbox, .workflow-rail) { grid-column: 1 / 3; } }
 section.georef { padding: .75rem .9rem .9rem; container-type: inline-size; }
+/* Chronos in the centre column (src/chronos/app.js), the rest hidden, as for the map-image tool; its own styles come with it (chronos.css). */
+body[data-chronos] main.layout > :not(#workflow-head, #chronos), body[data-chronos] #workflow-rail > * { display: none; }
+body[data-chronos] main.layout > :is(#workflow-head, #chronos) { grid-column: 1 / -1; }
+section.chronos { padding: .75rem .9rem .9rem; }
+#chronos-back-workflow[hidden] { display: none; }
 .georef-lede { margin: 0 0 .5rem; }
 .georef-status { min-height: 1.4em; margin: .2rem 0; font-weight: 600; }
 .georef-drop.drop { padding: 1.1rem; }

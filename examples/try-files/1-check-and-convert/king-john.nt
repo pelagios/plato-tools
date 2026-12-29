@@ -1,5 +1,5 @@
 <https://whgazetteer.org/example/king-john/> <http://purl.org/dc/terms/title> "King John's itinerary, June and July 1215" .
-<https://whgazetteer.org/example/king-john/> <http://purl.org/dc/terms/description> "King John's movements from 1 June to 17 July 1215, as T. D. Hardy traced them (1835): a worked example of PLATO's itinerary pattern. Locations and identities from Wikidata." .
+<https://whgazetteer.org/example/king-john/> <http://purl.org/dc/terms/description> "King John's movements from 1 June to 17 July 1215, as T. D. Hardy traced them (1835): a worked example of PLATO's itinerary pattern. Hardy's days are Julian, and each stop keeps them in his own words; the dates stored are Gregorian, carried back, which in 1215 is seven days later (1 June is 1215-06-08). Locations and identities from Wikidata." .
 <https://whgazetteer.org/example/king-john/> <http://purl.org/dc/terms/creator> <https://orcid.org/0000-0003-3060-0181> .
 <https://whgazetteer.org/example/king-john/> <http://purl.org/dc/terms/license> <https://creativecommons.org/licenses/by/4.0/> .
 <https://whgazetteer.org/example/king-john/> <https://w3id.org/plato#gazetteer_status> "draft" .
@@ -9,8 +9,8 @@
 <https://whgazetteer.org/example/king-john/> <http://www.w3.org/ns/dcat#keyword> "Magna Carta" .
 <https://whgazetteer.org/example/king-john/> <http://purl.org/dc/terms/spatial> <http://www.wikidata.org/entity/Q21> .
 <https://whgazetteer.org/example/king-john/> <http://purl.org/dc/terms/temporal> _:r1b0 .
-_:r1b0 <http://www.w3.org/ns/dcat#startDate> "1215-06-01" .
-_:r1b0 <http://www.w3.org/ns/dcat#endDate> "1215-07-17" .
+_:r1b0 <http://www.w3.org/ns/dcat#startDate> "1215-06-08" .
+_:r1b0 <http://www.w3.org/ns/dcat#endDate> "1215-07-24" .
 <https://whgazetteer.org/example/king-john/> <http://rdfs.org/ns/void#uriSpace> "https://whgazetteer.org/example/king-john/" .
 <https://whgazetteer.org/example/king-john/> <https://w3id.org/plato#contains_entity> <https://whgazetteer.org/example/king-john/place/itinerary-1215> .
 <https://whgazetteer.org/example/king-john/place/itinerary-1215> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#SpatialEntity> .
@@ -21,8 +21,8 @@ _:r2b0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato
 _:r2b0 <https://w3id.org/plato#attests_timespan> _:r2b1 .
 _:r2b1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r2b1 <https://w3id.org/plato#source_label> "1215" .
-_:r2b1 <https://w3id.org/plato#start_earliest> "1215-06-01"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r2b1 <https://w3id.org/plato#end_latest> "1215-07-17"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r2b1 <https://w3id.org/plato#start_earliest> "1215-06-08"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r2b1 <https://w3id.org/plato#end_latest> "1215-07-24"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r2b0 <https://w3id.org/plato#has_citation> _:r2b2 .
 _:r2b2 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r2b2 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -90,8 +90,8 @@ _:r3b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato
 _:r3b5 <https://w3id.org/plato#attests_timespan> _:r3b6 .
 _:r3b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r3b6 <https://w3id.org/plato#source_label> "from the 1st to the 3d of June 1215" .
-_:r3b6 <https://w3id.org/plato#start_earliest> "1215-06-01"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r3b6 <https://w3id.org/plato#end_latest> "1215-06-03"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r3b6 <https://w3id.org/plato#start_earliest> "1215-06-08"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r3b6 <https://w3id.org/plato#end_latest> "1215-06-10"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r3b5 <https://w3id.org/plato#has_citation> _:r3b7 .
 _:r3b7 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r3b7 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -106,8 +106,8 @@ _:r3b8 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato
 _:r3b8 <https://w3id.org/plato#attests_timespan> _:r3b9 .
 _:r3b9 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r3b9 <https://w3id.org/plato#source_label> "until the 15th" .
-_:r3b9 <https://w3id.org/plato#start_earliest> "1215-06-09"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r3b9 <https://w3id.org/plato#end_latest> "1215-06-15"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r3b9 <https://w3id.org/plato#start_earliest> "1215-06-16"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r3b9 <https://w3id.org/plato#end_latest> "1215-06-22"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r3b8 <https://w3id.org/plato#has_citation> _:r3b10 .
 _:r3b10 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r3b10 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -122,8 +122,8 @@ _:r3b11 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r3b11 <https://w3id.org/plato#attests_timespan> _:r3b12 .
 _:r3b12 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r3b12 <https://w3id.org/plato#source_label> "until the 18th of June" .
-_:r3b12 <https://w3id.org/plato#start_earliest> "1215-06-15"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r3b12 <https://w3id.org/plato#end_latest> "1215-06-18"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r3b12 <https://w3id.org/plato#start_earliest> "1215-06-22"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r3b12 <https://w3id.org/plato#end_latest> "1215-06-25"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r3b11 <https://w3id.org/plato#has_citation> _:r3b13 .
 _:r3b13 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r3b13 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -138,8 +138,8 @@ _:r3b14 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r3b14 <https://w3id.org/plato#attests_timespan> _:r3b15 .
 _:r3b15 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r3b15 <https://w3id.org/plato#source_label> "did not finally leave Windsor and its vicinity before the 26th" .
-_:r3b15 <https://w3id.org/plato#start_earliest> "1215-06-18"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r3b15 <https://w3id.org/plato#end_latest> "1215-06-26"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r3b15 <https://w3id.org/plato#start_earliest> "1215-06-25"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r3b15 <https://w3id.org/plato#end_latest> "1215-07-03"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r3b14 <https://w3id.org/plato#has_citation> _:r3b16 .
 _:r3b16 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r3b16 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -181,8 +181,8 @@ _:r4b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato
 _:r4b4 <https://w3id.org/plato#attests_timespan> _:r4b5 .
 _:r4b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r4b5 <https://w3id.org/plato#source_label> "undated" .
-_:r4b5 <https://w3id.org/plato#start_earliest> "1215-06-03"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r4b5 <https://w3id.org/plato#end_latest> "1215-06-08"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r4b5 <https://w3id.org/plato#start_earliest> "1215-06-10"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r4b5 <https://w3id.org/plato#end_latest> "1215-06-15"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r4b4 <https://w3id.org/plato#has_citation> _:r4b6 .
 _:r4b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r4b6 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -197,8 +197,8 @@ _:r4b7 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato
 _:r4b7 <https://w3id.org/plato#attests_timespan> _:r4b8 .
 _:r4b8 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r4b8 <https://w3id.org/plato#source_label> "the 9th" .
-_:r4b8 <https://w3id.org/plato#start_earliest> "1215-06-09"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r4b8 <https://w3id.org/plato#end_latest> "1215-06-09"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r4b8 <https://w3id.org/plato#start_earliest> "1215-06-16"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r4b8 <https://w3id.org/plato#end_latest> "1215-06-16"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r4b7 <https://w3id.org/plato#has_citation> _:r4b9 .
 _:r4b9 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r4b9 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -213,8 +213,8 @@ _:r4b10 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r4b10 <https://w3id.org/plato#attests_timespan> _:r4b11 .
 _:r4b11 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r4b11 <https://w3id.org/plato#source_label> "undated" .
-_:r4b11 <https://w3id.org/plato#start_earliest> "1215-06-26"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r4b11 <https://w3id.org/plato#end_latest> "1215-06-30"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r4b11 <https://w3id.org/plato#start_earliest> "1215-07-03"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r4b11 <https://w3id.org/plato#end_latest> "1215-07-07"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r4b10 <https://w3id.org/plato#has_citation> _:r4b12 .
 _:r4b12 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r4b12 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -256,8 +256,8 @@ _:r5b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato
 _:r5b4 <https://w3id.org/plato#attests_timespan> _:r5b5 .
 _:r5b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r5b5 <https://w3id.org/plato#source_label> "until the 8th" .
-_:r5b5 <https://w3id.org/plato#start_earliest> "1215-06-03"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r5b5 <https://w3id.org/plato#end_latest> "1215-06-08"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r5b5 <https://w3id.org/plato#start_earliest> "1215-06-10"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r5b5 <https://w3id.org/plato#end_latest> "1215-06-15"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r5b4 <https://w3id.org/plato#has_citation> _:r5b6 .
 _:r5b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r5b6 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -272,8 +272,8 @@ _:r5b7 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato
 _:r5b7 <https://w3id.org/plato#attests_timespan> _:r5b8 .
 _:r5b8 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r5b8 <https://w3id.org/plato#source_label> "until the end of June" .
-_:r5b8 <https://w3id.org/plato#start_earliest> "1215-06-26"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r5b8 <https://w3id.org/plato#end_latest> "1215-06-30"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r5b8 <https://w3id.org/plato#start_earliest> "1215-07-03"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r5b8 <https://w3id.org/plato#end_latest> "1215-07-07"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r5b7 <https://w3id.org/plato#has_citation> _:r5b9 .
 _:r5b9 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r5b9 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -300,8 +300,8 @@ _:r6b0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato
 _:r6b0 <https://w3id.org/plato#attests_timespan> _:r6b1 .
 _:r6b1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r6b1 <https://w3id.org/plato#source_label> "undated" .
-_:r6b1 <https://w3id.org/plato#start_earliest> "1215-06-08"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r6b1 <https://w3id.org/plato#end_latest> "1215-06-09"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r6b1 <https://w3id.org/plato#start_earliest> "1215-06-15"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r6b1 <https://w3id.org/plato#end_latest> "1215-06-16"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r6b0 <https://w3id.org/plato#has_citation> _:r6b2 .
 _:r6b2 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r6b2 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -355,8 +355,8 @@ _:r7b8 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato
 _:r7b8 <https://w3id.org/plato#attests_timespan> _:r7b9 .
 _:r7b9 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r7b9 <https://w3id.org/plato#source_label> "the 15th" .
-_:r7b9 <https://w3id.org/plato#start_earliest> "1215-06-15"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r7b9 <https://w3id.org/plato#end_latest> "1215-06-15"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r7b9 <https://w3id.org/plato#start_earliest> "1215-06-22"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r7b9 <https://w3id.org/plato#end_latest> "1215-06-22"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r7b8 <https://w3id.org/plato#has_citation> _:r7b10 .
 _:r7b10 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r7b10 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -371,8 +371,8 @@ _:r7b11 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r7b11 <https://w3id.org/plato#attests_timespan> _:r7b12 .
 _:r7b12 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r7b12 <https://w3id.org/plato#source_label> "from which time until the 23d" .
-_:r7b12 <https://w3id.org/plato#start_earliest> "1215-06-18"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r7b12 <https://w3id.org/plato#end_latest> "1215-06-23"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r7b12 <https://w3id.org/plato#start_earliest> "1215-06-25"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r7b12 <https://w3id.org/plato#end_latest> "1215-06-30"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r7b11 <https://w3id.org/plato#has_citation> _:r7b13 .
 _:r7b13 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r7b13 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -413,8 +413,8 @@ _:r8b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato
 _:r8b4 <https://w3id.org/plato#attests_timespan> _:r8b5 .
 _:r8b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r8b5 <https://w3id.org/plato#source_label> "the first four days of July" .
-_:r8b5 <https://w3id.org/plato#start_earliest> "1215-07-01"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r8b5 <https://w3id.org/plato#end_latest> "1215-07-04"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r8b5 <https://w3id.org/plato#start_earliest> "1215-07-08"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r8b5 <https://w3id.org/plato#end_latest> "1215-07-11"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r8b5 <https://w3id.org/plato#duration> "P4D"^^<http://www.w3.org/2001/XMLSchema#duration> .
 _:r8b4 <https://w3id.org/plato#has_citation> _:r8b6 .
 _:r8b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
@@ -430,8 +430,8 @@ _:r8b7 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato
 _:r8b7 <https://w3id.org/plato#attests_timespan> _:r8b8 .
 _:r8b8 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r8b8 <https://w3id.org/plato#source_label> "the following day" .
-_:r8b8 <https://w3id.org/plato#start_earliest> "1215-07-08"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r8b8 <https://w3id.org/plato#end_latest> "1215-07-08"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r8b8 <https://w3id.org/plato#start_earliest> "1215-07-15"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r8b8 <https://w3id.org/plato#end_latest> "1215-07-15"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r8b7 <https://w3id.org/plato#has_citation> _:r8b9 .
 _:r8b9 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r8b9 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -473,8 +473,8 @@ _:r9b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato
 _:r9b4 <https://w3id.org/plato#attests_timespan> _:r9b5 .
 _:r9b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r9b5 <https://w3id.org/plato#source_label> "undated" .
-_:r9b5 <https://w3id.org/plato#start_earliest> "1215-07-04"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r9b5 <https://w3id.org/plato#end_latest> "1215-07-07"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r9b5 <https://w3id.org/plato#start_earliest> "1215-07-11"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r9b5 <https://w3id.org/plato#end_latest> "1215-07-14"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r9b4 <https://w3id.org/plato#has_citation> _:r9b6 .
 _:r9b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r9b6 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -516,8 +516,8 @@ _:r10b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r10b4 <https://w3id.org/plato#attests_timespan> _:r10b5 .
 _:r10b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r10b5 <https://w3id.org/plato#source_label> "undated" .
-_:r10b5 <https://w3id.org/plato#start_earliest> "1215-07-04"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r10b5 <https://w3id.org/plato#end_latest> "1215-07-07"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r10b5 <https://w3id.org/plato#start_earliest> "1215-07-11"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r10b5 <https://w3id.org/plato#end_latest> "1215-07-14"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r10b4 <https://w3id.org/plato#has_citation> _:r10b6 .
 _:r10b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r10b6 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -559,8 +559,8 @@ _:r11b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r11b4 <https://w3id.org/plato#attests_timespan> _:r11b5 .
 _:r11b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r11b5 <https://w3id.org/plato#source_label> "undated" .
-_:r11b5 <https://w3id.org/plato#start_earliest> "1215-07-04"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r11b5 <https://w3id.org/plato#end_latest> "1215-07-07"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r11b5 <https://w3id.org/plato#start_earliest> "1215-07-11"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r11b5 <https://w3id.org/plato#end_latest> "1215-07-14"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r11b4 <https://w3id.org/plato#has_citation> _:r11b6 .
 _:r11b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r11b6 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -602,8 +602,8 @@ _:r12b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r12b4 <https://w3id.org/plato#attests_timespan> _:r12b5 .
 _:r12b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r12b5 <https://w3id.org/plato#source_label> "the 7th" .
-_:r12b5 <https://w3id.org/plato#start_earliest> "1215-07-07"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r12b5 <https://w3id.org/plato#end_latest> "1215-07-07"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r12b5 <https://w3id.org/plato#start_earliest> "1215-07-14"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r12b5 <https://w3id.org/plato#end_latest> "1215-07-14"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r12b4 <https://w3id.org/plato#has_citation> _:r12b6 .
 _:r12b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r12b6 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -645,8 +645,8 @@ _:r13b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r13b4 <https://w3id.org/plato#attests_timespan> _:r13b5 .
 _:r13b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r13b5 <https://w3id.org/plato#source_label> "undated" .
-_:r13b5 <https://w3id.org/plato#start_earliest> "1215-07-08"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r13b5 <https://w3id.org/plato#end_latest> "1215-07-15"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r13b5 <https://w3id.org/plato#start_earliest> "1215-07-15"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r13b5 <https://w3id.org/plato#end_latest> "1215-07-22"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r13b4 <https://w3id.org/plato#has_citation> _:r13b6 .
 _:r13b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r13b6 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -688,8 +688,8 @@ _:r14b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r14b4 <https://w3id.org/plato#attests_timespan> _:r14b5 .
 _:r14b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r14b5 <https://w3id.org/plato#source_label> "undated" .
-_:r14b5 <https://w3id.org/plato#start_earliest> "1215-07-08"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r14b5 <https://w3id.org/plato#end_latest> "1215-07-15"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r14b5 <https://w3id.org/plato#start_earliest> "1215-07-15"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r14b5 <https://w3id.org/plato#end_latest> "1215-07-22"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r14b4 <https://w3id.org/plato#has_citation> _:r14b6 .
 _:r14b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r14b6 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -704,8 +704,8 @@ _:r14b7 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r14b7 <https://w3id.org/plato#attests_timespan> _:r14b8 .
 _:r14b8 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r14b8 <https://w3id.org/plato#source_label> "the 15th of July" .
-_:r14b8 <https://w3id.org/plato#start_earliest> "1215-07-15"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r14b8 <https://w3id.org/plato#end_latest> "1215-07-15"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r14b8 <https://w3id.org/plato#start_earliest> "1215-07-22"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r14b8 <https://w3id.org/plato#end_latest> "1215-07-22"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r14b7 <https://w3id.org/plato#has_citation> _:r14b9 .
 _:r14b9 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r14b9 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -766,8 +766,8 @@ _:r15b8 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r15b8 <https://w3id.org/plato#attests_timespan> _:r15b9 .
 _:r15b9 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r15b9 <https://w3id.org/plato#source_label> "undated" .
-_:r15b9 <https://w3id.org/plato#start_earliest> "1215-07-08"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r15b9 <https://w3id.org/plato#end_latest> "1215-07-15"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r15b9 <https://w3id.org/plato#start_earliest> "1215-07-15"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r15b9 <https://w3id.org/plato#end_latest> "1215-07-22"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r15b8 <https://w3id.org/plato#has_citation> _:r15b10 .
 _:r15b10 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r15b10 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -809,8 +809,8 @@ _:r16b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r16b4 <https://w3id.org/plato#attests_timespan> _:r16b5 .
 _:r16b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r16b5 <https://w3id.org/plato#source_label> "undated" .
-_:r16b5 <https://w3id.org/plato#start_earliest> "1215-07-15"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r16b5 <https://w3id.org/plato#end_latest> "1215-07-17"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r16b5 <https://w3id.org/plato#start_earliest> "1215-07-22"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r16b5 <https://w3id.org/plato#end_latest> "1215-07-24"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r16b4 <https://w3id.org/plato#has_citation> _:r16b6 .
 _:r16b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r16b6 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -852,8 +852,8 @@ _:r17b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r17b4 <https://w3id.org/plato#attests_timespan> _:r17b5 .
 _:r17b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r17b5 <https://w3id.org/plato#source_label> "undated" .
-_:r17b5 <https://w3id.org/plato#start_earliest> "1215-07-15"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r17b5 <https://w3id.org/plato#end_latest> "1215-07-17"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r17b5 <https://w3id.org/plato#start_earliest> "1215-07-22"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r17b5 <https://w3id.org/plato#end_latest> "1215-07-24"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r17b4 <https://w3id.org/plato#has_citation> _:r17b6 .
 _:r17b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r17b6 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -895,8 +895,8 @@ _:r18b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r18b4 <https://w3id.org/plato#attests_timespan> _:r18b5 .
 _:r18b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r18b5 <https://w3id.org/plato#source_label> "undated" .
-_:r18b5 <https://w3id.org/plato#start_earliest> "1215-07-15"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r18b5 <https://w3id.org/plato#end_latest> "1215-07-17"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r18b5 <https://w3id.org/plato#start_earliest> "1215-07-22"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r18b5 <https://w3id.org/plato#end_latest> "1215-07-24"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r18b4 <https://w3id.org/plato#has_citation> _:r18b6 .
 _:r18b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r18b6 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -938,7 +938,7 @@ _:r19b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r19b4 <https://w3id.org/plato#attests_timespan> _:r19b5 .
 _:r19b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r19b5 <https://w3id.org/plato#source_label> "the 17th of that month" .
-_:r19b5 <https://w3id.org/plato#start_earliest> "1215-07-17"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r19b5 <https://w3id.org/plato#start_earliest> "1215-07-24"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r19b4 <https://w3id.org/plato#has_citation> _:r19b6 .
 _:r19b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r19b6 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .
@@ -980,8 +980,8 @@ _:r20b4 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plat
 _:r20b4 <https://w3id.org/plato#attests_timespan> _:r20b5 .
 _:r20b5 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Timespan> .
 _:r20b5 <https://w3id.org/plato#source_label> "then" .
-_:r20b5 <https://w3id.org/plato#start_earliest> "1215-06-15"^^<http://www.w3.org/2001/XMLSchema#date> .
-_:r20b5 <https://w3id.org/plato#end_latest> "1215-07-17"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r20b5 <https://w3id.org/plato#start_earliest> "1215-06-22"^^<http://www.w3.org/2001/XMLSchema#date> .
+_:r20b5 <https://w3id.org/plato#end_latest> "1215-07-24"^^<http://www.w3.org/2001/XMLSchema#date> .
 _:r20b4 <https://w3id.org/plato#has_citation> _:r20b6 .
 _:r20b6 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://w3id.org/plato#Citation> .
 _:r20b6 <https://w3id.org/plato#cites> <https://whgazetteer.org/example/king-john/source/hardy-1835> .

@@ -16,3 +16,8 @@ public/basemap/relief.pmtiles
 
 # The label-reading model (8 MB): put into the site at build time from the release asset map-reading-v1, never committed (DEVELOPERS.md)
 public/reading/inference.onnx
+
+# Chronos: the tables as the page loads them, made from chronos/data at each build
+chronos/js/tables.json
+__pycache__/
+.pytest_cache/

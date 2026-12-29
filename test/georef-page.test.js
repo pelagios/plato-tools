@@ -306,7 +306,7 @@ test('the tool\'s name is written in one place: no source file but author.js spe
   assert.match(built, new RegExp(`<h2 id="georef-h" tabindex="-1"><span data-georef-name>${TOOL_NAME}</span></h2>`));
   assert.throws(() => toolName('export const OTHER = 1;'), /has no line/);
   assert.throws(() => named('<p>no mark</p>'), /has no <span data-georef-name>/);
-  assert.match(read('vite.config.js'), /plugins: \[cspPlugin\(\), toolNamePlugin\(\)\]/);
+  assert.match(read('vite.config.js'), /plugins: \[cspPlugin\(\), toolNamePlugin\(\), chronosPlugin\(\)\]/);
   // The page's own script does not import the engine's georeference module for the name: that would load it as the page starts.
   assert.doesNotMatch(pageSource(), /(^|\n)import[^;\n]*from '\.{1,2}\/engine\/georef\//);
 });

@@ -1,0 +1,334 @@
+{
+ "about": "Worked examples of the older calendars of India, printed in 1896. The answers did not come from this code.",
+ "cases": [
+  {
+   "id": "jyeshtha-5",
+   "wording": "Śaka 1702, Jyaishṭha śukla 5",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1780-06-07",
+     "to": "1780-06-07"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 82, example i; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "jyeshtha-5-current",
+   "wording": "Saka 1703 current, Jyeshtha sukla 5th",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1780-06-07",
+     "to": "1780-06-07"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 91, example xv; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "jyeshtha-10",
+   "wording": "Jyeshtha sudi 10, Saka 1703 current",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1780-06-12",
+     "to": "1780-06-12"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 83, example ii; https://archive.org/details/indiancalendarwi00seweuoft",
+   "match": "includes"
+  },
+  {
+   "id": "expunged-tithi",
+   "wording": "Saka 1703 current, Jyeshtha sukla ekadasi",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1780-06-12",
+     "to": "1780-06-12"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 84, example iii; https://archive.org/details/indiancalendarwi00seweuoft",
+   "match": "includes"
+  },
+  {
+   "id": "north-vikrama",
+   "wording": "Vikrama samvat 1837 expired, Ashadha krishna 2",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1780-06-18",
+     "to": "1780-06-18"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 84, example iv; https://archive.org/details/indiancalendarwi00seweuoft",
+   "match": "includes"
+  },
+  {
+   "id": "repeated-tithi",
+   "wording": "Saka 1703 current, Jyeshtha krishna 3",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1780-06-19",
+     "to": "1780-06-19"
+    },
+    {
+     "calendar": "gregorian",
+     "from": "1780-06-20",
+     "to": "1780-06-20"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 85, example v; https://archive.org/details/indiancalendarwi00seweuoft",
+   "match": "includes"
+  },
+  {
+   "id": "suppressed-month-before",
+   "wording": "Monday, Magha krishna pratipada, Kali 4923 expired",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1823-01-27",
+     "to": "1823-01-27"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "pp. 71 and 85, examples 4 and vii; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "pausha-13",
+   "wording": "Kali 4853 expired, Wednesday, Pausha sukla 13",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1753-01-17",
+     "to": "1753-01-17"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 72, example 5; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "added-month",
+   "wording": "Saka 1699 current, adhika Bhadrapada krishna 30",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1776-09-12",
+     "to": "1776-09-12"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 92, example xvi; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "telugu",
+   "wording": "Sunday, Karttika krishna 3, Saka 1744 expired",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1822-12-01",
+     "to": "1822-12-01"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 92, example xvii; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "phalguna-1541",
+   "wording": "Tuesday, Phalguna krishna 7, Saka 1463 current",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1541-01-18",
+     "to": "1541-01-18"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 93, example xviii; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "inscription-1187",
+   "wording": "Saka 1187, Saturday, Jyeshtha krishna 13",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1265-06-13",
+     "to": "1265-06-13"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "pp. 89-90, example xiv; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "bengal",
+   "wording": "20 Phalguna, Saka 1776",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1855-03-03",
+     "to": "1855-03-03"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 88, example x; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "bengali-san",
+   "wording": "20 Phalgun 1261 Bengali San",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1855-03-03",
+     "to": "1855-03-03"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "pp. 43 and 88: the year is Śaka 1777 current less 516; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "tamil-purattasi",
+   "wording": "18 Purattasi, Kali 4904",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1803-10-02",
+     "to": "1803-10-02"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 87, example ix; https://archive.org/details/indiancalendarwi00seweuoft",
+   "match": "includes"
+  },
+  {
+   "id": "tamil-vaikasi",
+   "wording": "19 Vaikasi, Saka 1725 expired",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1803-05-30",
+     "to": "1803-05-30"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 94, example xix; https://archive.org/details/indiancalendarwi00seweuoft",
+   "match": "includes"
+  },
+  {
+   "id": "tamil-panguni",
+   "wording": "20 Panguni, Kali 4904",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1804-03-30",
+     "to": "1804-03-30"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 74, example 11; https://archive.org/details/indiancalendarwi00seweuoft",
+   "match": "includes"
+  },
+  {
+   "id": "tinnevelly",
+   "wording": "Tinnevelly Andu 1024, 20 Avani",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1848-09-02",
+     "to": "1848-09-02"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 89, example xi; https://archive.org/details/indiancalendarwi00seweuoft",
+   "match": "includes"
+  },
+  {
+   "id": "south-malabar",
+   "wording": "South Malayalam Andu 1024, 19 Chingam",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1848-09-02",
+     "to": "1848-09-02"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 89, example xii; https://archive.org/details/indiancalendarwi00seweuoft",
+   "match": "includes"
+  },
+  {
+   "id": "north-malabar",
+   "wording": "North Malayalam Andu 1023, 20 Chingam",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1848-09-02",
+     "to": "1848-09-02"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 89, example xiii; https://archive.org/details/indiancalendarwi00seweuoft",
+   "match": "includes"
+  },
+  {
+   "id": "south-malabar-edavam",
+   "wording": "South Malayalam Andu 978, 18 Edavam",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1803-05-30",
+     "to": "1803-05-30"
+    }
+   ],
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 94, example xix; https://archive.org/details/indiancalendarwi00seweuoft",
+   "match": "includes"
+  },
+  {
+   "id": "no-added-month",
+   "wording": "Saka 1702, adhika Jyeshtha sukla 5",
+   "expect": [],
+   "refuse": true,
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 82, example i: Table I gives no added month for this year; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "month-left-out",
+   "wording": "Saka 1744, Pausha sukla 1",
+   "expect": [],
+   "refuse": true,
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 71, example 4: Pausha was suppressed; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "wrong-weekday",
+   "wording": "Tuesday, Saka 1187 expired, Jyeshtha krishna 13",
+   "expect": [],
+   "refuse": true,
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 90, example xiv: it was a Saturday; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "too-many-tithis",
+   "wording": "Saka 1702, Jyeshtha sukla 16",
+   "expect": [],
+   "refuse": true,
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "p. 13, Art. 29: a fortnight has fifteen tithis; https://archive.org/details/indiancalendarwi00seweuoft"
+  },
+  {
+   "id": "after-1900",
+   "wording": "Saka 1850, Chaitra sukla 1",
+   "expect": [],
+   "refuse": true,
+   "source": "R. Sewell and S. B. Dikshit, The Indian Calendar (1896)",
+   "source_place": "Table I ends with 1900; https://archive.org/details/indiancalendarwi00seweuoft"
+  }
+ ]
+}

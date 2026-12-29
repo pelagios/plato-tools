@@ -1,0 +1,34 @@
+name: A historical date that Chronos should read
+description: A date that Chronos reads wrongly, cannot read, or should learn to read.
+labels: [Chronos]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Give nothing that is not already published, or that you do not mean to publish.
+  - type: textarea
+    id: wording
+    attributes:
+      label: The date, exactly as your source writes it
+      description: One date, or several, one to a line. Keep the spelling.
+    validations: { required: true }
+  - type: textarea
+    id: source
+    attributes:
+      label: Where it is found
+      description: The edition, the page and the number of the document; a link, if there is one.
+    validations: { required: true }
+  - type: input
+    id: year
+    attributes:
+      label: The year or the reign, if you know it from elsewhere
+  - type: textarea
+    id: meaning
+    attributes:
+      label: The day you think it means, and why
+      description: The editor's date, a table, a handbook with its page. Say so if you do not know.
+    validations: { required: true }
+  - type: textarea
+    id: now
+    attributes:
+      label: What Chronos gives now
+      description: Copy its answer or its refusal, and the version shown at the foot of the page.

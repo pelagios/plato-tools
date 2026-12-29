@@ -5,6 +5,7 @@ import * as permissions from '../lib/permissions.js';
 import { $, reduceMotion } from './shared.js';
 import { tool, setHash, focusStep1 } from './tools.js';
 import { leaveChora } from './chora-panel.js';
+import { leaveChronos } from './chronos-panel.js';
 import { scopeUi, methodos } from './methodos-host.js';
 import { refusedToo, whgLookup } from './lookup-service.js';
 
@@ -26,7 +27,7 @@ export const georefInHash = () => { try { return new URLSearchParams(location.ha
 export async function openGeoref() {
   if (georefShown()) return;
   $('georef').hidden = false; document.body.dataset.georef = '';
-  leaveChora();   // one of the two in the centre at a time
+  leaveChora(); leaveChronos();   // one of them in the centre at a time
   // The workflow rail is hidden while the tool is shown (it has the page's width): with a workflow followed, "Back to your workflow" is beside "Leave".
   $('georef-back-workflow').hidden = $('methodos-tracker').hidden;
   $('toolbox').querySelector('.tool-link[href="#georef"]')?.setAttribute('aria-current', 'true');

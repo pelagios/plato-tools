@@ -1,0 +1,880 @@
+# What has not been verified
+
+Made by `tools/build.py` from the tables in this folder. A reading that depends on any of these says so.
+
+## Unverified
+
+No source has been found that settles these.
+
+- “week” (`around_feasts.csv`): Taken as the week from Sunday to Saturday in which the feast fell; Easter week and Whitsun week begin with the feast.
+- Heisei 平成 (Japan), from 1989-01-08 (`east_eras.csv`)
+- Reiwa 令和 (Japan), from 2019-05-01 (`east_eras.csv`)
+- Benshi 本始 (China), from -0072-02-10 (`east_eras.csv`)
+- Dihuang 地皇 (China), from 0020-01-14 (`east_eras.csv`)
+- Zhangwu 章武 (China), from 0221-05-15 (`east_eras.csv`)
+- Huanglong 黄龍 (China), from 0229-05-23 (`east_eras.csv`)
+- Jiahe 嘉禾 (China), from 0232-02-09 (`east_eras.csv`)
+- Wufeng 五鳳 (China), from 0254-02-05 (`east_eras.csv`)
+- Taiping 太平 (China), from 0256-11-10 (`east_eras.csv`)
+- Yong’an 永安 (China), from 0258-11-30 (`east_eras.csv`)
+- Yuanxing 元興 (China), from 0264-09-03 (`east_eras.csv`)
+- Fenghuang 鳳凰 (China), from 0272-02-16 (`east_eras.csv`)
+- Tianji 天紀 (China), from 0277-02-20 (`east_eras.csv`)
+- Jianwu 建武 (China), from 0304-09-10 (`east_eras.csv`)
+- Chongan 崇安 (China), from 0397-02-13 (`east_eras.csv`)
+- Daheng 大亨 (China), from 0402-04-22 (`east_eras.csv`)
+- Yuanjia 元嘉 (China), from 0424-09-17 (`east_eras.csv`)
+- Zhengping 正平 (China), from 0548-12-16 (`east_eras.csv`)
+- Zhide 至徳 (China), from 0583-01-31 (`east_eras.csv`)
+- Yuheng 玉恒 (China), from 0335-02-10 (`east_eras.csv`)
+- Qinglong 青龍 (China), from 0398-05-26 (`east_eras.csv`)
+- Changle 長楽 (China), from 0399-03-19 (`east_eras.csv`)
+- Taixing 太興 (China), from 0431-01-29 (`east_eras.csv`)
+- Taiyuan 太元 (China), from 0324-06-21 (`east_eras.csv`)
+- Yongle 永楽 (China), from 0346-06-28 (`east_eras.csv`)
+- Shengui 神亀 (China), from 0518-03-20 (`east_eras.csv`)
+- Dechang 徳昌 (China), from 0577-01-18 (`east_eras.csv`)
+- Jiande 建徳 (China), from 0572-04-13 (`east_eras.csv`)
+- Zhengsheng 証聖 (China), from 0694-11-23 (`east_eras.csv`)
+- Shengwu 聖武 (China), from 0756-02-05 (`east_eras.csv`)
+- Zaichu 載初 (China), from 0757-01-30 (`east_eras.csv`)
+- Yingtian 応天 (China), from 0761-02-26 (`east_eras.csv`)
+- Xiansheng 顕聖 (China), from 0761-04-22 (`east_eras.csv`)
+- Jintong 金統 (China), from 0881-01-16 (`east_eras.csv`)
+- Tianyou 天祐 (China), from 0907-06-05 (`east_eras.csv`)
+- Wuyi 武義 (China), from 0919-05-03 (`east_eras.csv`)
+- Qianzhen 乾貞 (China), from 0927-12-13 (`east_eras.csv`)
+- Dahe 大和 (China), from 0929-12-06 (`east_eras.csv`)
+- Tianzuo 天祚 (China), from 0935-10-04 (`east_eras.csv`)
+- Yingqian 応乾 (China), from 0943-04-16 (`east_eras.csv`)
+- Yingtian 応天 (China), from 0911-09-08 (`east_eras.csv`)
+- Tianfu 天復 (China), from 0904-05-28 (`east_eras.csv`)
+- Qiande 乾徳 (China), from 0919-02-04 (`east_eras.csv`)
+- Mingde 明徳 (China), from 0934-05-27 (`east_eras.csv`)
+- Guangzheng 広政 (China), from 0938-02-02 (`east_eras.csv`)
+- Fengli 鳳歴 (China), from 0913-03-01 (`east_eras.csv`)
+- Longde 龍徳 (China), from 0921-06-09 (`east_eras.csv`)
+- Yingshun 応順 (China), from 0934-01-24 (`east_eras.csv`)
+- Guangshun 広順 (China), from 0951-02-13 (`east_eras.csv`)
+- Xiande 顕徳 (China), from 0954-02-06 (`east_eras.csv`)
+- Duangong 端拱 (China), from 0988-02-07 (`east_eras.csv`)
+- Jianzhongjingguo 建中靖国 (China), from 1101-01-31 (`east_eras.csv`)
+- Yingyun 応運 (China), from 0994-03-01 (`east_eras.csv`)
+- Tianhui 天会 (China), from 1130-10-12 (`east_eras.csv`)
+- Fuchang 阜昌 (China), from 1130-12-24 (`east_eras.csv`)
+- Yingli 応暦 (China), from 0951-10-07 (`east_eras.csv`)
+- Baoning 保寧 (China), from 0969-03-13 (`east_eras.csv`)
+- Qianheng 乾亨 (China), from 0979-12-17 (`east_eras.csv`)
+- Xianyong 咸雍 (China), from 1065-02-08 (`east_eras.csv`)
+- Dakang 太康 (China), from 1075-01-19 (`east_eras.csv`)
+- Tai’an 太安 (China), from 1085-01-29 (`east_eras.csv`)
+- Shouchang 寿昌 (China), from 1095-02-08 (`east_eras.csv`)
+- Qiantong 乾統 (China), from 1101-03-02 (`east_eras.csv`)
+- Tianqing 天慶 (China), from 1111-02-10 (`east_eras.csv`)
+- Baoda 保大 (China), from 1121-01-21 (`east_eras.csv`)
+- Shouguo 収国 (China), from 1115-01-28 (`east_eras.csv`)
+- Tianfu 天輔 (China), from 1117-02-04 (`east_eras.csv`)
+- Tianhui 天会 (China), from 1123-10-07 (`east_eras.csv`)
+- Tianjuan 天眷 (China), from 1138-02-12 (`east_eras.csv`)
+- Huangtong 皇統 (China), from 1141-02-21 (`east_eras.csv`)
+- Tiande 天徳 (China), from 1150-01-11 (`east_eras.csv`)
+- Zhenyuan 貞元 (China), from 1153-04-21 (`east_eras.csv`)
+- Zhenglong 正隆 (China), from 1156-02-23 (`east_eras.csv`)
+- Dading 大定 (China), from 1161-10-28 (`east_eras.csv`)
+- Mingchang 明昌 (China), from 1190-02-07 (`east_eras.csv`)
+- Cheng’an 承安 (China), from 1196-12-13 (`east_eras.csv`)
+- Taihe 泰和 (China), from 1201-02-05 (`east_eras.csv`)
+- Da’an 大安 (China), from 1209-03-05 (`east_eras.csv`)
+- Zhenyou 貞祐 (China), from 1213-09-30 (`east_eras.csv`)
+- Xingding 興定 (China), from 1217-10-09 (`east_eras.csv`)
+- Yuanguang 元光 (China), from 1222-09-15 (`east_eras.csv`)
+- Zhengda 正大 (China), from 1224-01-22 (`east_eras.csv`)
+- Tianxing 天興 (China), from 1232-05-05 (`east_eras.csv`)
+- Zhiyuan 至元 (China), from 1271-12-18 (`east_eras.csv`)
+- Changtai 昌泰 (China), from 1281-09-14 (`east_eras.csv`)
+- Dayi 大義 (China), from 1360-06-16 (`east_eras.csv`)
+- Deshou 徳寿 (China), from 1363-10-04 (`east_eras.csv`)
+- Tianyou 天祐 (China), from 1353-06-30 (`east_eras.csv`)
+- Tiantong 天統 (China), from 1362-03-29 (`east_eras.csv`)
+- Longfeng 龍鳳 (China), from 1355-03-16 (`east_eras.csv`)
+- Wu 呉 (China), from 1367-01-31 (`east_eras.csv`)
+- Chongzhen 崇禎 (China), from 1644-06-19 (`east_eras.csv`)
+- Shaowu 紹武 (China), from 1646-12-11 (`east_eras.csv`)
+- Yongchang 永昌 (China), from 1644-02-08 (`east_eras.csv`)
+- Honghua 洪化 (China), from 1678-09-30 (`east_eras.csv`)
+- Minguo 民国 (China), from 1912-01-01 (`east_eras.csv`)
+- Chungjeong 忠定王 (Korea), from 1349-01-19 (`east_eras.csv`)
+- Taejo 太祖 (Korea), from 1392-08-05 (`east_eras.csv`)
+- 建陽 (Korea), from 1896-01-01 (`east_eras.csv`)
+- 光武 (Korea), from 1897-10-01 (`east_eras.csv`)
+- 隆熙 (Korea), from 1907-07-19 (`east_eras.csv`)
+- Thuận Thiên 順天 (Vietnam), from 1010-01-18 (`east_eras.csv`)
+- Thiên Thành 天成 (Vietnam), from 1028-04-28 (`east_eras.csv`)
+- Thiên Chương Bảo Tự 天彰宝嗣 (Vietnam), from 1133-02-07 (`east_eras.csv`)
+- Chính Long Bảo Ứng 政隆宝応 (Vietnam), from 1163-02-05 (`east_eras.csv`)
+- Thiên Chương Hữu Đạo 天彰有道 (Vietnam), from 1226-01-10 (`east_eras.csv`)
+- Kiến Trung 建中 (Vietnam), from 1226-01-10 (`east_eras.csv`)
+- Thiên Ứng Chính Bình 天応政平 (Vietnam), from 1232-08-11 (`east_eras.csv`)
+- Thiệu Long 紹隆 (Vietnam), from 1258-03-30 (`east_eras.csv`)
+- Bảo Phù 宝符 (Vietnam), from 1273-01-21 (`east_eras.csv`)
+- Hưng Long 興隆 (Vietnam), from 1293-04-16 (`east_eras.csv`)
+- Đại Khánh 大慶 (Vietnam), from 1314-04-03 (`east_eras.csv`)
+- Khai Hựu 開祐 (Vietnam), from 1329-03-15 (`east_eras.csv`)
+- Thiệu Phong 紹豊 (Vietnam), from 1341-10-02 (`east_eras.csv`)
+- Đại Trị 大治 (Vietnam), from 1358-02-09 (`east_eras.csv`)
+- Long Khánh 隆慶 (Vietnam), from 1373-01-24 (`east_eras.csv`)
+- Thuận Thiên 順天 (Vietnam), from 1428-04-29 (`east_eras.csv`)
+- Đại Bảo 大宝 (Vietnam), from 1440-02-03 (`east_eras.csv`)
+- Diên Ninh 延寧 (Vietnam), from 1454-01-29 (`east_eras.csv`)
+- Thiên Hưng 天興 (Vietnam), from 1459-11-01 (`east_eras.csv`)
+- Quang Thuận 光順 (Vietnam), from 1460-06-26 (`east_eras.csv`)
+- Hồng Đức 洪徳 (Vietnam), from 1470-02-01 (`east_eras.csv`)
+- Hồng Thuận 洪順 (Vietnam), from 1510-01-13 (`east_eras.csv`)
+- Quang Thiệu 光紹 (Vietnam), from 1516-05-28 (`east_eras.csv`)
+- Chính Trị 正治 (Vietnam), from 1558-01-20 (`east_eras.csv`)
+- Hồng Phúc 洪福 (Vietnam), from 1572-01-15 (`east_eras.csv`)
+- Quang Hưng 光興 (Vietnam), from 1578-02-07 (`east_eras.csv`)
+- Dương Hòa 陽和 (Vietnam), from 1635-02-17 (`east_eras.csv`)
+- Cảnh Trị 景治 (Vietnam), from 1663-02-08 (`east_eras.csv`)
+- Bảo Thái 保泰 (Vietnam), from 1720-02-08 (`east_eras.csv`)
+- Gia Long 嘉隆 (Vietnam), from 1802-06-01 (`east_eras.csv`)
+- Xiandao 顯道 (China), from 1032-12-09 (`east_eras.csv`): Only one of the two sources gives the day
+- Kaiyun 開運 (China), from 1034-08-17 (`east_eras.csv`): Only one of the two sources gives the day
+- Guangyun 廣運 (China), from 1034-09-16 (`east_eras.csv`): Only one of the two sources gives the day
+- Daqing 大慶 (China), from 1036-12-21 (`east_eras.csv`): Only one of the two sources gives the day
+- Tianshoulifayanzuo 天授禮法延祚 (China), from 1038-11-10 (`east_eras.csv`): Only one of the two sources gives the day
+- Yansiningguo 延嗣寧國 (China), from 1049-02-05 (`east_eras.csv`): Only one of the two sources gives the day
+- Tianyouchuisheng 天祐垂聖 (China), from 1050-01-26 (`east_eras.csv`): Only one of the two sources gives the day
+- Fushengchengdao 福聖承道 (China), from 1053-01-23 (`east_eras.csv`): Only one of the two sources gives the day
+- Duodou 奲都 (China), from 1057-02-07 (`east_eras.csv`): Only one of the two sources gives the day
+- Gonghua 拱化 (China), from 1063-02-01 (`east_eras.csv`): Only one of the two sources gives the day
+- Qiandao 乾道 (China), from 1068-02-06 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1068 or 1067
+- Tianyizhiping 天儀治平 (China), from 1087-02-06 (`east_eras.csv`): Only one of the two sources gives the day
+- Zhengde 正德 (China), from 1127-05-13 (`east_eras.csv`): Only one of the two sources gives the day
+- Dade 大德 (China), from 1135-01-16 (`east_eras.csv`): Only one of the two sources gives the day
+- Daqing 大慶 (China), from 1140-01-22 (`east_eras.csv`): Only one of the two sources gives the day
+- Renqing 人慶 (China), from 1144-02-06 (`east_eras.csv`): Only one of the two sources gives the day
+- Tiansheng 天盛 (China), from 1149-02-10 (`east_eras.csv`): Only one of the two sources gives the day
+- Tianqing 天慶 (China), from 1194-01-24 (`east_eras.csv`): Only one of the two sources gives the day
+- Yingtian 應天 (China), from 1206-03-01 (`east_eras.csv`): Only one of the two sources gives the day
+- Huangjian 皇建 (China), from 1210-01-27 (`east_eras.csv`): Only one of the two sources gives the day
+- Guangding 光定 (China), from 1211-08-12 (`east_eras.csv`): Only one of the two sources gives the day
+- Baoyi 寶義 (China), from 1226-07-26 (`east_eras.csv`): Only one of the two sources gives the day
+- Chinese months, table of 103 (`east_months.csv`): only one table has been found for 7 to 23, 236 to 264
+- Chinese months, table of 223 (`east_months.csv`): only one table has been found for 222 to 280
+- Chinese months, table of 384 (`east_months.csv`): only one table has been found for 384 to 417
+- Chinese months, table of 412 (`east_months.csv`): only one table has been found for 412 to 451
+- Chinese months, table of 445 (`east_months.csv`): only one table has been found for 589
+- Chinese months, table of 523 (`east_months.csv`): only one table has been found for 688 to 700, 761 to 762
+- Chinese months, table of 540 (`east_months.csv`): only one table has been found for 577
+- Chinese months, table of 939 (`east_months.csv`): only one table has been found for 939 to 1279, 1644 to 1662
+- Chinese months, table of 1119 (`east_months.csv`): only one table has been found for 1119 to 1120
+- Chinese months, table of 1645 (`east_months.csv`): only one table has been found for 1716, 1718, 1911
+- Korean months (`east_months.csv`): only one table has been found for 918 to 1895
+- Vietnamese months (`east_months.csv`): only one table has been found for 939 to 1883
+- philip-mary  1554-09-29 (`exchequer_years.csv`): The source gives this Michaelmas, but not the number of the year that began then
+- charles2  1660-09-29 (`exchequer_years.csv`): The source gives this Michaelmas, but not the number of the year that began then
+- william3  1694-09-29 (`exchequer_years.csv`): The source gives this Michaelmas, but not the number of the year that began then
+- St Teilo (`feasts.csv`): Taken from an earlier list that gave no source.
+- St Gabriel (`feasts.csv`): Taken from an earlier list that gave no source.
+- St Dogfan (`feasts.csv`): Taken from an earlier list that gave no source.
+- St Cynon (`feasts.csv`): Taken from an earlier list that gave no source.
+- Hock Tuesday (Hockday) (`feasts.csv`): The source gives only the first day of Hocktide.
+- hungary-louis1, from 1342-07-21 (`reigns.csv`): That he counted from his crowning, on this day, has not been shown
+
+## Disputed
+
+The sources differ. Each reading says how.
+
+- Keiun 慶雲 (Japan), from 0704-06-16 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0704-06-17
+- Wadō 和銅 (Japan), from 0708-02-07 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0709-02-07
+- Tenpyō 天平 (Japan), from 0729-09-02 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0729-10-27
+- Tenpyō-hōji 天平宝字 (Japan), from 0757-09-06 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0757-09-08
+- Jingo-keiun 神護景雲 (Japan), from 0767-09-13 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0767-11-11
+- Ten-ō 天応 (Japan), from 0781-01-29 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0781-01-30
+- Engi 延喜 (Japan), from 0901-08-31 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0901-07-15
+- Kōhō 康保 (Japan), from 0964-08-19 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0964-11-13
+- Anna 安和 (Japan), from 0968-09-08 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0968-09-25
+- Tenroku 天禄 (Japan), from 0970-05-03 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0970-05-02
+- Jōgen 貞元 (Japan), from 0976-08-11 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0976-08-28
+- Eien 永延 (Japan), from 0987-05-05 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0987-06-02
+- Shōryaku 正暦 (Japan), from 0990-11-26 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0990-08-04
+- Chōryaku 長暦 (Japan), from 1037-05-08 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1037-05-09
+- Kōhei 康平 (Japan), from 1058-09-19 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1058-07-15
+- Jiryaku 治暦 (Japan), from 1065-09-04 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1065-03-17
+- Chōji 長治 (Japan), from 1104-03-08 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1104-03-09
+- Tenshō 天承 (Japan), from 1131-02-28 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1131-03-01
+- Jōkyū 承久 (Japan), from 1219-05-27 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1219-05-28
+- Engen 延元 (Japan), from 1336-04-11 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1336-04-10
+- Shōhei 正平 (Japan), from 1347-01-20 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1346-02-12
+- Genchū 元中 (Japan), from 1384-05-18 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1384-06-07
+- Kanshō 寛正 (Japan), from 1461-02-01 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1461-01-22
+- Bunshō 文正 (Japan), from 1466-03-14 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1466-03-08
+- Kyōroku 享禄 (Japan), from 1528-09-03 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1528-07-06
+- Keian 慶安 (Japan), from 1648-04-07 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1648-04-24
+- Genbun 元文 (Japan), from 1736-06-07 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1736-05-31
+- Enkyō 延享 (Japan), from 1744-04-03 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1744-04-09
+- Tenpō 天保 (Japan), from 1831-01-23 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1830-12-11
+- Bunkyū 文久 (Japan), from 1861-03-29 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1861-02-19
+- Keiō 慶応 (Japan), from 1865-05-02 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1865-04-30
+- Jianwu Zhongyuan 建武中元 (China), from 0056-05-14 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0056-05-04
+- Yuanhe 元和 (China), from 0084-10-08 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0084-09-19
+- Jiankang 建康 (China), from 0144-06-03 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0144-05-20
+- Jianning 建寧 (China), from 0168-02-17 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0168-01-30
+- Guanghe 光和 (China), from 0178-04-26 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0178-04-06
+- Zhaoning 昭寧 (China), from 0189-09-25 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0189-08-29
+- Jiaping 嘉平 (China), from 0249-05-07 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0249-04-30
+- Zhengyuan 正元 (China), from 0254-11-25 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0254-04-05
+- Jingyuan 景元 (China), from 0260-06-27 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0260-06-26
+- Xianxi 咸熙 (China), from 0264-06-26 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0264-06-12
+- Taishi 泰始 (China), from 0266-02-08 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0266-02-04
+- Yongping 永平 (China), from 0291-02-16 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0291-04-24
+- Yuankang 元康 (China), from 0291-04-24 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0291-04-16
+- Yongning 永寧 (China), from 0301-06-01 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0301-05-24
+- Yong’an 永安 (China), from 0304-03-18 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0304-02-29
+- Yongxing 永興 (China), from 0305-02-04 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0304-02-22
+- Guangxi 光熙 (China), from 0306-07-13 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0306-06-28
+- Jianwu 建武 (China), from 0317-04-06 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0317-03-29
+- Yonghe 永和 (China), from 0345-02-18 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0345-02-21
+- Shengping 升平 (China), from 0357-02-06 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0357-02-05
+- Longhe 隆和 (China), from 0362-03-02 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0362-02-11
+- Xingning 興寧 (China), from 0363-04-13 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0363-03-02
+- Xian’an 咸安 (China), from 0372-01-06 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0372-01-12
+- Yongshi 永始 (China), from 0404-01-01 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0403-12-30
+- Jinghe 景和 (China), from 0465-09-18 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0465-09-06
+- Jianyuan 建元 (China), from 0479-05-29 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0479-05-31
+- Yongming 永明 (China), from 0483-01-25 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0482-04-11
+- Jianwu 建武 (China), from 0494-12-05 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0494-12-22
+- Datong 大通 (China), from 0527-04-27 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0527-04-17
+- Zhongdatong 中大通 (China), from 0529-11-17 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0530-01-16
+- Tianzheng 天正 (China), from 0551-10-06 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0551-05-22
+- Shaotai 紹泰 (China), from 0555-11-01 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0555-11-21
+- Tianzheng 天正 (China), from 0552-05-16 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0551-05-22
+- Yongding 永定 (China), from 0557-11-16 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0557-11-12
+- Guangda 光大 (China), from 0567-01-28 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0567-01-26
+- Zhenming 禎明 (China), from 0587-02-15 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0587-02-13
+- Yuheng 玉衡 (China), from 0311-02-21 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0311-02-05
+- Yongfeng 永鳳 (China), from 0308-11-02 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0308-10-31
+- Herui 河瑞 (China), from 0309-01-28 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0309-06-24
+- Guangxing 光興 (China), from 0310-09-04 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0310-08-12
+- Jiaping 嘉平 (China), from 0311-07-23 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0311-07-03
+- Linjia 麟嘉 (China), from 0316-12-18 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0316-12-01
+- Hanchang 漢昌 (China), from 0318-09-01 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0318-08-13
+- Yuanxi 元璽 (China), from 0353-01-04 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0352-12-22
+- Guangshou 光寿 (China), from 0357-03-29 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0357-03-07
+- Jianxi 建熙 (China), from 0360-02-17 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0360-02-03
+- Yanyuan 燕元 (China), from 0384-03-04 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0384-02-08
+- Yongkang 永康 (China), from 0396-06-21 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0396-05-24
+- Jianping 建平 (China), from 0398-08-19 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0398-10-27
+- Guangshi 光始 (China), from 0401-10-17 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0401-08-25
+- Zhengshi 正始 (China), from 0407-09-15 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0407-08-19
+- Taishang 太上 (China), from 0405-09-19 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0405-12-07
+- Taiping 太平 (China), from 0409-11-06 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0409-10-25
+- Huangshi 皇始 (China), from 0351-03-04 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0351-02-12
+- Shouguang 寿光 (China), from 0355-07-11 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0355-06-26
+- Jianxing 建興 (China), from 0317-04-06 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0317-01-29
+- Yongxing 永興 (China), from 0410-01-09 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0409-11-23
+- Taipingzhenjun 太平真君 (China), from 0440-08-04 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0440-07-20
+- Zhengping 正平 (China), from 0451-07-23 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0451-07-15
+- Xing’an 興安 (China), from 0452-10-31 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0452-10-29
+- Jianming 建明 (China), from 0530-12-05 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0530-11-06
+- Zhongxing 中興 (China), from 0531-10-31 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0531-10-26
+- Yongxing 永興 (China), from 0533-02-07 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0533-01-11
+- Yongxi 永熙 (China), from 0533-02-07 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0533-01-11
+- Chengguang 承光 (China), from 0577-02-04 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0577-02-05
+- Wucheng 武成 (China), from 0559-10-01 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0559-09-30
+- Xuanzheng 宣政 (China), from 0578-04-17 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0578-03-24
+- Daxiang 大象 (China), from 0579-04-01 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0579-02-12
+- Wude 武徳 (China), from 0618-06-18 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0619-05-23
+- Longshuo 龍朔 (China), from 0661-04-04 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0661-04-05
+- Linde 麟徳 (China), from 0664-02-02 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0664-01-04
+- Qianfeng 乾封 (China), from 0666-02-14 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0666-02-10
+- Zongzhang 総章 (China), from 0668-04-22 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0668-03-29
+- Yongchun 永淳 (China), from 0682-04-02 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0682-04-12
+- Guangzhai 光宅 (China), from 0684-10-19 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0684-10-18
+- Shengong 神功 (China), from 0697-09-19 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0697-09-29
+- Shenlong 神龍 (China), from 0705-03-03 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0705-01-30
+- Yanhe 延和 (China), from 0712-06-21 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0712-06-11
+- Baoying 宝応 (China), from 0762-05-13 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0762-03-16
+- Changqing 長慶 (China), from 0821-02-06 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0821-02-08
+- Zhongxing 中興 (China), from 0958-01-25 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0958-01-23
+- Tianyou 天祐 (China), from 0907-06-05 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0907-06-14
+- Wucheng 武成 (China), from 0908-02-13 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0908-02-14
+- Kaiping 開平 (China), from 0907-06-05 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0907-06-01
+- Tianyou 天祐 (China), from 0907-06-05 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0907-06-14
+- Tianfu 天福 (China), from 0936-11-30 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0936-11-17
+- Tianfu 天福 (China), from 0947-03-10 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0947-02-24
+- Jianlong 建隆 (China), from 0960-02-03 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 0960-02-04
+- Zhihe 至和 (China), from 1054-04-26 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1054-05-10
+- Xuanhe 宣和 (China), from 1119-02-12 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1119-03-13
+- Qingning 清寧 (China), from 1055-09-09 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1055-08-28
+- Dade 大徳 (China), from 1297-03-21 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1297-02-23
+- Hongwu 洪武 (China), from 1368-01-23 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1368-01-20
+- Tianshun 天順 (China), from 1457-02-11 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1457-02-15
+- Taichang 泰昌 (China), from 1620-08-28 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it on 1621-01-22
+- Tiancilishengguoqing 天賜禮盛國慶 (China), from 1069-01-26 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1070 or 1069
+- Tiancilishengguoqing 天賜禮盛國慶 (China), from 1070-02-14 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1069. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Daan 大安 (China), from 1074-01-30 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1075
+- Daan 大安 (China), from 1075-01-20 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1074. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Tiananliding 天安禮定 (China), from 1085-01-29 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1086
+- Tiananliding 天安禮定 (China), from 1086-01-18 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1085. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Tianyouminan 天祐民安 (China), from 1090-02-03 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1091 or 1090
+- Tianyouminan 天祐民安 (China), from 1091-01-23 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1090. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Yongan 永安 (China), from 1098-02-04 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1099 or 1098
+- Yongan 永安 (China), from 1099-01-24 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1098. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Zhenguan 貞觀 (China), from 1101-01-31 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1102 or 1101
+- Zhenguan 貞觀 (China), from 1102-01-21 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1101. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Yongning 雍寧 (China), from 1114-02-08 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1115 or 1114
+- Yongning 雍寧 (China), from 1115-01-28 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1114. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Yuande 元德 (China), from 1119-02-12 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1120 or 1119
+- Yuande 元德 (China), from 1120-02-01 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1119. Dai Xizhang, Xi Xia ji (1924), https://zh.wikisource.org/wiki/西夏紀, counts so too
+- Qianyou 乾祐 (China), from 1170-01-19 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1171 or 1170
+- Qianyou 乾祐 (China), from 1171-02-07 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1170
+- Qianding 乾定 (China), from 1223-09-26 (`east_eras.csv`): Dai Xizhang, Xi Xia ji (1924), begins it in 1224
+- Qianding 乾定 (China), from 1224-01-22 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1223
+- Yanqing 延慶 (China), from 1124-02-17 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1125, 1124, 1131 or 1132
+- Yanqing 延慶 (China), from 1125-02-05 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1124
+- Kangguo 康國 (China), from 1134-01-27 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1127 or 1134
+- Kangguo 康國 (China), from 1127-02-13 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1134
+- Xianqing 咸清 (China), from 1144-02-06 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1136 or 1144
+- Xianqing 咸清 (China), from 1136-02-04 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1144
+- Xuxing 續興 (China), from 1151-01-20 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1142 or 1151
+- Xuxing 續興 (China), from 1142-01-29 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1151
+- Chongfu 崇福 (China), from 1164-01-26 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1154 or 1164
+- Chongfu 崇福 (China), from 1154-02-14 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1164
+- Tianxi 天禧 (China), from 1178-01-21 (`east_eras.csv`): T. Suga, when_exe (2011-2022), lib/when_exe/region/east_asian.rb, begins it in 1168 or 1178
+- Tianxi 天禧 (China), from 1168-02-11 (`east_eras.csv`): D. P. Morgan, Sanmiao (2025), begins it in 1178
+- Chinese months, table of 8 (`east_months.csv`): the tables differ for 18, 23
+- Chinese months, table of 103 (`east_months.csv`): the tables differ for -26, 84, 165
+- Chinese months, table of 237 (`east_months.csv`): the tables differ for 237, 239
+- Chinese months, table of 239 (`east_months.csv`): the tables differ for 239, 349 to 354, 356 to 358, 365 to 369, 399, 412 to 413, 423, 445, 447 to 448, 450
+- Chinese months, table of 412 (`east_months.csv`): the tables differ for 455 to 456, 458, 460 to 461, 469, 489, 491, 494, 504 to 505, 514 to 515
+- Chinese months, table of 445 (`east_months.csv`): the tables differ for 447 to 448, 457 to 461, 489, 502, 504 to 505, 514, 526, 551, 559, 575
+- Chinese months, table of 523 (`east_months.csv`): the tables differ for 523 to 524, 526 to 527, 531, 535, 539, 543, 547, 559, 567, 570, 600, 715 to 716, 785, 809 to 810, 824, 843
+- Chinese months, table of 540 (`east_months.csv`): the tables differ for 543, 547, 551, 559, 564, 572
+- Chinese months, table of 689 (`east_months.csv`): the tables differ for 689, 692, 700
+- Chinese months, table of 956 (`east_months.csv`): the tables differ for 1033, 1232 to 1233
+- Chinese months, table of 1645 (`east_months.csv`): the tables differ for 1740
+- Japanese months (`east_months.csv`): the tables differ for 692, 696 to 698, 711, 726, 731, 733, 756 to 757, 760 to 763, 766, 768 to 770, 772 to 781, 783, 785 to 787, 790 to 792, 795 to 799, 805 to 808, 810, 813, 816 to 820, 822 to 823, 825 to 828, 830 to 832, 834 to 836, 838 to 839, 842, 844 to 850, 853 to 861, 872 to 874, 889 to 892, 894, 904, 907, 936 to 938, 942, 958, 964 to 965, 973, 975, 977, 982 to 983, 994, 997, 1001 to 1002, 1014, 1018, 1026, 1029 to 1030, 1034, 1037, 1050, 1063, 1069, 1082, 1088 to 1089, 1091, 1094 to 1095, 1129, 1137 to 1138, 1156 to 1157, 1162, 1164, 1183, 1187, 1221, 1227 to 1228, 1243, 1253, 1259, 1270, 1272, 1278, 1281, 1290, 1297, 1308, 1316 to 1317, 1327, 1335 to 1336, 1338, 1343 to 1344, 1357, 1373 to 1374, 1376, 1392, 1395 to 1396, 1411, 1433 to 1434, 1441, 1449 to 1450, 1468, 1473, 1479, 1503, 1536, 1555, 1867
+- denmark 1744 03-29 (`easters.csv`): The same page says that this is probable but not certain
+- the Translation of St Edmund, king and martyr (`feasts.csv`): N. H. Nicolas, The Chronology of History (1833), p. 104: 9 June
+- St Bede (`feasts.csv`): 26 May in the York Missal (Surtees Society 59, p. xxxiv). J. J. Bond, p. 150, puts his death on 25 May
+- the Translation of St Edmund, king and martyr (`feasts.csv`): J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889), p. 154: 29 April
+- St Barbara (`feasts.csv`): 3 December in the Sarum Breviary of 1531 (ed. Procter and Wordsworth, 1882)
+- Passion Sunday (the fifth in Lent) (`feasts.csv`): N. H. Nicolas, The Chronology of History (1833), pp. 76 and 118-175: Passion Sunday is Palm Sunday
+- Passion Sunday, meaning Palm Sunday (`feasts.csv`): J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889), p. 151: the fifth Sunday in Lent
+- Relic Sunday (`feasts.csv`): N. H. Nicolas, The Chronology of History (1833), pp. 118-175: the third Sunday after Midsummer Day
+- Relic Sunday, by another rule (`feasts.csv`): J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889), p. 162: the first Sunday after 7 July
+- Florence and Tuscany (`reforms.csv`): N. H. Nicolas, The Chronology of History (1833), pp. 32-36, puts the change in Tuscany in 1749 or 1751. That is when Florence and Pisa began to count the year from 1 January (F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914), p. 161)
+- Pisa (`reforms.csv`): N. H. Nicolas, The Chronology of History (1833), pp. 32-36, puts the change in Tuscany in 1749 or 1751. That is when Florence and Pisa began to count the year from 1 January (F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914), p. 161)
+- Poland (`reforms.csv`): J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889), p. 101: 21 December 1585 was followed by 1 January 1586
+- Holland and Zeeland (`reforms.csv`): J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889), p. 95: 21 December 1582 was followed by 1 January 1583
+- Brabant, Flanders and Hainault (`reforms.csv`): J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889), p. 95: 21 December 1582 was followed by 1 January 1583
+- Catholic Switzerland (`reforms.csv`): J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889), p. 99: 21 December 1582 was followed by 1 January 1583
+- Silesia (`reforms.csv`): F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914), p. 268: Breslau on 14 or 18 January 1584
+- the duchy of Prussia (`reforms.csv`): F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914), p. 271: 22 August 1610 was followed by 2 September
+- the city of Strasbourg (`reforms.csv`): J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889), p. 92: 1 March 1682
+- Romania (`reforms.csv`): United States Social Security Administration, POMS TN 31 (08-05): 15 April 1919
+- henry6, from 1470-10-09 (`reigns.csv`): The end is given as 11 April 1471, and the beginning as 3 October 1470, in some modern lists (not yet seen in print).
+- henry7, from 1485-08-21 (`reigns.csv`): Many lists begin his years on 22 August, the day of Bosworth.
+- george2, from 1753-06-22 (`reigns.csv`): Sweet and Maxwell (1962) are said to keep 11 June (not yet seen in print).
+- pope-nicolasii, from 1059-01-24 (`reigns.csv`): His years are counted here from 24 January 1059. N. H. Nicolas, The Chronology of History (1833), p. 188, gives 18 January 1059
+- pope-alexanderii, from 1061-10-01 (`reigns.csv`): His years are counted here from 1 October 1061. N. H. Nicolas, The Chronology of History (1833), p. 188, gives 30 September 1061
+- pope-innocentii, from 1130-02-23 (`reigns.csv`): His years are counted here from 23 February 1130. N. H. Nicolas, The Chronology of History (1833), p. 189, gives 15 February 1130
+- pope-anacletus-antipope, from 1130-02-23 (`reigns.csv`): His years are counted here from 23 February 1130. N. H. Nicolas, The Chronology of History (1833), p. 189, gives 15 February 1130
+- pope-eugeniusiii, from 1145-02-18 (`reigns.csv`): His years are counted here from 18 February 1145. N. H. Nicolas, The Chronology of History (1833), p. 189, gives 4 March 1145
+- pope-anastaciusiv, from 1153-07-12 (`reigns.csv`): His years are counted here from 12 July 1153. N. H. Nicolas, The Chronology of History (1833), p. 189, gives 9 July 1153
+- pope-gregoryix, from 1227-03-21 (`reigns.csv`): His years are counted here from 21 March 1227. N. H. Nicolas, The Chronology of History (1833), p. 190, gives 19 March 1227
+- pope-innocentiv, from 1243-06-28 (`reigns.csv`): The same page also gives day 29 of the month for the ceremony
+- pope-clementiv, from 1265-02-15 (`reigns.csv`): His years are counted here from 15 February 1265. N. H. Nicolas, The Chronology of History (1833), p. 190, gives 22 February 1265
+- pope-gregoryx, from 1272-03-27 (`reigns.csv`): His years are counted here from 27 March 1272. N. H. Nicolas, The Chronology of History (1833), p. 191, gives 27 January 1272
+- pope-innocentv, from 1276-02-22 (`reigns.csv`): His years are counted here from 22 February 1276. N. H. Nicolas, The Chronology of History (1833), p. 191, gives 23 February 1276
+- pope-honoriusiv, from 1285-05-20 (`reigns.csv`): His years are counted here from 20 May 1285. N. H. Nicolas, The Chronology of History (1833), p. 191, gives 4 May 1285
+- pope-nicolasiv, from 1288-02-22 (`reigns.csv`): The same page also gives day 25 of the month for the ceremony
+- pope-bonifaceviii, from 1295-01-23 (`reigns.csv`): His years are counted here from 23 January 1295. N. H. Nicolas, The Chronology of History (1833), p. 191, gives 2 January 1295
+- pope-innocentvi, from 1352-12-23 (`reigns.csv`): His years are counted here from 23 December 1352. N. H. Nicolas, The Chronology of History (1833), p. 192, gives 30 December 1352
+- pope-innocentvii, from 1404-11-11 (`reigns.csv`): His years are counted here from 11 November 1404. N. H. Nicolas, The Chronology of History (1833), p. 193, gives 2 November 1404
+- pope-alexanderv, from 1409-07-07 (`reigns.csv`): His years are counted here from 7 July 1409. N. H. Nicolas, The Chronology of History (1833), p. 193, gives 17 June 1409
+- pope-nicolasv, from 1447-03-19 (`reigns.csv`): His years are counted here from 19 March 1447. N. H. Nicolas, The Chronology of History (1833), p. 193, gives 18 March 1447
+- pope-alexandervi, from 1492-08-26 (`reigns.csv`): The page prints his death as 18 August 1502-3. The alphabetical list in the same book gives 1503
+- pope-piusiii, from 1503-10-01 (`reigns.csv`): His years are counted here from 1 October 1503. N. H. Nicolas, The Chronology of History (1833), p. 194, gives 8 October 1503
+- pope-juliusii, from 1503-11-26 (`reigns.csv`): His years are counted here from 26 November 1503. N. H. Nicolas, The Chronology of History (1833), p. 194, gives 19 November 1503
+- pope-adrianvi, from 1522-08-31 (`reigns.csv`): His years are counted here from 31 August 1522. N. H. Nicolas, The Chronology of History (1833), p. 194, gives 1 September 1522
+- pope-clementvii, from 1523-11-26 (`reigns.csv`): His years are counted here from 26 November 1523. N. H. Nicolas, The Chronology of History (1833), p. 194, gives 25 November 1523
+- pope-pauliii, from 1534-11-01 (`reigns.csv`): His years are counted here from 1 November 1534. N. H. Nicolas, The Chronology of History (1833), p. 194, gives 7 November 1534
+- pope-marcellusii, from 1555-04-10 (`reigns.csv`): His years are counted here from 10 April 1555. N. H. Nicolas, The Chronology of History (1833), p. 194, gives 11 April 1555
+- pope-clementviii, from 1592-02-09 (`reigns.csv`): His years are counted here from 9 February 1592. N. H. Nicolas, The Chronology of History (1833), p. 195, gives 7 February 1592
+- pope-innocentx, from 1644-10-04 (`reigns.csv`): His years are counted here from 4 October 1644. N. H. Nicolas, The Chronology of History (1833), p. 196, gives 22 September 1644
+- pope-clementxi, from 1700-12-18 (`reigns.csv`): His years are counted here from 18 December 1700. N. H. Nicolas, The Chronology of History (1833), p. 196, gives 30 November 1700
+- scotland-alexanderii, from 1214-12-04 (`reigns.csv`): J. E. W. Wallis, English Regnal Years and Titles (1921), p. 72: crowned on 5 December 1214
+- scotland-alexanderiii, from 1249-07-08 (`reigns.csv`): N. H. Nicolas, The Chronology of History (1833), p. 337: he died on 16 March 1286
+- scotland-johnbaliol, from 1292-11-17 (`reigns.csv`): N. H. Nicolas, The Chronology of History (1833), p. 337: his reign ended between 2 and 10 July 1296
+- scotland-davidii, from 1357-06-07 (`reigns.csv`): After 1357 the years in his records run one short, so the year after this may be meant
+- france-philipi, from 1059-05-25 (`reigns.csv`): J. E. W. Wallis, English Regnal Years and Titles (1921), p. 73, prints 23 May 1039
+- france-louisvii, from 1131-10-25 (`reigns.csv`): N. H. Nicolas, The Chronology of History (1833), p. 268: 15 October 1131; A. Giry, Manuel de diplomatique (1894), p. 747: his clerks counted in four ways, from 25 October 1131, January 1134, November 1135 and 1 August 1137
+- france-louisviii, from 1223-08-06 (`reigns.csv`): H. Grotefend, Taschenbuch der Zeitrechnung, 5th edition (1922), p. 115: succeeded on 14 July 1223
+- france-louisix, from 1226-11-29 (`reigns.csv`): H. Grotefend, Taschenbuch der Zeitrechnung, 5th edition (1922), p. 115: succeeded on 8 November 1226
+- france-philipiii, from 1271-08-15 (`reigns.csv`): N. H. Nicolas, The Chronology of History (1833), p. 269: he counted from his coronation in 1270; H. Grotefend, Taschenbuch der Zeitrechnung, 5th edition (1922), p. 115: succeeded on 25 August 1270
+- france-philipiv, from 1286-01-06 (`reigns.csv`): H. Grotefend, Taschenbuch der Zeitrechnung, 5th edition (1922), p. 115: succeeded on 6 October 1285
+- france-louisx, from 1315-08-03 (`reigns.csv`): H. Grotefend, Taschenbuch der Zeitrechnung, 5th edition (1922), p. 115: succeeded on 29 November 1314
+- france-philipv, from 1317-01-06 (`reigns.csv`): N. H. Nicolas, The Chronology of History (1833), p. 270: crowned on 9 January 1317
+- france-charlesiv, from 1322-02-21 (`reigns.csv`): H. Grotefend, Taschenbuch der Zeitrechnung, 5th edition (1922), p. 115: succeeded on 3 January 1322
+- france-johnii, from 1350-08-22 (`reigns.csv`): J. E. W. Wallis, English Regnal Years and Titles (1921), p. 73, counts from the coronation, 26 September 1350
+- france-charlesv, from 1364-04-08 (`reigns.csv`): J. E. W. Wallis, English Regnal Years and Titles (1921), p. 73, counts from the coronation, 19 May 1364
+- france-francisi, from 1515-01-01 (`reigns.csv`): J. E. W. Wallis, English Regnal Years and Titles (1921), p. 73, counts from the coronation, 25 January 1515
+- france-francisii, from 1559-07-10 (`reigns.csv`): J. E. W. Wallis, English Regnal Years and Titles (1921), p. 73, counts from the coronation, 18 September 1559
+- france-henryiii, from 1574-05-30 (`reigns.csv`): J. E. W. Wallis, English Regnal Years and Titles (1921), p. 73, counts from the coronation, 15 February 1575
+- france-henryiii, from 1583-05-30 (`reigns.csv`): J. E. W. Wallis, English Regnal Years and Titles (1921), p. 73, counts from the coronation, 15 February 1575
+- empire-otto4, from 1198-07-09 (`reigns.csv`): The edition of 1898 begins his years on 12 July 1198
+- empire-rudolf1, from 1273-10-23 (`reigns.csv`): The edition of 1898 begins his years on 24 October 1273
+
+## Approximate
+
+The source gives only a year, or a rough date.
+
+- Islamic, reckoned from 16 July 622 (`calendars.csv`): Leap years 2, 5, 7, 10, 13, 16, 18, 21, 24, 26 and 29 of each 30. A month begun by sight of the moon could differ by a day or two
+- Islamic, reckoned from 15 July 622 (`calendars.csv`): The same rule, begun a day earlier, as astronomers did
+- Hebrew (`calendars.csv`): The fixed rule. Before about the tenth century the months were not always kept by it
+- Persian solar, by the 33-year rule (`calendars.csv`): The calendar of Iran since 1925. Leap years are found by a rule of 8 in 33 years, which stands for the observed equinox
+- Persian solar, by the 2820-year rule (`calendars.csv`): The rule proposed by A. Birashk
+- Thai solar (`calendars.csv`): From 1941 the year began on 1 January, and before that on 1 April. Reckonings by the moon are not covered
+- Bunchū 文中 (Japan), from 1372-05-04 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yuanfeng 元鳳 (China), from -0079-09-21 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shenjue 神爵 (China), from -0060-03-28 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Heping 河平 (China), from -0027-04-22 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Taichuyuanjiang 太初元将 (China), from -0004-07-05 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Chushi 初始 (China), from 0008-12-17 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianshi 建世 (China), from 0025-07-15 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yongheung 龍興 (China), from 0025-05-17 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Hanfu 漢復 (China), from 0023-08-06 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yankang 延康 (China), from 0220-04-21 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianxing 建興 (China), from 0223-06-16 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yanxi 延熙 (China), from 0238-02-02 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jingyao 景耀 (China), from 0258-05-21 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yanxing 炎興 (China), from 0263-09-21 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Huangwu 黄武 (China), from 0222-11-22 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Chiwu 赤烏 (China), from 0238-08-28 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Taiyuan 太元 (China), from 0251-06-06 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shenfeng 神鳳 (China), from 0252-02-27 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianxing 建興 (China), from 0252-04-26 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Ganlu 甘露 (China), from 0265-05-03 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Baoding 宝鼎 (China), from 0266-09-17 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianheng 建衡 (China), from 0269-11-11 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tiance 天冊 (China), from 0275-02-13 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tianxi 天璽 (China), from 0276-07-28 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shaohan 紹漢 (China), from 0237-08-09 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jingchu 景初 (China), from 0237-04-13 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tiankang 天康 (China), from 0404-05-25 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tianqi 天啓 (China), from 0558-04-04 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tianbao 天保 (China), from 0562-01-21 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Guangyun 広運 (China), from 0586-01-25 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Taishi 泰始 (China), from 0432-10-10 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianyi 建義 (China), from 0436-04-02 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianchu 建初 (China), from 0303-02-03 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianxing 建興 (China), from 0304-11-14 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yanping 晏平 (China), from 0306-06-28 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Hanxing 漢興 (China), from 0338-05-06 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Taihe 太和 (China), from 0344-01-31 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianing 嘉寧 (China), from 0346-10-31 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yuanxi 元熙 (China), from 0304-11-14 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianyuan 建元 (China), from 0315-04-21 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Guangchu 光初 (China), from 0318-11-10 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Taihe 太和 (China), from 0328-02-27 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianping 建平 (China), from 0330-09-29 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Qinglong 青龍 (China), from 0350-01-25 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yongning 永寧 (China), from 0350-01-25 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yongxing 永興 (China), from 0350-02-23 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianguang 建光 (China), from 0388-03-24 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shending 定鼎 (China), from 0391-11-13 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianxing 建興 (China), from 0386-03-17 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yanxing 燕興 (China), from 0384-05-07 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Gengshi 更始 (China), from 0385-01-27 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Changping 昌平 (China), from 0386-03-17 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianming 建明 (China), from 0386-04-15 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianping 建平 (China), from 0386-04-15 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianwu 建武 (China), from 0386-04-15 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Zhongxing 中興 (China), from 0386-10-10 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yanping 燕平 (China), from 0398-02-03 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianping 建平 (China), from 0400-02-11 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Yongxing 永興 (China), from 0357-07-03 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Ganlu 甘露 (China), from 0359-07-12 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianyuan 建元 (China), from 0365-03-09 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tai’an 太安 (China), from 0385-09-21 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Taichu 太初 (China), from 0386-11-08 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yanchu 延初 (China), from 0394-08-13 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Baique 白雀 (China), from 0384-05-07 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianchu 建初 (China), from 0386-05-15 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Huangchu 皇初 (China), from 0394-06-15 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Hongshi 弘始 (China), from 0399-10-16 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yonghe 永和 (China), from 0416-02-14 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianyi 建義 (China), from 0385-10-20 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Taichu 太初 (China), from 0388-07-20 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Gengshi 更始 (China), from 0409-07-28 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yongkang 永康 (China), from 0412-09-22 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianhong 建弘 (China), from 0420-01-31 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yonghong 永弘 (China), from 0428-05-30 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yongyuan 永元 (China), from 0320-07-22 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Heping 和平 (China), from 0354-02-09 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Taishi 太始 (China), from 0355-10-22 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shengping 升平 (China), from 0362-01-12 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shengping 太清 (China), from 0363-08-26 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tai’an 太安 (China), from 0387-01-06 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Linjia 麟嘉 (China), from 0389-03-13 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Longfei 龍飛 (China), from 0396-07-22 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Xianning 咸寧 (China), from 0400-01-13 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shending 神鼎 (China), from 0401-03-01 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Taichu 太初 (China), from 0397-02-13 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianhe 建和 (China), from 0400-02-11 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Hongchang 弘昌 (China), from 0402-04-18 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jiaping 嘉平 (China), from 0408-12-04 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shenxi 神璽 (China), from 0397-06-12 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tianxi 天璽 (China), from 0399-03-23 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yong’an 永安 (China), from 0401-05-29 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Xuanshi 玄始 (China), from 0412-12-19 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Chengxuan 承玄 (China), from 0428-02-02 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Yihe 義和 (China), from 0431-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Chenghe 承和 (China), from 0433-05-05 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Gengzi 庚子 (China), from 0400-02-11 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianchu 建初 (China), from 0405-02-15 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jiaxing 嘉興 (China), from 0417-03-04 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yongjian 永建 (China), from 0420-07-26 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Longsheng 龍昇 (China), from 0407-07-21 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Fengxiang 鳳翔 (China), from 0413-04-17 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Changwu 昌武 (China), from 0418-12-14 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Zhenxing 真興 (China), from 0419-03-12 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Chengguang 承光 (China), from 0425-08-30 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shengguang 勝光 (China), from 0428-03-02 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Jianguo 建国 (China), from 0338-11-28 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Huangshi 皇始 (China), from 0396-08-20 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shiguang 始光 (China), from 0424-02-16 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shenjia 神䴥 (China), from 0428-03-02 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yongping 承平 (China), from 0452-03-07 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Xinghe 興和 (China), from 0539-11-27 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tiancheng 天成 (China), from 0757-11-16 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shuntian 順天 (China), from 0759-05-02 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Wangba 王霸 (China), from 0878-03-08 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shunyi 順義 (China), from 0921-03-13 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tianbao 天宝 (China), from 0908-02-05 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Baoda 宝大 (China), from 0924-02-08 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Baozheng 宝正 (China), from 0926-02-15 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Longqi 龍啓 (China), from 0933-01-29 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tongwen 通文 (China), from 0936-03-26 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yonglong 永隆 (China), from 0939-07-19 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tiande 天徳 (China), from 0943-03-09 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tiande 天徳 (China), from 0945-02-15 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Qianheng 乾亨 (China), from 0917-07-22 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Bailong 白龍 (China), from 0925-01-27 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Dayou 大有 (China), from 0928-01-26 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Guangtian 光天 (China), from 0942-05-18 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yingshun 応順 (China), from 0934-01-18 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tianhui 天会 (China), from 0957-07-30 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Guangyun 広運 (China), from 0974-01-26 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tianzai 天載 (China), from 1130-03-12 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Dashengtianwang 大聖天王 (China), from 1133-05-07 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shaoxing 紹興 (China), from 1131-01-31 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shence 神冊 (China), from 0916-12-28 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tianzan 天賛 (China), from 0922-03-02 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tianxian 天顕 (China), from 0926-03-17 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Huitong 会同 (China), from 0938-11-25 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Datong 大同 (China), from 0947-02-24 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tianlu 天禄 (China), from 0947-10-17 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Chongqing 崇慶 (China), from 1212-02-05 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Zhining 至寧 (China), from 1213-05-22 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Kaixing 開興 (China), from 1232-01-24 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tiantai 天泰 (China), from 1215-10-24 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Xuanguang 宣光 (China), from 1371-01-17 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Tianyuan 天元 (China), from 1379-01-19 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Zhiping 治平 (China), from 1351-10-21 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Dading 大定 (China), from 1361-02-06 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Kaixi 開熙 (China), from 1366-03-12 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Longwu 隆武 (China), from 1645-06-24 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Dashun 大順 (China), from 1644-11-29 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Yumin 裕民 (China), from 1674-10-29 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Zhaowu 昭武 (China), from 1678-03-23 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Tianyun 天運 (China), from 1786-12-21 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Shuntian 順天 (China), from 1787-02-18 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Hongde 洪徳 (China), from 1855-09-11 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Gyeongae 景哀王 (Korea), from 0924-02-08 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Gyeongsun 敬順王 (Korea), from 0927-02-05 (`east_eras.csv`): Only the year is given, and its first day is taken
+- 天授 (Korea), from 0918-07-11 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Taejo 太祖 (Korea), from 0933-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Hyejong 恵宗 (Korea), from 0944-01-28 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Jeongjong 定宗 (Korea), from 0946-02-05 (`east_eras.csv`): Only the year is given, and its first day is taken
+- 光徳 (Korea), from 0950-01-21 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Gwangjong 光宗 (Korea), from 0952-01-30 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Gyeongjong 景宗 (Korea), from 0976-02-03 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Seongjong 成宗 (Korea), from 0982-01-28 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Mokjong 穆宗 (Korea), from 0998-01-31 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Hyeonjong 顕宗 (Korea), from 1010-01-18 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Deokjong 徳宗 (Korea), from 1032-02-14 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Jeongjong 靖宗 (Korea), from 1035-02-11 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Munjong 文宗 (Korea), from 1047-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Sunjong 順宗 (Korea), from 1083-01-21 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Seonjong 宣宗 (Korea), from 1084-02-09 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Heonjong 献宗 (Korea), from 1095-02-08 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Sukjong 粛宗 (Korea), from 1096-01-28 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Yejong 睿宗 (Korea), from 1106-02-06 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Injong 仁宗 (Korea), from 1123-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Uijong 毅宗 (Korea), from 1147-02-02 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Myeongjong 明宗 (Korea), from 1170-09-12 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Sinjong 神宗 (Korea), from 1198-02-08 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Huijong 熙宗 (Korea), from 1205-01-22 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Gangjong 康宗 (Korea), from 1212-02-05 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Gojong 高宗 (Korea), from 1214-02-12 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Wonjong 元宗 (Korea), from 1260-02-13 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Chungnyeol 忠烈王 (Korea), from 1275-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Chungseon 忠宣王 (Korea), from 1298-02-12 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Chungnyeol 忠烈王 (Korea), from 1298-09-07 (`east_eras.csv`): Second reign. Only the month is given, and its first day is taken
+- Chungseon 忠宣王 (Korea), from 1309-02-11 (`east_eras.csv`): Second reign. Only the year is given, and its first day is taken
+- Chungsuk 忠粛王 (Korea), from 1314-01-17 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Chunghye 忠恵王 (Korea), from 1331-02-08 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Chungsuk 忠粛王 (Korea), from 1332-01-28 (`east_eras.csv`): Second reign. Only the year is given, and its first day is taken
+- Chunghye 忠恵王 (Korea), from 1340-01-29 (`east_eras.csv`): Second reign. Only the year is given, and its first day is taken
+- Chungmok 忠穆王 (Korea), from 1345-02-03 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Gongmin 恭愍王 (Korea), from 1352-01-18 (`east_eras.csv`): Only the year is given, and its first day is taken
+- 禑王 (Korea), from 1375-02-01 (`east_eras.csv`): Only the year is given, and its first day is taken
+- 昌王 (Korea), from 1389-01-28 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Gongyang 恭譲王 (Korea), from 1390-01-17 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Jeongjong 定宗 (Korea), from 1399-02-06 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Taejong 太宗 (Korea), from 1401-01-15 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Sejong 世宗 (Korea), from 1419-01-26 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Munjong 文宗 (Korea), from 1451-02-02 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Danjong 端宗 (Korea), from 1453-02-09 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Sejo 世祖 (Korea), from 1455-01-18 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Yejong 睿宗 (Korea), from 1469-01-13 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Seongjong 成宗 (Korea), from 1470-02-01 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Yeonsangun 燕山君 (Korea), from 1495-01-26 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Jungjong 中宗 (Korea), from 1506-01-24 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Injong 仁宗 (Korea), from 1545-01-13 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Myeongjong 明宗 (Korea), from 1546-02-01 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Seonjo 宣祖 (Korea), from 1568-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Gwanghaegun 光海君 (Korea), from 1609-02-05 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Injo 仁祖 (Korea), from 1623-01-31 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Hyojong 孝宗 (Korea), from 1650-02-01 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Hyeonjong 顕宗 (Korea), from 1660-02-11 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Sukjong 粛宗 (Korea), from 1675-01-26 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Gyeongjong 景宗 (Korea), from 1721-01-28 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Yeongjo 英祖 (Korea), from 1725-02-13 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Jeongjo 正祖 (Korea), from 1777-02-08 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Sunjo 純祖 (Korea), from 1801-02-13 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Heonjong 憲宗 (Korea), from 1835-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Cheoljong 哲宗 (Korea), from 1850-02-12 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Gojong 高宗 (Korea), from 1864-02-08 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Ngo Quyen 呉権 (Vietnam), from 0939-01-23 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Duong Tam Kha 平王 (Vietnam), from 0944-01-28 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Ngô Xương Ngập 天策王 (Vietnam), from 0951-02-09 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Ngô Xương Văn 南晋王 (Vietnam), from 0954-02-06 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Ngô Xương Xí 呉昌熾 (Vietnam), from 0966-01-25 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thái Bình 太平 (Vietnam), from 0970-02-09 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thiên Phúc 天福 (Vietnam), from 0980-01-21 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Hưng Thống 興統 (Vietnam), from 0989-02-09 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Ứng Thiên 応天 (Vietnam), from 0994-02-13 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Cảnh Thụy 景瑞 (Vietnam), from 1008-02-10 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thông Thụy 通瑞 (Vietnam), from 1034-04-21 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Càn Phù Hữu Đạo 乾符有道 (Vietnam), from 1039-06-25 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Minh Đạo 明道 (Vietnam), from 1042-11-16 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Thiên Cảm Thánh Vũ 天感聖武 (Vietnam), from 1044-10-24 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Sùng Hưng Đại Bảo 崇興大宝 (Vietnam), from 1049-04-05 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Long Thụy Thái Bình 龍瑞太平 (Vietnam), from 1054-11-03 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Chương Thánh Gia Khánh 彰聖嘉慶 (Vietnam), from 1059-02-15 (`east_eras.csv`): Only the year is given, and its first day is taken
+- 龍彰天嗣 (Vietnam), from 1066-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thiên Thống Bảo Tượng 天貺宝象 (Vietnam), from 1068-02-06 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thần Vũ 神武 (Vietnam), from 1069-01-26 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thái Ninh 太寧 (Vietnam), from 1072-01-23 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Anh Vũ Chiến Thắng 英武昭聖 (Vietnam), from 1076-02-08 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Quảng Hựu 広祐 (Vietnam), from 1085-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Hội Phong 会豊 (Vietnam), from 1092-02-10 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Long Phù 龍符 (Vietnam), from 1101-01-31 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Hội Tường Đại Khánh 会祥大慶 (Vietnam), from 1110-01-22 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thiên Phù Duệ Vũ 天符睿武 (Vietnam), from 1120-02-01 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thiên Phù Khánh Thọ 天符慶寿 (Vietnam), from 1127-02-13 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thiên Thuận 天順 (Vietnam), from 1128-02-03 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thiệu Minh 紹明 (Vietnam), from 1138-02-12 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Đại Định 大定 (Vietnam), from 1140-02-20 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Thiên Cảm Chí Bảo 天感至宝 (Vietnam), from 1174-03-05 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Bảo Phù 貞符 (Vietnam), from 1176-02-13 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thiên Tư Gia Thụy 天資嘉瑞 (Vietnam), from 1186-07-18 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Thiên Gia Bảo Hựu 天嘉宝祐 (Vietnam), from 1202-08-19 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Trị Bình Long Ứng 治平龍応 (Vietnam), from 1205-03-22 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Kiến Gia 建嘉 (Vietnam), from 1211-01-17 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Nguyên Phong 元豊 (Vietnam), from 1251-02-22 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Thiệu Bảo 紹宝 (Vietnam), from 1279-02-13 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Trùng Hưng 重興 (Vietnam), from 1285-09-30 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Khai Thái 開泰 (Vietnam), from 1324-01-27 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Đại Định 大定 (Vietnam), from 1369-02-07 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thiệu Khánh 紹慶 (Vietnam), from 1370-01-28 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Xương Phù 昌符 (Vietnam), from 1377-02-09 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Quang Thái 光泰 (Vietnam), from 1388-12-29 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Kiến Tân 建新 (Vietnam), from 1398-01-19 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thánh Nguyên 聖元 (Vietnam), from 1400-01-26 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thiệu Thành 紹成 (Vietnam), from 1401-01-15 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Khai Đại 開大 (Vietnam), from 1403-01-23 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Hưng Khánh 興慶 (Vietnam), from 1407-02-08 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Trùng Quang 重光 (Vietnam), from 1409-01-16 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thiên Khánh 天慶 (Vietnam), from 1426-11-29 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Thiệu Bình 紹平 (Vietnam), from 1434-02-09 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Đại Hòa 太和 (Vietnam), from 1443-01-31 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Cảnh Thống 景統 (Vietnam), from 1498-01-22 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thái Trinh 泰貞 (Vietnam), from 1504-07-12 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Đoan Khánh 端慶 (Vietnam), from 1505-02-04 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thống Nguyên 統元 (Vietnam), from 1522-08-21 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Minh Đức 明徳 (Vietnam), from 1527-06-28 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Đại Chính 大正 (Vietnam), from 1530-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Quảng Hòa 広和 (Vietnam), from 1541-01-27 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Vĩnh Định 永定 (Vietnam), from 1547-01-22 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Cảnh Lịch 景暦 (Vietnam), from 1548-02-10 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Quang Bảo 光宝 (Vietnam), from 1554-02-02 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thuần Phúc 淳福 (Vietnam), from 1562-02-04 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Sùng Khang 崇康 (Vietnam), from 1566-01-21 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Diên Thành 延成 (Vietnam), from 1578-02-07 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Đoan Thái 端泰 (Vietnam), from 1586-02-18 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Hưng Trị 興治 (Vietnam), from 1588-01-28 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Hồng Ninh 洪寧 (Vietnam), from 1591-01-25 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Vũ Anh 武安 (Vietnam), from 1592-11-04 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Bảo Định 宝定 (Vietnam), from 1593-01-03 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Khang Hựu 康佑 (Vietnam), from 1593-02-01 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Kiền Thống 乾統 (Vietnam), from 1593-02-01 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Long Thái 隆泰 (Vietnam), from 1618-01-26 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thuận Đức 順徳 (Vietnam), from 1638-02-14 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Nguyên Hòa 元和 (Vietnam), from 1533-01-25 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thuận Bình 順平 (Vietnam), from 1549-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thiên Hựu 天祐 (Vietnam), from 1557-01-30 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Gia Thái 嘉泰 (Vietnam), from 1573-02-02 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thận Đức 慎徳 (Vietnam), from 1600-02-15 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Hoằng Định 弘定 (Vietnam), from 1600-12-06 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Vĩnh Tộ 永祚 (Vietnam), from 1619-07-11 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Đức Long 徳隆 (Vietnam), from 1629-04-23 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Phúc Thái 福泰 (Vietnam), from 1643-02-19 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Khánh Đức 慶徳 (Vietnam), from 1649-02-11 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thịnh Đức 盛徳 (Vietnam), from 1653-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Vĩnh Thọ 永寿 (Vietnam), from 1658-03-04 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Vạn Khánh 万慶 (Vietnam), from 1662-02-19 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Dương Đức 陽徳 (Vietnam), from 1672-01-30 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Đức Nguyên 徳元 (Vietnam), from 1674-10-29 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Vĩnh Trị 永治 (Vietnam), from 1676-02-14 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Chính Hòa 正和 (Vietnam), from 1680-12-21 (`east_eras.csv`): Only the month is given, and its first day is taken
+- Vĩnh Thịnh 永盛 (Vietnam), from 1705-01-25 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Vĩnh Khánh 永慶 (Vietnam), from 1729-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Long Đức 龍徳 (Vietnam), from 1732-01-27 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Vĩnh Hựu 永佑 (Vietnam), from 1735-01-24 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Cảnh Hưng 景興 (Vietnam), from 1740-01-29 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Chiêu Thống 昭統 (Vietnam), from 1787-02-18 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thái Đức 泰徳 (Vietnam), from 1778-01-28 (`east_eras.csv`): Only the year is given, and its first day is taken
+- 太祖 (Vietnam), from 1789-01-26 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Nguyễn Văn Bảo 孝公 (Vietnam), from 1793-02-11 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Quang Trung 光中 (Vietnam), from 1788-02-07 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Cảnh Thịnh 景盛 (Vietnam), from 1793-02-11 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Bảo Hưng 宝興 (Vietnam), from 1801-02-13 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Minh Mạng 明命 (Vietnam), from 1820-02-14 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Thiệu Trị 紹治 (Vietnam), from 1841-01-23 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Tự Đức 嗣徳 (Vietnam), from 1848-02-05 (`east_eras.csv`): Only the year is given, and its first day is taken
+- 育徳 (Vietnam), from 1883-02-08 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Hiệp Hòa 協和 (Vietnam), from 1883-02-08 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Kiến Phúc 建福 (Vietnam), from 1884-01-27 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Hàm Nghi 咸宜 (Vietnam), from 1885-02-01 (`east_eras.csv`): Only the year is given. No table of its months has been found, and 1 February stands for its first day
+- Đồng Khánh 同慶 (Vietnam), from 1885-02-01 (`east_eras.csv`): Only the year is given. No table of its months has been found, and 1 February stands for its first day
+- Thành Thái 成泰 (Vietnam), from 1889-02-01 (`east_eras.csv`): Only the year is given. No table of its months has been found, and 1 February stands for its first day
+- Duy Tân 維新 (Vietnam), from 1907-02-01 (`east_eras.csv`): Only the year is given. No table of its months has been found, and 1 February stands for its first day
+- Khải Định 啓定 (Vietnam), from 1916-02-01 (`east_eras.csv`): Only the year is given. No table of its months has been found, and 1 February stands for its first day
+- Bảo Đại 保大 (Vietnam), from 1926-02-01 (`east_eras.csv`): Only the year is given. No table of its months has been found, and 1 February stands for its first day
+- Tenji 天智 (Japan), from 0662-01-25 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Tenmu 天武 (Japan), from 0672-02-04 (`east_eras.csv`): Only the year is given, and its first day is taken
+- Jitō 持統 (Japan), from 0687-02-18 (`east_eras.csv`): Only the year is given, and its first day is taken
+- St Oswin (`feasts.csv`): In the calendar of York. In one manuscript only.
+- St John of Bridlington (`feasts.csv`): In the calendar of York. In one manuscript only.
+- St Dubricius (`feasts.csv`): In the calendar of Hereford. Supplied by the editor.
+- the Translation of St Hugh of Lincoln (`feasts.csv`): In the calendar of Sarum. Supplied by the editor.
+- the Translation of St Frideswide (`feasts.csv`): In the calendar of Sarum. In the edition of 1521 only.
+- egbert, from 0829 (`reigns.csv`): Printed: c. 829; died 839
+- ethelwulf, from 0839 (`reigns.csv`): Printed: 839; died 13 Jan. 858
+- ethelbald, from 0858 (`reigns.csv`): Printed: 858; died 860
+- ethelbert, from 0860 (`reigns.csv`): Printed: 860; died 866
+- ethelred1, from 0866 (`reigns.csv`): Printed: 866; died after Easter 871
+- alfred, from 0871 (`reigns.csv`): Printed: 871; died 26 Oct. 899 or 900
+- edward-elder, from 0899/0900 (`reigns.csv`): Printed: 899 or 900; died 924 or 925
+- athelstan, from 0924/0925 (`reigns.csv`): Printed: 924 or 925; died 27 Oct. 940
+- edmund1, from 0940 (`reigns.csv`): Printed: 940; died 26 May 946
+- edred, from 0946 (`reigns.csv`): Printed: 946; died 23 Nov. 955
+- edwy, from 0955 (`reigns.csv`): Printed: 955; died 1 Oct. 959
+- edgar, from 0959 (`reigns.csv`): Printed: 959, crowned 11 May 973; died 8 Jul. 975
+- edward-martyr, from 0975 (`reigns.csv`): Printed: 975; died 18 Mar. 978
+- ethelred2, from 0978-04-14 (`reigns.csv`): Printed: crowned 14 Apr. 978; fled, end Dec. 1013
+- sweyn, from 1013-11 (`reigns.csv`): Printed: ? Nov. 1013; died 3 Feb. 1014
+- ethelred2-restored, from 1014-03-10/1014-04-24 (`reigns.csv`): Printed: Lent 1014 (Ash Wednesday was 10 March, Easter 25 April); died 23 Apr. 1016
+- edmund-ironside, from 1016-04-23 (`reigns.csv`): Printed: Apr. 1016, on the death of Æthelred; died 30 Nov. 1016
+- cnut, from 1016 (`reigns.csv`): Printed: 1016; died 12 Nov. 1035
+- harold1, from 1035 (`reigns.csv`): Printed: 1035; died 17 Mar. 1040
+- harthacnut, from 1040 (`reigns.csv`): Printed: 1040; died 8 Jun. 1042
+- edward-confessor, from 1042 (`reigns.csv`): Printed: 1042, crowned 3 Apr. 1043; died 5 Jan. 1066
+- harold2, from 1066-01-06 (`reigns.csv`): Printed: crowned 6 Jan. 1066; died 14 Oct. 1066
+- pope-benedictx-antipope, from 1058-03-30 (`reigns.csv`): No day of coronation is printed. The years are counted here from the election
+- pope-gregoryvii, from 1073-04-22 (`reigns.csv`): No day of coronation is printed. The years are counted here from the election
+- pope-urbanii, from 1088-03-12 (`reigns.csv`): No day of coronation is printed. The years are counted here from the election
+- pope-adrianv, from 1276-07-11 (`reigns.csv`): No day of coronation is printed. The years are counted here from the election
+- pope-urbanvii, from 1590-09-15 (`reigns.csv`): No day of coronation is printed. The years are counted here from the election
+- pope-clementx, from 1670-04-29 (`reigns.csv`): No day of coronation is printed. The years are counted here from the election
+- pope-innocentxi, from 1676-09-21 (`reigns.csv`): No day of coronation is printed. The years are counted here from the election
+- pope-alexanderviii, from 1689-10-06 (`reigns.csv`): No day of coronation is printed. The years are counted here from the election
+- scotland-malcolmiii, from 1057-04-03 (`reigns.csv`): It is not certain that years were then counted from the accession
+- scotland-duncanii, from 1094 (`reigns.csv`): Only the year is recorded
+- scotland-donaldvi-restored, from 1095 (`reigns.csv`): Only the year is recorded
+- scotland-edgar, from 1097 (`reigns.csv`): Only the year is recorded
+- scotland-edwardbaliol, from 1332 (`reigns.csv`): Only the year is recorded
+- france-hughcapet, from 0987-07-03 (`reigns.csv`): Counted here from the start of the reign. The day of the coronation is not in this list
+- france-robertii, from 0996-10-24 (`reigns.csv`): Counted here from the start of the reign. The day of the coronation is not in this list
+- france-henryi, from 1031-07-20 (`reigns.csv`): Counted here from the start of the reign. The day of the coronation is not in this list
+- france-johni, from 1316-11-15 (`reigns.csv`): Counted here from the start of the reign. The day of the coronation is not in this list
+- empire-pippin, from 751-11 (`reigns.csv`): Grotefend gives no exact day from which the years were counted
+- empire-lothar1, from 817-07 (`reigns.csv`): He counted his years in several ways, from 820, from 822 and from 840
+- empire-louis2-italy, from 850-04 (`reigns.csv`): Grotefend gives no exact day from which the years were counted
+- empire-louis-german, from 826-05 (`reigns.csv`): He counted from 826 in Bavaria, and from 833 in East Francia, there changing the year with the indiction
+- empire-arnulf, from 887-11 (`reigns.csv`): Grotefend gives no exact day from which the years were counted
+- empire-zwentibold, from 895-05 (`reigns.csv`): Grotefend gives no exact day from which the years were counted
+- empire-hermann, from 1081-12-26 (`reigns.csv`): Only the year in which he gave up the throne is known here
+- empire-conrad-henry4, from 1087-05-30 (`reigns.csv`): Only the year in which he was deposed is known here
+- empire-henry-conrad3, from 1147-03-30 (`reigns.csv`): Only the year of his death is known here
+- empire-philip-swabia, from 1198-03-08 (`reigns.csv`): He counted mostly, but not always, from his election on 8 March 1198. He was crowned on 5 September
+- empire-rudolf2, from 1583-10-27 (`reigns.csv`): How his years ran after the change of calendar is not said. The same day of the month is assumed
+- empire-rudolf2, from 1584-10-27 (`reigns.csv`): How his years ran after the change of calendar is not said. The same day of the month is assumed
+- empire-rudolf2, from 1583-10-12 (`reigns.csv`): How his years ran after the change of calendar is not said. The same day of the month is assumed
+- empire-rudolf2, from 1584-10-12 (`reigns.csv`): How his years ran after the change of calendar is not said. The same day of the month is assumed
+- empire-rudolf2, from 1583-09-25 (`reigns.csv`): How his years ran after the change of calendar is not said. The same day of the month is assumed
+- empire-rudolf2, from 1584-09-25 (`reigns.csv`): How his years ran after the change of calendar is not said. The same day of the month is assumed
+- empire-rudolf2, from 1583-09-22 (`reigns.csv`): How his years ran after the change of calendar is not said. The same day of the month is assumed
+- empire-rudolf2, from 1584-09-22 (`reigns.csv`): How his years ran after the change of calendar is not said. The same day of the month is assumed
+- castile-alfonso10, from 1252-06-01 (`reigns.csv`): No handbook seen says from which day he counted. 22 of the 25 charters tried agree with his accession on 1 June 1252
+- portugal-sancho1, from 1185-12-06 (`reigns.csv`): Some of his clerks counted the days from 6 to 31 December 1185 as the first year, and the second from 1 January 1186
+- sicily-roger2, from 1130-12-25 (`reigns.csv`): In practice his first year was 1131. One act of 12 December 1147 already has the new number
+- sicily-william1, from 1151-04-08 (`reigns.csv`): He counted from Easter 1151, when his father had him crowned. The new year of the reign began in April, on what day is not known
+- sicily-william2, from 1166-05-15 (`reigns.csv`): The new year of the reign began in May, perhaps on the 1st
+- sicily-tancred, from 1190-01-01 (`reigns.csv`): He was chosen and crowned about the turn of the year, probably in January 1190. The day is not known
+- empire-henry6-emperor, from 1194-12-25 (`reigns.csv`): Kehr was not seen to name the day. The one act tried agrees with his crowning at Palermo
+- byzantium-justin2, from 0565-11-14 (`reigns.csv`): He is taken to have counted from the day Justinian died
+- hungary-bela4, from 1235-10-14 (`reigns.csv`): No handbook seen says from which day he counted. Seven of ten charters agree with his crowning on 14 October 1235
+- hungary-charles1, from 1301-01-01 (`reigns.csv`): His charters give a year of the reign equal to the year of grace less 1300, even in January
+- bohemia-wenceslas3, from 1305-06-21 (`reigns.csv`): Emler says that he counted from his accession and gives no day. The day his father died is taken
+- bohemia-rudolf1, from 1306-10-10 (`reigns.csv`): Emler gives the day of his election as about 10 October 1306
+- england  1066 (`year_begins.csv`): Bond says only that both customs were in use until 1066
+- england  1066 (`year_begins.csv`): Bond says only that both customs were in use until 1066
+- france  1059 (`year_begins.csv`): Customs were mixed
+- lorraine  1578 (`year_begins.csv`): Christmas and Easter were also used
+- rome  949 (`year_begins.csv`)
+- rome 950 1690 (`year_begins.csv`): The papal chancery changed its custom several times
+- rome 950 1690 (`year_begins.csv`): The papal chancery changed its custom several times
+- rome 950 1227 (`year_begins.csv`): The papal chancery changed its custom several times
+- florence 900 1749 (`year_begins.csv`)
+- pisa 900 1749 (`year_begins.csv`)
+- milan  1499 (`year_begins.csv`): To the end of the Middle Ages
+- spain 1383 1555 (`year_begins.csv`)
+- cologne 1310 1575 (`year_begins.csv`): Kept until the last quarter of the sixteenth century
+- brabant 1200 1575 (`year_begins.csv`)
+- holland 1300 1575 (`year_begins.csv`)
+- bavaria  1543 (`year_begins.csv`): The change to 1 January came slowly in the sixteenth century
+- austria  1543 (`year_begins.csv`): The change to 1 January came slowly in the sixteenth century
+- mainz  1543 (`year_begins.csv`): The change to 1 January came slowly in the sixteenth century
+- silesia  1543 (`year_begins.csv`): The change to 1 January came slowly in the sixteenth century
+- germany-protestant  1543 (`year_begins.csv`): The change to 1 January came slowly in the sixteenth century
+- switzerland-catholic  1574 (`year_begins.csv`)
+- switzerland-protestant  1574 (`year_begins.csv`)
+- empire  1543 (`year_begins.csv`): The emperors’ clerks usually began the year at Christmas. Some used 25 March under Frederick II, and 1 January from the thirteenth century
+- republican 79 1870-09-23 (`year_starts.csv`): The Paris Commune used the calendar for a short time in the spring of 1871

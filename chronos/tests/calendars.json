@@ -1,0 +1,19 @@
+{
+ "about": "Fixed points for the Julian and Gregorian calendars, each from a source outside this project. Years are astronomical, begun on 1 January.",
+ "days": [
+  {"calendar": "julian", "date": "1582-10-04", "jdn": 2299160, "source": "HuTime, looked up by hand: begins at JD 2299159.5 (WHG issue 368, section 2)"},
+  {"calendar": "gregorian", "date": "1582-10-15", "jdn": 2299161, "source": "HuTime, looked up by hand: begins at JD 2299160.5 (WHG issue 368, section 2)"},
+  {"calendar": "julian", "date": "1752-09-02", "weekday": "Wednesday", "same_day_as": ["gregorian", "1752-09-13"], "source": "Wallis (1921), p. 45, note 1; Calendar (New Style) Act 1750, s. 1"},
+  {"calendar": "gregorian", "date": "1752-09-14", "weekday": "Thursday", "same_day_as": ["julian", "1752-09-03"], "source": "Wallis (1921), p. 45, note 1; Calendar (New Style) Act 1750, s. 1"},
+  {"calendar": "gregorian", "date": "2000-02-29", "source": "Calendar (New Style) Act 1750, s. 2: every fourth hundredth year is a leap year, of which 2000 is the first"},
+  {"calendar": "julian", "date": "1189-09-03", "weekday": "Sunday", "source": "Wallis (1921), p. 27, note 1: first coronation of Richard I"},
+  {"calendar": "julian", "date": "1194-04-17", "weekday": "Sunday", "source": "Wallis (1921), p. 27, note 1: second coronation of Richard I"},
+  {"calendar": "julian", "date": "1399-10-06", "weekday": "Monday", "source": "Nicolas (1833), p. 98: parliament met on Monday, the feast of St Faith"},
+  {"calendar": "julian", "date": "1553-07-06", "weekday": "Thursday", "source": "Bond (1889), heading to Jane"}
+ ],
+ "impossible": [
+  ["gregorian", 1700, 2, 29], ["gregorian", 1900, 2, 29], ["julian", 1501, 2, 29],
+  ["julian", 1700, 2, 30], ["gregorian", 1700, 6, 31], ["julian", 1300, 13, 1],
+  ["julian", 1300, 0, 1], ["julian", 1300, 1, 0], ["gregorian", 2000, 4, 31]
+ ]
+}

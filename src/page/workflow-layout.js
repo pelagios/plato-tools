@@ -5,6 +5,7 @@ import { stepResults, resultOf } from './results.js';
 import { expertFold } from './plain-folds.js';
 import { leaveChora } from './chora-panel.js';
 import { leaveGeoref } from './georef-panel.js';
+import { leaveChronos } from './chronos-panel.js';
 import { methodos } from './methodos-host.js';
 import { reviewOffer, reviewOffered } from './review-kept.js';
 
@@ -92,7 +93,7 @@ export function wireLayout() {
   $('base').addEventListener('input', () => methodos.baseChanged());
   for (const id of ['methodos-card', 'methodos-ask']) $(id).addEventListener('click', (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;   // a first tap on the card's name shows its tooltip (src/lib/tooltip.js)
-    e.preventDefault(); leaveChora(); leaveGeoref(); methodos.open();   // the interview is in the centre, where the map is while it is shown
+    e.preventDefault(); leaveChora(); leaveGeoref(); leaveChronos(); methodos.open();   // the interview is in the centre, where the map is while it is shown
   });
   if (location.hash === '#methodos') methodos.open();
 }

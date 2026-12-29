@@ -1,0 +1,1165 @@
+{
+ "about": "Worked examples and rules from printed books, with answers that did not come from this code.",
+ "cases": [
+  {
+   "id": "wallis-1",
+   "wording": "the Friday after the feast of the Translation of St Thomas the archbishop and martyr, 10 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1336-07-12",
+     "to": "1336-07-12"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 11; https://archive.org/details/englishregnalyea00wall/page/n14"
+  },
+  {
+   "id": "wallis-2",
+   "wording": "in vigilia Pentecostes anno regni regis Edwardi tertij a conquestu xvj",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1342-05-18",
+     "to": "1342-05-18"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 11; https://archive.org/details/englishregnalyea00wall/page/n14"
+  },
+  {
+   "id": "nicolas-edmund",
+   "wording": "the Monday after the feast of St Edmund the Archbishop, in the 20th Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1292-11-17",
+     "to": "1292-11-17"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "preface, pp. xii-xiii; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "nicolas-faith",
+   "wording": "Monday, the feast of St Faith the Virgin, 1 Henry IV",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1399-10-06",
+     "to": "1399-10-06"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 98; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "nicolas-jerome",
+   "wording": "the feast of St Jerome, 4 Henry IV",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1402-09-30",
+     "to": "1402-09-30"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 98; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "nicolas-morrow-michael",
+   "wording": "the morrow of St Michael, 4 Henry IV",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1402-09-30",
+     "to": "1402-09-30"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 98; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "vigil-matthew",
+   "wording": "the vigil of St Matthew 1300",
+   "note": "1300-09-21 was a Wednesday",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-09-20",
+     "to": "1300-09-20"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 99; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "morrow-vincula",
+   "wording": "the morrow of St Peter ad Vincula 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-08-02",
+     "to": "1300-08-02"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 99; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "quindene-hilary",
+   "wording": "the quindene of St Hilary 1300",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-01-27",
+     "to": "1300-01-27"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 100; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "octave-michael",
+   "wording": "in octabis Sancti Michaelis 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-10-06",
+     "to": "1300-10-06"
+    },
+    {
+     "calendar": "julian",
+     "from": "1300-09-29",
+     "to": "1300-10-06"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889); N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 148; https://archive.org/details/handybookrulesa00bondgoog; p. 100"
+  },
+  {
+   "id": "fourth-week-tres",
+   "wording": "three weeks after Michaelmas 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-10-20",
+     "to": "1300-10-20"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 100; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "relic-1604",
+   "wording": "Relic Sunday 1604",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1604-07-08",
+     "to": "1604-07-08"
+    },
+    {
+     "calendar": "julian",
+     "from": "1604-07-15",
+     "to": "1604-07-15"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889); N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 162, note: a warrant of 1604; https://archive.org/details/handybookrulesa00bondgoog; Alphabetical Calendar, \"Relick Sunday\": the third Sunday after Midsummer Day"
+  },
+  {
+   "id": "matthias-common",
+   "wording": "the feast of St Matthias 1301",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1301-02-24",
+     "to": "1301-02-24"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",
+   "source_place": "p. 159; https://archive.org/details/handybookrulesa00bondgoog"
+  },
+  {
+   "id": "matthias-leap",
+   "wording": "the feast of St Matthias 1300",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-02-25",
+     "to": "1300-02-25"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",
+   "source_place": "p. 159; https://archive.org/details/handybookrulesa00bondgoog"
+  },
+  {
+   "id": "all-souls-morrow",
+   "wording": "the morrow of All Souls 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-11-03",
+     "to": "1300-11-03"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",
+   "source_place": "p. 152, \"Crastino animarum\"; https://archive.org/details/handybookrulesa00bondgoog"
+  },
+  {
+   "id": "oldstyle-double",
+   "wording": "30 January 1648/9",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1649-01-30",
+     "to": "1649-01-30"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 41; https://archive.org/details/englishregnalyea00wall/page/n44"
+  },
+  {
+   "id": "two-years",
+   "wording": "30 January 1648",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1648-01-30",
+     "to": "1648-01-30"
+    },
+    {
+     "calendar": "julian",
+     "from": "1649-01-30",
+     "to": "1649-01-30"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",
+   "source_place": "p. 91; https://archive.org/details/handybookrulesa00bondgoog"
+  },
+  {
+   "id": "lady-day",
+   "wording": "30 January 1648",
+   "year_begins": "03-25",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1649-01-30",
+     "to": "1649-01-30"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",
+   "source_place": "p. 91; https://archive.org/details/handybookrulesa00bondgoog"
+  },
+  {
+   "id": "scotland-1600",
+   "wording": "30 January 1648",
+   "place": "scotland",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1648-01-30",
+     "to": "1648-01-30"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",
+   "source_place": "p. 91; https://archive.org/details/handybookrulesa00bondgoog"
+  },
+  {
+   "id": "lost-first",
+   "wording": "3 September 1752",
+   "expect": [],
+   "source": "Calendar (New Style) Act 1750, 24 Geo. II c. 23",
+   "source_place": "s. 1; https://www.legislation.gov.uk/apgb/Geo2/24/23",
+   "refuse": true
+  },
+  {
+   "id": "lost-last",
+   "wording": "13 September 1752",
+   "expect": [],
+   "source": "Calendar (New Style) Act 1750, 24 Geo. II c. 23",
+   "source_place": "s. 1; https://www.legislation.gov.uk/apgb/Geo2/24/23",
+   "refuse": true
+  },
+  {
+   "id": "last-old",
+   "wording": "2 September 1752",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1752-09-02",
+     "to": "1752-09-02"
+    }
+   ],
+   "source": "Calendar (New Style) Act 1750, 24 Geo. II c. 23",
+   "source_place": "s. 1; https://www.legislation.gov.uk/apgb/Geo2/24/23"
+  },
+  {
+   "id": "first-new",
+   "wording": "14 September 1752",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1752-09-14",
+     "to": "1752-09-14"
+    }
+   ],
+   "source": "Calendar (New Style) Act 1750, 24 Geo. II c. 23",
+   "source_place": "s. 1; https://www.legislation.gov.uk/apgb/Geo2/24/23"
+  },
+  {
+   "id": "last-old-weekday",
+   "wording": "Wednesday 2 September 1752",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1752-09-02",
+     "to": "1752-09-02"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 45; https://archive.org/details/englishregnalyea00wall/page/n48, note"
+  },
+  {
+   "id": "first-new-weekday",
+   "wording": "Thursday 14 September 1752",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1752-09-14",
+     "to": "1752-09-14"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 45; https://archive.org/details/englishregnalyea00wall/page/n48, note"
+  },
+  {
+   "id": "fair-moved",
+   "wording": "24 August 1760",
+   "fair": true,
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1760-09-04",
+     "to": "1760-09-04"
+    }
+   ],
+   "source": "Calendar (New Style) Act 1750, 24 Geo. II c. 23",
+   "source_place": "s. 4, \"eleven days later\"; https://www.legislation.gov.uk/apgb/Geo2/24/23"
+  },
+  {
+   "id": "fair-easter",
+   "wording": "Whit Monday 1753",
+   "fair": true,
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1753-06-11",
+     "to": "1753-06-11"
+    }
+   ],
+   "source": "Calendar (New Style) Act 1750, 24 Geo. II c. 23; J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "s. 3; https://www.legislation.gov.uk/apgb/Geo2/24/23; Easter Day 22 April, p. 45; https://archive.org/details/englishregnalyea00wall/page/n48"
+  },
+  {
+   "id": "old-lady-day",
+   "wording": "Old Lady Day 1760",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1760-04-05",
+     "to": "1760-04-05"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 86; https://archive.org/details/englishregnalyea00wall/page/n89"
+  },
+  {
+   "id": "jane-too-long",
+   "wording": "2 Jane",
+   "expect": [],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 37; https://archive.org/details/englishregnalyea00wall/page/n40",
+   "refuse": true
+  },
+  {
+   "id": "henry-gap",
+   "wording": "45 Henry VI",
+   "expect": [],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 34; https://archive.org/details/englishregnalyea00wall/page/n37",
+   "refuse": true
+  },
+  {
+   "id": "edward2-21",
+   "wording": "21 Edward II",
+   "expect": [],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 31; https://archive.org/details/englishregnalyea00wall/page/n34",
+   "refuse": true
+  },
+  {
+   "id": "wrong-weekday",
+   "wording": "Tuesday 2 September 1752",
+   "expect": [],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 45; https://archive.org/details/englishregnalyea00wall/page/n48, note",
+   "refuse": true
+  },
+  {
+   "id": "no-31",
+   "wording": "31 April 1400",
+   "expect": [],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "Roman and Church Calendar, pp. 100-109; https://archive.org/details/chronologyofhist00nico_0",
+   "refuse": true
+  },
+  {
+   "id": "no-leap-1501",
+   "wording": "29 February 1501",
+   "expect": [],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "Roman and Church Calendar, pp. 100-109; https://archive.org/details/chronologyofhist00nico_0",
+   "refuse": true
+  },
+  {
+   "id": "no-leap-1900",
+   "wording": "29 February 1900",
+   "expect": [],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 48; https://archive.org/details/englishregnalyea00wall/page/n51, note",
+   "refuse": true
+  },
+  {
+   "id": "no-leap-1800",
+   "wording": "29 February 1800",
+   "expect": [],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 46; https://archive.org/details/englishregnalyea00wall/page/n49, note 1",
+   "refuse": true
+  },
+  {
+   "id": "two-years-clash",
+   "wording": "12 Edward III 1300",
+   "expect": [],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 31; https://archive.org/details/englishregnalyea00wall/page/n34",
+   "refuse": true
+  },
+  {
+   "id": "no-year",
+   "wording": "the feast of St Martin",
+   "expect": [],
+   "source": "A date with no year cannot be placed",
+   "source_place": "rule of this project",
+   "refuse": true
+  },
+  {
+   "id": "unknown-word",
+   "wording": "the feast of St Zibbledob 1300",
+   "expect": [],
+   "source": "A made-up saint, who must not be guessed at",
+   "source_place": "rule of this project",
+   "refuse": true
+  },
+  {
+   "id": "kalends",
+   "wording": "iij Kal. Feb. 1300",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-01-30",
+     "to": "1300-01-30"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 101, \"III. Calend.\"; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "pridie",
+   "wording": "pridie Kal. Marcii 1301",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1301-02-28",
+     "to": "1301-02-28"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 101, \"Prid. Cal. Mar.\"; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "nones-may",
+   "wording": "iiij Non. Maii 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-05-04",
+     "to": "1300-05-04"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 103; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "ides-may",
+   "wording": "Idus Maii 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-05-15",
+     "to": "1300-05-15"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 103; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "kal-jan",
+   "wording": "xix Kal. Januarii 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-12-14",
+     "to": "1300-12-14"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 109, \"XIX. Cal. Jan.\"; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "latin-weekday",
+   "wording": "die Lune proxima post festum Sancti Michaelis, 12 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1338-10-05",
+     "to": "1338-10-05"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 86; https://archive.org/details/englishregnalyea00wall/page/n89; p. 31; https://archive.org/details/englishregnalyea00wall/page/n34"
+  },
+  {
+   "id": "hilary-term",
+   "wording": "Hilary term 1500",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1500-01-23",
+     "to": "1500-02-12"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 84; https://archive.org/details/englishregnalyea00wall/page/n87"
+  },
+  {
+   "id": "hilary-sunday",
+   "wording": "Hilary term 1508",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1508-01-24",
+     "to": "1508-02-12"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 84; https://archive.org/details/englishregnalyea00wall/page/n87 (23 January 1508 was a Sunday)"
+  },
+  {
+   "id": "easter-term",
+   "wording": "Easter term 1500",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1500-05-06",
+     "to": "1500-06-01"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 84; https://archive.org/details/englishregnalyea00wall/page/n87; Easter Day 19 April, p. 35; https://archive.org/details/englishregnalyea00wall/page/n38"
+  },
+  {
+   "id": "trinity-before",
+   "wording": "Trinity term 1540",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1540-06-02",
+     "to": "1540-06-16"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 84; https://archive.org/details/englishregnalyea00wall/page/n87; Easter Day 28 March, p. 36; https://archive.org/details/englishregnalyea00wall/page/n39"
+  },
+  {
+   "id": "trinity-after",
+   "wording": "Trinity term 1541",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1541-06-17",
+     "to": "1541-07-01"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 84; https://archive.org/details/englishregnalyea00wall/page/n87; Easter Day 17 April, p. 36; https://archive.org/details/englishregnalyea00wall/page/n39"
+  },
+  {
+   "id": "mich-1640",
+   "wording": "Michaelmas term 1640",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1640-10-09",
+     "to": "1640-11-28"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 84; https://archive.org/details/englishregnalyea00wall/page/n87"
+  },
+  {
+   "id": "mich-1641",
+   "wording": "Michaelmas term 1641",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1641-10-23",
+     "to": "1641-11-29"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 84; https://archive.org/details/englishregnalyea00wall/page/n87 (28 November 1641 was a Sunday)"
+  },
+  {
+   "id": "mich-1752",
+   "wording": "Michaelmas term 1752",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1752-11-06",
+     "to": "1752-11-28"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 84; https://archive.org/details/englishregnalyea00wall/page/n87"
+  },
+  {
+   "id": "mich-1831",
+   "wording": "Michaelmas term 1831",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1831-11-02",
+     "to": "1831-11-25"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 85; https://archive.org/details/englishregnalyea00wall/page/n88"
+  },
+  {
+   "id": "three-day-fair",
+   "wording": "the vigil, the feast and the morrow of St James and five days following, 1290",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1290-07-24",
+     "to": "1290-07-31"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 99; https://archive.org/details/chronologyofhist00nico_0; counted by hand"
+  },
+  {
+   "id": "span-not",
+   "wording": "the morrow of the feast of St Matthew 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-09-22",
+     "to": "1300-09-22"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 99; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "unless",
+   "wording": "24 August unless a Sunday, then the Monday, 1455",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1455-08-25",
+     "to": "1455-08-25"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 34; https://archive.org/details/englishregnalyea00wall/page/n37; 24 August 1455 was a Sunday, reckoned from Easter Day, 6 April"
+  },
+  {
+   "id": "unless-not",
+   "wording": "24 August unless a Sunday, then the Monday, 1456",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1456-08-24",
+     "to": "1456-08-24"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 34; https://archive.org/details/englishregnalyea00wall/page/n37; 24 August 1456 was a Tuesday, reckoned from Easter Day, 28 March"
+  },
+  {
+   "id": "statute",
+   "wording": "4 & 5 William and Mary",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1692-02-13",
+     "to": "1694-02-12"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 42; https://archive.org/details/englishregnalyea00wall/page/n45"
+  },
+  {
+   "id": "lancaster",
+   "wording": "1 Henry, Duke of Lancaster",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1351-03-06",
+     "to": "1352-03-05"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 75; https://archive.org/details/englishregnalyea00wall/page/n78"
+  },
+  {
+   "id": "william3-7",
+   "wording": "7 William III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1695-02-13",
+     "to": "1696-02-12"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 42; https://archive.org/details/englishregnalyea00wall/page/n45"
+  },
+  {
+   "id": "charles2-12",
+   "wording": "29 May, 12 Charles II",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1660-05-29",
+     "to": "1660-05-29"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 41; https://archive.org/details/englishregnalyea00wall/page/n44"
+  },
+  {
+   "id": "james-double",
+   "wording": "12 & 48 James I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1614-07-24",
+     "to": "1615-03-23"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 39; https://archive.org/details/englishregnalyea00wall/page/n42"
+  },
+  {
+   "id": "edward3-french",
+   "wording": "43 & 30 Edward III",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1369-06-11",
+     "to": "1370-01-24"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 32; https://archive.org/details/englishregnalyea00wall/page/n35"
+  },
+  {
+   "id": "edward1-noon",
+   "wording": "20 November, 15 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1286-11-20",
+     "to": "1286-11-20"
+    },
+    {
+     "calendar": "julian",
+     "from": "1287-11-20",
+     "to": "1287-11-20"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 29; https://archive.org/details/englishregnalyea00wall/page/n32, note 1"
+  },
+  {
+   "id": "low-sunday",
+   "wording": "Low Sunday 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-04-17",
+     "to": "1300-04-17"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",
+   "source_place": "p. 158; https://archive.org/details/handybookrulesa00bondgoog"
+  },
+  {
+   "id": "ash-wednesday",
+   "wording": "Ash Wednesday 1300",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-02-24",
+     "to": "1300-02-24"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",
+   "source_place": "p. 149; https://archive.org/details/handybookrulesa00bondgoog"
+  },
+  {
+   "id": "corpus",
+   "wording": "Corpus Christi 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-06-09",
+     "to": "1300-06-09"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "Alphabetical Calendar, \"Corpus Christi\"; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "advent",
+   "wording": "Advent Sunday 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-11-27",
+     "to": "1300-11-27"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",
+   "source_place": "p. 148: Sunday letter B in the later months; https://archive.org/details/handybookrulesa00bondgoog"
+  },
+  {
+   "id": "midlent",
+   "wording": "Mothering Sunday 1300",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-03-20",
+     "to": "1300-03-20"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",
+   "source_place": "p. 160; https://archive.org/details/handybookrulesa00bondgoog"
+  },
+  {
+   "id": "ember-none",
+   "wording": "the feast of the Ascension 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-05-19",
+     "to": "1300-05-19"
+    }
+   ],
+   "source": "Calendar (New Style) Act 1750, 24 Geo. II c. 23",
+   "source_place": "schedule: forty days after Easter; https://en.wikisource.org/wiki/Calendar_(New_Style)_Act_1750"
+  },
+  {
+   "id": "return-easter-3",
+   "wording": "a die Pasche in tres septimanas, 28 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-05-01",
+     "to": "1300-05-01"
+    }
+   ],
+   "source": "R. H. van Gent, The Calendrics of the English Law Terms; J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "Holinshed (1587): Tres Paschae, https://webspace.science.uu.nl/~gent0113/easter/lawterms.htm; Easter Day 10 April, p. 29; https://archive.org/details/englishregnalyea00wall/page/n32"
+  },
+  {
+   "id": "return-easter-month",
+   "wording": "a die Pasche in unum mensem, 28 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-05-08",
+     "to": "1300-05-08"
+    }
+   ],
+   "source": "R. H. van Gent, The Calendrics of the English Law Terms; J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "Holinshed (1587): Mense Paschae, https://webspace.science.uu.nl/~gent0113/easter/lawterms.htm; Easter Day 10 April, p. 29; https://archive.org/details/englishregnalyea00wall/page/n32"
+  },
+  {
+   "id": "return-easter-15",
+   "wording": "a die Pasche in xv dies, 28 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-04-24",
+     "to": "1300-04-24"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 100, quinzaine; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "return-animarum",
+   "wording": "in crastino animarum, 28 Edward I",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-11-03",
+     "to": "1300-11-03"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",
+   "source_place": "p. 152; https://archive.org/details/handybookrulesa00bondgoog"
+  },
+  {
+   "id": "easter-1840",
+   "wording": "Easter term 1840",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1840-04-15",
+     "to": "1840-05-12"
+    }
+   ],
+   "source": "R. H. van Gent, The Calendrics of the English Law Terms",
+   "source_place": "table of terms, 1831-1875, last row; https://webspace.science.uu.nl/~gent0113/easter/lawterms.htm; Easter Day 19 April 1840, p. 47; https://archive.org/details/englishregnalyea00wall/page/n50"
+  },
+  {
+   "id": "trinity-1840",
+   "wording": "Trinity term 1840",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1840-05-26",
+     "to": "1840-06-16"
+    }
+   ],
+   "source": "R. H. van Gent, The Calendrics of the English Law Terms",
+   "source_place": "table of terms, 1831-1875, last row; https://webspace.science.uu.nl/~gent0113/easter/lawterms.htm; Easter Day 19 April 1840, p. 47; https://archive.org/details/englishregnalyea00wall/page/n50"
+  },
+  {
+   "id": "easter-1841",
+   "wording": "Easter term 1841",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1841-04-15",
+     "to": "1841-05-08"
+    }
+   ],
+   "source": "R. H. van Gent, The Calendrics of the English Law Terms",
+   "source_place": "table of terms, 1831-1875, first row; https://webspace.science.uu.nl/~gent0113/easter/lawterms.htm; Easter Day 11 April 1841, p. 47; https://archive.org/details/englishregnalyea00wall/page/n50"
+  },
+  {
+   "id": "exchequer-edward2",
+   "wording": "Exchequer year 10 Edward II",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1316-09-29",
+     "to": "1317-09-28"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 83; https://archive.org/details/englishregnalyea00wall/page/n86"
+  },
+  {
+   "id": "exchequer-henry2",
+   "wording": "Exchequer year 2 Henry II",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1155-09-29",
+     "to": "1156-09-28"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 83; https://archive.org/details/englishregnalyea00wall/page/n86"
+  },
+  {
+   "id": "exchequer-richard1",
+   "wording": "Exchequer year 11 Richard I",
+   "expect": [],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 83; https://archive.org/details/englishregnalyea00wall/page/n86",
+   "refuse": true
+  },
+  {
+   "id": "exchequer-charles2",
+   "wording": "Exchequer year 12 Charles II",
+   "expect": [],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 83; https://archive.org/details/englishregnalyea00wall/page/n86 gives the first Michaelmas but not the number of the year",
+   "refuse": true
+  },
+  {
+   "id": "cross",
+   "wording": "3 May 1189 x 6 April 1199",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1189-05-03",
+     "to": "1199-04-06"
+    }
+   ],
+   "source": "A notation of modern editors: the two days are those written",
+   "source_place": "no rule in print consulted"
+  },
+  {
+   "id": "cross-years",
+   "wording": "1189x1199",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1189-01-01",
+     "to": "1199-12-31"
+    }
+   ],
+   "source": "A notation of modern editors: the two years are those written",
+   "source_place": "no rule in print consulted"
+  },
+  {
+   "id": "cross-backwards",
+   "wording": "1199x1189",
+   "expect": [],
+   "source": "The second date is before the first",
+   "source_place": "rule of this project",
+   "refuse": true
+  },
+  {
+   "id": "ten-kalends",
+   "wording": "x Kal. Maii 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-04-22",
+     "to": "1300-04-22"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 102, \"X. Cal.\"; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "temp-henry2",
+   "wording": "Temp. Hen. II",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1154-12-19",
+     "to": "1189-07-06"
+    }
+   ],
+   "source": "I. H. Jeayes, Charters and Muniments of the Gresley Family (1895); J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "the wording, pp. 3-4, nos. 4 to 7; the reign, p. 26"
+  },
+  {
+   "id": "martin-bishop-winter",
+   "wording": "St Martin the bishop in winter, 1338",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1338-11-11",
+     "to": "1338-11-11"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 108: 11 November"
+  },
+  {
+   "id": "martin-translation-summer",
+   "wording": "the translation of St Martin in summer, 1338",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1338-07-04",
+     "to": "1338-07-04"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 105: 4 July"
+  },
+  {
+   "id": "last-friday-october",
+   "wording": "the last Friday in October 1066",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1066-10-27",
+     "to": "1066-10-27"
+    }
+   ],
+   "source": "The battle of Hastings, Saturday 14 October 1066",
+   "source_place": "so 27 October was a Friday, and 3 November the next"
+  },
+  {
+   "id": "last-tuesday-december",
+   "wording": "the last Tuesday in December 1899",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1899-12-26",
+     "to": "1899-12-26"
+    }
+   ],
+   "source": "United States Census Bureau, Easter Dates from 1600 to 2099",
+   "source_place": "Easter Sunday was 15 April 1900, so 26 December 1899 was a Tuesday"
+  },
+  {
+   "id": "years-dash",
+   "wording": "1250-1260",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1250-01-01",
+     "to": "1260-12-31"
+    }
+   ],
+   "source": "Ordinary use of a dash between two years",
+   "source_place": "no rule in print consulted"
+  },
+  {
+   "id": "circa",
+   "wording": "c. 1250",
+   "expect": [],
+   "source": "The words give no limit",
+   "source_place": "rule of this project: a span is never guessed",
+   "refuse": true
+  }
+ ]
+}

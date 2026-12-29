@@ -75,7 +75,7 @@ test('the gates take the jobs from that plan, and their last job stands for all 
   const yml = readFileSync(join(root, '.github/workflows/gates.yml'), 'utf8');
   assert.match(yml, /include: \$\{\{ fromJSON\(needs\.plan\.outputs\.jobs\) \}\}/); assert.match(yml, /--sections=\$\{\{ matrix\.sections \}\}/);
   const jobs = [...yml.slice(yml.indexOf('\njobs:')).matchAll(/^ {2}([\w-]+):$/gm)].map((m) => m[1]);
-  assert.deepEqual(jobs, ['plan', 'unit', 'e2e', 'same-checks', 'gates']);
+  assert.deepEqual(jobs, ['plan', 'unit', 'chronos', 'e2e', 'same-checks', 'gates']);
   assert.ok(yml.includes(`needs: [${jobs.slice(0, -1).join(', ')}]\n    if: always()`), 'gates waits for every other job, whatever became of it');
   assert.ok(yml.includes(`keys == ${JSON.stringify(jobs.slice(0, -1).sort()).replaceAll(',', ', ')} and`), 'and asks for each by name (what it makes of them: test/ci.test.js)');
 });
