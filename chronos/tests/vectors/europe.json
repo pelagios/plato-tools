@@ -1,0 +1,1246 @@
+{
+ "about": "Worked examples from printed books for places outside England, with answers that did not come from this code.",
+ "cases": [
+  {
+   "id": "florentine-year",
+   "wording": "1250 stilo florentino",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1250-03-25",
+     "to": "1251-03-24"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 161; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "pisan-year",
+   "wording": "1250 stilo pisano",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1249-03-25",
+     "to": "1250-03-24"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 161; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "florentine-early-1251",
+   "wording": "1 February 1250, stilo florentino",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1251-02-01",
+     "to": "1251-02-01"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 161; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "pisan-notary",
+   "wording": "undecimo Kalendas Julii 1417, indictione ix, stilo pisano",
+   "note": "The rule on p. 161 puts June of the Pisan year 1417 in 1416, and indiction 9 agrees. The book's own gloss, 1418, does not fit either.",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1416-06-21",
+     "to": "1416-06-21"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "pp. 161-162; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "siena-palm-1577",
+   "wording": "Palm Sunday, 23 March 1577",
+   "place": "florence",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1578-03-23",
+     "to": "1578-03-23"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 162; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "siena-palm-1548",
+   "wording": "Palm Sunday, 25 March 1548",
+   "place": "florence",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1548-03-25",
+     "to": "1548-03-25"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 162; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "trier-1647",
+   "wording": "3 February 1647 more treverensi",
+   "place": "trier",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1648-02-03",
+     "to": "1648-02-03"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 163; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "easter-year-post",
+   "wording": "31 March 1168 post pascha",
+   "place": "france",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1168-03-31",
+     "to": "1168-03-31"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 164; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "easter-year-ante",
+   "wording": "31 March 1168 ante pascha",
+   "place": "france",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1169-03-31",
+     "to": "1169-03-31"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 164; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "easter-year-both",
+   "wording": "31 March 1168 more gallicano",
+   "place": "france",
+   "note": "The day came twice in the year",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1168-03-31",
+     "to": "1168-03-31"
+    },
+    {
+     "calendar": "julian",
+     "from": "1169-03-31",
+     "to": "1169-03-31"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 164; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "annunciation-1453",
+   "wording": "1453 die annunciacionis Marie more Gallicano ante pascha",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1454-03-25",
+     "to": "1454-03-25"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 164; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "lyon-1145",
+   "wording": "Wednesday after Palm Sunday 1145 more gallicano",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1146-03-27",
+     "to": "1146-03-27"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 169; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "trier-1153",
+   "wording": "IV. Kal. januarii 1153, a nativitate domini",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1152-12-29",
+     "to": "1152-12-29"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 169; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "kempten-1540",
+   "wording": "Friday 26 December 1540",
+   "place": "bavaria",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1539-12-26",
+     "to": "1539-12-26"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 170; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "venice-march",
+   "wording": "28 February 1500 more veneto",
+   "place": "venice",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1501-02-28",
+     "to": "1501-02-28"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 160; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "france-easter-1300",
+   "wording": "2 February 1300",
+   "place": "france",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-02-02",
+     "to": "1300-02-02"
+    },
+    {
+     "calendar": "julian",
+     "from": "1301-02-02",
+     "to": "1301-02-02"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 165; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "france-1564",
+   "wording": "2 February 1565",
+   "place": "france",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1565-02-02",
+     "to": "1565-02-02"
+    }
+   ],
+   "source": "J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",
+   "source_place": "p. 92; https://archive.org/details/handybookrulesa00bondgoog"
+  },
+  {
+   "id": "florence-last",
+   "wording": "2 February 1750",
+   "place": "florence",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1750-02-02",
+     "to": "1750-02-02"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 161; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "rome-last-old",
+   "wording": "4 October 1582",
+   "place": "rome",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1582-10-04",
+     "to": "1582-10-04"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "rome-first-new",
+   "wording": "15 October 1582",
+   "place": "rome",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1582-10-15",
+     "to": "1582-10-15"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "rome-lost",
+   "wording": "14 October 1582",
+   "place": "rome",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "rome-lost-first",
+   "wording": "5 October 1582",
+   "place": "rome",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "spain-last-old",
+   "wording": "4 October 1582",
+   "place": "spain",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1582-10-04",
+     "to": "1582-10-04"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "spain-first-new",
+   "wording": "15 October 1582",
+   "place": "spain",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1582-10-15",
+     "to": "1582-10-15"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "spain-lost",
+   "wording": "14 October 1582",
+   "place": "spain",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "spain-lost-first",
+   "wording": "5 October 1582",
+   "place": "spain",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "france-last-old",
+   "wording": "9 December 1582",
+   "place": "france",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1582-12-09",
+     "to": "1582-12-09"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "france-first-new",
+   "wording": "20 December 1582",
+   "place": "france",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1582-12-20",
+     "to": "1582-12-20"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "france-lost",
+   "wording": "19 December 1582",
+   "place": "france",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "france-lost-first",
+   "wording": "10 December 1582",
+   "place": "france",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "bohemia-last-old",
+   "wording": "6 January 1584",
+   "place": "bohemia",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1584-01-06",
+     "to": "1584-01-06"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "bohemia-first-new",
+   "wording": "17 January 1584",
+   "place": "bohemia",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1584-01-17",
+     "to": "1584-01-17"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "bohemia-lost",
+   "wording": "16 January 1584",
+   "place": "bohemia",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "bohemia-lost-first",
+   "wording": "7 January 1584",
+   "place": "bohemia",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "hungary-last-old",
+   "wording": "21 October 1587",
+   "place": "hungary",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1587-10-21",
+     "to": "1587-10-21"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "hungary-first-new",
+   "wording": "1 November 1587",
+   "place": "hungary",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1587-11-01",
+     "to": "1587-11-01"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "hungary-lost-first",
+   "wording": "22 October 1587",
+   "place": "hungary",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "germany-protestant-last-old",
+   "wording": "18 February 1700",
+   "place": "germany-protestant",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1700-02-18",
+     "to": "1700-02-18"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "germany-protestant-first-new",
+   "wording": "1 March 1700",
+   "place": "germany-protestant",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1700-03-01",
+     "to": "1700-03-01"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "germany-protestant-lost-first",
+   "wording": "19 February 1700",
+   "place": "germany-protestant",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "sweden-last-old",
+   "wording": "17 February 1753",
+   "place": "sweden",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1753-02-17",
+     "to": "1753-02-17"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "sweden-first-new",
+   "wording": "1 March 1753",
+   "place": "sweden",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1753-03-01",
+     "to": "1753-03-01"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "sweden-lost-first",
+   "wording": "18 February 1753",
+   "place": "sweden",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "utrecht-last-old",
+   "wording": "30 November 1700",
+   "place": "utrecht",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1700-11-30",
+     "to": "1700-11-30"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "utrecht-first-new",
+   "wording": "12 December 1700",
+   "place": "utrecht",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1700-12-12",
+     "to": "1700-12-12"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "utrecht-lost",
+   "wording": "11 December 1700",
+   "place": "utrecht",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "switzerland-protestant-last-old",
+   "wording": "31 December 1700",
+   "place": "switzerland-protestant",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1700-12-31",
+     "to": "1700-12-31"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "switzerland-protestant-first-new",
+   "wording": "12 January 1701",
+   "place": "switzerland-protestant",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1701-01-12",
+     "to": "1701-01-12"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "switzerland-protestant-lost",
+   "wording": "11 January 1701",
+   "place": "switzerland-protestant",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "russia-last-old",
+   "wording": "31 January 1918",
+   "place": "russia",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1918-01-31",
+     "to": "1918-01-31"
+    }
+   ],
+   "source": "Wikipedia, List of adoption dates of the Gregorian calendar by country",
+   "source_place": "https://en.wikipedia.org/wiki/List_of_adoption_dates_of_the_Gregorian_calendar_by_country"
+  },
+  {
+   "id": "russia-first-new",
+   "wording": "14 February 1918",
+   "place": "russia",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1918-02-14",
+     "to": "1918-02-14"
+    }
+   ],
+   "source": "Wikipedia, List of adoption dates of the Gregorian calendar by country",
+   "source_place": "https://en.wikipedia.org/wiki/List_of_adoption_dates_of_the_Gregorian_calendar_by_country"
+  },
+  {
+   "id": "russia-lost",
+   "wording": "13 February 1918",
+   "place": "russia",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "Wikipedia, List of adoption dates of the Gregorian calendar by country",
+   "source_place": "https://en.wikipedia.org/wiki/List_of_adoption_dates_of_the_Gregorian_calendar_by_country",
+   "refuse": true
+  },
+  {
+   "id": "greece-last-old",
+   "wording": "15 February 1923",
+   "place": "greece",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1923-02-15",
+     "to": "1923-02-15"
+    }
+   ],
+   "source": "Wikipedia, List of adoption dates of the Gregorian calendar by country",
+   "source_place": "https://en.wikipedia.org/wiki/List_of_adoption_dates_of_the_Gregorian_calendar_by_country"
+  },
+  {
+   "id": "greece-first-new",
+   "wording": "1 March 1923",
+   "place": "greece",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1923-03-01",
+     "to": "1923-03-01"
+    }
+   ],
+   "source": "Wikipedia, List of adoption dates of the Gregorian calendar by country",
+   "source_place": "https://en.wikipedia.org/wiki/List_of_adoption_dates_of_the_Gregorian_calendar_by_country"
+  },
+  {
+   "id": "greece-lost-first",
+   "wording": "16 February 1923",
+   "place": "greece",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "Wikipedia, List of adoption dates of the Gregorian calendar by country",
+   "source_place": "https://en.wikipedia.org/wiki/List_of_adoption_dates_of_the_Gregorian_calendar_by_country",
+   "refuse": true
+  },
+  {
+   "id": "bulgaria-last-old",
+   "wording": "31 March 1916",
+   "place": "bulgaria",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1916-03-31",
+     "to": "1916-03-31"
+    }
+   ],
+   "source": "Wikipedia, List of adoption dates of the Gregorian calendar by country",
+   "source_place": "https://en.wikipedia.org/wiki/List_of_adoption_dates_of_the_Gregorian_calendar_by_country"
+  },
+  {
+   "id": "bulgaria-first-new",
+   "wording": "14 April 1916",
+   "place": "bulgaria",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1916-04-14",
+     "to": "1916-04-14"
+    }
+   ],
+   "source": "Wikipedia, List of adoption dates of the Gregorian calendar by country",
+   "source_place": "https://en.wikipedia.org/wiki/List_of_adoption_dates_of_the_Gregorian_calendar_by_country"
+  },
+  {
+   "id": "bulgaria-lost",
+   "wording": "13 April 1916",
+   "place": "bulgaria",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "Wikipedia, List of adoption dates of the Gregorian calendar by country",
+   "source_place": "https://en.wikipedia.org/wiki/List_of_adoption_dates_of_the_Gregorian_calendar_by_country",
+   "refuse": true
+  },
+  {
+   "id": "sweden-no-leap",
+   "wording": "29 February 1700",
+   "place": "sweden",
+   "expect": [],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 275; https://archive.org/details/handbuchdermathe03ginzuoft",
+   "refuse": true
+  },
+  {
+   "id": "sweden-30-february",
+   "wording": "30 February 1712",
+   "place": "sweden",
+   "expect": [
+    {
+     "calendar": "swedish",
+     "from": "1712-02-30",
+     "to": "1712-02-30"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 275; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "sweden-31-february",
+   "wording": "31 February 1712",
+   "place": "sweden",
+   "expect": [],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 275; https://archive.org/details/handbuchdermathe03ginzuoft",
+   "refuse": true
+  },
+  {
+   "id": "no-30-february-elsewhere",
+   "wording": "30 February 1712",
+   "expect": [],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 275; https://archive.org/details/handbuchdermathe03ginzuoft",
+   "refuse": true
+  },
+  {
+   "id": "sweden-easter-1705",
+   "wording": "Easter Day 1705",
+   "place": "sweden",
+   "expect": [
+    {
+     "calendar": "swedish",
+     "from": "1705-04-02",
+     "to": "1705-04-02"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "pp. 275-276; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "sweden-easter-1709",
+   "wording": "Easter Day 1709",
+   "place": "sweden",
+   "expect": [
+    {
+     "calendar": "swedish",
+     "from": "1709-04-18",
+     "to": "1709-04-18"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "pp. 275-276; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "sweden-easter-1711",
+   "wording": "Easter Day 1711",
+   "place": "sweden",
+   "expect": [
+    {
+     "calendar": "swedish",
+     "from": "1711-03-26",
+     "to": "1711-03-26"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "pp. 275-276; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "sweden-easter-1744",
+   "wording": "Easter Day 1744",
+   "place": "sweden",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1744-03-18",
+     "to": "1744-03-18"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "pp. 275-276; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "sweden-easter-1752",
+   "wording": "Easter Day 1752",
+   "place": "sweden",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1752-03-22",
+     "to": "1752-03-22"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "pp. 275-276; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "sweden-easter-1802",
+   "wording": "Easter Day 1802",
+   "place": "sweden",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1802-04-25",
+     "to": "1802-04-25"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "pp. 275-276; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "sweden-easter-1805",
+   "wording": "Easter Day 1805",
+   "place": "sweden",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1805-04-21",
+     "to": "1805-04-21"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "pp. 275-276; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "german-easter-1724",
+   "wording": "Easter Day 1724",
+   "place": "germany-protestant",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1724-04-09",
+     "to": "1724-04-09"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 273; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "catholic-easter-1724",
+   "wording": "Easter Day 1724",
+   "place": "france",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1724-04-16",
+     "to": "1724-04-16"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 273; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "german-easter-1744",
+   "wording": "Easter Day 1744",
+   "place": "germany-protestant",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1744-03-29",
+     "to": "1744-03-29"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 274; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "catholic-easter-1744",
+   "wording": "Easter Day 1744",
+   "place": "france",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1744-04-05",
+     "to": "1744-04-05"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 274; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "indiction-1290",
+   "wording": "June 1290, indiction 3",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1290-06-01",
+     "to": "1290-06-30"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 6; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "indiction-wrong",
+   "wording": "June 1290, indiction 4",
+   "expect": [],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 6; https://archive.org/details/chronologyofhist00nico_0",
+   "refuse": true
+  },
+  {
+   "id": "spanish-era",
+   "wording": "era 1320",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1282-01-01",
+     "to": "1282-12-31"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 11; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "spanish-era-day",
+   "wording": "1 May, Spanish era 1320",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1282-05-01",
+     "to": "1282-05-01"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "p. 11; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "byzantine-6202",
+   "wording": "year of the world 6202",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "0693-09-01",
+     "to": "0694-08-31"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 294; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "byzantine-6202-indiction",
+   "wording": "March, byzantine era 6202, indiction 7",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "0694-03-01",
+     "to": "0694-03-31"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 294; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "stilo-novo",
+   "wording": "20 January 1650 stilo novo",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1650-01-20",
+     "to": "1650-01-20"
+    }
+   ],
+   "source": "F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",
+   "source_place": "p. 270; https://archive.org/details/handbuchdermathe03ginzuoft"
+  },
+  {
+   "id": "both-days",
+   "wording": "10/20 January 1650",
+   "year_begins": "01-01",
+   "note": "Ten days lay between the styles from 1582 to 1700",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1650-01-10",
+     "to": "1650-01-10"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "both-days-wrong",
+   "wording": "10/21 January 1650",
+   "year_begins": "01-01",
+   "expect": [],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog",
+   "refuse": true
+  },
+  {
+   "id": "both-days-months",
+   "wording": "28 February/10 March 1650",
+   "year_begins": "01-01",
+   "note": "Ten days lay between the styles from 1582 to 1700",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1650-02-28",
+     "to": "1650-02-28"
+    }
+   ],
+   "source": "H. Grotefend, Taschenbuch der Zeitrechnung (1898)",
+   "source_place": "pp. 23-24; https://archive.org/details/taschenbuchderz00grotgoog"
+  },
+  {
+   "id": "france-louis-xvi",
+   "wording": "le 2e jour de septembre, et de notre règne le 7e, Louis XVI",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1780-09-02",
+     "to": "1780-09-02"
+    }
+   ],
+   "source": "tests/real_dates/france.csv: the act gives the year of grace too",
+   "source_place": "number 15"
+  },
+  {
+   "id": "france-louis-xiv",
+   "wording": "vingt-huitième jour de Décembre, et de noſtre regne le vingt-cinquieſme, Louis XIV",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1667-12-28",
+     "to": "1667-12-28"
+    }
+   ],
+   "source": "tests/real_dates/france.csv: the act gives the year of grace too",
+   "source_place": "number 30"
+  },
+  {
+   "id": "france-charles-vi",
+   "wording": "le xvii jour de septembre, et de nostre règne le xv, Charles VI de France",
+   "place": "france",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1394-09-17",
+     "to": "1394-09-17"
+    }
+   ],
+   "source": "tests/real_dates/france.csv: the act gives the year of grace too",
+   "source_place": "number 40"
+  },
+  {
+   "id": "france-louis-xi",
+   "wording": "le pénultième jour de juillet, et de nostre règne le premier, Louis XI",
+   "place": "france",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1461-07-30",
+     "to": "1461-07-30"
+    }
+   ],
+   "source": "tests/real_dates/france.csv: the act gives the year of grace too",
+   "source_place": "number 45"
+  },
+  {
+   "id": "france-louis-xviii",
+   "wording": "26 juin 27 Louis XVIII",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1821-06-26",
+     "to": "1821-06-26"
+    }
+   ],
+   "source": "tests/real_dates/france.csv: the act gives the year of grace too",
+   "source_place": "number 3"
+  },
+  {
+   "id": "france-philip-ii",
+   "wording": "10 November 1 Philip II of France",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1179-11-10",
+     "to": "1179-11-10"
+    }
+   ],
+   "source": "A. Giry, Manuel de diplomatique (1894), citing L. Delisle: his clerks counted from 1 November 1179",
+   "source_place": "p. 757; https://archive.org/details/manueldediplomat00giry"
+  },
+  {
+   "id": "st-napoleon",
+   "wording": "St Napoleon 1810",
+   "place": "france",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1810-08-15",
+     "to": "1810-08-15"
+    }
+   ],
+   "source": "Decree of 19 February 1806, article 1",
+   "source_place": "quoted at https://fr.wikipedia.org/wiki/Saint-Napol%C3%A9on"
+  },
+  {
+   "id": "st-napoleon-early",
+   "wording": "St Napoleon 1805",
+   "place": "france",
+   "expect": [],
+   "source": "The feast was ordered on 19 February 1806",
+   "source_place": "so there was none in 1805",
+   "refuse": true
+  },
+  {
+   "id": "coronation-anniversary",
+   "wording": "anniversaire du couronnement 1810",
+   "place": "france",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1810-12-02",
+     "to": "1810-12-02"
+    }
+   ],
+   "source": "Almanach impérial pour l’année 1810: \"le premier dimanche de décembre, anniversaire du couronnement\"",
+   "source_place": "p. 454; Easter 1811 was 14 April (United States Census Bureau), so 2 December 1810 was a Sunday"
+  },
+  {
+   "id": "last-day-february",
+   "wording": "the last day of February 1388",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1388-02-29",
+     "to": "1388-02-29"
+    }
+   ],
+   "source": "1388 was a leap year of the Julian calendar",
+   "source_place": "ordinary meaning of the words"
+  },
+  {
+   "id": "last-day-but-one",
+   "wording": "penultimo die Junii 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-06-29",
+     "to": "1300-06-29"
+    }
+   ],
+   "source": "June has thirty days",
+   "source_place": "ordinary meaning of the words"
+  }
+ ]
+}

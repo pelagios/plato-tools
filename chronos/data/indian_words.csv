@@ -1,0 +1,80 @@
+kind,number,name,other_names,source,source_place,status
+lunar,1,Chaitra,chait;chet;cait;caitra;paggu,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. civ and 47, Table II, part ii, columns 2 and 3; https://archive.org/details/indiancalendarwi00seweuoft",verified
+lunar,2,Vaiśākha,baisakh;baisakha;besa;vaisakh;vaisaka,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. civ and 47, Table II, part ii, columns 2 and 3; https://archive.org/details/indiancalendarwi00seweuoft",verified
+lunar,3,Jyaishṭha,jyeshtha;jyestha;jeth;jyaistha;jesht;kartelu;jyaishta,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. civ and 47, Table II, part ii, columns 2 and 3; https://archive.org/details/indiancalendarwi00seweuoft",verified
+lunar,4,Āshāḍha,asadha;asadh;ashad;asarh;ati,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. civ and 47, Table II, part ii, columns 2 and 3; https://archive.org/details/indiancalendarwi00seweuoft",verified
+lunar,5,Śrāvaṇa,sravan;sawan;savan;shravan;sravana;sona,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. civ and 47, Table II, part ii, columns 2 and 3; https://archive.org/details/indiancalendarwi00seweuoft",verified
+lunar,6,Bhādrapada,bhadra;bhadon;bhadun;bhadrapad;nirnala;prosthapada,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. civ and 47, Table II, part ii, columns 2 and 3; https://archive.org/details/indiancalendarwi00seweuoft",verified
+lunar,7,Āśvina,asvin;asoj;kuar;ashwin;asvayuja;bontelu;aswin;asvija,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. civ and 47, Table II, part ii, columns 2 and 3; https://archive.org/details/indiancalendarwi00seweuoft",verified
+lunar,8,Kārttika,kartik;karttik;kartika;jarde,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. civ and 47, Table II, part ii, columns 2 and 3; https://archive.org/details/indiancalendarwi00seweuoft",verified
+lunar,9,Mārgaśīrsha,margasira;marga;aghan;aghran;agrahayana;margasirsa;perarde;mangsir,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. civ and 47, Table II, part ii, columns 2 and 3; https://archive.org/details/indiancalendarwi00seweuoft",verified
+lunar,10,Pausha,paus;pausa;push;pus;pushya;puntelu,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. civ and 47, Table II, part ii, columns 2 and 3; https://archive.org/details/indiancalendarwi00seweuoft",verified
+lunar,11,Māgha,magh;mah;mayi,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. civ and 47, Table II, part ii, columns 2 and 3; https://archive.org/details/indiancalendarwi00seweuoft",verified
+lunar,12,Phālguna,phalgun;phagun;falgun;suggi,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. civ and 47, Table II, part ii, columns 2 and 3; https://archive.org/details/indiancalendarwi00seweuoft",verified
+bengali,1,Baisakh,vaisakha;baisakha;vaisakh;boishakh,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 9; https://archive.org/details/indiancalendarwi00seweuoft",verified
+bengali,2,Jyaistha,jyeshtha;jaistha;joishtho;jyaishtha,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 9; https://archive.org/details/indiancalendarwi00seweuoft",verified
+bengali,3,Ashadh,ashadha;asarh;asadha;asadh,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 9; https://archive.org/details/indiancalendarwi00seweuoft",verified
+bengali,4,Sraban,sravana;shrabon;sravan;shravana,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 9; https://archive.org/details/indiancalendarwi00seweuoft",verified
+bengali,5,Bhadra,bhadrapada;bhadro,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 9; https://archive.org/details/indiancalendarwi00seweuoft",verified
+bengali,6,Assin,asvina;aswin;ashwin;asvin,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 9; https://archive.org/details/indiancalendarwi00seweuoft",verified
+bengali,7,Karttik,karttika;kartik,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 9; https://archive.org/details/indiancalendarwi00seweuoft",verified
+bengali,8,Aghran,margasirsha;agrahayana;aghrayana;ogrohayon,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 9; https://archive.org/details/indiancalendarwi00seweuoft",verified
+bengali,9,Paush,pausha;pous;paus,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 9; https://archive.org/details/indiancalendarwi00seweuoft",verified
+bengali,10,Magh,magha,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 9; https://archive.org/details/indiancalendarwi00seweuoft",verified
+bengali,11,Phalgun,phalguna;falgun;falgoon,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 9; https://archive.org/details/indiancalendarwi00seweuoft",verified
+bengali,12,Chaitra,choitro;chait,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 9; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tamil,1,Chittirai,sittirai,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 10; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tamil,2,Vaikasi,vaigasi;vaiyasi,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 10; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tamil,3,Ani,aani,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 10; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tamil,4,Adi,aadi,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 10; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tamil,5,Avani,aavani,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 10; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tamil,6,Purattasi,purattadi,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 10; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tamil,7,Aippasi,arppisi;appisi,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 10; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tamil,8,Karttigai,karthigai;karttikai,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 10; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tamil,9,Margali,margazhi,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 10; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tamil,10,Tai,thai,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 10; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tamil,11,Masi,maasi,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 10; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tamil,12,Panguni,painguni,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, column 10; https://archive.org/details/indiancalendarwi00seweuoft",verified
+malayalam,1,Medam,metam;mesha,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, columns 11 and 12; https://archive.org/details/indiancalendarwi00seweuoft",verified
+malayalam,2,Edavam,itavam;idavam,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, columns 11 and 12; https://archive.org/details/indiancalendarwi00seweuoft",verified
+malayalam,3,Midhunam,mithunam,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, columns 11 and 12; https://archive.org/details/indiancalendarwi00seweuoft",verified
+malayalam,4,Karkadakam,karkitakam,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, columns 11 and 12; https://archive.org/details/indiancalendarwi00seweuoft",verified
+malayalam,5,Chingam,cinnam,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, columns 11 and 12; https://archive.org/details/indiancalendarwi00seweuoft",verified
+malayalam,6,Kanni,,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, columns 11 and 12; https://archive.org/details/indiancalendarwi00seweuoft",verified
+malayalam,7,Tulam,thulam,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, columns 11 and 12; https://archive.org/details/indiancalendarwi00seweuoft",verified
+malayalam,8,Vrischikam,,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, columns 11 and 12; https://archive.org/details/indiancalendarwi00seweuoft",verified
+malayalam,9,Dhanu,dhanus,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, columns 11 and 12; https://archive.org/details/indiancalendarwi00seweuoft",verified
+malayalam,10,Makaram,,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, columns 11 and 12; https://archive.org/details/indiancalendarwi00seweuoft",verified
+malayalam,11,Kumbham,,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, columns 11 and 12; https://archive.org/details/indiancalendarwi00seweuoft",verified
+malayalam,12,Minam,meenam,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. cv, Table II, part ii, columns 11 and 12; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,1,pratipada,padyami;prathama;padva,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,2,dvitiya,dwitiya;bidiya;dooj,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,3,tritiya,tij,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,4,chaturthi,chauth,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,5,panchami,,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,6,shashthi,sasthi,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,7,saptami,,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,8,ashtami,astami,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,9,navami,,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,10,dasami,dashami,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,11,ekadasi,ekadashi,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,12,dvadasi,dwadashi,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,13,trayodasi,,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,14,chaturdasi,,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+tithi,15,purnima,paurnima;purnamasi,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+new,30,amavasya,amavasi;amavas,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+fortnight,1,śukla,suddha;sudi;sudha;sita;bright;sukl,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. ciii and 13, Art. 29; Table II, part i; https://archive.org/details/indiancalendarwi00seweuoft",verified
+fortnight,2,krishṇa,bahula;vadya;badi;vadi;krsna;krisna;dark;asita,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","pp. ciii and 13, Art. 29; Table II, part i; https://archive.org/details/indiancalendarwi00seweuoft",verified
+filler,0,paksha,,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+filler,0,tithi,,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 13, Art. 29; https://archive.org/details/indiancalendarwi00seweuoft",verified
+state,0,expired,gata;atita;elapsed,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 40, Art. 70; https://archive.org/details/indiancalendarwi00seweuoft",verified
+state,1,current,vartamana,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 40, Art. 70; https://archive.org/details/indiancalendarwi00seweuoft",verified
+leap,1,adhika,added;intercalary;leap;prathama adhika;mala,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 25, Art. 45; https://archive.org/details/indiancalendarwi00seweuoft",verified
+leap,0,nija,natural;suddha nija,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 25, Art. 45; https://archive.org/details/indiancalendarwi00seweuoft",verified
+weekday,0,Monday,somavara;soma,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 2, Art. 5; https://archive.org/details/indiancalendarwi00seweuoft",verified
+weekday,1,Tuesday,mangalavara;bhaumavara;mangala,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 2, Art. 5; https://archive.org/details/indiancalendarwi00seweuoft",verified
+weekday,2,Wednesday,budhavara;budha,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 2, Art. 5; https://archive.org/details/indiancalendarwi00seweuoft",verified
+weekday,3,Thursday,guruvara;brihaspativara;guru,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 2, Art. 5; https://archive.org/details/indiancalendarwi00seweuoft",verified
+weekday,4,Friday,sukravara;sukra,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 2, Art. 5; https://archive.org/details/indiancalendarwi00seweuoft",verified
+weekday,5,Saturday,sanivara;sani,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 2, Art. 5; https://archive.org/details/indiancalendarwi00seweuoft",verified
+weekday,6,Sunday,ravivara;adityavara;ravi,"R. Sewell and S. B. Dikshit, The Indian Calendar (1896)","p. 2, Art. 5; https://archive.org/details/indiancalendarwi00seweuoft",verified

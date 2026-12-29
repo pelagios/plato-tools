@@ -1,0 +1,201 @@
+{
+ "about": "Dates of Japan, China, Korea and Vietnam. The answers come from the pages named, not from this code. Korean and Vietnamese wordings are put into the form the reader takes; the original is in source_place.",
+ "cases": [
+  {
+   "id": "taejo-6",
+   "wording": "Taejo 6, 4th month, day 10, Korea",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1397-05-07",
+     "to": "1397-05-07"
+    }
+   ],
+   "match": "includes",
+   "source": "https://ko.wikipedia.org/wiki/%EC%84%B8%EC%A2%85",
+   "source_place": "“1397년(태조 6년) 5월 15일(음력 4월 10일)”. The page uses the Gregorian calendar carried back: 15 May is 7 May in the Julian."
+  },
+  {
+   "id": "gwanghaegun-15",
+   "wording": "Gwanghaegun 15, 3rd month, day 12",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1623-04-11",
+     "to": "1623-04-11"
+    }
+   ],
+   "match": "includes",
+   "source": "https://ko.wikipedia.org/wiki/%EC%9D%B8%EC%A1%B0",
+   "source_place": "“1623년 4월 11일(광해군 15년 음력 3월 12일)”"
+  },
+  {
+   "id": "hyeonjong-2",
+   "wording": "Hyeonjong 2, 8th month, day 15",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1661-10-07",
+     "to": "1661-10-07"
+    }
+   ],
+   "match": "includes",
+   "source": "https://ko.wikipedia.org/wiki/%EC%88%99%EC%A2%85_(%EC%A1%B0%EC%84%A0)",
+   "source_place": "“1661년(현종 2년) 10월 7일(음력 8월 15일)”"
+  },
+  {
+   "id": "gongmin-6",
+   "wording": "Gongmin 6.7.1",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1357-07-18",
+     "to": "1357-07-18"
+    }
+   ],
+   "match": "includes",
+   "source": "https://ko.wikipedia.org/wiki/%EC%A0%95%EC%A2%85_(%EC%A1%B0%EC%84%A0)",
+   "source_place": "“공민왕 6년(1357) 7월 18일(음력 7월 1일)”"
+  },
+  {
+   "id": "gongmin-16",
+   "wording": "Gongmin 16.5.16",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1367-06-13",
+     "to": "1367-06-13"
+    }
+   ],
+   "match": "includes",
+   "source": "https://ko.wikipedia.org/wiki/%ED%83%9C%EC%A2%85_(%EC%A1%B0%EC%84%A0)",
+   "source_place": "“1367년(공민왕 16년) 6월 13일(음력 5월 16일)”"
+  },
+  {
+   "id": "sunjo-31",
+   "wording": "Sunjo 31, 17th day of the 6th month",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1831-07-25",
+     "to": "1831-07-25"
+    }
+   ],
+   "match": "includes",
+   "source": "https://ko.wikipedia.org/wiki/%EC%B2%A0%EC%A2%85_(%EC%A1%B0%EC%84%A0)",
+   "source_place": "“1831년(순조 31년) 7월 25일(음력 6월 17일)”"
+  },
+  {
+   "id": "canh-hung-45",
+   "wording": "Cảnh Hưng 45, 12th month, day 12",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1785-01-22",
+     "to": "1785-01-22"
+    }
+   ],
+   "match": "includes",
+   "source": "https://vi.wikipedia.org/wiki/L%C3%AA_Ng%E1%BB%8Dc_B%C3%ACnh",
+   "source_place": "“12 tháng 12 năm Cảnh Hưng 45 (tức ngày 22 tháng 1 năm 1785)”"
+  },
+  {
+   "id": "tu-duc-2",
+   "wording": "Tự Đức 2, 4th month, day 15",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1849-05-07",
+     "to": "1849-05-07"
+    }
+   ],
+   "match": "includes",
+   "source": "https://vi.wikipedia.org/wiki/T%E1%BB%AB_D%E1%BB%A5",
+   "source_place": "“15 tháng 4 năm Tự Đức thứ 2 (tức 7 tháng 5 năm 1849)”"
+  },
+  {
+   "id": "kien-gia-8",
+   "wording": "Kiến Gia 8, 16th day of the 6th month",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1218-07-10",
+     "to": "1218-07-10"
+    }
+   ],
+   "match": "includes",
+   "source": "https://vi.wikipedia.org/wiki/Tr%E1%BA%A7n_Th%C3%A1i_T%C3%B4ng",
+   "source_place": "“16 tháng 6 năm Mậu Dần, niên hiệu Kiến Gia thứ 8 thời Lý Huệ Tông (tức là ngày 10 tháng 7 năm 1218)”"
+  },
+  {
+   "id": "thien-ung-chinh-binh-9",
+   "wording": "Thiên Ứng Chính Bình 9, 9th month, day 25",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1240-10-12",
+     "to": "1240-10-12"
+    }
+   ],
+   "match": "includes",
+   "source": "https://vi.wikipedia.org/wiki/Tr%E1%BA%A7n_Th%C3%A1nh_T%C3%B4ng",
+   "source_place": "“25 tháng 9 năm Canh Tý, niên hiệu Thiên Ứng Chính Bình thứ 9 thời Trần Thái Tông (tức là ngày 12 tháng 10 năm 1240)”"
+  },
+  {
+   "id": "nguyen-phong-8",
+   "wording": "Nguyên Phong 8, 2nd month, day 24",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1258-03-30",
+     "to": "1258-03-30"
+    }
+   ],
+   "match": "includes",
+   "source": "https://vi.wikipedia.org/wiki/Tr%E1%BA%A7n_Th%C3%A1nh_T%C3%B4ng",
+   "source_place": "“24 tháng Hai niên hiệu Nguyên Phong thứ 8 (tức ngày 30 tháng 3 năm 1258 dương lịch)”"
+  },
+  {
+   "id": "thieu-long-1",
+   "wording": "Thiệu Long 1, 11th month, day 11",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1258-12-07",
+     "to": "1258-12-07"
+    }
+   ],
+   "match": "includes",
+   "source": "https://vi.wikipedia.org/wiki/Tr%E1%BA%A7n_Nh%C3%A2n_T%C3%B4ng",
+   "source_place": "“11 tháng 11 âm lịch năm Mậu Ngọ niên hiệu Thiệu Long năm thứ 1 (tức ngày 7 tháng 12 năm 1258)”"
+  },
+  {
+   "id": "thieu-khanh-3",
+   "wording": "Thiệu Khánh 3.11.9",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1372-12-04",
+     "to": "1372-12-04"
+    }
+   ],
+   "match": "includes",
+   "source": "https://vi.wikipedia.org/wiki/Tr%E1%BA%A7n_Ngh%E1%BB%87_T%C3%B4ng",
+   "source_place": "“Năm Thiệu Khánh thứ 3 (1372), ngày 9 tháng 11 âm lịch (tức ngày 4 tháng 12 dương lịch)”"
+  },
+  {
+   "id": "thuan-binh-2",
+   "wording": "Thuận Bình 2, 11th month, day 12",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1550-12-19",
+     "to": "1550-12-19"
+    }
+   ],
+   "match": "includes",
+   "source": "https://vi.wikipedia.org/wiki/Tr%E1%BB%8Bnh_T%C3%B9ng",
+   "source_place": "“12 tháng 11 ÂL năm Canh Tuất niên hiệu Thuận Bình thứ 2 (1550), tức 19 tháng 12 năm 1550”"
+  }
+ ]
+}

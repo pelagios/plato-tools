@@ -1,0 +1,398 @@
+page,list,ruler,event,date,uncertain,printed
+111,empire,Pipin,succeeded,0751-11,no,König 751 Nov.
+111,empire,Pipin,died,0768-09-24,no,† 768 Sept. 24
+111,empire,Karlmann,succeeded,0768-10-09,no,König 768 Okt. 9
+111,empire,Karlmann,died,0771-12-04,no,† 771 Dez. 4
+111,empire,Karl der Grosse,succeeded,0768-10-09,no,König 768 Okt. 9
+111,empire,Karl der Grosse,other,0774-06,no,Langobardien (Italien) 774 Anf. Juni
+111,empire,Karl der Grosse,crowned_emperor,0800-12-25,no,Kaiser 800 Dez. 25
+111,empire,Karl der Grosse,died,0814-01-28,no,† 814 Jan. 28
+111,empire,Ludwig der Fromme,succeeded,0781-04-15,no,König (Aquitanien) 781 Apr. 15
+111,empire,Ludwig der Fromme,crowned_emperor,0814-01-28,no,Kaiser 814 Jan. 28
+111,empire,Ludwig der Fromme,died,0840-06-20,no,† 840 Juni 20
+111,empire,Lothar I.,crowned_emperor,0817-07,no,Kaiser (Mitregent) 817 Juli
+111,empire,Lothar I.,counts_from,0820,no,zählt in Kapitularien von Anf. 820
+111,empire,Lothar I.,counts_from,0822-11,no,in Urkunden meist von Herbst (Nov.) 822
+111,empire,Lothar I.,counts_from,0833-07,no,"seit 833 Juli anni in Francia I, a. in Italia XIII (statt XII)"
+111,empire,Lothar I.,counts_from,0835,no,"seit 835 a. imp., aber unzuverlässig"
+111,empire,Lothar I.,counts_from,0840-06-20,no,seit 840 Juni 20 auch a. in Francia
+111,empire,Lothar I.,died,0855-09-29,no,† 855 Sept. 29
+111,empire,Ludwig II.,crowned_emperor,0850-04,no,Kaiser (in Italia) 850 Apr.
+111,empire,Ludwig II.,died,0875-08-12,no,† 875 Aug. 12
+111,empire,Lothar II.,succeeded,0855-09-29,no,König 855 Sept. 29
+111,empire,Lothar II.,died,0869-08-08,no,† 869 Aug. 8
+111,empire,Ludwig der Deutsche,succeeded,0826-05,no,König (Baiern) 826 Mai
+111,empire,Ludwig der Deutsche,other,0833,no,"Ostfranken 833, mit der Ind. (Sept. 24) wechselnd"
+111,empire,Ludwig der Deutsche,died,0876-08-28,no,† 876 Aug. 28
+111,empire,Karlmann,succeeded,0876-08-28,no,König (Baiern) 876 Aug. 28
+111,empire,Karlmann,other,0877,no,Italien 877 Herbst
+111,empire,Karlmann,died,0880-03-22,no,† 880 März 22
+111,empire,Ludwig III. der Jüngere,succeeded,0876-08-28,no,König (Ostfranken) 876 Aug. 28
+111,empire,Ludwig III. der Jüngere,died,0882-01-20,no,† 882 Jan. 20
+111,empire,Karl III. der Dicke,succeeded,0876-08-28,no,König (Franken) 876 Aug. 28
+111,empire,Karl III. der Dicke,other,0879-11,no,Italien 879 Nov.
+111,empire,Karl III. der Dicke,crowned_emperor,0881-02-12,no,Kaiser (Italien) 881 Febr. 12
+111,empire,Karl III. der Dicke,other,0882-05,no,Ostfranken 882 Mai
+111,empire,Karl III. der Dicke,counts_from,0876-08-28,no,seit 884 von 876 Aug. 28 ab gezählt
+111,empire,Karl III. der Dicke,other,0885-01,no,Gallien 885 Jan. — Mai
+111,empire,Karl III. der Dicke,died,0888-01-13,no,† 888 Jan. 13
+111,empire,Arnolf,succeeded,0887-11,no,König 887 Ende Nov.
+111,empire,Arnolf,crowned_emperor,0896-02,no,Kaiser 896 Ende Febr.
+111,empire,Arnolf,died,0899-12-08,no,† 899 Dez. 8
+111,empire,Zwentibold,succeeded,0895-05,no,König (Lothringen) 895 Mitte Mai
+111,empire,Zwentibold,died,0900-08-13,no,† 900 Aug. 13
+111,empire,Ludwig IV. das Kind,succeeded,0900-02-04,no,König 900 Febr. 4
+111,empire,Ludwig IV. das Kind,died,0911-09-24,no,† 911 Sept. 24
+111,empire,Konrad I.,succeeded,0911-11-10,no,911 Nov. 10
+111,empire,Konrad I.,died,0918-12-23,no,† 918 Dez. 23
+111,empire,Heinrich I.,succeeded,0919-05-12,no,919 Mai 12
+111,empire,Heinrich I.,died,0936-07-02,no,† 936 Juli 2
+111,empire,Otto I.,succeeded,0936-08-08,no,936 Aug. 8
+111,empire,Otto I.,crowned_emperor,0962-02-02,no,imp. 962 Febr. 2
+111,empire,Otto I.,died,0973-05-07,no,† 973 Mai 7
+111,empire,Otto II.,succeeded,0961-05-26,no,961 Mai 26
+111,empire,Otto II.,crowned_emperor,0967-12-25,no,imp. 967 Dez. 25
+111,empire,Otto II.,died,0983-12-07,no,† 983 Dez. 7
+111,empire,Otto III.,succeeded,0983-12-25,no,983 Dez. 25
+111,empire,Otto III.,crowned_emperor,0996-05-21,no,imp. 996 Mai 21
+111,empire,Otto III.,died,1002-01-23,no,† 1002 Jan. 23/24
+111,empire,Heinrich II.,succeeded,1002-06-07,no,1002 Juni 7
+111,empire,Heinrich II.,other,1004-05-15,no,Lomb. 1004 Mai 15
+111,empire,Heinrich II.,crowned_emperor,1014-02-14,no,imp. 1014 Febr. 14
+111,empire,Heinrich II.,died,1024-07-13,no,† 1024 Juli 13
+111,empire,Konrad II.,succeeded,1024-09-08,no,1024 Sept. 8
+111,empire,Konrad II.,crowned_emperor,1027-03-26,no,imp. 1027 März 26
+111,empire,Konrad II.,other,1033-02-02,no,Burg. 1033 Febr. 2
+111,empire,Konrad II.,died,1039-06-04,no,† 1039 Juni 4
+112,empire,Heinrich III.,succeeded,1039-06-04,no,1039 Juni 4
+112,empire,Heinrich III.,crowned_king,1028-04-14,no,ordin. 1028 Apr. 14
+112,empire,Heinrich III.,crowned_emperor,1046-12-25,no,imp. 1046 Dez. 25
+112,empire,Heinrich III.,died,1056-10-05,no,† 1056 Okt. 5
+112,empire,Heinrich IV.,succeeded,1056-10-05,no,1056 Okt. 5
+112,empire,Heinrich IV.,crowned_king,1054-07-17,no,ordin. 1054 Juli 17
+112,empire,Heinrich IV.,crowned_emperor,1084-03-31,no,imp. 1084 März 31
+112,empire,Heinrich IV.,deposed,1105-12-31,no,entsetzt 1105 Dez. 31
+112,empire,Heinrich IV.,died,1106-08-07,no,† 1106 Aug. 7
+112,empire,Rudolf von Schwaben,succeeded,1077-03-15,no,1077 März 15
+112,empire,Rudolf von Schwaben,died,1080-10-15,no,† 1080 Okt. 15/16
+112,empire,Hermann von Luxemburg,succeeded,1081-12-26,no,1081 Dez. 26
+112,empire,Hermann von Luxemburg,resigned,1088,no,entsagt 1088
+112,empire,"Konrad, Heinrichs IV. Sohn",succeeded,1087-05-30,no,1087 Mai 30
+112,empire,"Konrad, Heinrichs IV. Sohn",deposed,1093,no,entsetzt 1093
+112,empire,"Konrad, Heinrichs IV. Sohn",died,1101-07-27,no,† 1101 Juli 27
+112,empire,Heinrich V.,succeeded,1106-01-05,no,1106 Jan. 5
+112,empire,Heinrich V.,crowned_king,1099-01-06,no,ordin. 1099 Jan. 6
+112,empire,Heinrich V.,crowned_emperor,1111-04-13,no,imp. 1111 Apr. 13
+112,empire,Heinrich V.,died,1125-05-23,no,† 1125 Mai 23
+112,empire,Lothar,succeeded,1125-09-13,no,1125 Sept. 13
+112,empire,Lothar,crowned_emperor,1133-06-04,no,imp. 1133 Juni 4
+112,empire,Lothar,died,1137-12-03,no,† 1137 Dez. 3/4
+112,empire,Konrad III.,succeeded,1138-03-13,no,1138 März 13
+112,empire,Konrad III.,died,1152-02-15,no,† 1152 Febr. 15
+112,empire,"Heinrich, Conrads III. Sohn",succeeded,1147-03-30,no,1147 März 30
+112,empire,"Heinrich, Conrads III. Sohn",died,1150,no,† 1150
+112,empire,Friedrich I.,succeeded,1152-03-09,no,1152 März 9
+112,empire,Friedrich I.,crowned_emperor,1155-06-18,no,imp. 1155 Juni 18
+112,empire,Friedrich I.,other,1178-07,no,Burg. 1178 Juli
+112,empire,Friedrich I.,died,1190-06-10,no,† 1190 Juni 10
+112,empire,Heinrich VI.,succeeded,1169-08-15,no,1169 Aug. 15
+112,empire,Heinrich VI.,crowned_emperor,1191-04-14,no,imp. 1191 Apr. 14
+112,empire,Heinrich VI.,sicily,1194-12-25,no,Sicil. 1194 Dez. 25
+112,empire,Heinrich VI.,died,1197-09-28,no,† 1197 Sept. 28
+112,empire,Philipp,succeeded,1198-03-08,no,1198 März 8
+112,empire,Philipp,crowned_king,1198-09-05,no,gekr. Sept. 5
+112,empire,Philipp,counts_from,1198-03-08,no,Zählt meist von der Wahl
+112,empire,Philipp,died,1208-06-21,no,† 1208 Juni 21
+112,empire,Otto IV.,succeeded,1198-07-09,no,1198 Juli 9
+112,empire,Otto IV.,crowned_emperor,1209-10-04,no,imp. 1209 Okt. 4
+112,empire,Otto IV.,died,1218-05-19,no,† 1218 Mai 19
+112,empire,Friedrich II.,succeeded,1212-12-09,no,1212 Dez. 9
+112,empire,Friedrich II.,sicily,1198-05-17,no,Sicil. 1198 Mai 17
+112,empire,Friedrich II.,crowned_emperor,1220-11-22,no,imp. 1220 Nov. 22
+112,empire,Friedrich II.,jerusalem,1225-11-09,no,Jerus. 1225 Nov. 9
+112,empire,Friedrich II.,died,1250-12-13,no,† 1250 Dez. 13
+112,empire,"Heinrich, Friedrichs II. Sohn",succeeded,1222-05-08,no,1222 Mai 8
+112,empire,"Heinrich, Friedrichs II. Sohn",sicily,1212-03,no,Sicil. 1212 März
+112,empire,"Heinrich, Friedrichs II. Sohn",deposed,1235-07,no,entsetzt 1235 Juli
+112,empire,"Heinrich, Friedrichs II. Sohn",died,1242-02-12,no,† 1242 Febr. 12
+112,empire,Heinrich Raspe,succeeded,1246-05-22,no,1246 Mai 22
+112,empire,Heinrich Raspe,died,1247-02-16,no,† 1247 Febr. 16
+112,empire,Konrad IV.,succeeded,1250-12-13,no,1250 Dez. 13
+112,empire,Konrad IV.,elected,1237-02,no,rex electus seit 1237 Febr.
+112,empire,Konrad IV.,sicily,1250,no,Sicil. 1250
+112,empire,Konrad IV.,died,1254-05-21,no,† 1254 Mai 21
+112,empire,Wilhelm von Holland,succeeded,1248-11-01,no,1248 Nov. 1
+112,empire,Wilhelm von Holland,died,1256-01-28,no,† 1256 Jan. 28
+112,empire,Richard von Cornwall,succeeded,1257-05-17,no,1257 Mai 17
+112,empire,Richard von Cornwall,died,1272-04-02,no,† 1272 Apr. 2
+112,empire,Alfons von Castilien,elected,1257-04-01,no,1257 Apr. 1 gewählt (zählt keine anni regni)
+112,empire,Alfons von Castilien,died,1284-04-04,no,† 1284 Apr. 4
+112,empire,Rudolf von Habsburg,elected,1273-10-01,no,gewählt 1273 Okt. 1
+112,empire,Rudolf von Habsburg,crowned_king,1273-10-23,no,gekr. 1273 Okt. 23
+112,empire,Rudolf von Habsburg,died,1291-07-15,no,† 1291 Juli 15
+112,empire,Adolf von Nassau,elected,1292-05-05,no,1292 Mai 5 (Wahl)
+112,empire,Adolf von Nassau,died,1298-07-02,no,† 1298 Juli 2
+112,empire,Albrecht I.,succeeded,1298-07-27,no,1298 Juli 27. Zwischen Krönung und Wahl schwankend
+112,empire,Albrecht I.,crowned_king,1298-08-24,no,gekr. Aug. 24
+112,empire,Albrecht I.,died,1308-05-01,no,† 1308 Mai 1
+112,empire,Heinrich VII.,succeeded,1308-11-27,no,1308 Nov. 27
+112,empire,Heinrich VII.,crowned_king,1309-01-06,no,gekr. 1309 Jan. 6
+112,empire,Heinrich VII.,counts_from,1309-01-06,no,"gekr. 1309 Jan. 6, hiernach zählend, vorher rex electus"
+112,empire,Heinrich VII.,crowned_emperor,1312-06-29,no,imp. 1312 Juni 29
+112,empire,Heinrich VII.,died,1313-08-24,no,† 1313 Aug. 24
+112,empire,Friedrich der Schöne,succeeded,1314-11-25,no,1314 Nov. 25
+112,empire,Friedrich der Schöne,died,1330-01-13,no,† 1330 Jan. 13
+112,empire,Ludwig der Bayer,succeeded,1314-11-25,no,1314 Nov. 25
+112,empire,Ludwig der Bayer,other,1327-05-31,no,Lomb. 1327 Mai 31
+112,empire,Ludwig der Bayer,crowned_emperor,1328-01-17,no,imp. 1328 Jan. 17
+112,empire,Ludwig der Bayer,died,1347-10-11,no,† 1347 Okt. 11
+112,empire,Johann K. v. Böhmen,bohemia,1311-02-07,no,Johann K. v. Böhmen. 1311 Febr. 7
+112,empire,Johann K. v. Böhmen,died,1346-08-26,no,† 1346 Aug. 26
+113,empire,Karl IV.,succeeded,1346-07-11,no,1346 Juli 11
+113,empire,Karl IV.,bohemia,1346-08-26,no,Böhm. 1346 Aug. 26
+113,empire,Karl IV.,other,1355-01-06,no,Lomb. 1355 Jan. 6
+113,empire,Karl IV.,crowned_emperor,1355,no,imp. 1355 Ostersonntag
+113,empire,Karl IV.,other,1365,no,Burg. 1365
+113,empire,Karl IV.,died,1378-11-29,no,† 1378 Nov. 29
+113,empire,Günther von Schwarzburg,succeeded,1349-01-30,no,1349 Jan. 30
+113,empire,Günther von Schwarzburg,resigned,1349-05-24,no,entsagt 1349 Mai 24
+113,empire,Günther von Schwarzburg,died,1349-06-14,no,† 1349 Juni 14
+113,empire,Wenzel,succeeded,1376-07-06,no,1376 Juli 6
+113,empire,Wenzel,bohemia,1363-06-15,no,Böhm. 1363 Juni 15
+113,empire,Wenzel,deposed,1400-08-20,no,abgesetzt 1400 Aug. 20
+113,empire,Wenzel,died,1419-08-16,no,† 1419 Aug. 16
+113,empire,Ruprecht,succeeded,1400-08-21,no,1400 Aug. 21
+113,empire,Ruprecht,died,1410-05-18,no,† 1410 Mai 18
+113,empire,Jobst,succeeded,1410-10-01,no,1410 Okt. 1
+113,empire,Jobst,died,1411-01-18,no,† 1411 Jan. 18
+113,empire,Sigismund,succeeded,1410-09-20,no,1410 Sept. 20
+113,empire,Sigismund,hungary,1387-03-31,no,Ung. 1387 März 31
+113,empire,Sigismund,bohemia,1420-07-28,no,Böhm. 1420 Juli 28
+113,empire,Sigismund,other,1431-11-25,no,Lomb. 1431 Nov. 25
+113,empire,Sigismund,crowned_emperor,1433-05-31,no,imp. 1433 Mai 31
+113,empire,Sigismund,died,1437-12-09,no,† 1437 Dez. 9
+113,empire,Albrecht II.,succeeded,1438-03-18,no,1438 März 18
+113,empire,Albrecht II.,hungary,1438-01-01,no,Ung. 1438 Jan. 1
+113,empire,Albrecht II.,bohemia,1438-06-29,no,Böhm. 1438 Juni 29
+113,empire,Albrecht II.,died,1439-10-27,no,† 1439 Okt. 27
+113,empire,Friedrich III.,succeeded,1440-04-06,no,1440 Apr. 6
+113,empire,Friedrich III.,crowned_emperor,1452-03-19,no,imp. 1452 März 19
+113,empire,Friedrich III.,hungary,1459-03-04,no,Ung. 1459 März 4
+113,empire,Friedrich III.,died,1493-08-19,no,† 1493 Aug. 19
+113,empire,Maximilian I.,succeeded,1486-04-09,no,1486 Apr. 9
+113,empire,Maximilian I.,other,1477,no,Burgund 1477
+113,empire,Maximilian I.,hungary,1490-04-04,no,Ung. 1490 Apr. 4
+113,empire,Maximilian I.,imperial_election,1508-02-10,no,erw. röm. Kaiser 1508 Febr. 10
+113,empire,Maximilian I.,died,1519-01-12,no,† 1519 Jan. 12
+113,empire,Karl V.,succeeded,1519-06-28,no,1519 Juni 28
+113,empire,Karl V.,other,1516,no,Span. 1516
+113,empire,Karl V.,imperial_election,1520-10-26,no,erw. röm. Kaiser 1520 Okt. 26
+113,empire,Karl V.,other,1530-02-22,no,Lomb. 1530 Febr. 22
+113,empire,Karl V.,crowned_emperor,1530-02-24,no,imp. seit 1530 Febr. 24 von der Königswahl ab zählend
+113,empire,Karl V.,resigned,1556-08-23,no,entsagt 1556 Aug. 23
+113,empire,Karl V.,died,1558-09-21,no,† 1558 Sept. 21
+113,empire,Ferdinand I.,succeeded,1531-01-05,no,1531 Jan. 5
+113,empire,Ferdinand I.,hungary,1526-12-16,no,Ung. 1526 Dez. 16
+113,empire,Ferdinand I.,bohemia,1527-02-21,no,Böhm. 1527 Febr. 21
+113,empire,Ferdinand I.,crowned_emperor,1556-02-24,no,imp. 1556 Febr. 24
+113,empire,Ferdinand I.,died,1564-07-25,no,† 1564 Juli 25
+113,empire,Maximilian II.,succeeded,1562-11-24,no,1562 Nov. 24
+113,empire,Maximilian II.,bohemia,1548-04-25,no,Böhm. 1548 Apr. 25
+113,empire,Maximilian II.,bohemia,1562-09-20,no,(seit 1562 Sept. 20)
+113,empire,Maximilian II.,hungary,1563-09-08,no,Ung. 1563 Sept. 8
+113,empire,Maximilian II.,crowned_emperor,1564-07-25,no,imp. 1564 Juli 25
+113,empire,Maximilian II.,died,1576-10-12,no,† 1576 Okt. 12
+113,empire,Rudolf II.,succeeded,1575-10-27,no,1575 Okt. 27
+113,empire,Rudolf II.,hungary,1572-09-25,no,Ung. 1572 Sept. 25
+113,empire,Rudolf II.,bohemia,1575-09-22,no,Böhm. 1575 Sept. 22
+113,empire,Rudolf II.,crowned_emperor,1576-10-12,no,imp. 1576 Okt. 12
+113,empire,Rudolf II.,died,1612-01-20,no,† 1612 Jan. 20 (neuen Stils)
+113,empire,Matthias,succeeded,1612-06-13,no,1612 Juni 13
+113,empire,Matthias,hungary,1608-06-26,no,Ung. 1608 Juni 26
+113,empire,Matthias,bohemia,1611-05-23,no,Böhm. 1611 Mai 23
+113,empire,Matthias,died,1619-03-20,no,† 1619 März 20
+113,empire,Ferdinand II.,succeeded,1619-08-28,no,1619 Aug. 28
+113,empire,Ferdinand II.,hungary,1618-07-01,no,Ung. 1618 Juli 1
+113,empire,Ferdinand II.,bohemia,1617-06-29,no,Böhm. 1617 Juni 29
+113,empire,Ferdinand II.,died,1637-02-15,no,† 1637 Febr. 15
+113,empire,Ferdinand III.,succeeded,1636-12-22,no,1636 Dez. 22
+113,empire,Ferdinand III.,hungary,1625-12-08,no,Ung. 1625 Dez. 8
+113,empire,Ferdinand III.,bohemia,1627-11-27,no,Böhm. 1627 Nov. 27
+113,empire,Ferdinand III.,crowned_emperor,1637-02-15,no,imp. 1637 Febr. 15
+113,empire,Ferdinand III.,died,1657-04-02,no,† 1657 Apr. 2
+113,empire,Ferdinand IV.,succeeded,1653-05-24,no,1653 Mai 24
+113,empire,Ferdinand IV.,hungary,1647-06-16,no,Ung. 1647 Juni 16
+113,empire,Ferdinand IV.,bohemia,1646-08-05,no,Böhm. 1646 Aug. 5
+113,empire,Ferdinand IV.,died,1654-07-09,no,† 1654 Juli 9
+113,empire,Leopold I.,succeeded,1658-07-18,no,1658 Juli 18
+113,empire,Leopold I.,hungary,1655-06-27,no,Ung. 1655 Juni 27
+113,empire,Leopold I.,bohemia,1654-09-14,no,Böhm. 1654 Sept. 14
+113,empire,Leopold I.,died,1705-05-05,no,† 1705 Mai 5
+113,empire,Ladislaw (postumus),hungary,1440-05-15,no,Ung. 1440 Mai 15
+113,empire,Ladislaw (postumus),bohemia,1453-10-28,no,Böhm. 1453 Okt. 28
+113,empire,Ladislaw (postumus),died,1457-11-23,no,† 1457 Nov. 23
+113,empire,Johann Hunyadi,other,1453-02-13,no,Johann Hunyadi Gubernator bis 1453 Febr. 13
+113,empire,Georg Podiebrad,bohemia,1458-05-08,no,Böhm. 1458 Mai 8
+113,empire,Georg Podiebrad,died,1471-03-22,no,† 1471 März 22
+113,empire,Matthias Corvinus,hungary,1458-01-24,no,Ung. 1458 Jan. 24
+113,empire,Matthias Corvinus,crowned_king,1464-03-25,no,gekr. 1464 März 25
+113,empire,Matthias Corvinus,bohemia,1469-05-03,no,Böhm. 1469 Mai 3
+113,empire,Matthias Corvinus,died,1490-04-06,no,† 1490 Apr. 6
+113,empire,Wladislaw,bohemia,1471-08-22,no,Böhm. 1471 Aug. 22
+113,empire,Wladislaw,hungary,1490-07-15,no,Ung. 1490 Juli 15
+113,empire,Wladislaw,died,1516-03-13,no,† 1516 März 13
+113,empire,Ludwig,bohemia,1516-03-13,no,Böhm. und Ung. 1516 März 13
+113,empire,Ludwig,hungary,1516-03-13,no,Böhm. und Ung. 1516 März 13
+113,empire,Ludwig,died,1526-08-29,no,† 1526 Aug. 29
+113,empire,Johann Zapolya,hungary,1526-11-01,no,Ung. 1526 Nov. 1
+113,empire,Johann Zapolya,died,1540-07-21,no,† 1540 Juli 21
+113,empire,Friedrich von der Pfalz,bohemia,1619-10-25,no,Böhm. 1619 Okt. 25
+113,empire,Friedrich von der Pfalz,deposed,1620,no,verjagt 1620
+114,empire,Joseph I.,succeeded,1690-01-24,no,1690 Jan. 24
+114,empire,Joseph I.,hungary,1687-12-09,no,Ung. 1687 Dez. 9
+114,empire,Joseph I.,bohemia,1705-05-05,no,Böhm. u. imp. 1705 Mai 5
+114,empire,Joseph I.,crowned_emperor,1705-05-05,no,Böhm. u. imp. 1705 Mai 5
+114,empire,Joseph I.,died,1711-04-17,no,† 1711 Apr. 17
+114,empire,Karl VI.,succeeded,1711-10-12,no,1711 Okt. 12
+114,empire,Karl VI.,hungary,1712-05-22,no,Ung. 1712 Mai 22
+114,empire,Karl VI.,bohemia,1711-04-17,no,Böhm. 1711 Apr. 17
+114,empire,Karl VI.,died,1740-10-20,no,† 1740 Okt. 20
+114,empire,Karl VII. von Bayern,succeeded,1742-01-24,no,1742 Jan. 24
+114,empire,Karl VII. von Bayern,died,1745-01-20,no,† 1745 Jan. 20
+114,empire,Franz I.,succeeded,1745-09-13,no,1745 Sept. 13
+114,empire,Franz I.,died,1765-08-18,no,† 1765 Aug. 18
+114,empire,Joseph II.,succeeded,1764-03-27,no,1764 März 27
+114,empire,Joseph II.,crowned_emperor,1765-08-18,no,imp. 1765 Aug. 18
+114,empire,Joseph II.,hungary,1780-11-29,no,Ung. und Böhm. 1780 Nov. 29
+114,empire,Joseph II.,bohemia,1780-11-29,no,Ung. und Böhm. 1780 Nov. 29
+114,empire,Joseph II.,died,1790-02-20,no,† 1790 Febr. 20
+114,empire,Leopold II.,succeeded,1790-09-30,no,1790 Sept. 30
+114,empire,Leopold II.,other,1765-08-18,no,Tosc. 1765 Aug. 18
+114,empire,Leopold II.,died,1792-03-01,no,† 1792 März 1
+114,empire,Franz II.,succeeded,1792-07-05,no,1792 Juli 5
+114,empire,Franz II.,resigned,1806-08-06,no,entsagt 1806 Aug. 6
+114,empire,Franz II.,died,1835-03-02,no,† 1835 März 2
+114,empire,Maria Theresia,other,1740-10-20,no,Oester. 1740 Okt. 20
+114,empire,Maria Theresia,hungary,1741-06-25,no,Ung. 1741 Juni 25
+114,empire,Maria Theresia,bohemia,1743-05-12,no,Böhm. 1743 Mai 12
+114,empire,Maria Theresia,died,1780-11-29,no,† 1780 Nov. 29
+114,france,Karl (le chauve),succeeded,0840-06-20,no,840 Juni 20
+114,france,Karl (le chauve),other,0869-09-09,no,in successione Lotharii (II) 869 Sept. 9
+114,france,Karl (le chauve),crowned_emperor,0875-12-25,no,imp. 875 Dez. 25
+114,france,Karl (le chauve),died,0877-10-06,no,† 877 Okt. 6
+114,france,Ludwig II. (le bègue),succeeded,0877-10-06,no,877 Okt. 6
+114,france,Ludwig II. (le bègue),died,0879-04-10,no,† 879 Apr. 10
+114,france,Ludwig III.,succeeded,0879-04-10,no,879 Apr. 10
+114,france,Ludwig III.,died,0882-08-05,no,† 882 Aug. 5
+114,france,Karlmann,succeeded,0879-04-10,no,879 Apr. 10
+114,france,Karlmann,other,0882-08-05,no,allein 882 Aug. 5
+114,france,Karlmann,died,0884-12-06,no,† 884 Dez. 6
+114,france,Odo,succeeded,0888-01-13,no,888 Jan. 13
+114,france,Odo,died,0898-01-01,no,† 898 Jan. 1
+114,france,Karl III. (le simple),succeeded,0893-01-28,no,893 Jan. 28
+114,france,Karl III. (le simple),other,0898-01-01,no,redintegrante 898 Jan. 1
+114,france,Karl III. (le simple),other,0911-09-24,no,largiore hereditate indepta 911 nach Sept. 24
+114,france,Karl III. (le simple),died,0929-10-07,no,† 929 Okt. 7
+114,france,Robert,succeeded,0922-06-29,no,922 Juni 29
+114,france,Robert,died,0923-06-15,no,† 923 Juni 15
+114,france,Rudolf,succeeded,0923-07-13,no,923 Juli 13
+114,france,Rudolf,died,0936-01-15,no,† 936 Jan. 15
+114,france,Ludwig IV. (d'outremer),succeeded,0936-06-19,no,936 Juni 19
+114,france,Ludwig IV. (d'outremer),died,0954-09-10,no,† 954 Sept. 10
+114,france,Lothar,succeeded,0954-11-12,no,954 Nov. 12
+114,france,Lothar,died,0986-03-02,no,† 986 März 2
+114,france,Ludwig V. (le fainéant),succeeded,0979-06-08,no,979 Juni 8
+114,france,Ludwig V. (le fainéant),died,0987-05-21,no,† 987 Mai 21
+114,france,Hugo Capet,succeeded,0987-07-03,no,987 Juli 3
+114,france,Hugo Capet,died,0996-10-24,no,† 996 Okt. 24
+114,france,Robert II. (le pieux),other,0988-01-01,no,Mitregent 988 Jan. 1
+114,france,Robert II. (le pieux),succeeded,0996-10-24,no,allein 996 Okt. 24
+114,france,Robert II. (le pieux),died,1031-07-20,no,† 1031 Juli 20
+114,france,Heinrich I.,other,1027-05-14,no,Mitregent 1027 Mai 14
+114,france,Heinrich I.,succeeded,1031-07-20,no,allein 1031 Juli 20
+114,france,Heinrich I.,died,1060-08-29,no,† 1060 Aug. 29
+114,france,Philipp I.,other,1059-05-23,no,Mitreg. 1059 Mai 23
+114,france,Philipp I.,succeeded,1060-08-29,no,allein 1060 Aug. 29
+114,france,Philipp I.,died,1108-07-29,no,† 1108 Juli 29
+114,france,Ludwig VI. (le gros),other,1098,no,Mitregent 1098 Ende
+114,france,Ludwig VI. (le gros),crowned_king,1108-08-03,no,gekr. 1108 Aug. 3
+114,france,Ludwig VI. (le gros),died,1137-08-01,no,† 1137 Aug. 1
+115,france,Philipp,other,1129-04-14,no,Mitregent 1129 Apr. 14
+115,france,Philipp,died,1131-10-13,no,† 1131 Okt. 13
+115,france,Ludwig VII. (le jeune),other,1131-10-25,no,Mitregent 1131 Okt. 25
+115,france,Ludwig VII. (le jeune),succeeded,1137-08-01,no,allein 1137 Aug. 1
+115,france,Ludwig VII. (le jeune),died,1180-09-18,no,† 1180 Sept. 18
+115,france,Philipp II. August,other,1179-11-01,no,Geweiht 1179 Nov. 1
+115,france,Philipp II. August,crowned_king,1180-03-29,no,gekr. 1180 März 29
+115,france,Philipp II. August,succeeded,1180-09-18,no,succed. 1180 Sept. 18
+115,france,Philipp II. August,died,1223-07-14,no,† 1223 Juli 14
+115,france,Ludwig VIII. (le lion),succeeded,1223-07-14,no,1223 Juli 14
+115,france,Ludwig VIII. (le lion),died,1226-11-08,no,† 1226 Nov. 8
+115,france,Ludwig IX. (le saint),succeeded,1226-11-08,no,1226 Nov. 8
+115,france,Ludwig IX. (le saint),died,1270-08-25,no,† 1270 Aug. 25
+115,france,Philipp III. (le hardi),succeeded,1270-08-25,no,1270 Aug. 25
+115,france,Philipp III. (le hardi),died,1285-10-06,no,† 1285 Okt. 6
+115,france,Philipp IV. (le bel),succeeded,1285-10-06,no,1285 Okt. 6
+115,france,Philipp IV. (le bel),died,1314-11-29,no,† 1314 Nov. 29
+115,france,Ludwig X. (le hutin),succeeded,1314-11-29,no,1314 Nov. 29
+115,france,Ludwig X. (le hutin),died,1316-06-08,no,† 1316 Juni 8
+115,france,Johann I.,other,1316-11-15,no,geb. 1316 Nov. 15
+115,france,Johann I.,died,1316-11-19,no,† 1316 Nov. 19
+115,france,Philipp V. (le long),succeeded,1317-01-06,no,1317 Jan. 6
+115,france,Philipp V. (le long),died,1322-01-03,no,† 1322 Jan. 3
+115,france,Karl IV. (le bel),succeeded,1322-01-03,no,1322 Jan. 3
+115,france,Karl IV. (le bel),died,1328-02-01,no,† 1328 Febr. 1
+115,france,Philipp VI. (de Valois),succeeded,1328-05-27,no,1328 Mai 27
+115,france,Philipp VI. (de Valois),died,1350-08-22,no,† 1350 Aug. 22
+115,france,Johann II. (le bon),succeeded,1350-08-22,no,1350 Aug. 22
+115,france,Johann II. (le bon),died,1364-04-08,no,† 1364 Apr. 8
+115,france,Karl V. (le sage),succeeded,1364-04-08,no,1364 Apr. 8
+115,france,Karl V. (le sage),died,1380-09-16,no,† 1380 Sept. 16
+115,france,Karl VI. (le bien aimé),succeeded,1380-09-16,no,1380 Sept. 16
+115,france,Karl VI. (le bien aimé),died,1422-10-21,no,† 1422 Okt. 21
+115,france,Karl VII. (le victorieux),succeeded,1422-10-28,no,1422 Okt. 28
+115,france,Karl VII. (le victorieux),died,1461-07-22,no,† 1461 Juli 22
+115,france,Ludwig XI.,succeeded,1461-07-22,no,1461 Juli 22
+115,france,Ludwig XI.,died,1483-08-30,no,† 1483 Aug. 30
+115,france,Karl VIII.,succeeded,1483-08-30,no,1483 Aug. 30
+115,france,Karl VIII.,died,1498-04-07,no,† 1498 Apr. 7
+115,france,Ludwig XII.,succeeded,1498-04-07,no,1498 Apr. 7
+115,france,Ludwig XII.,died,1515-01-01,no,† 1515 Jan. 1
+115,france,Franz I.,succeeded,1515-01-01,no,1515 Jan. 1
+115,france,Franz I.,died,1547-03-31,no,† 1547 März 31
+115,france,Heinrich II.,succeeded,1547-03-31,no,1547 März 31
+115,france,Heinrich II.,died,1559-07-10,no,† 1559 Juli 10
+115,france,Franz II.,succeeded,1559-07-10,no,1559 Juli 10
+115,france,Franz II.,died,1560-12-05,no,† 1560 Dez. 5
+115,france,Karl IX.,succeeded,1560-12-05,no,1560 Dez. 5
+115,france,Karl IX.,died,1574-05-30,no,† 1574 Mai 30
+115,france,Heinrich III.,succeeded,1574-05-30,no,1574 Mai 30
+115,france,Heinrich III.,died,1589-08-02,no,† 1589 Aug. 2
+115,france,Heinrich IV.,succeeded,1589-08-02,no,1589 Aug. 2
+115,france,Heinrich IV.,died,1610-05-14,no,† 1610 Mai 14
+115,france,Ludwig XIII.,succeeded,1610-05-14,no,1610 Mai 14
+115,france,Ludwig XIII.,died,1643-05-14,no,† 1643 Mai 14
+115,france,Ludwig XIV.,succeeded,1643-05-14,no,1643 Mai 14
+115,france,Ludwig XIV.,died,1715-09-01,no,† 1715 Sept. 1
+115,france,Ludwig XV.,succeeded,1715-09-01,no,1715 Sept. 1
+115,france,Ludwig XV.,died,1774-05-10,no,† 1774 Mai 10
+115,france,Ludwig XVI.,succeeded,1774-05-10,no,1774 Mai 10
+115,france,Ludwig XVI.,died,1793-01-21,no,† 1793 Jan. 21
+115,france,Napoleon I.,other,1799-12-13,no,1. Konsul 1799 Dez. 13
+115,france,Napoleon I.,succeeded,1804-05-18,no,Kaiser 1804 Mai 18
+115,france,Napoleon I.,resigned,1814-03-31,no,res. 1814 März 31
+115,france,Napoleon I.,succeeded,1815-03-20,no,wieder Kaiser 1815 März 20
+115,france,Napoleon I.,other,1815-06-22,no,wieder Kaiser 1815 März 20 — Juni 22
+115,france,Napoleon I.,died,1821-05-05,no,† 1821 Mai 5
+115,france,Ludwig XVIII.,succeeded,1814-03-31,no,1814 März 31
+115,france,Ludwig XVIII.,died,1824-09-16,no,† 1824 Sept. 16
+115,france,Karl X.,succeeded,1824-09-16,no,1824 Sept. 16
+115,france,Karl X.,resigned,1830-08-02,no,res. 1830 Aug. 2
+115,france,Karl X.,died,1836-11-06,no,† 1836 Nov. 6
+115,france,Ludwig Philipp,succeeded,1830-08-09,no,1830 Aug. 9
+115,france,Ludwig Philipp,resigned,1848-02-24,no,res. 1848 Febr. 24
+115,france,Ludwig Philipp,died,1850-08-26,no,† 1850 Aug. 26
+115,france,Louis Napoleon (III.),other,1848-12-20,no,Präsident 1848 Dez. 20
+115,france,Louis Napoleon (III.),succeeded,1852-12-02,no,Kaiser 1852 Dez. 2
+115,france,Louis Napoleon (III.),resigned,1870-09-04,no,res. 1870 Sept. 4
+115,france,Louis Napoleon (III.),died,1873-01-09,no,† 1873 Jan. 9

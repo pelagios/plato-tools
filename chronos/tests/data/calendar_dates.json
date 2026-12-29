@@ -1,0 +1,1459 @@
+{
+"source": "E. M. Reingold and N. Dershowitz, Calendrical Calculations, 3rd edn (Cambridge, 2008)",
+"source_place": "Appendix C, tables of sample dates; read from the electronic copy at https://github.com/espinielli/pycalcal",
+"note": "Months of the Hebrew year are numbered here from Nisan. The Islamic dates are by the rule, from 16 July 622.",
+"dates": [
+{
+"jdn": 1507232,
+"weekday": "Sunday",
+"gregorian": [
+-586,
+7,
+24
+],
+"julian": [
+-587,
+7,
+30
+],
+"coptic": [
+-870,
+12,
+6
+],
+"ethiopic": [
+-594,
+12,
+6
+],
+"islamic": [
+-1245,
+12,
+9
+],
+"hebrew": [
+3174,
+5,
+10
+],
+"persian_astronomical": [
+-1208,
+5,
+1
+],
+"persian_2820": [
+-1208,
+5,
+1
+]
+},
+{
+"jdn": 1660038,
+"weekday": "Wednesday",
+"gregorian": [
+-168,
+12,
+5
+],
+"julian": [
+-169,
+12,
+8
+],
+"coptic": [
+-451,
+4,
+12
+],
+"ethiopic": [
+-175,
+4,
+12
+],
+"islamic": [
+-813,
+2,
+23
+],
+"hebrew": [
+3593,
+9,
+25
+],
+"persian_astronomical": [
+-790,
+9,
+14
+],
+"persian_2820": [
+-790,
+9,
+14
+]
+},
+{
+"jdn": 1746894,
+"weekday": "Wednesday",
+"gregorian": [
+70,
+9,
+24
+],
+"julian": [
+70,
+9,
+26
+],
+"coptic": [
+-213,
+1,
+29
+],
+"ethiopic": [
+63,
+1,
+29
+],
+"islamic": [
+-568,
+4,
+1
+],
+"hebrew": [
+3831,
+7,
+3
+],
+"persian_astronomical": [
+-552,
+7,
+2
+],
+"persian_2820": [
+-552,
+7,
+2
+]
+},
+{
+"jdn": 1770642,
+"weekday": "Sunday",
+"gregorian": [
+135,
+10,
+2
+],
+"julian": [
+135,
+10,
+3
+],
+"coptic": [
+-148,
+2,
+5
+],
+"ethiopic": [
+128,
+2,
+5
+],
+"islamic": [
+-501,
+4,
+6
+],
+"hebrew": [
+3896,
+7,
+9
+],
+"persian_astronomical": [
+-487,
+7,
+9
+],
+"persian_2820": [
+-487,
+7,
+9
+]
+},
+{
+"jdn": 1892732,
+"weekday": "Wednesday",
+"gregorian": [
+470,
+1,
+8
+],
+"julian": [
+470,
+1,
+7
+],
+"coptic": [
+186,
+5,
+12
+],
+"ethiopic": [
+462,
+5,
+12
+],
+"islamic": [
+-157,
+10,
+17
+],
+"hebrew": [
+4230,
+10,
+18
+],
+"persian_astronomical": [
+-153,
+10,
+19
+],
+"persian_2820": [
+-153,
+10,
+18
+]
+},
+{
+"jdn": 1931580,
+"weekday": "Monday",
+"gregorian": [
+576,
+5,
+20
+],
+"julian": [
+576,
+5,
+18
+],
+"coptic": [
+292,
+9,
+23
+],
+"ethiopic": [
+568,
+9,
+23
+],
+"islamic": [
+-47,
+6,
+3
+],
+"hebrew": [
+4336,
+3,
+4
+],
+"persian_astronomical": [
+-46,
+2,
+31
+],
+"persian_2820": [
+-46,
+2,
+30
+]
+},
+{
+"jdn": 1974852,
+"weekday": "Saturday",
+"gregorian": [
+694,
+11,
+10
+],
+"julian": [
+694,
+11,
+7
+],
+"coptic": [
+411,
+3,
+11
+],
+"ethiopic": [
+687,
+3,
+11
+],
+"islamic": [
+75,
+7,
+13
+],
+"hebrew": [
+4455,
+8,
+13
+],
+"persian_astronomical": [
+73,
+8,
+19
+],
+"persian_2820": [
+73,
+8,
+19
+]
+},
+{
+"jdn": 2091165,
+"weekday": "Sunday",
+"gregorian": [
+1013,
+4,
+25
+],
+"julian": [
+1013,
+4,
+19
+],
+"coptic": [
+729,
+8,
+24
+],
+"ethiopic": [
+1005,
+8,
+24
+],
+"islamic": [
+403,
+10,
+5
+],
+"hebrew": [
+4773,
+2,
+6
+],
+"persian_astronomical": [
+392,
+2,
+5
+],
+"persian_2820": [
+392,
+2,
+5
+]
+},
+{
+"jdn": 2121510,
+"weekday": "Sunday",
+"gregorian": [
+1096,
+5,
+24
+],
+"julian": [
+1096,
+5,
+18
+],
+"coptic": [
+812,
+9,
+23
+],
+"ethiopic": [
+1088,
+9,
+23
+],
+"islamic": [
+489,
+5,
+22
+],
+"hebrew": [
+4856,
+2,
+23
+],
+"persian_astronomical": [
+475,
+3,
+4
+],
+"persian_2820": [
+475,
+3,
+3
+]
+},
+{
+"jdn": 2155780,
+"weekday": "Friday",
+"gregorian": [
+1190,
+3,
+23
+],
+"julian": [
+1190,
+3,
+16
+],
+"coptic": [
+906,
+7,
+20
+],
+"ethiopic": [
+1182,
+7,
+20
+],
+"islamic": [
+586,
+2,
+7
+],
+"hebrew": [
+4950,
+1,
+7
+],
+"persian_astronomical": [
+569,
+1,
+3
+],
+"persian_2820": [
+569,
+1,
+3
+]
+},
+{
+"jdn": 2174030,
+"weekday": "Saturday",
+"gregorian": [
+1240,
+3,
+10
+],
+"julian": [
+1240,
+3,
+3
+],
+"coptic": [
+956,
+7,
+7
+],
+"ethiopic": [
+1232,
+7,
+7
+],
+"islamic": [
+637,
+8,
+7
+],
+"hebrew": [
+5000,
+13,
+8
+],
+"persian_astronomical": [
+618,
+12,
+20
+],
+"persian_2820": [
+618,
+12,
+20
+]
+},
+{
+"jdn": 2191585,
+"weekday": "Friday",
+"gregorian": [
+1288,
+4,
+2
+],
+"julian": [
+1288,
+3,
+26
+],
+"coptic": [
+1004,
+7,
+30
+],
+"ethiopic": [
+1280,
+7,
+30
+],
+"islamic": [
+687,
+2,
+20
+],
+"hebrew": [
+5048,
+1,
+21
+],
+"persian_astronomical": [
+667,
+1,
+14
+],
+"persian_2820": [
+667,
+1,
+14
+]
+},
+{
+"jdn": 2195262,
+"weekday": "Sunday",
+"gregorian": [
+1298,
+4,
+27
+],
+"julian": [
+1298,
+4,
+20
+],
+"coptic": [
+1014,
+8,
+25
+],
+"ethiopic": [
+1290,
+8,
+25
+],
+"islamic": [
+697,
+7,
+7
+],
+"hebrew": [
+5058,
+2,
+7
+],
+"persian_astronomical": [
+677,
+2,
+8
+],
+"persian_2820": [
+677,
+2,
+8
+]
+},
+{
+"jdn": 2229275,
+"weekday": "Sunday",
+"gregorian": [
+1391,
+6,
+12
+],
+"julian": [
+1391,
+6,
+4
+],
+"coptic": [
+1107,
+10,
+10
+],
+"ethiopic": [
+1383,
+10,
+10
+],
+"islamic": [
+793,
+7,
+1
+],
+"hebrew": [
+5151,
+4,
+1
+],
+"persian_astronomical": [
+770,
+3,
+22
+],
+"persian_2820": [
+770,
+3,
+22
+]
+},
+{
+"jdn": 2245581,
+"weekday": "Wednesday",
+"gregorian": [
+1436,
+2,
+3
+],
+"julian": [
+1436,
+1,
+25
+],
+"coptic": [
+1152,
+5,
+29
+],
+"ethiopic": [
+1428,
+5,
+29
+],
+"islamic": [
+839,
+7,
+6
+],
+"hebrew": [
+5196,
+11,
+7
+],
+"persian_astronomical": [
+814,
+11,
+13
+],
+"persian_2820": [
+814,
+11,
+13
+]
+},
+{
+"jdn": 2266101,
+"weekday": "Saturday",
+"gregorian": [
+1492,
+4,
+9
+],
+"julian": [
+1492,
+3,
+31
+],
+"coptic": [
+1208,
+8,
+5
+],
+"ethiopic": [
+1484,
+8,
+5
+],
+"islamic": [
+897,
+6,
+1
+],
+"hebrew": [
+5252,
+1,
+3
+],
+"persian_astronomical": [
+871,
+1,
+21
+],
+"persian_2820": [
+871,
+1,
+21
+]
+},
+{
+"jdn": 2288543,
+"weekday": "Saturday",
+"gregorian": [
+1553,
+9,
+19
+],
+"julian": [
+1553,
+9,
+9
+],
+"coptic": [
+1270,
+1,
+12
+],
+"ethiopic": [
+1546,
+1,
+12
+],
+"islamic": [
+960,
+9,
+30
+],
+"hebrew": [
+5314,
+7,
+1
+],
+"persian_astronomical": [
+932,
+6,
+28
+],
+"persian_2820": [
+932,
+6,
+28
+]
+},
+{
+"jdn": 2290902,
+"weekday": "Saturday",
+"gregorian": [
+1560,
+3,
+5
+],
+"julian": [
+1560,
+2,
+24
+],
+"coptic": [
+1276,
+6,
+29
+],
+"ethiopic": [
+1552,
+6,
+29
+],
+"islamic": [
+967,
+5,
+27
+],
+"hebrew": [
+5320,
+12,
+27
+],
+"persian_astronomical": [
+938,
+12,
+14
+],
+"persian_2820": [
+938,
+12,
+14
+]
+},
+{
+"jdn": 2323141,
+"weekday": "Wednesday",
+"gregorian": [
+1648,
+6,
+10
+],
+"julian": [
+1648,
+5,
+31
+],
+"coptic": [
+1364,
+10,
+6
+],
+"ethiopic": [
+1640,
+10,
+6
+],
+"islamic": [
+1058,
+5,
+18
+],
+"hebrew": [
+5408,
+3,
+20
+],
+"persian_astronomical": [
+1027,
+3,
+21
+],
+"persian_2820": [
+1027,
+3,
+21
+]
+},
+{
+"jdn": 2334849,
+"weekday": "Sunday",
+"gregorian": [
+1680,
+6,
+30
+],
+"julian": [
+1680,
+6,
+20
+],
+"coptic": [
+1396,
+10,
+26
+],
+"ethiopic": [
+1672,
+10,
+26
+],
+"islamic": [
+1091,
+6,
+2
+],
+"hebrew": [
+5440,
+4,
+3
+],
+"persian_astronomical": [
+1059,
+4,
+10
+],
+"persian_2820": [
+1059,
+4,
+10
+]
+},
+{
+"jdn": 2348021,
+"weekday": "Friday",
+"gregorian": [
+1716,
+7,
+24
+],
+"julian": [
+1716,
+7,
+13
+],
+"coptic": [
+1432,
+11,
+19
+],
+"ethiopic": [
+1708,
+11,
+19
+],
+"islamic": [
+1128,
+8,
+4
+],
+"hebrew": [
+5476,
+5,
+5
+],
+"persian_astronomical": [
+1095,
+5,
+2
+],
+"persian_2820": [
+1095,
+5,
+2
+]
+},
+{
+"jdn": 2366979,
+"weekday": "Sunday",
+"gregorian": [
+1768,
+6,
+19
+],
+"julian": [
+1768,
+6,
+8
+],
+"coptic": [
+1484,
+10,
+14
+],
+"ethiopic": [
+1760,
+10,
+14
+],
+"islamic": [
+1182,
+2,
+3
+],
+"hebrew": [
+5528,
+4,
+4
+],
+"persian_astronomical": [
+1147,
+3,
+30
+],
+"persian_2820": [
+1147,
+3,
+30
+]
+},
+{
+"jdn": 2385649,
+"weekday": "Monday",
+"gregorian": [
+1819,
+8,
+2
+],
+"julian": [
+1819,
+7,
+21
+],
+"coptic": [
+1535,
+11,
+27
+],
+"ethiopic": [
+1811,
+11,
+27
+],
+"islamic": [
+1234,
+10,
+10
+],
+"hebrew": [
+5579,
+5,
+11
+],
+"persian_astronomical": [
+1198,
+5,
+10
+],
+"persian_2820": [
+1198,
+5,
+10
+]
+},
+{
+"jdn": 2392826,
+"weekday": "Wednesday",
+"gregorian": [
+1839,
+3,
+27
+],
+"julian": [
+1839,
+3,
+15
+],
+"coptic": [
+1555,
+7,
+19
+],
+"ethiopic": [
+1831,
+7,
+19
+],
+"islamic": [
+1255,
+1,
+11
+],
+"hebrew": [
+5599,
+1,
+12
+],
+"persian_astronomical": [
+1218,
+1,
+7
+],
+"persian_2820": [
+1218,
+1,
+7
+]
+},
+{
+"jdn": 2416224,
+"weekday": "Sunday",
+"gregorian": [
+1903,
+4,
+19
+],
+"julian": [
+1903,
+4,
+6
+],
+"coptic": [
+1619,
+8,
+11
+],
+"ethiopic": [
+1895,
+8,
+11
+],
+"islamic": [
+1321,
+1,
+21
+],
+"hebrew": [
+5663,
+1,
+22
+],
+"persian_astronomical": [
+1282,
+1,
+29
+],
+"persian_2820": [
+1282,
+1,
+29
+]
+},
+{
+"jdn": 2425849,
+"weekday": "Sunday",
+"gregorian": [
+1929,
+8,
+25
+],
+"julian": [
+1929,
+8,
+12
+],
+"coptic": [
+1645,
+12,
+19
+],
+"ethiopic": [
+1921,
+12,
+19
+],
+"islamic": [
+1348,
+3,
+19
+],
+"hebrew": [
+5689,
+5,
+19
+],
+"persian_astronomical": [
+1308,
+6,
+3
+],
+"persian_2820": [
+1308,
+6,
+3
+]
+},
+{
+"jdn": 2430267,
+"weekday": "Monday",
+"gregorian": [
+1941,
+9,
+29
+],
+"julian": [
+1941,
+9,
+16
+],
+"coptic": [
+1658,
+1,
+19
+],
+"ethiopic": [
+1934,
+1,
+19
+],
+"islamic": [
+1360,
+9,
+8
+],
+"hebrew": [
+5702,
+7,
+8
+],
+"persian_astronomical": [
+1320,
+7,
+7
+],
+"persian_2820": [
+1320,
+7,
+7
+]
+},
+{
+"jdn": 2430834,
+"weekday": "Monday",
+"gregorian": [
+1943,
+4,
+19
+],
+"julian": [
+1943,
+4,
+6
+],
+"coptic": [
+1659,
+8,
+11
+],
+"ethiopic": [
+1935,
+8,
+11
+],
+"islamic": [
+1362,
+4,
+13
+],
+"hebrew": [
+5703,
+1,
+14
+],
+"persian_astronomical": [
+1322,
+1,
+29
+],
+"persian_2820": [
+1322,
+1,
+29
+]
+},
+{
+"jdn": 2431005,
+"weekday": "Thursday",
+"gregorian": [
+1943,
+10,
+7
+],
+"julian": [
+1943,
+9,
+24
+],
+"coptic": [
+1660,
+1,
+26
+],
+"ethiopic": [
+1936,
+1,
+26
+],
+"islamic": [
+1362,
+10,
+7
+],
+"hebrew": [
+5704,
+7,
+8
+],
+"persian_astronomical": [
+1322,
+7,
+14
+],
+"persian_2820": [
+1322,
+7,
+14
+]
+},
+{
+"jdn": 2448699,
+"weekday": "Tuesday",
+"gregorian": [
+1992,
+3,
+17
+],
+"julian": [
+1992,
+3,
+4
+],
+"coptic": [
+1708,
+7,
+8
+],
+"ethiopic": [
+1984,
+7,
+8
+],
+"islamic": [
+1412,
+9,
+13
+],
+"hebrew": [
+5752,
+13,
+12
+],
+"persian_astronomical": [
+1370,
+12,
+27
+],
+"persian_2820": [
+1370,
+12,
+27
+]
+},
+{
+"jdn": 2450139,
+"weekday": "Sunday",
+"gregorian": [
+1996,
+2,
+25
+],
+"julian": [
+1996,
+2,
+12
+],
+"coptic": [
+1712,
+6,
+17
+],
+"ethiopic": [
+1988,
+6,
+17
+],
+"islamic": [
+1416,
+10,
+5
+],
+"hebrew": [
+5756,
+12,
+5
+],
+"persian_astronomical": [
+1374,
+12,
+6
+],
+"persian_2820": [
+1374,
+12,
+6
+]
+},
+{
+"jdn": 2465738,
+"weekday": "Wednesday",
+"gregorian": [
+2038,
+11,
+10
+],
+"julian": [
+2038,
+10,
+28
+],
+"coptic": [
+1755,
+3,
+1
+],
+"ethiopic": [
+2031,
+3,
+1
+],
+"islamic": [
+1460,
+10,
+12
+],
+"hebrew": [
+5799,
+8,
+12
+],
+"persian_astronomical": [
+1417,
+8,
+19
+],
+"persian_2820": [
+1417,
+8,
+19
+]
+},
+{
+"jdn": 2486077,
+"weekday": "Sunday",
+"gregorian": [
+2094,
+7,
+18
+],
+"julian": [
+2094,
+7,
+5
+],
+"coptic": [
+1810,
+11,
+11
+],
+"ethiopic": [
+2086,
+11,
+11
+],
+"islamic": [
+1518,
+3,
+5
+],
+"hebrew": [
+5854,
+5,
+5
+],
+"persian_astronomical": [
+1473,
+4,
+28
+],
+"persian_2820": [
+1473,
+4,
+28
+]
+}
+]
+}

@@ -1,0 +1,57 @@
+{
+ "about": "Dates of the emperors in which the year as king and the year as emperor are both given, with the day printed by the editors.",
+ "cases": [
+  {
+   "id": "empire-1",
+   "wording": "V. Kal. Iunii, anno domni Chuonradi [II] regis XIII, imperii XI",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1037-05-28",
+     "to": "1037-05-28"
+    }
+   ],
+   "source": "Monumenta Germaniae historica, Constitutiones et acta publica imperatorum et regum, vol. 1, 1893",
+   "source_place": "p. 91; https://archive.org/details/constitutioneset01weil/page/n118"
+  },
+  {
+   "id": "empire-5",
+   "wording": "XV. Kal. Octobris, anno regni eius quinto, imperii secundo [Friderici I]",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1156-09-17",
+     "to": "1156-09-17"
+    }
+   ],
+   "source": "Monumenta Germaniae historica, Constitutiones et acta publica imperatorum et regum, vol. 1, 1893",
+   "source_place": "p. 223; https://archive.org/details/constitutioneset01weil/page/n250"
+  },
+  {
+   "id": "empire-7",
+   "wording": "XV. Kal. Febr., anno regni eius VI, imperii vero III [Friderici I]",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1158-01-18",
+     "to": "1158-01-18"
+    }
+   ],
+   "source": "Monumenta Germaniae historica, Constitutiones et acta publica imperatorum et regum, vol. 1, 1893",
+   "source_place": "p. 237; https://archive.org/details/constitutioneset01weil/page/n264"
+  },
+  {
+   "id": "empire-20",
+   "wording": "III. Kal. Iun., anno regni eius XXII, imperii primo [Henrici VI]",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1191-05-30",
+     "to": "1191-05-30"
+    }
+   ],
+   "source": "Monumenta Germaniae historica, Constitutiones et acta publica imperatorum et regum, vol. 1, 1893",
+   "source_place": "p. 483; https://archive.org/details/constitutioneset01weil/page/n510"
+  }
+ ]
+}

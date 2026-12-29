@@ -1,0 +1,376 @@
+{
+ "about": "One case or more for each fault found in earlier programs. Dates are in the calendar named, with the year begun on 1 January. An empty 'expect' with 'refuse' means the reader must refuse and say why.",
+ "cases": [
+  {
+   "id": "octave-epiphany",
+   "fault": "Octave",
+   "wording": "the octave of the Epiphany 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-01-13",
+     "to": "1300-01-13"
+    },
+    {
+     "calendar": "julian",
+     "from": "1301-01-13",
+     "to": "1301-01-13"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833); J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",
+   "source_place": "pp. 99-100; https://archive.org/details/chronologyofhist00nico_0; p. 91 (the year from 25 March, 1155 to 1751)"
+  },
+  {
+   "id": "octave-epiphany-january-year",
+   "fault": "Octave",
+   "wording": "the octave of the Epiphany 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-01-13",
+     "to": "1300-01-13"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "pp. 99-100; https://archive.org/details/chronologyofhist00nico_0",
+   "year_begins": "01-01"
+  },
+  {
+   "id": "john-10-first",
+   "fault": "King John",
+   "wording": "10 John",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1208-05-15",
+     "to": "1209-05-06"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 27; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "john-16-may-1208",
+   "fault": "King John",
+   "wording": "16 May, 10 John",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1208-05-16",
+     "to": "1208-05-16"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 27; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "john-5-twice",
+   "fault": "King John",
+   "wording": "20 May, 5 John",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1203-05-20",
+     "to": "1203-05-20"
+    },
+    {
+     "calendar": "julian",
+     "from": "1204-05-20",
+     "to": "1204-05-20"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 27; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "john-4-never",
+   "fault": "King John",
+   "wording": "18 May, 4 John",
+   "refuse": true,
+   "expect": [],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 27; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "henry6-return",
+   "fault": "Henry VI's return",
+   "wording": "1 December, 49 Henry VI",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1470-12-01",
+     "to": "1470-12-01"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 35; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "edward4-same-day",
+   "fault": "Henry VI's return",
+   "wording": "1 December, 10 Edward IV",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1470-12-01",
+     "to": "1470-12-01"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 35; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "jane",
+   "fault": "Missing rulers",
+   "wording": "1 Jane",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1553-07-06",
+     "to": "1553-07-19"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 37; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "easter-1300",
+   "fault": "Easter",
+   "wording": "Easter 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-04-10",
+     "to": "1300-04-10"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 30, Easter in 28 Edward I; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "edmund-ironside",
+   "fault": "Missing rulers",
+   "wording": "Edmund Ironside",
+   "approximate": true,
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1016-04-23",
+     "to": "1016-11-30"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 74 ('Apr. 1016', on the death of Ethelred, 23 April); https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "edward7",
+   "fault": "Missing rulers",
+   "wording": "1 Edward VII",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1901-01-22",
+     "to": "1902-01-21"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "table of regnal years, Edward VII; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "easter-1753",
+   "fault": "Easter",
+   "wording": "Easter 1753",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1753-04-22",
+     "to": "1753-04-22"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 45 (New Style Easter came in in 1753); https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "hilary-1700",
+   "fault": "Law terms before 1831",
+   "wording": "Hilary term 1700",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1700-01-23",
+     "to": "1700-02-12"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 84; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "michaelmas-1639",
+   "fault": "Law terms before 1831",
+   "wording": "Michaelmas term 1639",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1639-10-09",
+     "to": "1639-11-28"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 84; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "michaelmas-1700",
+   "fault": "Law terms before 1831",
+   "wording": "Michaelmas term 1700",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1700-10-23",
+     "to": "1700-11-28"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 84; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "mary-2",
+   "fault": "Mary; Philip and Mary",
+   "wording": "2 Mary",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1554-07-06",
+     "to": "1554-07-24"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 37; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "pm-1-2",
+   "fault": "Mary; Philip and Mary",
+   "wording": "1 & 2 Philip and Mary",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1554-07-25",
+     "to": "1555-07-05"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 37; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "pm-1-3",
+   "fault": "Mary; Philip and Mary",
+   "wording": "1 & 3 Philip and Mary",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1555-07-06",
+     "to": "1555-07-24"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 37; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "george2-27",
+   "fault": "George II",
+   "wording": "27 George II",
+   "expect": [
+    {
+     "calendar": "gregorian",
+     "from": "1753-06-22",
+     "to": "1754-06-21"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 45; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "edward2-20",
+   "fault": "Edward II",
+   "wording": "20 Edward II",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1326-07-08",
+     "to": "1327-01-20"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "Edward II, 20th year; https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "leap-regnal",
+   "fault": "29 February in a regnal year",
+   "wording": "29 February, 23 Henry VIII",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1532-02-29",
+     "to": "1532-02-29"
+    }
+   ],
+   "source": "J. E. W. Wallis, English Regnal Years and Titles (1921)",
+   "source_place": "p. 36 (his years begin on 22 April); https://archive.org/details/englishregnalyea00wall"
+  },
+  {
+   "id": "leap-1500",
+   "fault": "Python's date",
+   "wording": "29 February 1500",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1500-02-29",
+     "to": "1500-02-29"
+    }
+   ],
+   "source": "Julian leap years fall every fourth year",
+   "source_place": "J. J. Bond, Handy-Book (1889); https://archive.org/details/handybookrulesa00bondgoog"
+  },
+  {
+   "id": "st-peter",
+   "fault": "Unqualified saints",
+   "wording": "the feast of St Peter 1300",
+   "match": "includes",
+   "year_begins": "01-01",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-06-29",
+     "to": "1300-06-29"
+    },
+    {
+     "calendar": "julian",
+     "from": "1300-02-22",
+     "to": "1300-02-22"
+    },
+    {
+     "calendar": "julian",
+     "from": "1300-08-01",
+     "to": "1300-08-01"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "Alphabetical Calendar, Peter; https://archive.org/details/chronologyofhist00nico_0"
+  },
+  {
+   "id": "beverley-winter",
+   "fault": "Unqualified saints",
+   "wording": "the feast of St John of Beverley in the winter 1300",
+   "expect": [
+    {
+     "calendar": "julian",
+     "from": "1300-10-25",
+     "to": "1300-10-25"
+    }
+   ],
+   "source": "N. H. Nicolas, The Chronology of History (1833)",
+   "source_place": "Alphabetical Calendar, John of Beverley, translation; https://archive.org/details/chronologyofhist00nico_0"
+  }
+ ]
+}

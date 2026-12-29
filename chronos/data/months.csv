@@ -1,0 +1,113 @@
+calendar,month,name,abbreviations,days,days_leap,source,source_place,status
+julian,1,January,jan,31,31,"N. H. Nicolas, The Chronology of History (1833)","Roman and Church Calendar, day by day; https://archive.org/details/chronologyofhist00nico_0",verified
+julian,2,February,feb,28,29,"N. H. Nicolas, The Chronology of History (1833)","Roman and Church Calendar, day by day; https://archive.org/details/chronologyofhist00nico_0",verified
+julian,3,March,mar,31,31,"N. H. Nicolas, The Chronology of History (1833)","Roman and Church Calendar, day by day; https://archive.org/details/chronologyofhist00nico_0",verified
+julian,4,April,apr,30,30,"N. H. Nicolas, The Chronology of History (1833)","Roman and Church Calendar, day by day; https://archive.org/details/chronologyofhist00nico_0",verified
+julian,5,May,may,31,31,"N. H. Nicolas, The Chronology of History (1833)","Roman and Church Calendar, day by day; https://archive.org/details/chronologyofhist00nico_0",verified
+julian,6,June,jun,30,30,"N. H. Nicolas, The Chronology of History (1833)","Roman and Church Calendar, day by day; https://archive.org/details/chronologyofhist00nico_0",verified
+julian,7,July,jul,31,31,"N. H. Nicolas, The Chronology of History (1833)","Roman and Church Calendar, day by day; https://archive.org/details/chronologyofhist00nico_0",verified
+julian,8,August,aug,31,31,"N. H. Nicolas, The Chronology of History (1833)","Roman and Church Calendar, day by day; https://archive.org/details/chronologyofhist00nico_0",verified
+julian,9,September,sep;sept,30,30,"N. H. Nicolas, The Chronology of History (1833)","Roman and Church Calendar, day by day; https://archive.org/details/chronologyofhist00nico_0",verified
+julian,10,October,oct,31,31,"N. H. Nicolas, The Chronology of History (1833)","Roman and Church Calendar, day by day; https://archive.org/details/chronologyofhist00nico_0",verified
+julian,11,November,nov,30,30,"N. H. Nicolas, The Chronology of History (1833)","Roman and Church Calendar, day by day; https://archive.org/details/chronologyofhist00nico_0",verified
+julian,12,December,dec,31,31,"N. H. Nicolas, The Chronology of History (1833)","Roman and Church Calendar, day by day; https://archive.org/details/chronologyofhist00nico_0",verified
+gregorian,1,January,jan,31,31,"Calendar (New Style) Act 1750, 24 Geo. II c. 23, s. 2 and the calendar annexed",https://www.legislation.gov.uk/apgb/Geo2/24/23,verified
+gregorian,2,February,feb,28,29,"Calendar (New Style) Act 1750, 24 Geo. II c. 23, s. 2 and the calendar annexed",https://www.legislation.gov.uk/apgb/Geo2/24/23,verified
+gregorian,3,March,mar,31,31,"Calendar (New Style) Act 1750, 24 Geo. II c. 23, s. 2 and the calendar annexed",https://www.legislation.gov.uk/apgb/Geo2/24/23,verified
+gregorian,4,April,apr,30,30,"Calendar (New Style) Act 1750, 24 Geo. II c. 23, s. 2 and the calendar annexed",https://www.legislation.gov.uk/apgb/Geo2/24/23,verified
+gregorian,5,May,may,31,31,"Calendar (New Style) Act 1750, 24 Geo. II c. 23, s. 2 and the calendar annexed",https://www.legislation.gov.uk/apgb/Geo2/24/23,verified
+gregorian,6,June,jun,30,30,"Calendar (New Style) Act 1750, 24 Geo. II c. 23, s. 2 and the calendar annexed",https://www.legislation.gov.uk/apgb/Geo2/24/23,verified
+gregorian,7,July,jul,31,31,"Calendar (New Style) Act 1750, 24 Geo. II c. 23, s. 2 and the calendar annexed",https://www.legislation.gov.uk/apgb/Geo2/24/23,verified
+gregorian,8,August,aug,31,31,"Calendar (New Style) Act 1750, 24 Geo. II c. 23, s. 2 and the calendar annexed",https://www.legislation.gov.uk/apgb/Geo2/24/23,verified
+gregorian,9,September,sep;sept,30,30,"Calendar (New Style) Act 1750, 24 Geo. II c. 23, s. 2 and the calendar annexed",https://www.legislation.gov.uk/apgb/Geo2/24/23,verified
+gregorian,10,October,oct,31,31,"Calendar (New Style) Act 1750, 24 Geo. II c. 23, s. 2 and the calendar annexed",https://www.legislation.gov.uk/apgb/Geo2/24/23,verified
+gregorian,11,November,nov,30,30,"Calendar (New Style) Act 1750, 24 Geo. II c. 23, s. 2 and the calendar annexed",https://www.legislation.gov.uk/apgb/Geo2/24/23,verified
+gregorian,12,December,dec,31,31,"Calendar (New Style) Act 1750, 24 Geo. II c. 23, s. 2 and the calendar annexed",https://www.legislation.gov.uk/apgb/Geo2/24/23,verified
+republican,1,Vendémiaire,vend,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",Tafel V; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+republican,2,Brumaire,brum,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",Tafel V; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+republican,3,Frimaire,frim,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",Tafel V; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+republican,4,Nivôse,niv,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",Tafel V; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+republican,5,Pluviôse,pluv,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",Tafel V; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+republican,6,Ventôse,vent,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",Tafel V; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+republican,7,Germinal,germ,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",Tafel V; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+republican,8,Floréal,flor,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",Tafel V; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+republican,9,Prairial,prair,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",Tafel V; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+republican,10,Messidor,mess,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",Tafel V; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+republican,11,Thermidor,therm;fervidor,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",Tafel V; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+republican,12,Fructidor,fruct,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",Tafel V; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+republican,13,Complementary Days,jour complementaire;jours complementaires;complementary day;sansculottide;sansculottides;jour complementaire de l,5,6,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",Tafel V; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+islamic,1,Muharram,moharrem;muharrem;moharram,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",p. 239; https://archive.org/details/handbuchdermathe01ginz,verified
+islamic,2,Safar,saphar;safer,29,29,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",p. 239; https://archive.org/details/handbuchdermathe01ginz,verified
+islamic,3,Rabi I,rabi al awwal;rabi ul awwal;rabi i;rabi 1;rebi i;rabia i;rabi al ula,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",p. 239; https://archive.org/details/handbuchdermathe01ginz,verified
+islamic,4,Rabi II,rabi al thani;rabi al akhir;rabi ul akhir;rabi ath thani;rabi ii;rabi 2;rebi ii;rabia ii,29,29,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",p. 239; https://archive.org/details/handbuchdermathe01ginz,verified
+islamic,5,Jumada I,jumada al ula;jumada al awwal;jumada i;jumada 1;jumada l ula;gumada i,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",p. 239; https://archive.org/details/handbuchdermathe01ginz,verified
+islamic,6,Jumada II,jumada al akhira;jumada al thani;jumada al ukhra;jumada ii;jumada 2;gumada ii,29,29,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",p. 239; https://archive.org/details/handbuchdermathe01ginz,verified
+islamic,7,Rajab,rejeb;redjeb;receb,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",p. 239; https://archive.org/details/handbuchdermathe01ginz,verified
+islamic,8,Shaban,shaaban;sha ban;saban,29,29,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",p. 239; https://archive.org/details/handbuchdermathe01ginz,verified
+islamic,9,Ramadan,ramazan;ramadhan,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",p. 239; https://archive.org/details/handbuchdermathe01ginz,verified
+islamic,10,Shawwal,shewwal;sevval,29,29,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",p. 239; https://archive.org/details/handbuchdermathe01ginz,verified
+islamic,11,Dhu al-Qada,dhu al qadah;dhu l qada;dhu l qadah;dhul qada;dhu al qida;zilkade;zi l qada,30,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",p. 239; https://archive.org/details/handbuchdermathe01ginz,verified
+islamic,12,Dhu al-Hijja,dhu al hijjah;dhu l hijja;dhu l hijjah;dhul hijja;dhul hijjah;zilhicce;zi l hijja,29,30,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 1 (1906)",p. 239; https://archive.org/details/handbuchdermathe01ginz,verified
+hebrew,1,Tishri,tishrei;tisri,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 7; https://doi.org/10.1017/CBO9781107051119,verified
+hebrew,2,Heshvan,marheshvan;cheshvan;marcheshvan;kheshvan,29,29,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 7; https://doi.org/10.1017/CBO9781107051119,verified
+hebrew,3,Kislev,chislev;chisleu,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 7; https://doi.org/10.1017/CBO9781107051119,verified
+hebrew,4,Tevet,tebet;tebeth;teves,29,29,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 7; https://doi.org/10.1017/CBO9781107051119,verified
+hebrew,5,Shevat,shebat;shvat;sebat,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 7; https://doi.org/10.1017/CBO9781107051119,verified
+hebrew,6,Adar,adar i;adar rishon,29,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 7; https://doi.org/10.1017/CBO9781107051119,verified
+hebrew,7,Adar II,adar ii;adar sheni;veadar;ve adar,0,29,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 7; https://doi.org/10.1017/CBO9781107051119,verified
+hebrew,8,Nisan,nissan,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 7; https://doi.org/10.1017/CBO9781107051119,verified
+hebrew,9,Iyar,iyyar;ijar,29,29,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 7; https://doi.org/10.1017/CBO9781107051119,verified
+hebrew,10,Sivan,siwan,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 7; https://doi.org/10.1017/CBO9781107051119,verified
+hebrew,11,Tammuz,tamuz;thammuz,29,29,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 7; https://doi.org/10.1017/CBO9781107051119,verified
+hebrew,12,Av,ab;menahem av;menachem av,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 7; https://doi.org/10.1017/CBO9781107051119,verified
+hebrew,13,Elul,ellul,29,29,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 7; https://doi.org/10.1017/CBO9781107051119,verified
+coptic,1,Thout,thoth;thut;tut,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+coptic,2,Paopi,paopi;phaophi;babah;baba,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+coptic,3,Hathor,athyr;hatur,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+coptic,4,Koiak,choiak;kiyahk;khoiak,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+coptic,5,Tobi,tybi;tubah,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+coptic,6,Meshir,mechir;amshir,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+coptic,7,Paremhat,phamenoth;baramhat,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+coptic,8,Parmouti,pharmouthi;baramouda;baramudah,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+coptic,9,Pashons,pachon;bashans,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+coptic,10,Paoni,payni;baounah,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+coptic,11,Epip,epiphi;epeiph;abib,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+coptic,12,Mesori,mesore;misra,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+coptic,13,Pi Kogi Enavot,epagomenal;nasi;epagomenae,5,6,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+ethiopic,1,Maskaram,meskerem;mascaram,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+ethiopic,2,Teqemt,tikimt;teqemt;tekemt,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+ethiopic,3,Hedar,hidar,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+ethiopic,4,Takhsas,tahsas,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+ethiopic,5,Ter,tir;terr,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+ethiopic,6,Yakatit,yekatit,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+ethiopic,7,Magabit,megabit,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+ethiopic,8,Miyazya,miyazia;miazia,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+ethiopic,9,Genbot,ginbot,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+ethiopic,10,Sane,sene,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+ethiopic,11,Hamle,hamle,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+ethiopic,12,Nahase,nehase,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+ethiopic,13,Paguemen,pagumen;pagume,5,6,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 4; https://doi.org/10.1017/CBO9781107051119,verified
+persian,1,Farvardin,farwardin,31,31,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 14; https://doi.org/10.1017/CBO9781107051119,verified
+persian,2,Ordibehesht,urdibihisht;ordibehest,31,31,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 14; https://doi.org/10.1017/CBO9781107051119,verified
+persian,3,Khordad,khurdad,31,31,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 14; https://doi.org/10.1017/CBO9781107051119,verified
+persian,4,Tir,tir,31,31,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 14; https://doi.org/10.1017/CBO9781107051119,verified
+persian,5,Mordad,murdad;amordad,31,31,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 14; https://doi.org/10.1017/CBO9781107051119,verified
+persian,6,Shahrivar,shahriwar,31,31,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 14; https://doi.org/10.1017/CBO9781107051119,verified
+persian,7,Mehr,mihr,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 14; https://doi.org/10.1017/CBO9781107051119,verified
+persian,8,Aban,,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 14; https://doi.org/10.1017/CBO9781107051119,verified
+persian,9,Azar,adhar,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 14; https://doi.org/10.1017/CBO9781107051119,verified
+persian,10,Dey,day mah;dai,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 14; https://doi.org/10.1017/CBO9781107051119,verified
+persian,11,Bahman,,30,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 14; https://doi.org/10.1017/CBO9781107051119,verified
+persian,12,Esfand,isfand;esphand,29,30,"E. M. Reingold and N. Dershowitz, Calendrical Calculations (3rd edn, 2008)",chapter 14; https://doi.org/10.1017/CBO9781107051119,verified
+saka,1,Chaitra,caitra,30,31,"Wikipedia, Indian national calendar","section ""Calendar structure""; https://en.wikipedia.org/wiki/Indian_national_calendar",verified
+saka,2,Vaisakha,vaishakha,31,31,"Wikipedia, Indian national calendar","section ""Calendar structure""; https://en.wikipedia.org/wiki/Indian_national_calendar",verified
+saka,3,Jyaistha,jyeshtha;jyaishtha,31,31,"Wikipedia, Indian national calendar","section ""Calendar structure""; https://en.wikipedia.org/wiki/Indian_national_calendar",verified
+saka,4,Asadha,ashadha;asharha,31,31,"Wikipedia, Indian national calendar","section ""Calendar structure""; https://en.wikipedia.org/wiki/Indian_national_calendar",verified
+saka,5,Sravana,shravana,31,31,"Wikipedia, Indian national calendar","section ""Calendar structure""; https://en.wikipedia.org/wiki/Indian_national_calendar",verified
+saka,6,Bhadra,bhadrapada,31,31,"Wikipedia, Indian national calendar","section ""Calendar structure""; https://en.wikipedia.org/wiki/Indian_national_calendar",verified
+saka,7,Asvina,ashvina;aswina,30,30,"Wikipedia, Indian national calendar","section ""Calendar structure""; https://en.wikipedia.org/wiki/Indian_national_calendar",verified
+saka,8,Kartika,karttika;kartik,30,30,"Wikipedia, Indian national calendar","section ""Calendar structure""; https://en.wikipedia.org/wiki/Indian_national_calendar",verified
+saka,9,Agrahayana,margasirsa;margashirsha,30,30,"Wikipedia, Indian national calendar","section ""Calendar structure""; https://en.wikipedia.org/wiki/Indian_national_calendar",verified
+saka,10,Pausa,pausha;paush,30,30,"Wikipedia, Indian national calendar","section ""Calendar structure""; https://en.wikipedia.org/wiki/Indian_national_calendar",verified
+saka,11,Magha,magh,30,30,"Wikipedia, Indian national calendar","section ""Calendar structure""; https://en.wikipedia.org/wiki/Indian_national_calendar",verified
+saka,12,Phalguna,phalgun,30,30,"Wikipedia, Indian national calendar","section ""Calendar structure""; https://en.wikipedia.org/wiki/Indian_national_calendar",verified

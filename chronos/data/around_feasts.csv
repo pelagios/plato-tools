@@ -1,0 +1,49 @@
+phrase,kind,from,to,name,source,source_place,status,other_source,note
+eve,shift,-1,-1,the eve,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,When the feast fell on a Monday the vigil was kept on the Saturday.
+vigil,shift,-1,-1,the eve,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,When the feast fell on a Monday the vigil was kept on the Saturday.
+even,shift,-1,-1,the eve,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,When the feast fell on a Monday the vigil was kept on the Saturday.
+evyn,shift,-1,-1,the eve,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,When the feast fell on a Monday the vigil was kept on the Saturday.
+evin,shift,-1,-1,the eve,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,When the feast fell on a Monday the vigil was kept on the Saturday.
+evyne,shift,-1,-1,the eve,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,When the feast fell on a Monday the vigil was kept on the Saturday.
+vigilia,shift,-1,-1,the eve,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,When the feast fell on a Monday the vigil was kept on the Saturday.
+in vigilia,shift,-1,-1,the eve,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,When the feast fell on a Monday the vigil was kept on the Saturday.
+morrow,shift,1,1,the morrow,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+morn,shift,1,1,the morrow,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+morwe,shift,1,1,the morrow,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+morowe,shift,1,1,the morrow,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+crastinum,shift,1,1,the morrow,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+crastino,shift,1,1,the morrow,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+in crastino,shift,1,1,the morrow,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+octave,shift,7,7,the octave,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+octaves,shift,7,7,the octave,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+utas,shift,7,7,the octave,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+utaves,shift,7,7,the octave,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+within octave,shift,0,7,within the octave,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+within octaves,shift,0,7,within the octave,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+infra octaves,shift,0,7,within the octave,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+in octave,shift,7,7,the octave,"J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",p. 148; https://archive.org/details/handybookrulesa00bondgoog,verified,"N. H. Nicolas, The Chronology of History (1833), p. 100: within the seven days following",
+in octave,shift,0,7,within the octave,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,"J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889), p. 148: the eighth day itself",
+in octaves,shift,7,7,the octave,"J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",p. 148; https://archive.org/details/handybookrulesa00bondgoog,verified,"N. H. Nicolas, The Chronology of History (1833), p. 100: within the seven days following",
+in octaves,shift,0,7,within the octave,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,"J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889), p. 148: the eighth day itself",
+quindene,shift,14,14,the quindene,"J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",p. 148; https://archive.org/details/handybookrulesa00bondgoog,verified,"Of Easter the French quinzaine is a span, from eight days before to eight days after",
+quindenes,shift,14,14,the quindene,"J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",p. 148; https://archive.org/details/handybookrulesa00bondgoog,verified,"Of Easter the French quinzaine is a span, from eight days before to eight days after",
+quinzaine,shift,14,14,the quindene,"J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",p. 148; https://archive.org/details/handybookrulesa00bondgoog,verified,"Of Easter the French quinzaine is a span, from eight days before to eight days after",
+quinsime,shift,14,14,the quindene,"J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",p. 148; https://archive.org/details/handybookrulesa00bondgoog,verified,"Of Easter the French quinzaine is a span, from eight days before to eight days after",
+quindena,shift,14,14,the quindene,"J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",p. 148; https://archive.org/details/handybookrulesa00bondgoog,verified,"Of Easter the French quinzaine is a span, from eight days before to eight days after",
+quindenam,shift,14,14,the quindene,"J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",p. 148; https://archive.org/details/handybookrulesa00bondgoog,verified,"Of Easter the French quinzaine is a span, from eight days before to eight days after",
+quindesme,shift,14,14,the quindene,"J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",p. 148; https://archive.org/details/handybookrulesa00bondgoog,verified,"Of Easter the French quinzaine is a span, from eight days before to eight days after",
+three weeks,shift,21,21,three weeks,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+tres septimanas,shift,21,21,three weeks,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+tres,shift,21,21,three weeks,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+month,shift,28,28,a month,"R. H. van Gent, Days of the English law terms, from Holinshed (1587)",return days of Easter term,verified,,
+mensem,shift,28,28,a month,"R. H. van Gent, Days of the English law terms, from Holinshed (1587)",return days of Easter term,verified,,
+mense,shift,28,28,a month,"R. H. van Gent, Days of the English law terms, from Holinshed (1587)",return days of Easter term,verified,,
+five weeks,shift,35,35,five weeks,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+quinque septimanas,shift,35,35,five weeks,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+quinque,shift,35,35,five weeks,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,
+week,week,0,6,the week,,,unverified,,Taken as the week from Sunday to Saturday in which the feast fell; Easter week and Whitsun week begin with the feast.
+1 month,shift,28,28,a month,"R. H. van Gent, Days of the English law terms, from Holinshed (1587)",return days of Easter term,verified,,
+15 days,shift,14,14,the quindene,"J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",p. 148; https://archive.org/details/handybookrulesa00bondgoog,verified,"Of Easter the French quinzaine is a span, from eight days before to eight days after","In ""from Easter in fifteen days"" the first day is counted"
+xv dies,shift,14,14,the quindene,"J. J. Bond, Handy-Book of Rules and Tables for Verifying Dates (1889)",p. 148; https://archive.org/details/handybookrulesa00bondgoog,verified,"Of Easter the French quinzaine is a span, from eight days before to eight days after","In ""from Easter in fifteen days"" the first day is counted"
+8 days,shift,7,7,the octave,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,"In ""from Easter in fifteen days"" the first day is counted"
+viij dies,shift,7,7,the octave,"N. H. Nicolas, The Chronology of History (1833)",pp. 99-100; https://archive.org/details/chronologyofhist00nico_0,verified,,"In ""from Easter in fifteen days"" the first day is counted"

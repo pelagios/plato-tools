@@ -1,0 +1,798 @@
+phrase,means,kind,source,source_place,status
+mon,monday,spelling,ordinary English,,verified
+mondays,monday,spelling,ordinary English,,verified
+tue,tuesday,spelling,ordinary English,,verified
+tues,tuesday,spelling,ordinary English,,verified
+tuesdays,tuesday,spelling,ordinary English,,verified
+wed,wednesday,spelling,ordinary English,,verified
+weds,wednesday,spelling,ordinary English,,verified
+wednesdays,wednesday,spelling,ordinary English,,verified
+thu,thursday,spelling,ordinary English,,verified
+thur,thursday,spelling,ordinary English,,verified
+thurs,thursday,spelling,ordinary English,,verified
+thursdays,thursday,spelling,ordinary English,,verified
+fri,friday,spelling,ordinary English,,verified
+fridays,friday,spelling,ordinary English,,verified
+sat,saturday,spelling,ordinary English,,verified
+saturdays,saturday,spelling,ordinary English,,verified
+sun,sunday,spelling,ordinary English,,verified
+sundays,sunday,spelling,ordinary English,,verified
+die lune,monday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+dies lune,monday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+feria secunda,monday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+secunda feria,monday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+secunda sabbati,monday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+die martis,tuesday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+dies martis,tuesday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+feria tertia,tuesday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+tertia sabbati,tuesday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+die mercurii,wednesday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+dies mercurii,wednesday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+feria quarta,wednesday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+quarta sabbati,wednesday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+die jovis,thursday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+dies jovis,thursday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+feria quinta,thursday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+quinta sabbati,thursday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+die veneris,friday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+dies veneris,friday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+feria sexta,friday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+sexta sabbati,friday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+die sabbati,saturday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+dies sabbati,saturday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+die saturni,saturday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+feria septima,saturday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+septima sabbati,saturday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+sabbato,saturday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+die dominica,sunday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+dies dominica,sunday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+dies solis,sunday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+feria prima,sunday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+prima sabbati,sunday,latin,"J. E. W. Wallis, English Regnal Years and Titles (1921)",p. 86; https://archive.org/details/englishregnalyea00wall/page/n89,verified
+first,1,number,ordinary English,,verified
+primo,1,number,ordinary English,,verified
+second,2,number,ordinary English,,verified
+secundo,2,number,ordinary English,,verified
+third,3,number,ordinary English,,verified
+thrid,3,number,ordinary English,,verified
+tertio,3,number,ordinary English,,verified
+fourth,4,number,ordinary English,,verified
+quarto,4,number,ordinary English,,verified
+fifth,5,number,ordinary English,,verified
+quinto,5,number,ordinary English,,verified
+sixth,6,number,ordinary English,,verified
+sexto,6,number,ordinary English,,verified
+seventh,7,number,ordinary English,,verified
+septimo,7,number,ordinary English,,verified
+eighth,8,number,ordinary English,,verified
+octavo,8,number,ordinary English,,verified
+ninth,9,number,ordinary English,,verified
+nono,9,number,ordinary English,,verified
+tenth,10,number,ordinary English,,verified
+decimo,10,number,ordinary English,,verified
+eleventh,11,number,ordinary English,,verified
+undecimo,11,number,ordinary English,,verified
+twelfth,12,number,ordinary English,,verified
+duodecimo,12,number,ordinary English,,verified
+thirteenth,13,number,ordinary English,,verified
+fourteenth,14,number,ordinary English,,verified
+fifteenth,15,number,ordinary English,,verified
+sixteenth,16,number,ordinary English,,verified
+seventeenth,17,number,ordinary English,,verified
+eighteenth,18,number,ordinary English,,verified
+nineteenth,19,number,ordinary English,,verified
+twentieth,20,number,ordinary English,,verified
+vicesimo,20,number,ordinary English,,verified
+twenty first,21,number,ordinary English,,verified
+twenty second,22,number,ordinary English,,verified
+twenty third,23,number,ordinary English,,verified
+twenty fourth,24,number,ordinary English,,verified
+twenty fifth,25,number,ordinary English,,verified
+twenty sixth,26,number,ordinary English,,verified
+twenty seventh,27,number,ordinary English,,verified
+twenty eighth,28,number,ordinary English,,verified
+twenty ninth,29,number,ordinary English,,verified
+thirtieth,30,number,ordinary English,,verified
+tricesimo,30,number,ordinary English,,verified
+thirty first,31,number,ordinary English,,verified
+thirty second,32,number,ordinary English,,verified
+thirty third,33,number,ordinary English,,verified
+thirty fourth,34,number,ordinary English,,verified
+thirty fifth,35,number,ordinary English,,verified
+thirty sixth,36,number,ordinary English,,verified
+thirty seventh,37,number,ordinary English,,verified
+thirty eighth,38,number,ordinary English,,verified
+thirty ninth,39,number,ordinary English,,verified
+fortieth,40,number,ordinary English,,verified
+one,1,number,ordinary English,,verified
+two,2,number,ordinary English,,verified
+three,3,number,ordinary English,,verified
+four,4,number,ordinary English,,verified
+five,5,number,ordinary English,,verified
+six,6,number,ordinary English,,verified
+seven,7,number,ordinary English,,verified
+eight,8,number,ordinary English,,verified
+nine,9,number,ordinary English,,verified
+ten,10,number,ordinary English,,verified
+eleven,11,number,ordinary English,,verified
+twelve,12,number,ordinary English,,verified
+st,saint,spelling,ordinary English,,verified
+saynt,saint,spelling,ordinary English,,verified
+seynt,saint,spelling,ordinary English,,verified
+seint,saint,spelling,ordinary English,,verified
+sent,saint,spelling,ordinary English,,verified
+sainte,saint,spelling,ordinary English,,verified
+saints,saint,spelling,ordinary English,,verified
+ss,saint,spelling,ordinary English,,verified
+sts,saint,spelling,ordinary English,,verified
+sancti,saint,spelling,ordinary English,,verified
+sancte,saint,spelling,ordinary English,,verified
+sanctus,saint,spelling,ordinary English,,verified
+sancta,saint,spelling,ordinary English,,verified
+sanctorum,saint,spelling,ordinary English,,verified
+beati,saint,spelling,ordinary English,,verified
+beate,saint,spelling,ordinary English,,verified
+blessed virgin mary,mary,spelling,ordinary English,,verified
+blessed virgin saint mary,mary,spelling,ordinary English,,verified
+blessed virgin,mary,spelling,ordinary English,,verified
+blessed mary virgin,mary,spelling,ordinary English,,verified
+blessed mary,mary,spelling,ordinary English,,verified
+virgin mary,mary,spelling,ordinary English,,verified
+holy virgin mary,mary,spelling,ordinary English,,verified
+our lady,mary,spelling,ordinary English,,verified
+bvm,mary,spelling,ordinary English,,verified
+b v m,mary,spelling,ordinary English,,verified
+mary virgin,mary,spelling,ordinary English,,verified
+beate marie virginis,mary,spelling,ordinary English,,verified
+marie virginis,mary,spelling,ordinary English,,verified
+our blessed lady,mary,spelling,ordinary English,,verified
+ascension of our lord,ascension,spelling,ordinary English,,verified
+xpi,christi,spelling,ordinary English,,verified
+christi,christi,spelling,ordinary English,,verified
+edw,edward,abbreviation,ordinary English,,verified
+ed,edward,abbreviation,ordinary English,,verified
+edwd,edward,abbreviation,ordinary English,,verified
+edwardi,edward,abbreviation,ordinary English,,verified
+edwardus,edward,abbreviation,ordinary English,,verified
+hen,henry,abbreviation,ordinary English,,verified
+henrici,henry,abbreviation,ordinary English,,verified
+henricus,henry,abbreviation,ordinary English,,verified
+harry,henry,abbreviation,ordinary English,,verified
+ric,richard,abbreviation,ordinary English,,verified
+rich,richard,abbreviation,ordinary English,,verified
+ricardi,richard,abbreviation,ordinary English,,verified
+chas,charles,abbreviation,ordinary English,,verified
+cha,charles,abbreviation,ordinary English,,verified
+car,charles,abbreviation,ordinary English,,verified
+caroli,charles,abbreviation,ordinary English,,verified
+jas,james,abbreviation,ordinary English,,verified
+jac,james,abbreviation,ordinary English,,verified
+jacobi primi,james,abbreviation,ordinary English,,verified
+geo,george,abbreviation,ordinary English,,verified
+georgii regis,george,abbreviation,ordinary English,,verified
+wm,william,abbreviation,ordinary English,,verified
+will,william,abbreviation,ordinary English,,verified
+gul,william,abbreviation,ordinary English,,verified
+gulielmi,william,abbreviation,ordinary English,,verified
+eliz,elizabeth,abbreviation,ordinary English,,verified
+elizabethe,elizabeth,abbreviation,ordinary English,,verified
+phil,philip,abbreviation,ordinary English,,verified
+philippi,philip,abbreviation,ordinary English,,verified
+vict,victoria,abbreviation,ordinary English,,verified
+primi,1,number,ordinary English,,verified
+secundi,2,number,ordinary English,,verified
+tertii,3,number,ordinary English,,verified
+tercii,3,number,ordinary English,,verified
+tertij,3,number,ordinary English,,verified
+tercij,3,number,ordinary English,,verified
+quarti,4,number,ordinary English,,verified
+quinti,5,number,ordinary English,,verified
+sexti,6,number,ordinary English,,verified
+septimi,7,number,ordinary English,,verified
+octavi,8,number,ordinary English,,verified
+octabis,octaves,latin,ordinary English,,verified
+octabas,octaves,latin,ordinary English,,verified
+after the conquest,,style,"J. E. W. Wallis, English Regnal Years and Titles (1921)",chapter on royal styles; https://archive.org/details/englishregnalyea00wall,verified
+after conquest,,style,"J. E. W. Wallis, English Regnal Years and Titles (1921)",chapter on royal styles; https://archive.org/details/englishregnalyea00wall,verified
+post conquestum,,style,"J. E. W. Wallis, English Regnal Years and Titles (1921)",chapter on royal styles; https://archive.org/details/englishregnalyea00wall,verified
+from the conquest,,style,"J. E. W. Wallis, English Regnal Years and Titles (1921)",chapter on royal styles; https://archive.org/details/englishregnalyea00wall,verified
+a conquestu,,style,"J. E. W. Wallis, English Regnal Years and Titles (1921)",chapter on royal styles; https://archive.org/details/englishregnalyea00wall,verified
+a conquesto,,style,"J. E. W. Wallis, English Regnal Years and Titles (1921)",chapter on royal styles; https://archive.org/details/englishregnalyea00wall,verified
+et,and,latin,ordinary English,,verified
+post,after,latin,ordinary English,,verified
+proxima post,after,latin,ordinary English,,verified
+proximo post,after,latin,ordinary English,,verified
+prox post,after,latin,ordinary English,,verified
+ante,before,latin,ordinary English,,verified
+befor,before,spelling,ordinary English,,verified
+bifore,before,spelling,ordinary English,,verified
+afore,before,spelling,ordinary English,,verified
+afor,before,spelling,ordinary English,,verified
+aftir,after,spelling,ordinary English,,verified
+aftyr,after,spelling,ordinary English,,verified
+aftre,after,spelling,ordinary English,,verified
+eftir,after,spelling,ordinary English,,verified
+nexte,next,spelling,ordinary English,,verified
+nexst,next,spelling,ordinary English,,verified
+neste,next,spelling,ordinary English,,verified
+yere,year,spelling,ordinary English,,verified
+yeere,year,spelling,ordinary English,,verified
+yeare,year,spelling,ordinary English,,verified
+anno,year,spelling,ordinary English,,verified
+daye,day,spelling,ordinary English,,verified
+daie,day,spelling,ordinary English,,verified
+dai,day,spelling,ordinary English,,verified
+fest,feast,spelling,ordinary English,,verified
+feste,feast,spelling,ordinary English,,verified
+festum,feast,spelling,ordinary English,,verified
+festo,feast,spelling,ordinary English,,verified
+festi,feast,spelling,ordinary English,,verified
+festival,feast,spelling,ordinary English,,verified
+wyke,week,spelling,ordinary English,,verified
+weke,week,spelling,ordinary English,,verified
+woke,week,spelling,ordinary English,,verified
+kal,kalends,latin,ordinary English,,verified
+kalends,kalends,latin,ordinary English,,verified
+calends,kalends,latin,ordinary English,,verified
+kalendas,kalends,latin,ordinary English,,verified
+kalendis,kalends,latin,ordinary English,,verified
+kalend,kalends,latin,ordinary English,,verified
+kalendae,kalends,latin,ordinary English,,verified
+cal,kalends,latin,ordinary English,,verified
+non,nones,latin,ordinary English,,verified
+nonas,nones,latin,ordinary English,,verified
+nonis,nones,latin,ordinary English,,verified
+id,ides,latin,ordinary English,,verified
+idus,ides,latin,ordinary English,,verified
+idibus,ides,latin,ordinary English,,verified
+prid,pridie,latin,ordinary English,,verified
+pridie,pridie,latin,ordinary English,,verified
+januarii,january,latin,ordinary Latin,,verified
+januarij,january,latin,ordinary Latin,,verified
+februarii,february,latin,ordinary Latin,,verified
+februarij,february,latin,ordinary Latin,,verified
+martii,march,latin,ordinary Latin,,verified
+martij,march,latin,ordinary Latin,,verified
+marcii,march,latin,ordinary Latin,,verified
+marcij,march,latin,ordinary Latin,,verified
+aprilis,april,latin,ordinary Latin,,verified
+maii,may,latin,ordinary Latin,,verified
+maij,may,latin,ordinary Latin,,verified
+junii,june,latin,ordinary Latin,,verified
+junij,june,latin,ordinary Latin,,verified
+julii,july,latin,ordinary Latin,,verified
+julij,july,latin,ordinary Latin,,verified
+augusti,august,latin,ordinary Latin,,verified
+septembris,september,latin,ordinary Latin,,verified
+octobris,october,latin,ordinary Latin,,verified
+novembris,november,latin,ordinary Latin,,verified
+decembris,december,latin,ordinary Latin,,verified
+nativitas,nativity,latin,ordinary Latin,,verified
+nativitatis,nativity,latin,ordinary Latin,,verified
+nativitate,nativity,latin,ordinary Latin,,verified
+purificatio,purification,latin,ordinary Latin,,verified
+purificationis,purification,latin,ordinary Latin,,verified
+purificatione,purification,latin,ordinary Latin,,verified
+assumptio,assumption,latin,ordinary Latin,,verified
+assumptionis,assumption,latin,ordinary Latin,,verified
+assumpcionis,assumption,latin,ordinary Latin,,verified
+annunciatio,annunciation,latin,ordinary Latin,,verified
+annunciationis,annunciation,latin,ordinary Latin,,verified
+annunciacionis,annunciation,latin,ordinary Latin,,verified
+conceptio,conception,latin,ordinary Latin,,verified
+conceptionis,conception,latin,ordinary Latin,,verified
+translatio,translation,latin,ordinary Latin,,verified
+translationis,translation,latin,ordinary Latin,,verified
+translacionis,translation,latin,ordinary Latin,,verified
+conversio,conversion,latin,ordinary Latin,,verified
+conversionis,conversion,latin,ordinary Latin,,verified
+exaltatio,exaltation,latin,ordinary Latin,,verified
+exaltationis,exaltation,latin,ordinary Latin,,verified
+inventio,invention,latin,ordinary Latin,,verified
+inventionis,invention,latin,ordinary Latin,,verified
+ascensio,ascension,latin,ordinary Latin,,verified
+ascensionis,ascension,latin,ordinary Latin,,verified
+ascencionis,ascension,latin,ordinary Latin,,verified
+decollatio,decollation,latin,ordinary Latin,,verified
+decollationis,decollation,latin,ordinary Latin,,verified
+beate marie,mary,latin,ordinary Latin,,verified
+marie,mary,latin,ordinary Latin,,verified
+sancte marie,mary,latin,ordinary Latin,,verified
+johannis,john,latin,ordinary Latin,,verified
+johannes,john,latin,ordinary Latin,,verified
+baptiste,baptist,latin,ordinary Latin,,verified
+evangeliste,evangelist,latin,ordinary Latin,,verified
+petri,peter,latin,ordinary Latin,,verified
+pauli,paul,latin,ordinary Latin,,verified
+michaelis,michael,latin,ordinary Latin,,verified
+epiphanie,epiphany,latin,ordinary Latin,,verified
+apostoli,apostle,latin,ordinary Latin,,verified
+apostolorum,apostle,latin,ordinary Latin,,verified
+martiris,martyr,latin,ordinary Latin,,verified
+martyris,martyr,latin,ordinary Latin,,verified
+episcopi,bishop,latin,ordinary Latin,,verified
+apostles,apostle,spelling,ordinary Latin,,verified
+sancte crucis,holy cross,latin,ordinary Latin,,verified
+crucis,holy cross,latin,ordinary Latin,,verified
+munday,monday,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+eestern,easter,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+estern,easter,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+esterne,easter,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+ester,easter,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+eastern,easter,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+sonday,sunday,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+tewisday,tuesday,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+tewysday,tuesday,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+twesday,tuesday,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+poule,paul,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+bertylmwes,bartholomew,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+bertylmwe,bartholomew,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+michellmes,michaelmas,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+relec,relic,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+relik,relic,spelling,"J. Gairdner, The Paston Letters, vol. 2 (1896)",letters of 1461 to 1470; https://archive.org/details/pastonletters02gairiala,verified
+a die,from,latin,ordinary Latin,,verified
+a festo,from,latin,ordinary Latin,,verified
+unum mensem,1 month,latin,ordinary Latin,,verified
+hilarii,hilary,latin,ordinary Latin,,verified
+hillarii,hilary,latin,ordinary Latin,,verified
+hillary,hilary,spelling,ordinary Latin,,verified
+scaccarii,exchequer,latin,ordinary Latin,,verified
+scaccario,exchequer,latin,ordinary Latin,,verified
+stilo novo,newstyle,style,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",p. 270; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+stylo novo,newstyle,style,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",p. 270; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+stilo reformato,newstyle,style,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",p. 270; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+stilo correcto,newstyle,style,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",p. 270; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+stilo gregoriano,newstyle,style,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",p. 270; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+selon le calendrier nouveau,newstyle,style,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",p. 270; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+stilo veteri,oldstyle,style,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",p. 270; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+stilo vetere,oldstyle,style,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",p. 270; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+stylo veteri,oldstyle,style,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",p. 270; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+stilo antiquo,oldstyle,style,"F. K. Ginzel, Handbuch der mathematischen und technischen Chronologie, vol. 3 (1914)",p. 270; https://archive.org/details/handbuchdermathe03ginzuoft,verified
+new style,newstyle,style,ordinary English,,verified
+n s,newstyle,style,ordinary English,,verified
+gregorian calendar,newstyle,style,ordinary English,,verified
+new stile,newstyle,style,ordinary English,,verified
+old style,oldstyle,style,ordinary English,,verified
+o s,oldstyle,style,ordinary English,,verified
+julian calendar,oldstyle,style,ordinary English,,verified
+old stile,oldstyle,style,ordinary English,,verified
+indictione,indiction,latin,ordinary Latin,,verified
+indictionis,indiction,latin,ordinary Latin,,verified
+indictio,indiction,latin,ordinary Latin,,verified
+indict,indiction,latin,ordinary Latin,,verified
+ind,indiction,latin,ordinary Latin,,verified
+die,day,latin,ordinary Latin,,verified
+pontificatus nostri anno,year,latin,ordinary Latin,,verified
+anno pontificatus,year,latin,ordinary Latin,,verified
+pontificatus nostri,year,latin,ordinary Latin,,verified
+pontificatus,year,latin,ordinary Latin,,verified
+pontificate,year,latin,ordinary Latin,,verified
+pape,pope,latin,ordinary Latin,,verified
+papa,pope,latin,ordinary Latin,,verified
+of scotland,scotland,realm,ordinary English and Latin,,verified
+king of scots,scotland,realm,ordinary English and Latin,,verified
+scottorum,scotland,realm,ordinary English and Latin,,verified
+scotorum,scotland,realm,ordinary English and Latin,,verified
+regis scotie,scotland,realm,ordinary English and Latin,,verified
+of france,france,realm,ordinary English and Latin,,verified
+francorum,france,realm,ordinary English and Latin,,verified
+king of the french,france,realm,ordinary English and Latin,,verified
+of england,england,realm,ordinary English and Latin,,verified
+namely,to wit,phrase,Calendar of Inquisitions Post Mortem,wording found by a trial on the printed volumes,verified
+that is to say,to wit,phrase,ordinary English,,verified
+viz,to wit,phrase,ordinary English,,verified
+videlicet,to wit,latin,ordinary Latin,,verified
+whitsunweek,whitsun week,spelling,Calendar of Inquisitions Post Mortem,wording found by a trial on the printed volumes,verified
+martin in november,martinmas,feast,Calendar of Inquisitions Post Mortem,wording found by a trial on the printed volumes,verified
+introeunte,intrante,latin,"N. H. Nicolas, The Chronology of History (1833)",p. 32 note; https://archive.org/details/chronologyofhist00nico_0,verified
+ineunte,intrante,latin,ordinary Latin,,verified
+stante,exeunte,latin,"N. H. Nicolas, The Chronology of History (1833)",p. 32 note; https://archive.org/details/chronologyofhist00nico_0,verified
+instante,exeunte,latin,"N. H. Nicolas, The Chronology of History (1833)",p. 32 note; https://archive.org/details/chronologyofhist00nico_0,verified
+astante,exeunte,latin,"N. H. Nicolas, The Chronology of History (1833)",p. 32 note; https://archive.org/details/chronologyofhist00nico_0,verified
+restante,exeunte,latin,"N. H. Nicolas, The Chronology of History (1833)",p. 32 note; https://archive.org/details/chronologyofhist00nico_0,verified
+exitus,exeunte,latin,"N. H. Nicolas, The Chronology of History (1833)",p. 32 note; https://archive.org/details/chronologyofhist00nico_0,verified
+bennet,benedict,spelling,Calendar of Inquisitions Post Mortem,wording in the printed volumes,verified
+benet,benedict,spelling,Calendar of Inquisitions Post Mortem,wording in the printed volumes,verified
+sunday when quasimodo,quasimodo,phrase,Calendar of Inquisitions Post Mortem,wording in the printed volumes,verified
+sunday when letare,letare,phrase,Calendar of Inquisitions Post Mortem,wording in the printed volumes,verified
+is sung,,phrase,Calendar of Inquisitions Post Mortem,wording in the printed volumes,verified
+middle of lent,midlent,phrase,Calendar of Inquisitions Post Mortem,wording in the printed volumes,verified
+saint mary virgin,mary,phrase,Calendar of Inquisitions Post Mortem,wording in the printed volumes,verified
+saint mary the virgin,mary,phrase,Calendar of Inquisitions Post Mortem,wording in the printed volumes,verified
+mary the virgin,mary,phrase,Calendar of Inquisitions Post Mortem,wording in the printed volumes,verified
+commencement,beginning,phrase,Calendar of Inquisitions Post Mortem,wording in the printed volumes,verified
+prima,1,latin,ordinary Latin,,verified
+secunda,2,latin,ordinary Latin,,verified
+tertia,3,latin,ordinary Latin,,verified
+quarta,4,latin,ordinary Latin,,verified
+quinta,5,latin,ordinary Latin,,verified
+sexta,6,latin,ordinary Latin,,verified
+septima,7,latin,ordinary Latin,,verified
+decima,10,latin,ordinary Latin,,verified
+undecima,11,latin,ordinary Latin,,verified
+duodecima,12,latin,ordinary Latin,,verified
+tercio,3,latin,ordinary Latin,,verified
+tercia,3,latin,ordinary Latin,,verified
+tertio decimo,13,latin,ordinary Latin,,verified
+tertia decima,13,latin,ordinary Latin,,verified
+quarto decimo,14,latin,ordinary Latin,,verified
+quarta decima,14,latin,ordinary Latin,,verified
+quinto decimo,15,latin,ordinary Latin,,verified
+quinta decima,15,latin,ordinary Latin,,verified
+sexto decimo,16,latin,ordinary Latin,,verified
+sexta decima,16,latin,ordinary Latin,,verified
+januario,january,latin,ordinary Latin,,verified
+februario,february,latin,ordinary Latin,,verified
+martio,march,latin,ordinary Latin,,verified
+aprili,april,latin,ordinary Latin,,verified
+maio,may,latin,ordinary Latin,,verified
+junio,june,latin,ordinary Latin,,verified
+julio,july,latin,ordinary Latin,,verified
+augusto,august,latin,ordinary Latin,,verified
+septembri,september,latin,ordinary Latin,,verified
+octobri,october,latin,ordinary Latin,,verified
+novembri,november,latin,ordinary Latin,,verified
+decembri,december,latin,ordinary Latin,,verified
+ianuarii,january,latin,ordinary Latin,,verified
+ianuarij,january,latin,ordinary Latin,,verified
+ianuario,january,latin,ordinary Latin,,verified
+ianr,january,latin,ordinary Latin,,verified
+ianu,january,latin,ordinary Latin,,verified
+januar,january,latin,ordinary Latin,,verified
+febr,february,latin,ordinary Latin,,verified
+februar,february,latin,ordinary Latin,,verified
+marc,march,latin,ordinary Latin,,verified
+aprl,april,latin,ordinary Latin,,verified
+mai,may,latin,ordinary Latin,,verified
+iunii,june,latin,ordinary Latin,,verified
+iunij,june,latin,ordinary Latin,,verified
+iunio,june,latin,ordinary Latin,,verified
+iun,june,latin,ordinary Latin,,verified
+iulii,july,latin,ordinary Latin,,verified
+iulij,july,latin,ordinary Latin,,verified
+iulio,july,latin,ordinary Latin,,verified
+iul,july,latin,ordinary Latin,,verified
+augustii,august,latin,ordinary Latin,,verified
+augustij,august,latin,ordinary Latin,,verified
+septembr,september,latin,ordinary Latin,,verified
+octobr,october,latin,ordinary Latin,,verified
+nouembris,november,latin,ordinary Latin,,verified
+nouembri,november,latin,ordinary Latin,,verified
+nouembr,november,latin,ordinary Latin,,verified
+novembr,november,latin,ordinary Latin,,verified
+decembr,december,latin,ordinary Latin,,verified
+mensis vero,,latin,ordinary Latin,,verified
+vero,,latin,ordinary Latin,,verified
+ejusdem,,latin,ordinary Latin,,verified
+eiusdem,,latin,ordinary Latin,,verified
+mensis,,latin,ordinary Latin,,verified
+nostri,our,latin,ordinary Latin,,verified
+nostro,our,latin,ordinary Latin,,verified
+nostra,our,latin,ordinary Latin,,verified
+nostre,our,latin,ordinary Latin,,verified
+anno incarnationis dominice,year,latin,ordinary Latin,,verified
+anno dominice incarnationis,year,latin,ordinary Latin,,verified
+anno ab incarnatione domini,year,latin,ordinary Latin,,verified
+anno incarnationis domini,year,latin,ordinary Latin,,verified
+dat,given,latin,ordinary Latin,,verified
+datum,given,latin,ordinary Latin,,verified
+data,given,latin,ordinary Latin,,verified
+datis,given,latin,ordinary Latin,,verified
+actum,given,latin,ordinary Latin,,verified
+acta,given,latin,ordinary Latin,,verified
+apud,at,latin,ordinary Latin,,verified
+annunciationem,annunciation,latin,ordinary Latin,,verified
+annunciacionem,annunciation,latin,ordinary Latin,,verified
+assumptionem,assumption,latin,ordinary Latin,,verified
+assumpcionem,assumption,latin,ordinary Latin,,verified
+conceptionem,conception,latin,ordinary Latin,,verified
+concepcionem,conception,latin,ordinary Latin,,verified
+decollationem,decollation,latin,ordinary Latin,,verified
+decollacionem,decollation,latin,ordinary Latin,,verified
+exaltationem,exaltation,latin,ordinary Latin,,verified
+exaltacionem,exaltation,latin,ordinary Latin,,verified
+inventionem,invention,latin,ordinary Latin,,verified
+invencionem,invention,latin,ordinary Latin,,verified
+purificationem,purification,latin,ordinary Latin,,verified
+purificacionem,purification,latin,ordinary Latin,,verified
+translationem,translation,latin,ordinary Latin,,verified
+translacionem,translation,latin,ordinary Latin,,verified
+nativitatem,nativity,latin,ordinary Latin,,verified
+ascensionem,ascension,latin,ordinary Latin,,verified
+ascencionem,ascension,latin,ordinary Latin,,verified
+epiphaniam,epiphany,latin,ordinary Latin,,verified
+lan de grace,year,french,ordinary French,,verified
+lan,year,french,ordinary French,,verified
+an de grace,year,french,ordinary French,,verified
+jour,day,french,ordinary French,,verified
+jours,day,french,ordinary French,,verified
+de nostre regne,,french,ordinary French,,verified
+de notre regne,,french,ordinary French,,verified
+du,of,french,ordinary French,,verified
+janvier,january,french,ordinary French,,verified
+fevrier,february,french,ordinary French,,verified
+mars,march,french,ordinary French,,verified
+avril,april,french,ordinary French,,verified
+davril,april,french,ordinary French,,verified
+juin,june,french,ordinary French,,verified
+juillet,july,french,ordinary French,,verified
+aoust,august,french,ordinary French,,verified
+daoust,august,french,ordinary French,,verified
+daout,august,french,ordinary French,,verified
+septembre,september,french,ordinary French,,verified
+octobre,october,french,ordinary French,,verified
+doctobre,october,french,ordinary French,,verified
+novembre,november,french,ordinary French,,verified
+decembre,december,french,ordinary French,,verified
+donne,given,french,ordinary French,,verified
+fait,given,french,ordinary French,,verified
+dia,day,spanish,ordinary Spanish,,verified
+dias,days,spanish,ordinary Spanish,,verified
+anos,,spanish,ordinary Spanish,,verified
+annos,,spanish,ordinary Spanish,,verified
+dada,given,spanish,ordinary Spanish,,verified
+fecha,given,spanish,ordinary Spanish,,verified
+enero,january,spanish,ordinary Spanish,,verified
+henero,january,spanish,ordinary Spanish,,verified
+febrero,february,spanish,ordinary Spanish,,verified
+hebrero,february,spanish,ordinary Spanish,,verified
+marzo,march,spanish,ordinary Spanish,,verified
+abril,april,spanish,ordinary Spanish,,verified
+mayo,may,spanish,ordinary Spanish,,verified
+agosto,august,spanish,ordinary Spanish,,verified
+septiembre,september,spanish,ordinary Spanish,,verified
+setiembre,september,spanish,ordinary Spanish,,verified
+octubre,october,spanish,ordinary Spanish,,verified
+noviembre,november,spanish,ordinary Spanish,,verified
+diciembre,december,spanish,ordinary Spanish,,verified
+dizienbre,december,spanish,ordinary Spanish,,verified
+hera,era,spanish,ordinary Spanish,,verified
+this,,phrase,ordinary English,,verified
+anno regni nostri,year,latin,ordinary Latin,,verified
+anno vero regni nostri,year,latin,ordinary Latin,,verified
+regni nostri,,latin,ordinary Latin,,verified
+sub testimonio magni sigilli nostri,,latin,ordinary Latin,,verified
+sub testimonio magni sigilli,,latin,ordinary Latin,,verified
+sub magno sigillo nostro,,latin,ordinary Latin,,verified
+sub magno sigillo,,latin,ordinary Latin,,verified
+sub sigillo nostro,,latin,ordinary Latin,,verified
+sub sigillis nostris,,latin,ordinary Latin,,verified
+sanctum,saint,latin,ordinary Latin,,verified
+sancto,saint,latin,ordinary Latin,,verified
+sanctam,saint,latin,ordinary Latin,,verified
+le,the,french,ordinary French,,verified
+les,the,french,ordinary French,,verified
+el rey lo mando,,spanish,ordinary Spanish,,verified
+por mandado del rey,,spanish,ordinary Spanish,,verified
+ph,philip,abbreviation,ordinary English,,verified
+ap s,at saint,latin,ordinary Latin,,verified
+alexandri,alexander,latin,ordinary Latin,,verified
+roberti,robert,latin,ordinary Latin,,verified
+jacobi,james,latin,ordinary Latin,,verified
+davidis,david,latin,ordinary Latin,,verified
+malcolmi,malcolm,latin,ordinary Latin,,verified
+willelmi,william,latin,ordinary Latin,,verified
+willielmi,william,latin,ordinary Latin,,verified
+ludovici,louis,latin,ordinary Latin,,verified
+ludowici,louis,latin,ordinary Latin,,verified
+francisci,francis,latin,ordinary Latin,,verified
+jour de,day,french,ordinary French,,verified
+jours de,day,french,ordinary French,,verified
+dia de,day,spanish,ordinary Spanish,,verified
+dias de,day,spanish,ordinary Spanish,,verified
+friderici,frederick,latin,ordinary Latin,,verified
+frederici,frederick,latin,ordinary Latin,,verified
+friderico,frederick,latin,ordinary Latin,,verified
+frederico,frederick,latin,ordinary Latin,,verified
+heinrici,henry,latin,ordinary Latin,,verified
+henrico,henry,latin,ordinary Latin,,verified
+heinrico,henry,latin,ordinary Latin,,verified
+ottonis,otto,latin,ordinary Latin,,verified
+conradi,conrad,latin,ordinary Latin,,verified
+chunradi,conrad,latin,ordinary Latin,,verified
+chuonradi,conrad,latin,ordinary Latin,,verified
+cuonradi,conrad,latin,ordinary Latin,,verified
+rudolfi,rudolf,latin,ordinary Latin,,verified
+rudolphi,rudolf,latin,ordinary Latin,,verified
+alberti,albert,latin,ordinary Latin,,verified
+lotharii,lothar,latin,ordinary Latin,,verified
+sigismundi,sigismund,latin,ordinary Latin,,verified
+ferdinandi,ferdinand,latin,ordinary Latin,,verified
+maximiliani,maximilian,latin,ordinary Latin,,verified
+eius,,latin,ordinary Latin,,verified
+ipsius,,latin,ordinary Latin,,verified
+autem,,latin,ordinary Latin,,verified
+domni,,latin,ordinary Latin,,verified
+regni eius,,latin,ordinary Latin,,verified
+regni sui,,latin,ordinary Latin,,verified
+regni ipsius,,latin,ordinary Latin,,verified
+regni vero nostri,,latin,ordinary Latin,,verified
+romani regni,,latin,ordinary Latin,,verified
+romani regni ipsius,,latin,ordinary Latin,,verified
+emperor,empire,realm,ordinary English and Latin,,verified
+imperatoris,empire,realm,ordinary English and Latin,,verified
+imperatore,empire,realm,ordinary English and Latin,,verified
+romanorum,empire,realm,ordinary English and Latin,,verified
+of the romans,empire,realm,ordinary English and Latin,,verified
+of germany,empire,realm,ordinary English and Latin,,verified
+of the holy roman empire,empire,realm,ordinary English and Latin,,verified
+imperii,imperial,count,ordinary English and Latin,,verified
+inperii,imperial,count,ordinary English and Latin,,verified
+romani imperii,imperial,count,ordinary English and Latin,,verified
+as emperor,imperial,count,ordinary English and Latin,,verified
+regni sicilie,sicilian,count,ordinary English and Latin,,verified
+regni siciliae,sicilian,count,ordinary English and Latin,,verified
+regni vero sicilie,sicilian,count,ordinary English and Latin,,verified
+regni vero siciliae,sicilian,count,ordinary English and Latin,,verified
+sicilie vero,sicilian,count,ordinary English and Latin,,verified
+siciliae vero,sicilian,count,ordinary English and Latin,,verified
+regni ierusalem,jerusalem,count,ordinary English and Latin,,verified
+regni hungarie,hungarian,count,ordinary English and Latin,,verified
+hungarie,hungarian,count,ordinary English and Latin,,verified
+regni bohemie,bohemian,count,ordinary English and Latin,,verified
+bohemie,bohemian,count,ordinary English and Latin,,verified
+regni romani,,latin,ordinary Latin,,verified
+as king,main,count,ordinary English,,verified
+temp,reign of,phrase,"I. H. Jeayes, Charters and Muniments of the Gresley Family (1895)","pp. 3-4, nos. 4 to 7: Temp. Hen. II; https://archive.org/details/cu31924029786286",verified
+tempore,reign of,phrase,ordinary Latin,,verified
+iour,day,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+iours,day,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+iour de,day,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+jour du mois de,day,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+iour du mois de,day,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+jour du mois daoust,day august,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+jour du mois daout,day august,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+jour du mois doctobre,day october,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+jour du mois davril,day april,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+jour du moys de,day,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+jour ou mois de,day,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+du mois de,,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+du moys de,,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+iuin,june,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+iuillet,july,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+ianuier,january,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+feurier,february,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+febvrier,february,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+auril,april,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+dauril,april,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+nouembre,november,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+henri,henry,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+francois,francis,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+philippe,philip,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+ier,i,french,forms in tests/real_dates/france.csv and ordinary French,,verified
+ultimo die,last day,latin,ordinary Latin,,verified
+die ultimo,last day,latin,ordinary Latin,,verified
+ultimo dies,last day,latin,ordinary Latin,,verified
+ultimo diem,last day,latin,ordinary Latin,,verified
+ultima die,last day,latin,ordinary Latin,,verified
+die ultima,last day,latin,ordinary Latin,,verified
+ultima dies,last day,latin,ordinary Latin,,verified
+ultima diem,last day,latin,ordinary Latin,,verified
+ultimus die,last day,latin,ordinary Latin,,verified
+die ultimus,last day,latin,ordinary Latin,,verified
+ultimus dies,last day,latin,ordinary Latin,,verified
+ultimus diem,last day,latin,ordinary Latin,,verified
+ultimum die,last day,latin,ordinary Latin,,verified
+die ultimum,last day,latin,ordinary Latin,,verified
+ultimum dies,last day,latin,ordinary Latin,,verified
+ultimum diem,last day,latin,ordinary Latin,,verified
+penultimo die,penultimate day,latin,ordinary Latin,,verified
+die penultimo,penultimate day,latin,ordinary Latin,,verified
+penultimo dies,penultimate day,latin,ordinary Latin,,verified
+penultimo diem,penultimate day,latin,ordinary Latin,,verified
+penultima die,penultimate day,latin,ordinary Latin,,verified
+die penultima,penultimate day,latin,ordinary Latin,,verified
+penultima dies,penultimate day,latin,ordinary Latin,,verified
+penultima diem,penultimate day,latin,ordinary Latin,,verified
+penultimus die,penultimate day,latin,ordinary Latin,,verified
+die penultimus,penultimate day,latin,ordinary Latin,,verified
+penultimus dies,penultimate day,latin,ordinary Latin,,verified
+penultimus diem,penultimate day,latin,ordinary Latin,,verified
+penultimum die,penultimate day,latin,ordinary Latin,,verified
+die penultimum,penultimate day,latin,ordinary Latin,,verified
+penultimum dies,penultimate day,latin,ordinary Latin,,verified
+penultimum diem,penultimate day,latin,ordinary Latin,,verified
+penultieme,penultimate,french,ordinary French,,verified
+penultiesme,penultimate,french,ordinary French,,verified
+penultime,penultimate,french,ordinary French,,verified
+dernier,last,french,ordinary French,,verified
+derrenier,last,french,ordinary French,,verified
+derniere,last,french,ordinary French,,verified
+last day but 1,penultimate day,number,ordinary English,,verified
+last day but one,penultimate day,number,ordinary English,,verified
+de france,of france,french,ordinary French,,verified
+roi de france,king of france,french,ordinary French,,verified
+que el rey don,king,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+quel rey don,king,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+que el rey d,king,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+que el rey sobredicho regno,king,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+que regno,king,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+que nos regnamos,king,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+en que el rey sobredicho regno,king,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+el anno,year,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+el ano,year,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+ano,year,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+anno que,year,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+en el ano,year,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+en el anno,year,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+dias andados del mes de,day,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+dias andados de,day,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+dia andados del mes de,day,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+andados del mes de,day,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+andados de,day,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+lunes,monday,spanish,ordinary Spanish,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+martes,tuesday,spanish,ordinary Spanish,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+miercoles,wednesday,spanish,ordinary Spanish,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+jueves,thursday,spanish,ordinary Spanish,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+viernes,friday,spanish,ordinary Spanish,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+sabado,saturday,spanish,ordinary Spanish,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+domingo,sunday,spanish,ordinary Spanish,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+marco,march,spanish,ordinary Spanish,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+regno,,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+alffonso,alfonso,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+alphonso,alfonso,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+alfonsi,alfonso,spanish,"the charters of Alfonso X in Memorial histórico español, vol. 1 (1851)","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+of castile,castile,realm,ordinary English and Latin,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+of portugal,portugal,realm,ordinary English and Latin,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+of sicily,sicily,realm,ordinary English and Latin,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+of naples,sicily,realm,ordinary English and Latin,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+of hungary,hungary,realm,ordinary English and Latin,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+of bohemia,bohemia,realm,ordinary English and Latin,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+regis sicilie,sicily,realm,ordinary English and Latin,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+regis siciliae,sicily,realm,ordinary English and Latin,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+rege sicilie,sicily,realm,ordinary English and Latin,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+rege siciliae,sicily,realm,ordinary English and Latin,"the clauses in tests/real_dates, south.csv and hungary.csv",verified
+an,year,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+an regni nostri,year,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+regnante domino,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+regnante rege d,king,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+regnante rege,king,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+regnante,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+gloriosissimo rege,king,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+gloriosissimo,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+gloriosissimi,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+excellentissimi regis,king,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+excellentissimi,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+magnifici et gloriosissimi,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+magnifici,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+dei gratia,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+semper augusto,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+regni ejus,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+domini nostri,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+domino nostro,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+facta fuit carta hec,given,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+facta carta,given,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+hactum,given,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+madii,may,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+maias,may,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+junias,june,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+ianuar,january,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+cp imp,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+cp,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+regni autem nostri,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+regni autem,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+similiter,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+cp imp dn,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+dn,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+ian,january,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+en el,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+dada en,given at,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+fecha en,given at,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+fecho en,given at,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+quinte indicion,5 indiction,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+de la,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+et rege sicilie gloriosissimo,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+constantinopoli,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+imp dn,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+imp,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+pp aug,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+pp a,,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+k mai,kalends may,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+k iun,kalends june,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+k ianuar,kalends january,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+d kal,kalends,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+willelmi regis,king william,latin,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+luitime an,8 year,french,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+jor,day,french,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+lincarnation nostre segneur,,french,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
+de nostre segneur,,french,"K. A. Kehr, Die Urkunden der normannisch-sicilischen Könige (1902), and other printed acts","the clauses in tests/real_dates, south.csv and hungary.csv",verified
