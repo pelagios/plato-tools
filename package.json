@@ -42,7 +42,7 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
-    "@fontsource/alegreya": "^5.3.1",
+    "@fontsource/alegreya": "^6.0.0",
     "@fontsource/alegreya-sans": "^5.3.1",
     "@fontsource/noto-sans": "^5.3.1",
     "fake-indexeddb": "^6.2.9",
