@@ -211,6 +211,8 @@ a:visited { color: var(--accent); }
 @container (min-width: 45rem) {
   .tool-sets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tool-set[data-cards="3"] { grid-column: span 3; }
+  /* The one group of four (Check and convert): two by two at the top right, the two groups of one before it down its left. */
+  .tool-set[data-cards="4"] { grid-area: 1 / 2 / span 2 / span 2; }
 }
 .tool-group { font-size: 1.05rem; margin: 0 0 .45rem; color: var(--muted); }
 .tools.choose .tool { padding: 0; display: flex; flex-direction: column; }

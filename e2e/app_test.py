@@ -10498,15 +10498,16 @@ def front_page_checks(browser, url):
             first = page.evaluate("() => { const c = document.querySelector('#toolbox .tool'); return c && { name: c.querySelector('h4')?.textContent.trim(), coming: c.classList.contains('coming'), link: !!c.querySelector('.tool-link') }; }")
             every = page.eval_on_selector_all('#toolbox .tool', 'es => es.length')
             # The groups flow (Stephen, 2 October) where the cards are a grid below the steps (from 60rem to
-            # 78rem, here 1200 px: three columns): a group of one shares a row with the next, so Start here
-            # sits beside Bring your data in, and Publish and keep beside Explore; the groups of three and two
-            # that follow each other start rows of their own. Tops of the headings, by group. From 78rem (1280
+            # 78rem, here 1200 px: three columns): Start here and, under it, Bring your data in are left of the four
+            # of Check and convert, two by two (30 December); then the three of Identify and locate; and Publish and
+            # keep beside Explore. Tops of the headings, by group. From 78rem (1280
             # px) the tools are a rail of one column left of the steps (Issue #33): one left edge, each group below the last.
             heads = """() => Object.fromEntries([...document.querySelectorAll('#toolbox h3.tool-group')].map((h) => [h.id.slice(3), [Math.round(h.getBoundingClientRect().top), Math.round(h.getBoundingClientRect().left)]]))"""
             page.set_viewport_size({'width': 1280, 'height': 900}); page.wait_for_timeout(100)
             rail = page.evaluate(heads)
             page.set_viewport_size({'width': 1200, 'height': 900})
-            rows = {k: v[0] for k, v in page.evaluate(heads).items()}
+            at = page.evaluate(heads); rows = {k: v[0] for k, v in at.items()}
+            four = page.eval_on_selector_all('#toolbox ul[aria-labelledby="tg-check"] .tool', 'es => es.map((e) => [Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().left)])')
             vw = page.evaluate('() => innerWidth')
             page.set_viewport_size({'width': 1280, 'height': 900})
             order = ['start', 'in', 'check', 'locate', 'publish', 'explore']
@@ -10515,15 +10516,16 @@ def front_page_checks(browser, url):
             chose = {'hash': page.evaluate('() => location.hash'), 'tool': page.evaluate('() => window.__plato.tool ?? null'),
                      'current': page.eval_on_selector_all('#toolbox [aria-current]', 'es => es.map((e) => e.dataset.tool)')}
             # Each card by its plain name (18 November 2026); its own name is the small label under it, read below.
-            want = [('Guided workflows', ['Guided steps']), ('Bring your data in', ['Read my table', 'Read a historical date']), ('Check and convert', ['Check', 'Convert', 'Count and compare']),
+            want = [('Guided workflows', ['Guided steps']), ('Bring your data in', ['Read my table']), ('Check and convert', ['Check', 'Convert', 'Count and compare', 'Read a historical date']),
                     ('Identify and locate', ['Find in gazetteers', 'Map', GEOREF_NAME]), ('Publish and keep', ['Publish', 'Compare versions']), ('Explore', ['Peripleo'])]
             own = page.eval_on_selector_all('#toolbox .tool .label .greek-name', 'es => es.map((e) => e.textContent.trim())')
             return ([(g['heading'], g['cards']) for g in got] == want and all(g['visible'] and g['list'] for g in got) and every == 12
                     and first == {'name': 'Guided steps', 'coming': False, 'link': True}
-                    and own == ['Methodos', 'Hermes', 'Chronos', 'Elenchos', 'Metaphrasis', 'Arithmos', 'Krisis', 'Chora', 'Agora', 'Mneme']
+                    and own == ['Methodos', 'Hermes', 'Elenchos', 'Metaphrasis', 'Arithmos', 'Chronos', 'Krisis', 'Chora', 'Agora', 'Mneme']
                     and chose == {'hash': '#tool=check', 'tool': 'check', 'current': ['check']}
-                    and vw == 1200 and rows.get('start') == rows.get('in') and rows.get('publish') == rows.get('explore')
-                    and rows['in'] < rows['check'] < rows['locate'] < rows['publish'] and one_column), {'groups': got, 'first card': first, 'cards': every, 'Elenchos chosen': chose, 'heading tops at 1200 px': rows, 'width': vw, 'the rail at 1280 px (top, left)': rail}
+                    and vw == 1200 and rows.get('start') == rows.get('check') and at['start'][1] == at['in'][1] < at['check'][1]
+                    and len(four) == 4 and four[0][0] == four[1][0] < four[2][0] == four[3][0] and four[0][1] == four[2][1] < four[1][1] == four[3][1] and rows.get('publish') == rows.get('explore')
+                    and rows['start'] < rows['in'] < rows['locate'] < rows['publish'] and one_column), {'groups': got, 'first card': first, 'cards': every, 'Elenchos chosen': chose, 'heading tops at 1200 px': rows, 'the four': four, 'width': vw, 'the rail at 1280 px (top, left)': rail}
         finally: ctx.close()
     attempt('front page: the twelve cards are in six groups under plain headings, in the order decided, Methodos (a link to its interview) first, the groups of one sharing a row as cards below the steps and in one column as the tools rail, and a card in a group is still chosen', grouped)
 

@@ -6633,7 +6633,8 @@ are made every time.
   card's name an `h4`; the order is decided in `docs/plans/methodos.md` (11.2). Each group is a
   `div.tool-set` with `data-cards` (its number of cards), and the groups flow in one grid of card-wide
   columns (3, 2 or 1, by container query: 1 in the tools rail from 78rem), each spanning as many columns as it has cards, so that a
-  group of one shares a row; its list is on those columns by `subgrid`. A planned card
+  group of one shares a row; in three columns the group of four (Check and convert) is two by two, with the two groups of one down
+  its left; its list is on those columns by `subgrid`. A planned card
   (`li.tool.coming`: Peripleo, last) has a badge and no link, and is never chosen. Methodos's card,
   first, is a link (`#methodos-card`, no `data-tool`) that opens the interview. A
   check that wants the n-th card counts across the groups, not `:nth-child` within one.
