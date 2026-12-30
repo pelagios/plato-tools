@@ -9327,7 +9327,7 @@ def myd_door_checks(pw, url, tmp):
         two = fresh(); two.click('#toolbox .tool-link[data-tool="convert"]'); two.click('#methodos-quick-banner'); until(two, "document.getElementById('methodos-tracker').dataset.status === 'pending'", 10); got['from the banner'] = D(two)
         return (got['first']['quick'] and got['at first'] == [False, False] and not got['a tool']['quick'] and got['a tool']['door'] is None and got['then'] == [True, False]
                 and 'Map your data puts a list of places on a map' in got['a tool']['banner'] and got['guided steps'][1]
-                and all(got[k]['tracker'] and got[k]['title'] == 'Map your data' for k in ('started', 'from the banner'))), got
+                and all(got[k]['tracker'] and got[k]['title'] == 'Your workflow: Map your data' for k in ('started', 'from the banner'))), got
     attempt('Map your data, the door: once a tool is chosen by its card the opening\'s card is put away, and a line beside the page starts Map your data instead; so does a button at the head of Guided steps', put_away)
 
     def two_answers():
