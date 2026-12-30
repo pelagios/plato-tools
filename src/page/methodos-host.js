@@ -20,7 +20,7 @@ import { stepResults, keepResult, showResult, saveFile, resultOf } from './resul
 import { columnOptions, isTable, readingKept, applyReading, requestColumns, columnsAsPlaces } from './columns.js';
 import { idsBox, isPasted, pastedKeep } from './column-offers.js';
 import { kept, keepChoice } from './kept.js';
-import { LOOKUP_STEPS, chooseTool, setHash } from './tools.js';
+import { LOOKUP_STEPS, chooseTool, setHash, tool, hermesChosen } from './tools.js';
 import { setOptionsBase, choraShown, leaveChora } from './chora-panel.js';
 import { georef } from './georef-panel.js';
 import { workflowMode, stepHead, showNext } from './workflow-layout.js';
@@ -91,6 +91,7 @@ export function mountWorkflows() {
     banner: $('methodos-banner'), interview: $('methodos'), tracker: $('methodos-tracker'), tools: $('toolbox'), store: methodosStore,
     page: {
       files: () => files,
+      toolChosen: () => !!tool || hermesChosen,
       choose: (list) => { const dt = new DataTransfer(); for (const f of list) dt.items.add(f); $('picker').files = dt.files; choose(list); },
       pick: () => $('picker').click(),
       ready: () => whenReady,

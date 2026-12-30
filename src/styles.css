@@ -958,10 +958,12 @@ body[data-chora]:not([data-chora-tools]) main.layout > #toolbox { display: none;
 .chora-tools .if-unfolded, body[data-chora-tools] .chora-tools .if-folded { display: none; }
 body[data-chora-tools] .chora-tools .if-unfolded { display: inline; }
 section.chora { padding: .75rem .9rem .9rem; }
+.columns-days { margin: .75rem 0; padding: .6rem .9rem; border-left: 3px solid var(--accent); }
+.columns-days p { margin: .2rem 0; }
 .chora-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; margin-bottom: .5rem; }
 .chora-head h2 { margin: 0; flex: 1; }
-#chronos-h { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5rem; }
-.chronos-logo { width: 1.9rem; height: 1.9rem; flex: none; }
+#chronos-h:focus-visible { outline: none; }   /* given the focus by the page, and no control: the ring made it look like a box to type in */
+.chronos-logo { width: 1.9rem; height: 1.9rem; vertical-align: -.45rem; margin-right: .55rem; }
 .chora-head h2:focus { outline: none; }
 .chora-head h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chora-head .label { font-family: var(--font-text); font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-left: .4rem; }

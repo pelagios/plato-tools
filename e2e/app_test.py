@@ -9316,6 +9316,20 @@ def myd_door_checks(pw, url, tmp):
         wait_state(page, lambda s: s.get('phase') == 'detected' and s.get('format') == 'plato-json', T(60), 'the converted dataset chosen')
         step_is(page, 'lookup', 'current', 15)
 
+    def put_away():
+        """A tool chosen by its card: the opening's card goes (it is of another thing), the banner has the way to it, and so has Guided steps."""
+        page = fresh(); got = {'first': D(page)}
+        again = "() => ['methodos-quick-banner', 'methodos-quick-interview'].map((id) => document.getElementById(id).checkVisibility())"
+        got['at first'] = page.evaluate(again); page.click('#toolbox .tool-link[data-tool="read"]'); page.wait_for_timeout(300)
+        got['a tool'] = D(page); got['then'] = page.evaluate(again)
+        page.click('#methodos-ask'); until(page, "!document.getElementById('methodos').hidden", 5); got['guided steps'] = page.evaluate(again)
+        page.click('#methodos-quick-interview'); until(page, "document.getElementById('methodos-tracker').dataset.status === 'pending'", 10); got['started'] = D(page)
+        two = fresh(); two.click('#toolbox .tool-link[data-tool="convert"]'); two.click('#methodos-quick-banner'); until(two, "document.getElementById('methodos-tracker').dataset.status === 'pending'", 10); got['from the banner'] = D(two)
+        return (got['first']['quick'] and got['at first'] == [False, False] and not got['a tool']['quick'] and got['a tool']['door'] is None and got['then'] == [True, False]
+                and 'Map your data puts a list of places on a map' in got['a tool']['banner'] and got['guided steps'][1]
+                and all(got[k]['tracker'] and got[k]['title'] == 'Map your data' for k in ('started', 'from the banner'))), got
+    attempt('Map your data, the door: once a tool is chosen by its card the opening\'s card is put away, and a line beside the page starts Map your data instead; so does a button at the head of Guided steps', put_away)
+
     def two_answers():
         page = fresh()
         ask = D(page)['ask']
@@ -13024,6 +13038,7 @@ def methodos_page_checks(browser, url):
             tab_to(page, '#methodos-ask'); page.keyboard.press('Enter')
             until(page, "!document.getElementById('methodos').hidden", 5)
             opened = page.evaluate('() => document.activeElement?.id')
+            page.keyboard.press('Tab'); first_stop = page.evaluate('() => document.activeElement?.id')   # Map your data's own button, before the questions
             page.keyboard.press('Tab'); page.keyboard.press('Space'); page.keyboard.press('Tab'); page.keyboard.press('Space')
             s = st(page)
             a11y = page.evaluate("""() => ({ legends: [...document.querySelectorAll('#methodos fieldset')].filter((f) => !f.hidden).map((f) => f.querySelector(':scope > legend')?.textContent.trim()),
@@ -13034,7 +13049,7 @@ def methodos_page_checks(browser, url):
             tab_to(page, '#methodos-card'); page.keyboard.press('Enter')
             again = page.evaluate("() => !document.getElementById('methodos').hidden && document.activeElement?.id")
             page.click('#methodos-close'); back_to_card = page.evaluate('() => document.activeElement?.id')
-            ok = (opened == 'methodos-h' and s['recipe'] == 'map-your-data' and a11y['legends'][:3] == ['1. What do you have?', '2. What do you want at the end?', '3. A few details']
+            ok = (opened == 'methodos-h' and first_stop == 'methodos-quick-interview' and s['recipe'] == 'map-your-data' and a11y['legends'][:3] == ['1. What do you have?', '2. What do you want at the end?', '3. A few details']
                   and a11y['unlabelled'] == 0 and a11y['live'] == 'polite' and a11y['said'] == 'polite' and not closed['interview'] and closed['focus'] == 'methodos-ask'
                   and again == 'methodos-h' and back_to_card == 'methodos-card')
             return ok, {'focus on opening': opened, 'state': s, 'a11y': a11y, 'closed': closed, 'from the card': again, 'closed from the card': back_to_card}
@@ -20440,6 +20455,36 @@ def chronos_checks(pw, url, tmp, size, scheme):
         return (not before and loaded() and a['hash'] == '#chronos' and 'Chronos' in a['title'] and not a['files'] and a['focus'] == 'chronos-h' and a['version'] == f'Version {version}' and view[0]
                 and b == {'hash': '', 'title': title, 'files': True, 'shown': False}), {'tables before': before, 'open': a, 'left': b, 'view': view[1]}
     attempt(f'{where} opened from its card, with its tables loaded only then; "Leave" gives the page back, its title and address with it', opened)
+
+    def from_table():
+        """From "Read my table": the days on the same screen where nothing is to choose; Chronos's Table view where something is."""
+        HINT = '[data-hint="days"]'; got = {}
+        now = "() => ({ hash: location.hash, focus: document.activeElement.id, said: document.getElementById('columns-days')?.innerText.replace(/\\s+/g, ' ') ?? null, map: { ...window.__plato.columns.mapping }, chosen: document.getElementById('chosen').textContent, files: document.getElementById('files').checkVisibility() })"
+        def choose(name, rows):
+            f = tmp / name; f.write_text(rows, encoding='utf-8'); page.set_input_files('#picker', str(f))
+            wait_state(page, lambda s: s.get('phase') == 'detected' and s.get('columnsPending') is False and name in str(s.get('files') or page.text_content('#chosen')), T(30), name)
+            page.wait_for_selector('#columns select[data-column]')
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base); wait_state(page, lambda s: s.get('phase') == 'ready', T(60), 'ready')
+        choose('years.csv', 'id,name,date\n1,Rye,1212\n2,Hove,1300-05-04\n'); got['plain'] = page.locator(HINT).count()
+        choose('one.csv', 'id,name,date,county\n1,Kingston,"Monday before St Bartholomew, 12 Edward III",Surrey\n2,Rye,1212,Sussex\n3,Hull,squirrel,Yorkshire\n')
+        got['hint'] = page.locator(HINT).inner_text(); page.locator('#columns select[data-column]').nth(3).select_option('skip')
+        page.click('[data-days-column]'); page.wait_for_selector('#columns-days'); page.wait_for_timeout(200); got['same screen'] = page.evaluate(now)
+        two = 'id,name,date\n1,Bath,10 February 1688\n2,Rye,12 Edward III\n3,Hove,20 March 1600\n'
+        choose('two.csv', two); page.click('[data-days-column]'); page.wait_for_function("() => location.hash === '#chronos=table'"); page.wait_for_selector('#chronos-table-use'); page.wait_for_selector('#chronos-table-questions input')
+        got['handed'] = text('#table-handed'); view = looks('handed')
+        page.click('#chronos-leave'); page.wait_for_timeout(200); got['left'] = page.evaluate(now); got['hint is there'] = page.locator(HINT).count()
+        page.click('[data-days-column]'); page.wait_for_selector('#chronos-table-questions input'); q('#table-questions').locator('input').first.check(); page.click('#chronos-table-use')
+        page.wait_for_selector('#columns-days'); page.wait_for_timeout(200); got['used'] = page.evaluate(now)
+        page.click('#columns-days-change'); page.wait_for_selector('#chronos-table-use'); got['choice kept'] = q('#table-questions').locator('input').first.is_checked(); page.click('#chronos-leave')
+        with page.expect_download() as d: page.click('#columns-days-save')
+        got['saved'] = [d.value.suggested_filename, pathlib.Path(d.value.path()).read_text(encoding='utf-8')]
+        s, u, l = got['same screen'], got['used'], got['left']
+        return (got['plain'] == 0 and 'Monday before St Bartholomew' in got['hint'] and s['hash'] == '' and s['focus'] == 'columns-days' and s['said'].startswith('one-dates.csv is your table with the days added. 2 of 3 dates have days. 1 could not be read')
+                and 'England' in s['said'] and s['map'].get('county') == 'skip' and s['map'].get('earliest') == 'start' and s['map'].get('latest') == 'end' and s['map'].get('date') == 'date' and s['map'].get('date_status') == 'skip'
+                and 'two.csv, column “date”' in got['handed'] and view[0] and l['files'] and l['said'] is None and 'two.csv' in l['chosen'] and got['hint is there'] == 1
+                and u['said'].startswith('two-dates.csv is your table with the days added. 2 of 3 dates have days. 1 waits for you') and u['focus'] == 'columns-days' and got['choice kept'] is True
+                and got['saved'][0] == 'two-dates.csv' and '1688-02-20,1688-02-20' in got['saved'][1]), {**got, 'view': view[1]}
+    attempt(f'{where} "Read my table": the days of a column of dates are worked out on the same screen where nothing is to choose, and in the Table view where something is; the other columns\' choices stay, "Leave" changes nothing, and plain years are asked nothing', from_table)
 
     def answers():
         open_('#chronos'); bad = {}

@@ -55,7 +55,7 @@
   <!-- The workflow rail: beside the steps from 60rem (src/styles.css), sticky, it holds the one line that opens Methodos's
        interview while no workflow is followed, and the tracker while one is; below 60rem its contents flow with the page. -->
   <div id="workflow-rail" class="workflow-rail">
-    <p id="methodos-banner" class="methodos-banner"><span class="banner-else">Something else? <a href="#methodos" id="methodos-ask">Answer two questions</a><span class="banner-or">, or <button type="button" id="methodos-open-banner" class="link">open a project</button> saved before, or <button type="button" id="whg-open-banner" class="link">one kept in WHG</button>.</span></span></p>
+    <p id="methodos-banner" class="methodos-banner"><span id="banner-door" class="banner-door" hidden>New here? <button type="button" id="methodos-quick-banner" class="link">Map your data</button> puts a list of places on a map.</span> <span class="banner-else">Something else? <a href="#methodos" id="methodos-ask">Answer two questions</a><span class="banner-or">, or <button type="button" id="methodos-open-banner" class="link">open a project</button> saved before, or <button type="button" id="whg-open-banner" class="link">one kept in WHG</button>.</span></span></p>
     <!-- A project (.platoproj, src/engine/methodos/project.js) chosen here or in the tracker; what came of it is said here while no workflow is shown. -->
     <input type="file" id="methodos-project-file" accept=".platoproj" hidden>
     <p id="methodos-project-said" class="methodos-project-said" role="status" hidden></p>
@@ -122,6 +122,7 @@
     <h2 id="methodos-h" tabindex="-1">Find your workflow <span class="label greek-name">Methodos</span></h2>
     <p class="methodos-lede">Say what you have and what you want at the end, and you are shown the workflow that gets you there, step by step.</p>
     <form id="methodos-interview" class="interview">
+      <p class="interview-door">Have a list of places and want them on a map? <button type="button" id="methodos-quick-interview">Start Map your data</button></p>
       <fieldset class="question" id="mq-have"><legend>1. What do you have?</legend></fieldset>
       <fieldset class="question" id="mq-want"><legend>2. What do you want at the end?</legend></fieldset>
       <fieldset class="question" id="mq-more" hidden><legend>3. A few details</legend></fieldset>

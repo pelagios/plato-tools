@@ -96,6 +96,7 @@ export function chooseTool(key) {
   // In a workflow #for-tool sits under the step's title (workflowMode): the two shown or hidden together.
   if (note.parentElement === $('workflow-head')) $('workflow-head').hidden = $('workflow-title').hidden && note.hidden && !isPlain();
   Object.assign(state, { tool });
+  methodos?.offerMap();   // (the opening's card is shown while no tool is chosen)
 }
 // Arithmos: Convert to N-Triples, with the Data Cube option (in Options) ticked. Applied again when a
 // file is detected, since the list of formats to convert to is made then. Leaving Arithmos for another

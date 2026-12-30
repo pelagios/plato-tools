@@ -27,7 +27,7 @@ import { LOSS_TEXT } from '../report.js';
 import { tableIds, runsAsFormula } from '../../formats/tables.js';
 // The tables reader's own forms for a workbook's numbers and dates, so that a sheet reads alike either way.
 import { numberText, dateText } from '../pipeline.js';
-import { resolveColumns, guessedAddress, applyColumns, expandSplits, splitRow, matchBasis, GENERIC_KINDS, FEATURE_ID, FIELDS, OTHER, FIGURE_FIELDS, datedColumns, renamedColumns, totalRow, keptCoordinates, commaOf } from './columns.js';
+import { resolveColumns, guessedAddress, applyColumns, expandSplits, splitRow, matchBasis, GENERIC_KINDS, FEATURE_ID, FIELDS, OTHER, FIGURE_FIELDS, datedColumns, wordedDates, renamedColumns, totalRow, keptCoordinates, commaOf } from './columns.js';
 import { containerKey, CONTAINED_IN } from './within.js';
 import { sha256 } from '../../lib/sha256.js';
 /** The id a region is minted with, under the base address: "region-" and 16 hex digits of the SHA-256 of its containerKey. */
@@ -485,7 +485,7 @@ export async function* columnValues(input, column, sheet) {
 export async function mappingOf(input, saved, sheet) {
   const { headers, sample, headerText, ownGeometry } = numbered(await open(input, sheet ?? input.sheet), saved);
   const found = resolveColumns(headers, sample, saved, headerText, { ownGeometry });
-  return { ...found, headers, dated: datedColumns(found.mapping, sample, headerText), renamed: renamedColumns(found.mapping, sample, headerText), demoted: keptCoordinates(headers, sample, headerText, found.mapping, { ownGeometry }) };
+  return { ...found, headers, dated: datedColumns(found.mapping, sample, headerText), worded: wordedDates(headers, sample), renamed: renamedColumns(found.mapping, sample, headerText), demoted: keptCoordinates(headers, sample, headerText, found.mapping, { ownGeometry }) };
 }
 /**
  * The saved mapping in what genericProfile was given: the run's options (their `columns`), or, as

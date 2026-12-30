@@ -178,7 +178,8 @@
   <section id="chronos-view-table" class="chronos-view" aria-labelledby="chronos-table-title" hidden>
     <form id="chronos-table-form" class="chronos-question chronos-wide">
       <h2 id="chronos-table-title">Read a column of dates in a table</h2>
-      <p class="chronos-field"><label for="chronos-table-file">Your table: a CSV file, or a workbook (.xlsx or .ods)</label>
+      <p id="chronos-table-handed" hidden></p>
+      <p class="chronos-field" id="chronos-table-pick"><label for="chronos-table-file">Your table: a CSV file, or a workbook (.xlsx or .ods)</label>
         <input id="chronos-table-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.ods,text/csv" aria-describedby="chronos-table-file-note">
         <small id="chronos-table-file-note">It is read in your browser, and sent nowhere.</small></p>
       <div id="chronos-table-settings" class="chronos-stack" hidden>
@@ -234,7 +235,7 @@
             <tbody id="chronos-table-rows"></tbody></table>
         </div>
       </section>
-      <div class="chronos-row chronos-table-save"><button type="button" class="chronos-main" id="chronos-table-save">Save the table (CSV)</button> <span id="chronos-table-left"></span></div>
+      <div class="chronos-row chronos-table-save"><button type="button" class="chronos-main" id="chronos-table-use" hidden>Use these days</button> <button type="button" class="chronos-main" id="chronos-table-save">Save the table (CSV)</button> <span id="chronos-table-left"></span></div>
     </div>
   </section>
 </div>
@@ -276,6 +277,8 @@
       <li><strong>Many dates</strong> converts a pasted list, which you can save.</li>
       <li><strong>Table</strong> reads a column of dates in a CSV file or workbook. It adds the earliest and latest day of each to your table, beside the words of your source, and asks you where the words fit several days.</li>
     </ul>
+    <h3>Periods are not dates</h3>
+    <p>This page reads a date: a day, a month or a year. It does not read the name of a period, such as “the Bronze Age” or “the Tang dynasty”. For those, see <a href="https://perio.do">PeriodO</a>, a gazetteer of periods as scholars have defined them. PeriodO is a separate project, and this page is not part of it.</p>
     <h3>Come back to a question</h3>
     <p>The address of the page changes with each question. Bookmark it, or use “Copy link”, to open the same question again.</p>
     <h3>Your privacy</h3>

@@ -1,4 +1,5 @@
 // Hermes: the regions a place lies in: "within" columns and their levels, and a column split into several.
+import { datesHint } from './column-dates.js';
 import { COLUMN_WORDS } from '../engine/words.js';
 import { levelChoices, isCountryHeading } from '../engine/hermes/columns.js';
 import { COUNTRY_HINT } from '../engine/plain.js';
@@ -25,6 +26,7 @@ export function extraControls(h, i) {
   if (c.mapping[h] === 'note' && Object.hasOwn(c.dated, h) && !Object.values(c.mapping).some((f) => ['date', 'start', 'end'].includes(f))) {
     return `<small class="column-hint" data-hint="date">${escapeHtml(W.datesLook)} <button type="button" data-date-column="${i}" aria-label="${escapeHtml(W.datesUseLabel(h))}">${escapeHtml(W.datesUse)}</button></small>`;
   }
+  if (c.mapping[h] === 'date') return datesHint(h, i);
   if (c.mapping[h] === 'note' && c.renamed.includes(h)) {
     return `<small class="column-hint" data-hint="names">${escapeHtml(W.namesLook)} <button type="button" data-names-column="${i}" aria-label="${escapeHtml(W.namesUseLabel(h))}">${escapeHtml(W.namesUse)}</button></small>`;
   }

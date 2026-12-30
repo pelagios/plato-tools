@@ -466,10 +466,13 @@ export function guessColumns(headers, sampleRows = [], headerText = {}, { ownGeo
   const most = Math.max(0, ...plain.map((h) => given[h]));
   const weakWins = weak.length > 0 && (!plain.length || (!weakest(norm(weak[0])) && most < given[weak[0]] && 2 * most < sampleRows.length));
   const addressColumn = weakWins ? weak[0] : plain[0];
+  const byChronos = headers.some((h) => /^chronos_version(_\d+)?$/.test(h));
   for (const h of headers) {
     const n = norm(h);
     let field = h === FEATURE_ID ? 'id' : BY_HEADING.get(n);
     let reason = h === FEATURE_ID ? "the GeoJSON feature's own id" : field ? `the heading "${h}" reads as ${FIELD_WORDS[field]}` : undefined;
+    const chronos = byChronos && chronosColumn(h);
+    if (chronos) { mapping[h] = chronos.field; reasons[h] = chronos.reason; continue; }
     // "place", "Site", "town": the name, unless another column's heading says it is, or its values are not words.
     if (!field && h !== FEATURE_ID && WEAK_NAME.has(n)) {
       if (named !== undefined) { field = 'note'; reason = `the heading "${h}" could be the place's name, but the column "${named}" is read as the name, so it is kept in the notes`; }
@@ -656,6 +659,18 @@ export function yearsOf(v) {
   const r = YEARS.exec(v);
   return r && Number(r[1]) <= Number(r[2]) ? { startEarliest: pad(r[1]), endLatest: pad(r[2]) } : {};
 }
+/** Each column's first sampled value that yearsOf reads nothing from: were the column the date, what Chronos could work out the days of (src/page/column-dates.js). */
+export function wordedDates(headers, sampleRows = []) {
+  const out = Object.create(null);
+  for (const h of headers) { const v = sampleRows.map((r) => cellText(r?.[h])).find((x) => x && yearsOf(x).startEarliest === undefined); if (v !== undefined) out[h] = v; }
+  return out;
+}
+// What Chronos adds to a table (src/engine/chronos/column.js, ADDED; plato-tools dates), told by its version's column. The earliest and
+// latest are read as such by their headings; why, and what stopped a date, are kept as notes; the rest say the same again, and are left out.
+const CHRONOS_KEPT = /^(date_explanation|date_assumptions|date_problem|chronos_version)(_\d+)?$/, CHRONOS_AGAIN = /^(date_as_written|date_in_full|date_calendar|date_status|date_readings)(_\d+)?$/;
+/** How a column that Chronos added is read, but the earliest and latest: { field, reason }; or null. */
+export const chronosColumn = (h) => (CHRONOS_KEPT.test(h) ? { field: 'note', reason: 'added by Chronos, which worked out the days: how it read the date, kept in the notes' }
+  : CHRONOS_AGAIN.test(h) ? { field: 'skip', reason: 'added by Chronos, which worked out the days: it says again what other columns give, so it is left out' } : null);
 /**
  * The column a mapping reads as the address only because its heading ends like one (my_url, link): the
  * guess, whether made here or given back unchanged (as the page gives every mapping). A plain heading

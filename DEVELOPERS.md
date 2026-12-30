@@ -4679,6 +4679,14 @@ wordings, and `agree.py` compares 100,000 days in each calendar.
   Days are written in strict ISO 8601, the Gregorian calendar carried back, with a year `0000` for 1 BC; but a whole year or
   month of the source's calendar is written as that year or month (`1212`, `1215-06`), not as days that begin a week into it. And
   nothing is settled that the words do not settle: a date with several readings has no days until a person chooses.
+- **"Read my table" uses it too** (`src/page/column-dates.js`). "Work out the days", beside a column read as the date, hands the
+  column to the Table view (`take()` in `table.js`), loaded and not shown. It is shown only where a wording has several readings;
+  "Use these days" (or, with nothing to choose, no press at all) takes the finished table (`finish()`) as the page's file,
+  `NAME-dates.csv`, with what was said of the other columns carried over (`table.carried`). What `yearsOf()` reads is taken as it
+  stands and never put to Chronos (`plain`, and `--keep-plain` on the command line), so that the page and the command line write one
+  table. What Chronos adds is recognised by its version's column (`chronosColumn()` in `src/engine/hermes/columns.js`). Not in a
+  workflow, nor for a pasted list, a file of several, or a table that has its earliest and latest already.
+- **`/tools/chronos/` is an address to share** (`src/chronos/landing.html`): it goes to `#chronos=one` with today's date, or with `?q=`.
 - **`chronos/js/version.mjs` and `chronos/data/UNVERIFIED.md` are made**, by `node chronos/tools/build.mjs` and
   `python chronos/tools/build.py`; each with `--check` says whether it is up to date, which the gates ask.
 
@@ -6387,7 +6395,9 @@ and every other workflow and tool behaves as before.
   "World Historical Gazetteer (WHG)" once on a screen, then WHG. A new sentence goes there, not in the page.
 - **Two ways in** (`offerMap()`, `quickStart()`). The first card of the page (`#methodos-door`) starts it with a
   spreadsheet or a pasted list. A table chosen with no workflow followed is offered it (`#map-offer`, with its count
-  of places), and begins with that file. Neither is shown once a workflow is followed.
+  of places), and begins with that file. Neither is shown once a workflow is followed. The first card is also put away once
+  a tool is chosen by its card, as the page is then about that tool: the banner starts Map your data instead (`#banner-door`),
+  and so does a button at the head of Guided steps, shown always.
 - **What a lookup sends is one sentence** (`lookupSends()`), made from the parameters its searches carry, so
   that it cannot leave one out; the counts and the filters are under "Details". Which places to look up is
   not asked until some have been. Outside a scholar-facing workflow the panel says its queries as it did.

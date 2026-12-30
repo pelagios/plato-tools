@@ -8,6 +8,7 @@ import { $, state, table, escapeHtml, isPlain } from './shared.js';
 import { worker, gateOnColumns } from './run.js';
 import { sayChosen, files, input } from './files.js';
 import { idsUnder, rowsNumbered, rowNumberExamples, numberRows, canGoOn, removeRowNumbers, columnsFold, renderColumnOffers, lockColumns } from './column-offers.js';
+import { daysSaid, wireDays } from './column-dates.js';
 import { usedLevels, extraControls, refreshExtras, splitDefault, closeUpLevels, chooseLevel, chooseSplit } from './column-levels.js';
 import { hasIdColumn, spellings, readingMessage } from './reading.js';
 import { clearPreview } from './preview.js';
@@ -65,10 +66,14 @@ function sheetControl() {
 export function requestColumns(saved, from) {
   const id = ++table.columnsAsked;
   if (saved === undefined) $('columns').innerHTML = `<h3 id="columns-h">${COLUMN_WORDS.heading}</h3>${sheetControl()}<p>${COLUMN_WORDS.looking}</p>`;
+  // The table with its days added by Chronos (column-dates.js): what was said of the first one's columns is said of these.
+  const carried = saved === undefined && table.carried?.file === files[0] ? table.carried : null;
+  if (carried) saved = carried.columns;
   columnsFrom = from; columnsSaved = saved;
   state.sheet = sheetOption().sheet ?? null;
   clearPreview();   // the matching is being read again (another sheet, a matching loaded)
   worker.postMessage({ cmd: 'columns', id, files, saved, ...sheetOption(), ...firstRowOption() });
+  if (carried) sameColumns = { id, was: { reasons: carried.reasons, first: carried.first, messages: [] }, carried };
 }
 export function onColumns(d) {
   if (d.id !== table.columnsAsked) return;                    // an answer about a file no longer chosen
@@ -88,23 +93,30 @@ export function onColumns(d) {
     // A column of a gazetteer's ids: the pattern suggested for it, and the patterns confirmed (or saved).
     patterns: own(d.patterns || {}), suggested: own(d.suggested || {}), first: own(d.mapping),
     // The columns of values that look like dates, and the row the headings were read from.
-    dated: own(d.dated || {}), renamed: d.renamed || [], demoted: own(d.demoted || {}), heading: d.heading || null,
+    dated: own(d.dated || {}), worded: own(d.worded || {}), renamed: d.renamed || [], demoted: own(d.demoted || {}), heading: d.heading || null,
     // A region's level ("within"), and a column split into levels, as the engine read them (columns.js).
     levels: own(d.levels || {}), splits: own(Object.fromEntries(Object.entries(d.splits || {}).map(([h, x]) => [h, { ...x, levels: [...x.levels] }]))) };
   // A saved matching that numbers the rows (columns.js, ROW_NUMBER): the made column is shown last, as "Number the rows" adds it.
   if (d.mapping[ROW_NUMBER] === 'id' && !d.headers.includes(ROW_NUMBER)) { table.columns.headers = [...d.headers, ROW_NUMBER]; table.columns.examples[ROW_NUMBER] = rowNumberExamples(); }
   // A column the saved matching gives, and the engine took as given, says so in the page's words;
   // one it could not take keeps the engine's reason.
-  if (d.saved) for (const h of d.headers) if (d.reasons[h] && d.problems.every((p) => p.example !== h && !String(p.example).startsWith(`${h}: `))) table.columns.reasons[h] = W.saved;
+  if (d.saved && !(sameColumns?.id === d.id && sameColumns.carried)) for (const h of d.headers) if (d.reasons[h] && d.problems.every((p) => p.example !== h && !String(p.example).startsWith(`${h}: `))) table.columns.reasons[h] = W.saved;
   // The same table without its total: the columns are as they were left, and nothing is said of a matching loaded.
-  if (sameColumns?.id === d.id) { Object.assign(table.columns, { reasons: sameColumns.was.reasons, first: sameColumns.was.first, messages: sameColumns.was.messages }); sameColumns = null; }
+  const carried = sameColumns?.id === d.id ? sameColumns.carried : null;
+  if (sameColumns?.id === d.id) { const { was } = sameColumns; Object.assign(table.columns, { reasons: carried ? own({ ...table.columns.reasons, ...was.reasons }) : was.reasons, first: carried ? own({ ...table.columns.first, ...was.first }) : was.first, messages: was.messages }); sameColumns = null; }
   else table.columns.messages = d.saved ? [W.loaded(columnsFrom || ''), ...d.problems.map(columnProblem)] : [];
+  if (carried) {
+    table.columns.days = carried.days;
+    if (carried.sameId && $('reading-sameId')) $('reading-sameId').checked = true;
+    if (Object.keys(carried.clusters).length) spellings.load(carried.clusters);
+  }
   renderColumns();
   spellings.columns(table.columns.headers, table.columns.headers.find((h) => table.columns.mapping[h] === 'name'));
   // Krisis: the matching a resumed review was made with, as read for the file chosen, is the one its Finish compares with.
   if (d.id === table.reviewColumnsAsked) { table.reviewMapping = mappingText(columnOptions()); state.reviewColumns = Object.assign(Object.create(null), table.columns.mapping); }
   gateOnColumns();
   methodos.tableRead(true);
+  if (carried) { $('columns-days').scrollIntoView({ block: 'center' }); $('columns-days').focus({ preventScroll: true }); }
 }
 /** How many rows the table has (the engine counts them after the columns are shown; not for a large file). */
 export function onColumnsCount(d) {
@@ -194,7 +206,7 @@ export function renderColumns() {
   $('columns').innerHTML = `<h3 id="columns-h">${W.heading}</h3>${sheetControl()}<p>${escapeHtml(plain ? W.intro : `${W.intro(geojson)} ${W.base}`)}</p>`
     + headingControl()
     + `<p id="columns-locked" class="columns-locked" hidden>${escapeHtml(REVIEW_WORDS.columnsLocked)}</p>`
-    + `<div class="columns-scroll"><table class="columns-table"><caption>${escapeHtml(W.caption(files[0]?.name || '', geojson))}</caption>`
+    + daysSaid() + `<div class="columns-scroll"><table class="columns-table"><caption>${escapeHtml(W.caption(files[0]?.name || '', geojson))}</caption>`
     + `<thead><tr><th scope="col">${W.column}</th><th scope="col">${W.examples}</th><th scope="col">${W.readAs}</th><th scope="col">${W.why}</th></tr></thead><tbody>${rows}</tbody></table></div>`
     + `<div id="columns-messages" aria-live="polite">${c.messages.map((m) => `<p>${escapeHtml(m)}</p>`).join('')}</div>`
     + `<div id="columns-warnings" aria-live="polite"></div><p id="columns-whg" class="columns-hint" hidden></p>`
@@ -369,6 +381,7 @@ async function loadMatching(file) {
   requestColumns(mapping, file.name);
 }
 export function wireColumns() {
+  wireDays();
   $('columns').addEventListener('click', (e) => {
     if (e.target.id === 'columns-number') numberRows({ goOn: 'goOn' in e.target.dataset });
     else if (e.target.dataset.headingRow) useHeadings(Number(e.target.dataset.headingRow));

@@ -800,7 +800,7 @@ export async function mountChronos(host) {
   setUpChoose();
   setUpCalendar();
   setUpList();
-  setUpTable({ $, h, say, plural, api: () => api, status: STATUS, home: () => home });
+  const tableView = setUpTable({ $, h, say, plural, api: () => api, status: STATUS, home: () => home });
   showSources();
   showVersion();
   return {
@@ -814,5 +814,7 @@ export async function mountChronos(host) {
       shown = false; document.title = pageTitle;
     },
     route: () => route(true),
+    table: tableView,
+    ready: () => has("read"),
   };
 }

@@ -8,14 +8,19 @@ import { openFiles, writeWhole, isSystemError } from './host.js';
 
 export const DATES_HELP = `  plato-tools dates --column NAME [--out DIR] [--several leave|all] [--place ID] [--home ID]
                     [--year-begins ID] [--place-column NAME] [--year-begins-column NAME]
-                    [--year-given-column NAME] [--sheet NAME] [--heading-row N] [--overwrite] TABLE
+                    [--year-given-column NAME] [--sheet NAME] [--heading-row N] [--keep-plain]
+                    [--overwrite] TABLE
                                             read a column of dates written as historical sources
                                             write them (Chronos): NAME-dates.csv is the table
                                             with the earliest and latest day of each added, in
                                             ISO 8601, beside the source's words. A date that fits
                                             several readings is left for you to settle, or, with
                                             --several all, covered from the first to the last.
-                                            Exit 1 if any row is left without a day.
+                                            Exit 1 if any row is left without a day. With
+                                            --keep-plain, years (1212, 1212-1259) and ISO dates
+                                            are taken as they stand, as "Read my table" does on
+                                            the page: "convert NAME-dates.csv" then gives what
+                                            the page gives where nothing was chosen by hand.
   plato-tools dates --read WORDS [--place ID] [--home ID] [--year-begins ID] [--json]
                                             read one date
   plato-tools dates --json-lines            read a question on each line of standard input,
@@ -26,7 +31,7 @@ const OPTIONS = {
   column: { type: 'string' }, out: { type: 'string', default: '.' }, overwrite: { type: 'boolean', default: false }, several: { type: 'string', default: 'leave' },
   place: { type: 'string' }, home: { type: 'string' }, 'year-begins': { type: 'string' },
   'place-column': { type: 'string' }, 'year-begins-column': { type: 'string' }, 'year-given-column': { type: 'string' },
-  sheet: { type: 'string' }, 'heading-row': { type: 'string' }, read: { type: 'string' }, json: { type: 'boolean', default: false }, 'json-lines': { type: 'boolean', default: false }, list: { type: 'string' }, help: { type: 'boolean', short: 'h', default: false },
+  'keep-plain': { type: 'boolean', default: false }, sheet: { type: 'string' }, 'heading-row': { type: 'string' }, read: { type: 'string' }, json: { type: 'boolean', default: false }, 'json-lines': { type: 'boolean', default: false }, list: { type: 'string' }, help: { type: 'boolean', short: 'h', default: false },
 };
 
 export async function datesCommand(argv, usage) {
@@ -58,7 +63,7 @@ export async function datesCommand(argv, usage) {
   if (o['heading-row'] !== undefined && !/^[1-9]\d{0,5}$/.test(o['heading-row'])) return usage(`--heading-row ${o['heading-row']} is not the number of a row; the first is 1.`);
 
   const { readColumn, table, tally } = await import('../engine/chronos/column.js');
-  const { openDates, asCsv, savedName } = await import('../engine/chronos/file.js');
+  const { openDates, asCsv, savedName, plainDate } = await import('../engine/chronos/file.js');
   let opened;
   try { opened = await openDates((await openFiles([files[0]]))[0], { sheet: o.sheet, headingRow: o['heading-row'] && Number(o['heading-row']) }); }
   catch (e) { if (e?.name !== 'DataError' && !isSystemError(e)) throw e; return usage(`${files[0]}: ${e.message}`); }
@@ -68,7 +73,7 @@ export async function datesCommand(argv, usage) {
   const out = join(o.out, savedName(basename(files[0])));
   if (existsSync(out) && !o.overwrite) return usage(`${out} is already there; give --overwrite to replace it.`);
   if (resolve(out) === resolve(files[0])) return usage(`${out} is the table itself.`);
-  const result = await readColumn(rows, { column: o.column, read: chronos.read, given, from, places, yearStyles });
+  const result = await readColumn(rows, { column: o.column, read: chronos.read, given, from, places, yearStyles, ...(o['keep-plain'] ? { plain: plainDate } : {}) });
   const choices = new Map(o.several === 'all' ? [...result.questions.values()].filter((q) => q.readings.length > 1).map((q) => [q.key, 'all']) : []);
   const n = tally(result, choices);
   await writeWhole(out, asCsv(table(headers, rows, result, choices, chronos.version())), { overwrite: o.overwrite });

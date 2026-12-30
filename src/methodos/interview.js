@@ -226,6 +226,7 @@ export function mountInterview(ctx) {
   const door = document.getElementById('methodos-door'), offerEl = document.getElementById('map-offer');
   q(door, '#methodos-quick')?.addEventListener('click', quickStart);
   offerEl?.querySelector('button').addEventListener('click', quickStart);
+  for (const id of ['methodos-quick-banner', 'methodos-quick-interview']) document.getElementById(id)?.addEventListener('click', quickStart);
   /** The box a list of names is pasted in (under the drop zone), opened, the focus in it. */
   function openPaste() {
     const box = document.getElementById('paste');
@@ -235,7 +236,11 @@ export function mountInterview(ctx) {
   /** A table of places chosen with nothing followed: offered to Map your data, before every tool's own actions; the opening's card is then put away. */
   function offerMap() {
     const free = !banner.hidden && !ctx.viewing, chosenNow = !!page.files?.().length;
-    if (door) door.hidden = !free || chosenNow;
+    // A tool chosen by its card is what the visitor came for: the opening's card is put away, and the banner has the way to it.
+    const other = !!page.toolChosen?.(), hides = !free || chosenNow || other;
+    if (door && hides && !door.hidden && door.contains(document.activeElement)) document.getElementById('files-h')?.focus({ preventScroll: true });
+    if (door) door.hidden = hides;
+    const again = q(banner, '#banner-door'); if (again) again.hidden = !free || chosenNow || !other;
     if (!offerEl) return;
     const was = offerEl.hidden;
     offerEl.hidden = !free || !chosenNow || page.table?.() !== 'table' || page.hasNames?.() === false;

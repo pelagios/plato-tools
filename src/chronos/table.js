@@ -1,7 +1,7 @@
 // The "Table" view of Chronos: a column of dates in a CSV file or a workbook, read into the earliest and latest day of each
 // (src/engine/chronos/column.js), a person choosing where the words fit several readings, and the table saved again with the days beside
 // the source's own words. The file is read here, in the browser, and goes nowhere.
-import { readColumn, tally, table, undecided, bounds, covering, added, likelyColumn, isoBefore1583 } from "../engine/chronos/column.js";
+import { readColumn, tally, table, undecided, bounds, covering, added, likelyColumn, isoBefore1583, headingsFor } from "../engine/chronos/column.js";
 import { saveBlob } from "../page/results.js";
 
 const SHOWN = 50;          // questions, refusals and rows put on the page at a time: the file saved has every row
@@ -9,6 +9,9 @@ const SHOWN = 50;          // questions, refusals and rows put on the page at a 
 /** Wire the view. `tools` are the page's: { $, h, say, plural, api, status, home }. Gives { retell } for when the place of the sources is changed. */
 export function setUpTable({ $, h, say, plural, api, status, home }) {
   let file = null, opened = null, result = null, choices = new Map(), turn = 0, order = [], shownQuestions = SHOWN, shownRefused = SHOWN;
+  // Handed over by "Read my table" (src/page/column-dates.js): { file, sheet, headingRow, withoutRows, column }, the days to go back to it.
+  // `plain`: years and ISO dates are then taken as they stand, for as long as this file is the one read.
+  let handed = null, plain = false;
   const engine = () => import("../engine/chronos/file.js");        // the reader of tables: loaded with the first file
 
   const FROM = [["table-from-place", "place"], ["table-from-begins", "year_begins"], ["table-from-year", "year_given"]];
@@ -27,7 +30,7 @@ export function setUpTable({ $, h, say, plural, api, status, home }) {
     const mine = (forget(), turn);
     say("table-status", `Opening ${file.name}…`);
     let found;
-    try { found = await (await engine()).openDates(file, { sheet }); }
+    try { found = await (await engine()).openDates(file, { sheet, ...(handed ? { headingRow: handed.headingRow, withoutRows: handed.withoutRows } : {}) }); }
     catch (error) {
       if (mine !== turn) return;
       if (error?.name !== "DataError") console.error(error);
@@ -64,7 +67,7 @@ export function setUpTable({ $, h, say, plural, api, status, home }) {
       }
       return mine === turn;
     };
-    const got = await readColumn(opened.rows, { column, read: api().read, given, from, places: api().places(), yearStyles: api().yearStyles(), breathe, pause: 20 });
+    const got = await readColumn(opened.rows, { column, read: api().read, given, from, places: api().places(), yearStyles: api().yearStyles(), breathe, pause: 20, ...(plain ? { plain: (await engine()).plainDate } : {}) });
     if (mine !== turn) return;
     $("table-progress").textContent = "";
     if (!got) return;
@@ -81,7 +84,7 @@ export function setUpTable({ $, h, say, plural, api, status, home }) {
     say("table-status", [`${n.read} of ${plural(n.rows, "row", "rows")} read.`,
       n.toChoose && ` ${plural(n.toChoose, "row waits", "rows wait")} for you to choose a reading.`,
       n.refused && ` ${plural(n.refused, "row", "rows")} could not be read.`, n.empty && ` ${plural(n.empty, "row has", "rows have")} no date.`].filter(Boolean).join(""));
-    $("table-left").textContent = n.toChoose || n.refused ? `Rows not settled are saved with no days, and with the reason.` : "Every date is settled.";
+    $("table-left").textContent = n.toChoose || n.refused ? (handed ? "Rows not settled go back with no days. They keep the words of your source." : `Rows not settled are saved with no days, and with the reason.`) : "Every date is settled.";
     $("table-early").hidden = !early;
     $("table-early").textContent = early ? `${plural(early, "date is", "dates are")} written in figures, as 1338-08-23 is, and before 1583. ${early === 1 ? "It is" : "They are"} read as days of the calendar your source used, not as ISO dates. If your table already holds ISO dates, do not read them again here.` : "";
   }
@@ -115,7 +118,7 @@ export function setUpTable({ $, h, say, plural, api, status, home }) {
   function showRefused() {
     const by = new Map();
     for (const item of result.items) {
-      const why = item.text && (item.problem ?? result.questions.get(item.key).refusal);
+      const why = item.text && !item.kept && (item.problem ?? result.questions.get(item.key).refusal);
       if (!why) continue;
       const key = JSON.stringify([item.text, why]), had = by.get(key);
       if (had) had.rows++; else by.set(key, { text: item.text, why, rows: 1 });
@@ -139,7 +142,17 @@ export function setUpTable({ $, h, say, plural, api, status, home }) {
     say("table-status", `${savedName(file.name)} is saved, with ${plural(opened.rows.length, "row", "rows")}.`);
   }
 
-  $("table-file").addEventListener("change", e => { if (e.target.files[0]) { file = e.target.files[0]; open(); } });
+  const release = () => show(null);
+  $("table-file").addEventListener("change", e => { if (e.target.files[0]) { plain = false; show(null); file = e.target.files[0]; open(); } });
+  // While a table is handed over, its sheet and its column are the ones that were matched there, and are not changed here.
+  function show(h) {
+    handed = h;
+    $("table-handed").hidden = $("table-use").hidden = !h;
+    $("table-handed").textContent = h ? `From “Read my table”: ${h.file.name}, column “${h.column}”. Years and ISO dates are taken as they stand.` : "";
+    $("table-pick").hidden = !!h;
+    $("table-column").disabled = $("table-sheet").disabled = !!h;
+    $("table-save").classList.toggle("chronos-main", !h); $("table-save").classList.toggle("chronos-second", !!h);
+  }
   $("table-sheet").addEventListener("change", e => open(e.target.value));
   $("table-form").addEventListener("submit", e => { e.preventDefault(); read(); });
   $("table-save").addEventListener("click", save);
@@ -149,5 +162,28 @@ export function setUpTable({ $, h, say, plural, api, status, home }) {
   // What is saved must match the settings shown: a change puts the reading away.
   const stale = () => { if (result || $("table-progress").textContent) { forget(); $("table-progress").textContent = ""; say("table-status", "The settings have changed. Read the column again."); } };
   for (const id of ["table-column", "table-begins", "table-place", ...FROM.map(([x]) => x)]) $(id).addEventListener("change", stale);
-  return { stale };
+  return {
+    stale,
+    /** A table handed over, and read: how it stands (tally). One handed over before, and not changed since, is as it was left, with the choices made. */
+    async take(h) {
+      const again = plain && file === h.file && result && $("table-column").value === h.column;
+      show(h);
+      if (!again) {
+        plain = true; file = h.file;
+        await open(h.sheet);
+        if (!opened) { const why = $("table-status").textContent; release(); throw new Error(why); }
+        $("table-column").value = h.column;
+        await read();
+      } else tell();
+      if (!result) throw new Error("the table was not read");
+      return tally(result, choices);
+    },
+    /** The table with its days, as they now stand: { text, name, added (the new columns' headings), n (tally), home (the place's name) }. */
+    async finish() {
+      const { asCsv, savedName } = await engine();
+      return { text: asCsv(table(opened.headers, opened.rows, result, choices, api().version())), name: savedName(file.name), added: headingsFor(opened.headers), n: tally(result, choices), home: api().places().find(p => p.id === home())?.name ?? home() };
+    },
+    release,
+    handed: () => !!handed,
+  };
 }

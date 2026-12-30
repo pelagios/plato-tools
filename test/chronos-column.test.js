@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as chronos from '../chronos/js/chronos.mjs';
 import { ADDED, bounds, covering, readColumn, rowOptions, questionKey, tally, added, table, headingsFor, likelyColumn, isoBefore1583 } from '../src/engine/chronos/column.js';
-import { openDates, asCsv, savedName } from '../src/engine/chronos/file.js';
+import { openDates, asCsv, savedName, plainDate } from '../src/engine/chronos/file.js';
 import { detect } from '../src/engine/input.js';
 import { mappingOf } from '../src/engine/hermes/generic.js';
 import { workbookFile } from './workbooks.js';
@@ -144,6 +144,39 @@ test('what Chronos writes, Map your data takes: earliest and latest are the date
   assert.deepEqual(ADDED.filter((k) => ['start', 'end'].includes(mapping[k])), ['earliest', 'latest']);
 });
 
+test('the columns Chronos adds are read alike wherever they are met: why a date was read so is a note, what says it again is left out; and not in a table Chronos has not read', async () => {
+  const { headers, rows } = await openDates(new File([CSV], 'deeds.csv'));
+  const fields = async (text) => (await mappingOf(await detect([new File([text], 't.csv')]))).mapping;
+  const m = await fields(asCsv(table(headers, rows, await readAll(rows), new Map(), 'v')));
+  for (const k of ['date_explanation', 'date_assumptions', 'date_problem', 'chronos_version']) assert.equal(m[k], 'note', k);
+  for (const k of ['date_as_written', 'date_in_full', 'date_calendar', 'date_status', 'date_readings']) assert.equal(m[k], 'skip', k);
+  assert.equal((await fields('name,date_status\nRye,certain\n')).date_status, 'note', 'a heading of the user\'s own is not taken for one of these');
+  const twice = await fields('name,date_status,date_status_2,chronos_version_2\nRye,a,b,v\n');
+  assert.deepEqual([twice.date_status_2, twice.chronos_version_2], ['skip', 'note']);
+});
+
+test('years and ISO dates taken as they stand: their own bounds, Chronos not asked; without that, 1212 is a question', async () => {
+  const rows = ['1212', '1300-05-04', '1212-1259', '12 Edward III', ''].map((date) => ({ date }));
+  const kept = await readAll(rows, { plain: plainDate }), days = (r) => rows.map((_, i) => { const a = added(r.items[i], r.questions, new Map(), 'v'); return [a.earliest, a.latest, a.date_status]; });
+  assert.deepEqual(days(kept).slice(0, 3), [['1212', '1212', 'as it stands'], ['1300-05-04', '1300-05-04', 'as it stands'], ['1212', '1259', 'as it stands']]);
+  assert.equal(days(kept)[3][0], '1338-02-02', 'and what is no plain year is read by Chronos');
+  assert.equal(kept.questions.size, 1);
+  assert.deepEqual(tally(kept, new Map()), { rows: 5, empty: 1, read: 4, toChoose: 0, refused: 0, questions: 0 });
+  assert.equal(added(kept.items[0], kept.questions, new Map(), 'v').date_explanation, 'A year or ISO date, taken as it stands.');
+  assert.equal(days(await readAll(rows))[0][2], 'to be chosen');
+});
+
+test('the example shown beside a date column is its first value that is no plain year, and there is none where all are', async () => {
+  const worded = async (text) => (await mappingOf(await detect([new File([text], 't.csv')]))).worded;
+  assert.equal((await worded('name,date\nRye,1212\nHull,12 Edward III\n')).date, '12 Edward III');
+  assert.equal((await worded('name,date\nRye,1212\nHull,1300-05-04\n')).date, undefined);
+});
+
+test('rows left out are left out of the dates too, and the headings may be in a row of their own', async () => {
+  const { rows, headers } = await openDates(new File(['Deeds of Kent\nname,date\nRye,1212\nHull,1213\n'], 'k.csv'), { headingRow: 2 });
+  assert.deepEqual([headers, rows.length], [['name', 'date'], 2]);
+});
+
 const CLI = fileURLToPath(new URL('../bin/plato-tools.mjs', import.meta.url));
 const cli = (args, input) => spawnSync(process.execPath, [CLI, 'dates', ...args], { encoding: 'utf8', input });
 test('the command line: a table to a file, the rows still to settle said and the exit code 1; choices; one date; JSON Lines', () => {
@@ -160,6 +193,11 @@ test('the command line: a table to a file, the rows still to settle said and the
     assert.match(cli([...args, '--overwrite', '--several', 'all']).stderr, /2 read, 0 to be chosen/);
     assert.match(cli([...args, '--overwrite', '--year-begins', '01-01']).stderr, /2 read, 0 to be chosen/);
     assert.equal(cli([join(dir, 'deeds.csv'), '--column', 'when']).status, 2);
+    writeFileSync(join(dir, 'plain.csv'), 'name,date\nRye,1212\nHull,12 Edward III\n');
+    const plain = [join(dir, 'plain.csv'), '--column', 'date', '--out', dir, '--overwrite'];
+    assert.match(cli(plain).stderr, /1 read, 1 to be chosen/);
+    const keeps = cli([...plain, '--keep-plain']);
+    assert.match(keeps.stderr, /2 read, 0 to be chosen/); assert.equal(keeps.status, 0);
     assert.equal(cli([...args, '--place', 'atlantis', '--overwrite']).status, 2);
     const lines = cli(['--json-lines'], '{"text":"1212","options":{"year_begins":"01-01"}}\n\n{"text":"nonsense"}\n');
     const [a, b] = lines.stdout.trim().split('\n').map((l) => JSON.parse(l));

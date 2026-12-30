@@ -2,8 +2,8 @@
 
 All notable changes to PLATO tools are recorded here, newest first, in the
 manner of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The tools
-are experimental: releases are SemVer pre-releases (`0.9.0-alpha.N`, then
-`beta.N` once beta testing starts), each a GitHub pre-release archived on
+are in beta: releases are SemVer pre-releases (`0.9.0-alpha.N`, then
+`beta.N`), each a GitHub pre-release archived on
 Zenodo under the concept DOI 10.5281/zenodo.23133141.
 
 This file was begun on 6 November 2026; the entries before that date are
@@ -21,6 +21,13 @@ the commit of PLATO the tools are checked against is pinned in `package.json`.
 - **Chronos: read a historical date.** Type a date as your source writes it (*the eve of St Bartholomew, 12 Edward III*) and see the day or days it can mean, with the reasons and what is assumed; choose from lists; see a year's calendar; or convert a pasted list. Regnal years, feasts, law terms and Roman dates, England best and then much of Europe; Japan, China, Korea, Vietnam, India and nine other calendars.
 - **Chronos reads a column of dates in a table**, on the page or with `plato-tools dates`: the earliest and latest day of each, in ISO 8601, beside the source's own words. Where the words fit several readings, you choose; what cannot be read keeps the reason.
 - **Chronos's tables and code are there for other projects**, in Python and JavaScript, in [chronos/](chronos/README.md) and under `https://plato.pelagios.org/tools/chronos/`.
+- **"Read my table" can work out the days** of a column of dates in your source's own words, on the same screen; where a date has several readings, Chronos opens for you to choose. The other columns' choices are kept. On the command line, `plato-tools dates --keep-plain` gives the same table.
+- **`https://plato.pelagios.org/tools/chronos/` opens Chronos on today's date**, and Chronos has its picture again.
+
+### Changed
+
+- **All the tools are now in beta**: the badge and its note say so.
+- "Map your data" no longer stands at the top of the page once another tool is chosen: a line beside the page has it, and so has "Guided steps".
 
 ### Fixed
 

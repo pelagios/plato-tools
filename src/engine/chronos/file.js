@@ -2,15 +2,16 @@
 import Papa from 'papaparse';
 import { detect, readable, DataError } from '../input.js';
 import { openTable, withSheet, withReading } from '../hermes/generic.js';
+export { yearsOf as plainDate } from '../hermes/columns.js';
 
 export const MOST_ROWS = 100000;   // the rows are held in memory, with what is made of them
 
 /** { headers, rows, sheets, sheet, notes } of a file. What is not a table is a DataError that says what it is. */
-export async function openDates(file, { sheet, headingRow } = {}) {
+export async function openDates(file, { sheet, headingRow, withoutRows } = {}) {
   let input = await detect([file]);
   if (input?.format !== 'csv') throw new DataError(`${file.name} is not a table that Chronos can read: give it a CSV file, or a workbook (.xlsx or .ods).${input?.reason ? ` ${input.reason}` : ''}`);
   if (!readable(input) && input.container !== 'workbook') throw new DataError(input.reason);
-  input = withReading(withSheet(input, sheet), { headingRow });
+  input = withReading(withSheet(input, sheet), { headingRow, withoutRows });
   const t = await openTable(input);
   if (t.empty) throw new DataError(`The table in ${file.name} has no rows.`);
   const rows = [], notes = [];

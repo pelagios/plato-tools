@@ -77,13 +77,16 @@ export const questionKey = (text, options) => JSON.stringify([text, ...OPTIONS.m
 /**
  * Read a column. `rows` are objects by heading. `read` is Chronos's. Gives { items, questions }: an item for each row,
  * { text, key } or { text: '' } for an empty cell or { text, problem }; and the questions by key, { key, text, options, readings,
- * refusal, rows (how many) }. Every `pause` rows it awaits `breathe`, and stops when that gives false.
+ * refusal, rows (how many) }. `plain`, where given, is asked first: { startEarliest, endLatest } of a date that a computer reads as
+ * it stands (a year, two years, an ISO date: hermes/columns.js, yearsOf), whose item is then { text, kept } and which Chronos is not asked. Every `pause` rows it awaits `breathe`, and stops when that gives false.
  */
-export async function readColumn(rows, { column, read, given, from, places, yearStyles, breathe, pause = 100 }) {
+export async function readColumn(rows, { column, read, given, from, places, yearStyles, plain, breathe, pause = 100 }) {
   const items = [], questions = new Map();
   for await (const row of rows) {
     const text = String(row[column] ?? '').trim().replace(/\s+/g, ' ');
+    const kept = text && plain?.(text);
     if (!text) items.push({ text: '' });
+    else if (kept?.startEarliest !== undefined) items.push({ text, kept: { earliest: kept.startEarliest, latest: kept.endLatest } });
     else {
       const { options, problem } = rowOptions(row, { given, from, places, yearStyles });
       if (problem) items.push({ text, problem });
@@ -111,6 +114,7 @@ export function tally({ items, questions }, choices = new Map()) {
   const n = { rows: items.length, empty: 0, read: 0, toChoose: 0, refused: 0, questions: 0 };
   for (const it of items) {
     if (!it.text) n.empty++;
+    else if (it.kept) n.read++;
     else if (it.problem || questions.get(it.key).refusal) n.refused++;
     else if (undecided(questions.get(it.key), choices)) n.toChoose++;
     else n.read++;
@@ -129,6 +133,7 @@ export function added(item, questions, choices, version) {
   const out = Object.fromEntries(ADDED.map((k) => [k, '']));
   if (!item.text) return out;
   out.date_as_written = item.text; out.chronos_version = version;
+  if (item.kept) return { ...out, ...item.kept, date_status: 'as it stands', date_explanation: 'A year or ISO date, taken as it stands.' };
   const q = item.key && questions.get(item.key), refusal = item.problem ?? q.refusal;
   if (refusal) return { ...out, date_status: 'not read', date_readings: '0', date_problem: refusal };
   out.date_readings = String(q.readings.length);
