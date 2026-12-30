@@ -22,11 +22,11 @@ test('the badges carry the version and the concept DOI from CITATION.cff, and th
   const made = badges(cff);
   assert.match(made['version.svg'], new RegExp(`>${version.replace(/\./g, '\\.')}</text>`));
   assert.match(made['doi.svg'], new RegExp(`>${doi.replace(/\./g, '\\.')}</text>`));
-  assert.match(made['status.svg'], />experimental<\/text>/);
+  assert.match(made['status.svg'], />beta<\/text>/);
   // A different version makes a different badge, so the first test can fail.
   assert.notEqual(badges(cff.replace(/^version: .*$/m, 'version: 9.9.9'))['version.svg'], made['version.svg']);
   const readme = readFileSync(root('README.md'), 'utf8');
   for (const f of ['doi', 'status', 'version']) assert.ok(readme.includes(`](badges/${f}.svg)`), f);
   assert.ok(readme.includes(`(https://doi.org/${doi})`));
-  assert.match(readme, /<a id="status"><\/a>\*\*Status: Experimental, under development; one workflow, Map your data, is in beta testing\.\*\*/);
+  assert.match(readme, /<a id="status"><\/a>\*\*Status: Beta release\./);
 });

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Chronos: a calendar page showing the fourteenth, in Roman numerals">
+<rect x="2" y="4" width="28" height="26" rx="3" fill="#fff" stroke="#23365c" stroke-width="2"/>
+<path fill="#c2301f" d="M3 12V7a2 2 0 0 1 2-2h22a2 2 0 0 1 2 2v5z"/>
+<path fill="none" stroke="#23365c" stroke-width="3" stroke-linecap="round" d="M10 2.500v5M22 2.500v5"/>
+<path fill="none" stroke="#23365c" stroke-width="2.600" d="M6.200 16l6.600 10.500M12.800 16L6.200 26.500M16 16v10.500M19.200 16l3.300 7.400L25.800 16"/>
+</svg>

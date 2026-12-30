@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chronos: read a historical date</title>
+  <!-- The address to give people, https://plato.pelagios.org/tools/chronos/ (scripts/vite-chronos.mjs puts it there). It opens
+       Chronos at today's date, or at the date in ?q=. What a social network shows of a link is read from the lines below, without
+       running the script, which is why this is a page and not an address with a # in it. -->
+  <meta name="description" content="Turn a date as your source writes it, such as “the eve of St Bartholomew, 12 Edward III”, into the day or days it can mean. Free, and nothing you type leaves your browser.">
+  <link rel="canonical" href="https://plato.pelagios.org/tools/chronos/">
+  <link rel="icon" href="../logo/chronos.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PLATO tools">
+  <meta property="og:url" content="https://plato.pelagios.org/tools/chronos/">
+  <meta property="og:title" content="Chronos: read a historical date">
+  <meta property="og:description" content="Turn a date as your source writes it, such as “the eve of St Bartholomew, 12 Edward III”, into the day or days it can mean. Free, and nothing you type leaves your browser.">
+  <meta property="og:image" content="https://plato.pelagios.org/tools/logo/chronos-social.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="A calendar page showing the fourteenth, in Roman numerals. Chronos: what day was “the eve of St Bartholomew, 12 Edward III”?">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>
+    (function () {
+      var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      var now = new Date(), asked = new URLSearchParams(location.search).get('q');
+      var date = asked || now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear();
+      location.replace('../#' + new URLSearchParams({ chronos: 'one', q: date }));
+    })();
+  </script>
+</head>
+<body>
+  <p><a href="../#chronos=one">Chronos: read a historical date</a></p>
+</body>
+</html>

@@ -86,8 +86,8 @@ test('the pages give no element a title attribute, and their tooltips are there 
   assert.ok(tipsIn(index).some((t) => t.startsWith('Elenchos: the tool that does this. ἔλεγχος')));
   // Chora's own controls are in what it puts into its root, in its module (src/chora/markup.js).
   assert.deepEqual(tipsIn(readFileSync(new URL('../src/chora/markup.js', import.meta.url), 'utf8')).slice(0, 1), ['Draw a point']);
-  assert.match(index, /<a class="dev-badge" href="https:\/\/github.com\/pelagios\/plato-tools\/issues" data-tip-template="dev-tip">Experimental<\/a>/);
-  assert.match(index, /<template id="dev-tip">.*Experimental, under development.*may change or break/);
+  assert.match(index, /<a class="dev-badge" href="https:\/\/github.com\/pelagios\/plato-tools\/issues" data-tip-template="dev-tip">Beta<\/a>/);
+  assert.match(index, /<template id="dev-tip">.*Beta release: all the tools.*may change/);
   assert.match(index, /<script type="module" src=".\/src\/lib\/tooltip.js"><\/script>/);
 });
 

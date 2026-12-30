@@ -6539,7 +6539,7 @@ are made every time.
 
 - **A release.** The version is in `package.json` (and `package-lock.json`), `CITATION.cff` and
   `.zenodo.json`, which must agree, and the git tag (`v0.9.0-alpha.1` style). The `alpha.N` in a
-  version is for developers; everything a user reads calls the tools *experimental*. After updating
+  version is for developers; everything a user reads calls the tools a *beta release* (since 30 December 2026; *experimental* before). After updating
   `CITATION.cff`, run `node scripts/badges.mjs`: it writes the README's three badges (DOI, status,
   version) into `badges/` as static SVG files, from `CITATION.cff`'s `version` and its concept DOI
   under `identifiers` (no badge service is used, since those can break). Commit them with the

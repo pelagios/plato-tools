@@ -6,10 +6,10 @@
 # PLATO tools
 
 [![DOI: 10.5281/zenodo.23133141](badges/doi.svg)](https://doi.org/10.5281/zenodo.23133141)
-[![status: experimental](badges/status.svg)](#status)
+[![status: beta](badges/status.svg)](#status)
 [![version](badges/version.svg)](CITATION.cff)
 
-<a id="status"></a>**Status: Experimental, under development; one workflow, Map your data, is in beta testing.**
+<a id="status"></a>**Status: Beta release. All the tools are ready to use, and still being improved: some things may change, and you may find faults.**
 
 Tools for data about places. Put a list of places on a map, each matched to a gazetteer's record; and
 check, convert, compare and publish data in the formats of PLATO, the Place Attestation Ontology. They
