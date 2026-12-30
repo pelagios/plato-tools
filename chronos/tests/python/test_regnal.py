@@ -123,3 +123,12 @@ def test_reigns_before_1066(row):
     Lent 1014 began on Ash Wednesday, 10 March."""
     found = [(r.date_from, r.date_to, r.status) for r in read(row["wording"]).readings]
     assert (row["earliest"], row["latest"], "approximate") in found
+
+
+def test_a_day_in_the_years_of_the_rulers_of_its_time():
+    said = lambda *date: [words for _, words, _ in regnal.reigns_on(c.to_jdn(*date))]
+    assert regnal.reigns_on(c.to_jdn("gregorian", 2027, 1, 1)) == [("charles3", "1 January, 5 Charles III", True)]
+    assert said("julian", 1338, 8, 17)[:2] == ["17 August, 12 Edward III", "17 August, 4 Pope Benedict XII"]
+    assert said("julian", 1286, 11, 20)[0] == "20 November, 14 or 15 Edward I"
+    assert said("julian", 1605, 1, 1)[0] == "1 January, 2 and 38 James I"
+    assert said("julian", 500, 1, 1) == []

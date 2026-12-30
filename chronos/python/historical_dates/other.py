@@ -9,7 +9,7 @@ import functools
 import re
 import unicodedata
 
-from . import calendars as c, east, indian
+from . import calendars as c, east, indian, regnal
 from .tables import table
 
 
@@ -184,6 +184,7 @@ def formats():
     """[(id, name)] of every way write_in() can write a day."""
     return [("julian", "Julian (Old Style)"), ("gregorian", "Gregorian (New Style)"),
             ("kalends", "Kalends, Nones and Ides (Julian)"),
+            ("regnal", "Regnal years (kings, queens, popes and emperors)"),
             ("byzantine", "Byzantine, from the Creation")] + [
                 (r["id"], r["name"]) for r in table("calendars")] + [
             (k, f"{v}, eras and months of the moon") for k, v in east.COUNTRIES.items()] + [
@@ -197,6 +198,8 @@ def write_in(identifier, jdn):
         return str(jdn)
     if identifier == "iso":
         return c.iso("gregorian", jdn)
+    if identifier == "regnal":
+        return "; ".join(said for _, said, _ in regnal.reigns_on(jdn)) or None
     if identifier in c.CALENDARS:
         return _plain(*c.from_jdn(identifier, jdn))
     if identifier in east.COUNTRIES:

@@ -95,7 +95,7 @@ Both take the same options. Python: `read(text, year_begins="03-25", place="scot
 - `year_given`: a year known from elsewhere, for a source that gives none.
 - `fair`: the day is that of a fair. `law_term`: "Easter 34 Eliz" means the law term, not the feast.
 
-`find(text)` picks dates out of running text. `write_in("hebrew", jdn)` (JavaScript: `writeIn`) writes a day in another calendar, and `formats()` lists those it knows.
+`find(text)` picks dates out of running text. `write_in("hebrew", jdn)` (JavaScript: `writeIn`) writes a day in another calendar, and `formats()` lists those it knows. `write_in("regnal", jdn)` gives the day in the years of every ruler whose reign held it, such as `17 August, 12 Edward III`; a ruler now living is taken to reign on, so a day still to come is a supposition.
 
 For another language, `plato-tools dates --json-lines` reads one question a line, `{"text": "12 Edward III", "options": {"place": "england"}}`, and writes one answer a line.
 

@@ -4686,7 +4686,10 @@ wordings, and `agree.py` compares 100,000 days in each calendar.
   stands and never put to Chronos (`plain`, and `--keep-plain` on the command line), so that the page and the command line write one
   table. What Chronos adds is recognised by its version's column (`chronosColumn()` in `src/engine/hermes/columns.js`). Not in a
   workflow, nor for a pasted list, a file of several, or a table that has its earliest and latest already.
-- **`/tools/chronos/` is an address to share** (`src/chronos/landing.html`): it goes to `#chronos=one` with today's date, or with `?q=`.
+- **`/tools/chronos/` is an address to share** (`src/chronos/landing.html`): it goes to `#chronos=today`, or to the
+  date in `?q=`, with `calendars=all`. Today is worked out in one place (`today.js`), for that address and for the Today button. With
+  `calendars=all` every calendar is shown for the visit (`visit` in `app.js`), and what is kept in the browser is not read or
+  written for it; the address keeps `calendars=all` while every one is ticked, so that a link copied shows what is seen.
 - **`chronos/js/version.mjs` and `chronos/data/UNVERIFIED.md` are made**, by `node chronos/tools/build.mjs` and
   `python chronos/tools/build.py`; each with `--check` says whether it is up to date, which the gates ask.
 

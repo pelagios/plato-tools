@@ -13,6 +13,7 @@ import { formats, writeIn } from "./other.mjs";
 import { VERSION } from "./version.mjs";
 
 export { read, find, formats, writeIn };
+export const reignsOn = regnal.reignsOn;
 
 export async function load(where) { await loadTables(where); }
 

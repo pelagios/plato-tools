@@ -20458,6 +20458,23 @@ def chronos_checks(pw, url, tmp, size, scheme):
                 and b == {'hash': '', 'title': title, 'files': True, 'shown': False}), {'tables before': before, 'open': a, 'left': b, 'view': view[1]}
     attempt(f'{where} opened from its card, with its tables loaded only then; "Leave" gives the page back, its title and address with it', opened)
 
+    def every_calendar():
+        """/tools/chronos/: today, with every calendar, for this visit; what the reader has kept in Settings is not touched. And "Today"."""
+        now = "() => ({ hash: Object.fromEntries(new URLSearchParams(location.hash.slice(1))), kept: localStorage.getItem('plato-chronos'), rows: document.querySelectorAll('#chronos-answer .chronos-also dt').length, ticked: document.querySelectorAll('#chronos-format-list input:checked').length, all: document.querySelectorAll('#chronos-format-list input').length, note: document.getElementById('chronos-visit-note').hidden })"
+        day = "() => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())"
+        got = {}; open_('#chronos=one'); q('#formats').locator('summary').click(); page.check('#chronos-format-list [value="hebrew"]'); mine = page.evaluate(now)['kept']
+        page.goto('about:blank'); page.goto(NOTOOLS if PROVE else base + 'chronos/'); page.wait_for_selector('#chronos-answer .chronos-reading'); today = page.evaluate(day)
+        got['came'] = page.evaluate(now); got['reigns'] = texts('#answer .reigns li'); view = looks('every calendar')
+        ask('17 August 1338'); got['asked'] = page.evaluate(now); got['then'] = texts('#answer .reigns li')
+        q('#formats').locator('summary').click(); page.uncheck('#chronos-format-list [value="thai"]'); page.wait_for_timeout(200); got['unticked'] = page.evaluate(now)
+        page.get_by_role('button', name='Show only the calendars in my settings').click(); page.wait_for_timeout(300); got['mine'] = page.evaluate(now)
+        page.select_option('#chronos-begins', '03-25', force=True); page.click('#chronos-today'); has('#answer .written', today); got['today'] = page.evaluate(now)
+        c, a, u, m, t = (got[k] for k in ('came', 'asked', 'unticked', 'mine', 'today'))
+        return (bool(mine) and 'hebrew' in mine and all(got[k]['kept'] == mine for k in ('came', 'asked', 'unticked', 'mine', 'today')) and c['hash'] == {'chronos': 'one', 'calendars': 'all', 'q': today} and c['ticked'] == c['all'] >= 20 and c['rows'] >= 12 and not c['note']
+                and any('Charles III' in r for r in got['reigns']) and view[0] and a['hash'].get('calendars') == 'all' and '17 August, 12 Edward III' in got['then'] and any('Philip VI of France' in r for r in got['then'])
+                and u['ticked'] == u['all'] - 1 and m['ticked'] == 3 and m['rows'] == 3 and m['note'] and 'calendars' not in m['hash'] and t['hash'] == {'chronos': 'one', 'q': today}), {**got, 'mine kept': mine, 'today is': today, 'view': view[1]}
+    attempt(f'{where} the address to give people opens today in every calendar, the years of the reigns among them, for this visit only: the calendars kept in Settings are not touched, and one press goes back to them; "Today" asks for the day it is', every_calendar)
+
     def from_table():
         """From "Read my table": the days on the same screen where nothing is to choose; Chronos's Table view where something is."""
         HINT = '[data-hint="days"]'; got = {}

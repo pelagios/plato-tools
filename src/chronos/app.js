@@ -4,6 +4,7 @@
 //
 // Its address keeps the question: #chronos=one&q=…, and =choose, =calendar, =list and =table for the other views. Every id
 // and class here begins with "chronos-", since the main page around it has a "files", a "reading" and a "month" of its own.
+import { sayToday } from "./today.js";
 import "./chronos.css";
 import view from "./view.html?raw";
 import { setUpTable } from "./table.js";
@@ -61,6 +62,9 @@ try {
 function keepLikes() {
   try { localStorage.setItem(KEEP, JSON.stringify(likes)); } catch { /* a private window may refuse: the choice lasts for this visit */ }
 }
+// The calendars of this visit alone, where a link asks for every one of them (calendars=all): what the reader has kept is not touched.
+let visit = null;
+const showing = () => visit ?? likes.calendars;
 const week = () => (likes.week === "Sunday" ? [DAYS[6], ...DAYS.slice(0, 6)] : DAYS);
 
 /* ---------- the converter ---------- */
@@ -146,18 +150,40 @@ async function weekStrip(reading) {
 
 // The same day, or the first and last days, in each calendar that was asked for.
 function inOthers(reading) {
-  if (!has("writeIn") || !likes.calendars.length) return null;
-  const chosen = api.formats().filter(f => likes.calendars.includes(f.id));
+  if (!has("writeIn") || !showing().length) return null;
+  const chosen = api.formats().filter(f => showing().includes(f.id)), missing = [];
   const single = reading.jdn_from === reading.jdn_to;
   const rows = chosen.flatMap(({ id, name }) => {
+    if (id === "regnal") return [h("dt", {}, name.replace(/ \(.*/, "")), h("dd", {}, inReigns(reading, single))];
     const [first, last] = [reading.jdn_from, reading.jdn_to].map(jdn => api.writeIn(id, jdn));
     const said = single || first === last ? first : `${first ?? "before it began"} to ${last ?? "after it ended"}`;
+    if (visit && !first && !last) { missing.push(name.replace(/,.*/, "")); return []; }     // with every calendar shown, those without this day are said together
     return [h("dt", {}, name), h("dd", {}, first || last ? said : "Not offered for this time")];
   });
   return h("div", { class: "chronos-others" },
-    h("h4", {}, single ? "The same day in the calendars you chose" : "The same days in the calendars you chose"),
+    h("h4", {}, `The same ${single ? "day" : "days"} in ${visit ? "other calendars" : "the calendars you chose"}`),
     h("dl", { class: "chronos-also" }, rows),
-    chosen.some(f => f.sunset) && h("p", {}, "In the Hebrew, Islamic, Coptic and Ethiopian calendars the day begins at sunset. The date given is the one for the hours of daylight."));
+    missing.length > 0 && h("p", {}, `Not offered for this time: ${missing.join("; ")}.`),
+    chosen.some(f => f.sunset) && h("p", {}, "In the Hebrew, Islamic, Coptic and Ethiopian calendars the day begins at sunset. The date given is the one for the hours of daylight."),
+    visit && h("p", {}, h("button", { type: "button", class: "chronos-quiet", onclick: async () => {
+      visit = null; showLikes();
+      if (location.hash.includes("calendars=all")) history.replaceState(history.state, "", withoutAll(location.hash));
+      keepPlace(); await askOne(false);
+      $("answer-body").querySelector(".chronos-reading")?.focus({ preventScroll: true });
+    } }, "Show only the calendars in my settings")));
+}
+const withoutAll = hash => { const q = new URLSearchParams(hash.slice(1)); q.delete("calendars"); return `#${q}`; };
+
+// The day in the years of each ruler, a line for each. A reign with no end in the tables may not last until a day to come.
+function inReigns(reading, single) {
+  const today = Math.floor(Date.now() / 86400000) + 2440588;
+  const on = jdn => new Map(api.reignsOn(jdn).map(r => [r.ruler, r.open && jdn > today + 1 ? `${r.said}, if the reign lasts until then` : r.said]));
+  const first = on(reading.jdn_from), last = single ? first : on(reading.jdn_to);
+  const lines = [...new Set([...first.keys(), ...last.keys()])].map(id => {
+    const [a, b] = [first.get(id), last.get(id)];
+    return a === b ? a : a && b ? `${a} to ${b}` : a ? `${a} (the first day)` : `${b} (the last day)`;
+  });
+  return lines.length ? h("ul", { class: "chronos-reigns" }, lines.map(line => h("li", {}, line))) : "Not offered for this time";
 }
 
 async function copy(text, button) {
@@ -299,9 +325,11 @@ function settings(begins, place, year) {
   return options;
 }
 
+/** The day it is where the reader is, in words that Chronos reads. */
+const today = () => sayToday(new Date());
 function hashFor(view, values) {
   const kept = Object.entries(values).filter(([, v]) => v !== "" && v !== undefined && v !== null);
-  return `#${new URLSearchParams([["chronos", view], ...kept])}`;
+  return `#${new URLSearchParams([["chronos", view], ...kept, ...(visit && $("format-list").querySelector("input:not(:checked)") === null ? [["calendars", "all"]] : [])])}`;
 }
 function remember(hash) {
   if (hash !== location.hash) history.pushState(null, "", hash);
@@ -366,19 +394,28 @@ function askAgain(push = false) {
 }
 
 // Which calendars to show, and the first day of the week.
+let showLikes = () => {}, everyCalendar = [];
 function setUpLikes() {
   // The two values for computers are given with every answer.
   const offered = has("formats") ? api.formats().filter(f => !["iso", "jdn"].includes(f.id)) : [];
   const tell = () => {
     const place = $("home-one").selectedOptions[0]?.textContent ?? "England";
-    const names = offered.filter(f => likes.calendars.includes(f.id)).map(f => f.name.replace(/[ ,]*[(,].*$/, ""));
+    const names = visit ? ["every calendar, on this visit"] : offered.filter(f => showing().includes(f.id)).map(f => f.name.replace(/[ ,]*[(,].*$/, ""));
+    if (visit?.length < offered.length) names[0] = `${plural(visit.length, "calendar", "calendars")}, on this visit`;
     $("formats-set").textContent = names.length ? `: ${place}; ${names.length > 3 ? plural(names.length, "calendar", "calendars") : names.join(", ")}` : `: ${place}`;
   };
   $("format-list").append(...offered.map(f => h("label", {},
     h("input", { type: "checkbox", value: f.id, checked: likes.calendars.includes(f.id), onchange: () => {
-      likes.calendars = [...$("format-list").querySelectorAll("input:checked")].map(box => box.value);
-      keepLikes(); tell(); askAgain();
+      const ticked = [...$("format-list").querySelectorAll("input:checked")].map(box => box.value);
+      if (visit) visit = ticked; else { likes.calendars = ticked; keepLikes(); }
+      tell(); askAgain();
     } }), " ", h("span", {}, f.name))));
+  everyCalendar = offered.map(f => f.id);
+  showLikes = () => {
+    for (const box of $("format-list").querySelectorAll("input")) box.checked = showing().includes(box.value);
+    $("visit-note").hidden = !visit;
+    tell();
+  };
   for (const select of all(".chronos-home")) {
     select.append(...(has("places") ? api.places() : [{ id: "england", name: "England" }]).map(p => h("option", { value: p.id }, sentence(p.name))));
     select.addEventListener("change", () => { likes.home = select.value; keepLikes(); setHome(likes.home); tell(); askAgain(true); });
@@ -410,6 +447,7 @@ function setUpOne() {
     $("answer-status").replaceChildren();
     $("answer-body").replaceChildren(...emptyAnswer);
   };
+  $("today").addEventListener("click", () => { clear(); $("question").value = today(); askOne(); });
   $("clear").addEventListener("click", () => { clear(); remember("#chronos=one"); setTitle(""); $("question").focus(); });
   $("examples").append(...EXAMPLES.map(text => h("li", {}, h("a", { href: hashFor("one", { q: text }) }, text))));
   return clear;
@@ -685,6 +723,12 @@ async function route(moveFocus) {
   if (!values.has("chronos")) return;              // the address is another tool's
   const view = VIEWS.includes(values.get("chronos")) ? values.get("chronos") : "one";
   const get = key => values.get(key) ?? "";
+  if (get("calendars") === "all" && !visit) { visit = [...everyCalendar]; showLikes(); }
+  // #chronos=today, where the address to give people leads (landing.html): the day it is, which then stands in the address.
+  if (values.get("chronos") === "today") {
+    values.set("chronos", "one"); values.set("q", today());
+    history.replaceState(history.state, "", `#${values}`);
+  }
   const changed = view !== current;
   current = view;
   for (const v of VIEWS) $(`view-${v}`).hidden = v !== view;
@@ -810,6 +854,7 @@ export async function mountChronos(host) {
       root.dataset.ready = "true";       // for the browser checks
     },
     hide() {
+      if (visit) { visit = null; showLikes(); }
       for (const panel of all("dialog[open]")) panel.close();
       shown = false; document.title = pageTitle;
     },

@@ -1,6 +1,7 @@
 // Regnal years. The same program as python/historical_dates/regnal.py: see the notes there.
 import { table } from "./tables.mjs";
 import * as c from "./calendars.mjs";
+import { style } from "./feasts.mjs";
 
 export class NoSuchYear extends Error {}
 
@@ -99,4 +100,26 @@ export function wholeReign(id) {
 export function yearsOn(jdn, place = "england") {
   return table("rulers").filter(r => r.place === place).flatMap(r => [...series(r.id)]
     .filter(([, [start, end]]) => start <= jdn && jdn <= end).map(([number]) => [r.id, number]));
+}
+
+const DOUBT = { verified: "", approximate: " (approximate)", disputed: " (disputed)", unverified: " (not checked)" };
+
+/**
+ * A day in the years of every ruler whose year held it, as a clerk would date by them: [{ ruler, said, open }], in the
+ * order of the table of rulers. `said` is such as "17 August, 12 Edward III", the day being that of the calendar then
+ * used in the ruler's country. `open`: the reign has no end in the tables, so that a day still to come is a supposition.
+ */
+export function reignsOn(jdn) {
+  const holding = (id, name) => [...series(id, name)].filter(([, [start, end]]) => start <= jdn && jdn <= end);
+  return table("rulers").flatMap(r => {
+    const main = holding(r.id, "main");
+    if (!main.length) return [];
+    const pair = doubleSeries(r.id), second = pair ? holding(r.id, pair.second_series) : [];
+    const [, month, day] = style(r.place).date(jdn);
+    const years = [main, second].filter(list => list.length).map(list => list.map(([number]) => number).join(" or ")).join(" and ");
+    const status = [...main, ...second].map(([, [, , row]]) => row.status).find(s => s !== "verified") ?? "verified";
+    const name = (r.title || r.name).replace(/^the /, "");
+    return [{ ruler: r.id, said: `${day} ${table("months").find(m => Number(m.month) === month).name}, ${years} ${name}${DOUBT[status]}`,
+      open: main.some(([, [, , row]]) => !row.ends) }];
+  });
 }

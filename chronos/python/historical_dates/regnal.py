@@ -6,6 +6,7 @@ js/regnal.mjs is the same program in JavaScript.
 import functools
 
 from . import calendars as c
+from .feasts import style
 from .tables import table
 
 
@@ -125,3 +126,31 @@ def years_on(jdn, place="england"):
     """Every (ruler id, year) of the rulers of a place whose year holds this day."""
     return [(r["id"], number) for r in table("rulers") if r["place"] == place
             for number, (start, end, _) in series(r["id"]).items() if start <= jdn <= end]
+
+
+DOUBT = {"verified": "", "approximate": " (approximate)", "disputed": " (disputed)", "unverified": " (not checked)"}
+
+
+def reigns_on(jdn):
+    """A day in the years of every ruler whose year held it, as a clerk would date by them:
+    [(ruler id, "17 August, 12 Edward III", open)], in the order of the table of rulers. The day is that
+    of the calendar then used in the ruler's country. Open: the reign has no end in the tables, so that
+    a day still to come is a supposition."""
+    found = []
+    for r in table("rulers"):
+        main = _holding(r["id"], "main", jdn)
+        if not main:
+            continue
+        pair = double_series(r["id"])
+        second = _holding(r["id"], pair["second_series"], jdn) if pair else []
+        _, month, day = style(r["place"]).date(jdn)
+        years = " and ".join(" or ".join(str(number) for number, _ in part) for part in (main, second) if part)
+        status = next((row["status"] for _, row in main + second if row["status"] != "verified"), "verified")
+        name = (r["title"] or r["name"]).removeprefix("the ")
+        said = next(m["name"] for m in table("months") if int(m["month"]) == month)
+        found.append((r["id"], f"{day} {said}, {years} {name}{DOUBT[status]}", any(not row["ends"] for _, row in main)))
+    return found
+
+
+def _holding(identifier, name, jdn):
+    return [(number, row) for number, (start, end, row) in series(identifier, name).items() if start <= jdn <= end]

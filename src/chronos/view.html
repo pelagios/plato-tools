@@ -21,6 +21,7 @@
       <textarea id="chronos-question" rows="2" maxlength="400" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></textarea>
       <div class="chronos-row">
         <button type="submit" class="chronos-main" id="chronos-convert">Convert</button>
+        <button type="button" class="chronos-second" id="chronos-today">Today</button>
         <button type="button" class="chronos-quiet" id="chronos-clear" hidden>Clear</button>
       </div>
       <details id="chronos-more">
@@ -47,6 +48,7 @@
             <small id="chronos-home-note">Used when a date names no place and no ruler. It settles which calendar was in use and when the year began.</small></p>
           <fieldset>
             <legend>Calendars to show with each answer</legend>
+            <p id="chronos-visit-note" hidden>Every calendar is shown on this visit, because of the link you followed. What you tick here now lasts for this visit only. Your own settings are kept as they were.</p>
             <div id="chronos-format-list" class="chronos-ticks"></div>
           </fieldset>
           <fieldset>

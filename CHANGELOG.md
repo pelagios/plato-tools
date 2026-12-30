@@ -16,6 +16,14 @@ the commit of PLATO the tools are checked against is pinned in `package.json`.
 
 ## [Unreleased]
 
+### Added
+
+- **Chronos has a "Today" button**, and shows a day in **regnal years** beside the other calendars: the years of the kings, queens, popes and emperors whose reigns held it (*17 August, 12 Edward III*).
+
+### Changed
+
+- **`https://plato.pelagios.org/tools/chronos/` shows today in every calendar**, for that visit only: the calendars chosen in Settings are not changed.
+
 ## [0.9.0-beta.1] - 2026-12-30
 
 Checked against PLATO at 09eee43, which is after 0.9.0-alpha.3 and has its strict ISO 8601 dates.

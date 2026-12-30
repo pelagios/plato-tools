@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { load, read, find, formats, writeIn, places, yearStyles } from "../../js/chronos.mjs";
+import { load, read, find, formats, writeIn, reignsOn, places, yearStyles } from "../../js/chronos.mjs";
 import * as other from "../../js/other.mjs";
 import { toJdn, WEEKDAYS, weekday } from "../../js/calendars.mjs";
 
@@ -41,6 +41,23 @@ test("every form can write a day, and what it writes in another calendar is read
     const said = writeIn(id, jdn);
     if (said && other.calendarRow(id)) assert.ok(read(said).readings.some(r => r.jdn_from === jdn), `${id}: ${said}`);
   }
+});
+
+test("a day in the years of the rulers of its time, each of which is read back as that day", () => {
+  assert.equal(writeIn("regnal", toJdn("gregorian", 2027, 1, 1)), "1 January, 5 Charles III");
+  assert.match(writeIn("regnal", toJdn("julian", 1338, 8, 17)), /^17 August, 12 Edward III; 17 August, 4 Pope Benedict XII; .*17 August, 38 Charles I of Hungary \(approximate\)/);
+  assert.match(writeIn("regnal", toJdn("julian", 1286, 11, 20)), /^20 November, 14 or 15 Edward I;/, "his years changed at noon");
+  assert.match(writeIn("regnal", toJdn("julian", 1605, 1, 1)), /^1 January, 2 and 38 James I; 11 January, 13 Pope Clement VIII/, "each day by the calendar of its country");
+  assert.equal(writeIn("regnal", toJdn("julian", 500, 1, 1)), null);
+  assert.deepEqual(reignsOn(toJdn("gregorian", 2027, 1, 1)).map(r => r.open), [true]);
+  assert.deepEqual(reignsOn(toJdn("gregorian", 1999, 1, 1)).map(r => r.open), [false]);
+  let read_ = 0;
+  for (let jdn = toJdn("julian", 1067, 1, 1); jdn < toJdn("gregorian", 2027, 1, 2); jdn += 1409) for (const { said } of reignsOn(jdn)) {
+    if (said.includes(" or ")) continue;
+    read_++;
+    assert.ok(read(said.replace(/ \(.*/, "")).readings.some(r => r.jdn_from === jdn), `${jdn}: ${said}`);
+  }
+  assert.ok(read_ > 900, `only ${read_} read`);
 });
 
 test("dates in a sentence, places and year styles", () => {

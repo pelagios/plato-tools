@@ -21,15 +21,16 @@
   <meta property="og:image:alt" content="A calendar page showing the fourteenth, in Roman numerals. Chronos: what day was “the eve of St Bartholomew, 12 Edward III”?">
   <meta name="twitter:card" content="summary_large_image">
   <script>
+    // Today is worked out by Chronos itself (app.js, #chronos=today); a date in ?q= is asked instead. Every calendar is shown on
+    // this visit (calendars=all), and what the reader has chosen in Settings is not changed.
     (function () {
-      var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-      var now = new Date(), asked = new URLSearchParams(location.search).get('q');
-      var date = asked || now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear();
-      location.replace('../#' + new URLSearchParams({ chronos: 'one', q: date }));
+      var asked = new URLSearchParams(location.search).get('q'), to = asked ? { chronos: 'one', q: asked } : { chronos: 'today' };
+      to.calendars = 'all';
+      location.replace('../#' + new URLSearchParams(to));
     })();
   </script>
 </head>
 <body>
-  <p><a href="../#chronos=one">Chronos: read a historical date</a></p>
+  <p><a href="../#chronos=today&amp;calendars=all">Chronos: read a historical date</a></p>
 </body>
 </html>

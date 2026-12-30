@@ -99,6 +99,8 @@
   .chronos-also dt { color: var(--soft); }
   .chronos-also dd { margin-bottom: .35rem; }
   @media (min-width: 40rem) { .chronos-also { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } .chronos-also dd { margin: 0; } }
+  .chronos-reigns { margin: 0; padding: 0; list-style: none; }
+  .chronos-reigns li + li { margin-top: .2rem; }
   .chronos-others h4 { margin: 0; font: 600 1rem/1.4 var(--plain); }
   .chronos-others p { margin-top: .3rem; color: var(--soft); font-size: .9375rem; }
   .chronos-machine { border-top: 1px solid var(--line); padding-top: .7rem; font-size: .9375rem; color: var(--soft); }

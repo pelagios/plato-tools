@@ -4,6 +4,7 @@ import { table } from "./tables.mjs";
 import * as c from "./calendars.mjs";
 import * as east from "./east.mjs";
 import * as indian from "./indian.mjs";
+import { reignsOn } from "./regnal.mjs";
 
 const div = (a, b) => Math.floor(a / b);
 const mod = (a, b) => a - b * Math.floor(a / b);
@@ -152,7 +153,7 @@ export function say(id, year, month, day) {
 // One day written in many ways.
 
 export const formats = () => [["julian", "Julian (Old Style)"], ["gregorian", "Gregorian (New Style)"],
-  ["kalends", "Kalends, Nones and Ides (Julian)"], ["byzantine", "Byzantine, from the Creation"],
+  ["kalends", "Kalends, Nones and Ides (Julian)"], ["regnal", "Regnal years (kings, queens, popes and emperors)"], ["byzantine", "Byzantine, from the Creation"],
   ...table("calendars").map(r => [r.id, r.name]),
   ...Object.entries(east.COUNTRIES).map(([id, name]) => [id, `${name}, eras and months of the moon`]), ...indian.formats(), ["iso", "ISO 8601"], ["jdn", "Julian Day Number"]]
   .map(([id, name]) => ({ id, name, sunset: calendarRow(id)?.day_begins === "sunset" }));
@@ -163,6 +164,7 @@ const shown = year => year > 0 ? String(year) : `${1 - year} BC`;
 export function writeIn(id, jdn) {
   if (id === "jdn") return String(jdn);
   if (id === "iso") return c.iso("gregorian", jdn);
+  if (id === "regnal") return reignsOn(jdn).map(r => r.said).join("; ") || null;
   if (c.CALENDARS.includes(id)) { const [y, m, d] = c.fromJdn(id, jdn); return `${d} ${roman12(m)} ${shown(y)}`; }
   if (id in east.COUNTRIES) return east.writeIn(id, jdn);
   if (id in indian.WRITTEN) return indian.writeIn(id, jdn);

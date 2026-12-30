@@ -15,7 +15,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
-from historical_dates import calendars as c, east, indian, other  # noqa: E402
+from historical_dates import calendars as c, east, indian, other, regnal  # noqa: E402
 from historical_dates.tables import table  # noqa: E402
 
 SWEDISH_JS = """
@@ -58,6 +58,15 @@ for (const line of fs.readFileSync(0, "utf8").trim().split("\\n")) {
 console.log(out.join("\\n"));
 """ % (ROOT.as_uri(), ROOT.as_uri())
 
+
+REGNAL_JS = """
+import { loadTables } from "%s/js/tables.mjs";
+import { reignsOn } from "%s/js/regnal.mjs";
+import fs from "node:fs";
+await loadTables();
+console.log(fs.readFileSync(0, "utf8").trim().split("\\n").map(line => reignsOn(Number(line.split(" ")[1]))
+  .map(r => [r.ruler, r.said, r.open ? 1 : 0].join(" ")).join("; ") || "none").join("\\n"));
+""" % (ROOT.as_uri(), ROOT.as_uri())
 
 OTHER_JS = """
 import { loadTables } from "%s/js/tables.mjs";
@@ -155,6 +164,10 @@ def swedish(jdn):
     return " ".join(map(str, (*date, c.to_jdn("swedish", *date), c.iso("swedish", jdn))))
 
 
+def regnal_line(_, jdn):
+    return "; ".join(f"{ruler} {said} {int(still)}" for ruler, said, still in regnal.reigns_on(jdn)) or "none"
+
+
 def compare(calendar):
     pick = random.Random(f"1752 {calendar}")
     if calendar in c.CALENDARS:
@@ -162,6 +175,14 @@ def compare(calendar):
         days = [pick.randrange(0, c.to_jdn("gregorian", 9999, 12, 31) + 1) for _ in range(100000)]
         days += list(edges(calendar))
         least = len(days)
+    elif calendar == "regnal":
+        # Every ruler is asked of each day, so fewer days: the ends of each reign, some of the years, and days at random.
+        script, ours = REGNAL_JS, regnal_line
+        first, last = c.to_jdn("julian", 751, 1, 1), c.to_jdn("gregorian", 2026, 12, 31)
+        spans = [(start, end) for r in table("rulers") for start, end, _ in regnal.series(r["id"]).values() if end <= last]
+        days = [n for start, end in pick.sample(spans, 1200) for n in (start - 1, start, end, end + 1)]
+        days += [pick.randint(first, last) for _ in range(4000)]
+        least = 8000
     elif calendar in indian.WRITTEN:
         script, ours = INDIAN_JS, indian_line
         first, last = c.to_jdn("julian", indian.FIRST, 4, 1), c.to_jdn("gregorian", indian.LAST, 12, 31)
@@ -194,7 +215,7 @@ def compare(calendar):
 
 
 if __name__ == "__main__":
-    names = [*c.CALENDARS, "swedish", *east.COUNTRIES, *indian.WRITTEN, *(r["id"] for r in table("calendars"))]
+    names = [*c.CALENDARS, "swedish", "regnal", *east.COUNTRIES, *indian.WRITTEN, *(r["id"] for r in table("calendars"))]
     names = [n for n in names if n in sys.argv[1:]] or names
     total = 0
     with concurrent.futures.ProcessPoolExecutor(6) as pool:
