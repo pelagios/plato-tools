@@ -91,6 +91,13 @@ export const MUST_NOT_FORWARD = ['index-en.html', 'guide/index.html', 'index.htm
 
 export const ROBOTS = `User-agent: *\nAllow: /\n\nSitemap: https://${HOST}/sitemap.xml\n`;
 
+// The files by which Google Search Console and Bing Webmaster Tools know that the site is its owner's: each is asked for
+// again from time to time, so they stay. They are public, and hold no secret.
+export const OWNERSHIP = {
+  'googleb4fa058b2fda1e63.html': 'google-site-verification: googleb4fa058b2fda1e63.html',
+  'BingSiteAuth.xml': '<?xml version="1.0"?>\n<users>\n\t<user>D1131FE737C640D61702FF5F43A95CC3</user>\n</users>\n',
+};
+
 /** The site's pages for a sitemap: not the guide's index and search pages, nor a page that asks not to be listed. */
 export function sitemap(out) {
   const guide = readdirSync(join(out, 'guide'), { recursive: true }).map((f) => String(f).replaceAll('\\', '/'))
@@ -114,7 +121,7 @@ export function assemble(plato, dist, out) {
     if (existsSync(join(plato, file)) && forwardsHere(readFileSync(join(plato, file), 'utf8'))) throw new Error(`${plato}/${file} forwards to ${HOST}: these are the pages kept at PLATO's former address (its gh-pages branch), not PLATO's site (its site branch), and published here they would forward to themselves`);
   }
   // A path of PLATO's that the site's own would take the place of: stop, rather than serve one for the other.
-  for (const mine of ['tools', '404.html', 'robots.txt', 'sitemap.xml']) if (existsSync(join(plato, mine))) throw new Error(`PLATO's published site has a ${mine} of its own, which this site's would replace`);
+  for (const mine of ['tools', '404.html', 'robots.txt', 'sitemap.xml', ...Object.keys(OWNERSHIP)]) if (existsSync(join(plato, mine))) throw new Error(`PLATO's published site has a ${mine} of its own, which this site's would replace`);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   cpSync(plato, out, { recursive: true, filter: (src) => !/(^|[\\/])\.git$/.test(src) });
@@ -125,6 +132,7 @@ export function assemble(plato, dist, out) {
   writeFileSync(join(out, '404.html'), NOT_FOUND_PAGE);
   writeFileSync(join(out, 'robots.txt'), ROBOTS);
   writeFileSync(join(out, 'sitemap.xml'), sitemap(out));
+  for (const [name, content] of Object.entries(OWNERSHIP)) writeFileSync(join(out, name), content);
   return { root: theirs == null || goesToTheSpecification(theirs) ? 'written here (PLATO\'s still goes to index-en.html, or is absent)' : 'PLATO\'s own, with the forwarding to the tools first in it' };
 }
 

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assemble, rootPage, goesToTheSpecification, forwardsHere, MUST_NOT_FORWARD, ROOT_PAGE, FORWARD_SCRIPT, NOT_FOUND_PAGE, ROBOTS } from '../scripts/assemble-site.mjs';
+import { assemble, rootPage, goesToTheSpecification, forwardsHere, MUST_NOT_FORWARD, ROOT_PAGE, FORWARD_SCRIPT, NOT_FOUND_PAGE, ROBOTS, OWNERSHIP } from '../scripts/assemble-site.mjs';
 
 const OLD = '<!DOCTYPE html>\n<html><head>\n<meta http-equiv="refresh" content="0; url=index-en.html">\n</head><body>\n<p>Redirecting to <a href="index-en.html">documentation</a>...</p>\n</body></html>';
 const NEW = '<!DOCTYPE html>\n<html><head><script>location.replace(location.hash ? "index-en.html" + location.hash : "guide/")</script></head><body><a href="guide/">guide</a></body></html>';
@@ -100,6 +100,9 @@ test('for search engines: robots.txt names the sitemap, which has the pages that
     assemble(f.plato, f.dist, f.out);
     assert.equal(readFileSync(join(f.out, 'robots.txt'), 'utf8'), ROBOTS); assert.match(ROBOTS, /^Sitemap: https:\/\/plato\.pelagios\.org\/sitemap\.xml$/m); assert.doesNotMatch(ROBOTS, /Disallow/);
     const at = [...readFileSync(join(f.out, 'sitemap.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace('https://plato.pelagios.org/', ''));
+    // The two files that say whose site it is are at its root, as given, and are not pages to be found.
+    assert.deepEqual(Object.keys(OWNERSHIP).sort(), ['BingSiteAuth.xml', 'googleb4fa058b2fda1e63.html']);
+    for (const [name, content] of Object.entries(OWNERSHIP)) assert.equal(readFileSync(join(f.out, name), 'utf8'), content);
     assert.deepEqual(at, ['tools/', 'guide/chronos.html', 'guide/elsewhere.html', 'guide/', 'index-en.html']);
   } finally { rmSync(f.dir, { recursive: true, force: true }); }
 });
