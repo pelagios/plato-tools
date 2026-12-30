@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assemble, rootPage, goesToTheSpecification, forwardsHere, MUST_NOT_FORWARD, ROOT_PAGE, FORWARD_SCRIPT, NOT_FOUND_PAGE } from '../scripts/assemble-site.mjs';
+import { assemble, rootPage, goesToTheSpecification, forwardsHere, MUST_NOT_FORWARD, ROOT_PAGE, FORWARD_SCRIPT, NOT_FOUND_PAGE, ROBOTS } from '../scripts/assemble-site.mjs';
 
 const OLD = '<!DOCTYPE html>\n<html><head>\n<meta http-equiv="refresh" content="0; url=index-en.html">\n</head><body>\n<p>Redirecting to <a href="index-en.html">documentation</a>...</p>\n</body></html>';
 const NEW = '<!DOCTYPE html>\n<html><head><script>location.replace(location.hash ? "index-en.html" + location.hash : "guide/")</script></head><body><a href="guide/">guide</a></body></html>';
@@ -88,4 +88,29 @@ test('the site is refused when PLATO\'s pages are the ones that forward to this 
       assert.throws(() => assemble(f.plato, f.dist, f.out), new RegExp(`${file.replace(/[.]/g, '\\.')} forwards to plato\\.pelagios\\.org`), file);
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   }
+});
+
+test('for search engines: robots.txt names the sitemap, which has the pages that are there by their own addresses, and no other', () => {
+  const f = fixture(NEW);
+  try {
+    writeFileSync(join(f.plato, 'guide', 'chronos.html'), '<link rel="canonical" href="https://plato.pelagios.org/guide/chronos.html" />');
+    writeFileSync(join(f.plato, 'guide', 'elsewhere.html'), '<link rel="canonical" href="https://example.org/x.html">');
+    for (const p of ['search.html', 'genindex.html']) writeFileSync(join(f.plato, 'guide', p), 'x');
+    writeFileSync(join(f.plato, 'guide', 'hidden.html'), '<meta name="robots" content="noindex">');
+    assemble(f.plato, f.dist, f.out);
+    assert.equal(readFileSync(join(f.out, 'robots.txt'), 'utf8'), ROBOTS); assert.match(ROBOTS, /^Sitemap: https:\/\/plato\.pelagios\.org\/sitemap\.xml$/m); assert.doesNotMatch(ROBOTS, /Disallow/);
+    const at = [...readFileSync(join(f.out, 'sitemap.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace('https://plato.pelagios.org/', ''));
+    assert.deepEqual(at, ['tools/', 'guide/chronos.html', 'guide/elsewhere.html', 'guide/', 'index-en.html']);
+  } finally { rmSync(f.dir, { recursive: true, force: true }); }
+});
+
+test('what the tools\' page says of itself to a search engine and in a link: its address, a short description, a picture that is there, and data that reads', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), one = (re) => { const all = [...html.matchAll(re)]; assert.equal(all.length, 1, String(re)); return all[0][1]; };
+  assert.equal(one(/<link rel="canonical" href="([^"]+)">/g), 'https://plato.pelagios.org/tools/');
+  const said = one(/<meta name="description" content="([^"]+)">/g); assert.ok(said.length > 100 && said.length < 200, String(said.length));
+  assert.ok(one(/<title>([^<]+)<\/title>/g).length <= 65);
+  const png = readFileSync(new URL(one(/property="og:image" content="([^"]+)"/g).replace('https://plato.pelagios.org/tools/', '../public/'), import.meta.url));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1280, 640]); assert.ok(png.length < 900000);
+  const data = JSON.parse(one(/<script type="application\/ld\+json">([^]*?)<\/script>/g));
+  assert.equal(data['@type'], 'WebApplication'); assert.equal(data.url, 'https://plato.pelagios.org/tools/'); assert.equal(data.description, said);
 });

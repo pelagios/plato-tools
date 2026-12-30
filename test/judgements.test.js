@@ -220,12 +220,12 @@ test('a year of more than four digits is typed as xsd:gYear in typed N-Triples, 
   assert.equal(boundDatatype('-12000-01-01'), 'http://www.w3.org/2001/XMLSchema#date');
   assert.equal(boundDatatype('921'), null, 'three digits are not a year here');
   const nt = outText((await go([file(JUDGEMENTS)], 'convert', 'ntriples', { typing: true })).e, 'place-centric-judgements.nt');
-  assert.match(nt, /plato#start_earliest> "-12000"\^\^<http:\/\/www\.w3\.org\/2001\/XMLSchema#gYear>/);
+  assert.match(nt, /plato#start_earliest> "-11999"\^\^<http:\/\/www\.w3\.org\/2001\/XMLSchema#gYear>/);
   const fc = JSON.parse(outText((await go([file(JUDGEMENTS)], 'convert', 'lpf')).e, 'place-centric-judgements.geojson'));
   const cave = fc.features.find((f) => f['@id'].endsWith('/cave-site'));
-  assert.deepEqual(cave.types[0].when.timespans, [{ start: { earliest: '-12000' }, end: { latest: '-10000' } }]);
+  assert.deepEqual(cave.types[0].when.timespans, [{ start: { earliest: '-11999' }, end: { latest: '-9999' } }]);
   const back = featureToRecord(cave);
-  assert.deepEqual(back.attestations.find((a) => a.types?.[0]?.label === 'rock shelter').timespans[0], { startEarliest: '-12000', endLatest: '-10000', label: 'c. 12,000–10,000 BCE' });
+  assert.deepEqual(back.attestations.find((a) => a.types?.[0]?.label === 'rock shelter').timespans[0], { startEarliest: '-11999', endLatest: '-9999', label: 'c. 12,000–10,000 BCE' });
   // An LPF year written as a number becomes a string, padded as before when short.
   const n = featureToRecord({ '@id': 'https://example.org/p', type: 'Feature', properties: { title: 'P' }, names: [{ toponym: 'P', when: { timespans: [{ start: { in: -11999 }, end: { in: 921 } }] } }] });
   assert.deepEqual(n.attestations[0].timespans[0], { startEarliest: '-11999', startLatest: '-11999', endEarliest: '0921', endLatest: '0921' });

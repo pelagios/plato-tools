@@ -46,7 +46,7 @@ million places has been checked and converted in the page
 ([how large a dataset your browser can take](https://plato.pelagios.org/guide/tools.html#large-datasets)).
 
 **How to use them is in the PLATO guide**:
-[Checking, converting and comparing](https://plato.pelagios.org/guide/tools.html) says what each check
+[PLATO tools: checking, converting and comparing](https://plato.pelagios.org/guide/tools.html) says what each check
 looks at, what each format keeps when converting, and what the version check reports. The rest of the
 [guide](https://plato.pelagios.org/guide/) explains PLATO itself. How the tools work, and how they are
 tested, is in [DEVELOPERS.md](DEVELOPERS.md).

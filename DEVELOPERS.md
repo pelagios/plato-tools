@@ -291,6 +291,7 @@ recorded in `package.json` and `public/plato/VERSION.json`, shown at the foot of
 - `npm run vendor` re-pins to the head of PLATO's main branch. Do this, and run the tests, whenever
   PLATO's schemas, context or table definitions change. It fetches from GitHub, so a PLATO commit
   must be pushed before the tools can be pinned to it.
+- `node scripts/vendor-plato.mjs --ref v0.9.0-beta.1` pins to a release of PLATO by its tag.
 - `node scripts/vendor-plato.mjs --ref NAME` pins to a PLATO branch or commit, for testing a design
   before it reaches main. Such a pin is a draft, and `VERSION.json`, the page footer and
   `--version` all say so, so that it cannot pass for a release.

@@ -1,7 +1,7 @@
 {
   "name": "plato-tools",
   "private": true,
-  "version": "0.9.0-beta.1",
+  "version": "0.9.0-beta.2",
   "type": "module",
   "description": "Tools that check and convert PLATO data on your own computer, in the browser or on the command line.",
   "bin": {
@@ -51,7 +51,7 @@
   },
   "plato": {
     "repository": "https://github.com/pelagios/place-attestation-ontology",
-    "commit": "09eee4323f93f49fdd0a59695f629c2daeda3be4",
-    "tag": null
+    "commit": "f3d1c3a6d0d84c13c20f3253293b90683449fcea",
+    "tag": "v0.9.0-beta.1"
   }
 }

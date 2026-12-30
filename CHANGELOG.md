@@ -16,6 +16,10 @@ the commit of PLATO the tools are checked against is pinned in `package.json`.
 
 ## [Unreleased]
 
+## [0.9.0-beta.2] - 2026-12-30
+
+Checked against PLATO 0.9.0-beta.1, as tagged (f3d1c3a).
+
 ### Added
 
 - **Chronos has a "Today" button**, and shows a day in **regnal years** beside the other calendars: the years of the kings, queens, popes and emperors whose reigns held it (*17 August, 12 Edward III*).
@@ -23,6 +27,8 @@ the commit of PLATO the tools are checked against is pinned in `package.json`.
 ### Changed
 
 - **`https://plato.pelagios.org/tools/chronos/` shows today in every calendar**, for that visit only: the calendars chosen in Settings are not changed.
+- **Checked against PLATO 0.9.0-beta.1**, the first release of PLATO with strict ISO 8601 dates. No rule for data has changed since 0.9.0-beta.1 of the tools. In the example files, "c. 12,000-10,000 BCE" is now `-11999` to `-9999`, as in PLATO's own.
+- **The tools can be found by search engines more easily, and a link to them shows a picture and a description**: the page says what it is in plain words, and the site has a `robots.txt` and a sitemap, with the pages of the guide.
 
 ## [0.9.0-beta.1] - 2026-12-30
 
@@ -531,7 +537,8 @@ and 0.7.1 as each was released.
 - **Testing**: the browser checks in headless Playwright, with a proof that
   they can fail; the full gates run on GitHub for every branch pushed.
 
-[Unreleased]: https://github.com/pelagios/plato-tools/compare/v0.9.0-beta.1...HEAD
+[Unreleased]: https://github.com/pelagios/plato-tools/compare/v0.9.0-beta.2...HEAD
+[0.9.0-beta.2]: https://github.com/pelagios/plato-tools/compare/v0.9.0-beta.1...v0.9.0-beta.2
 [0.9.0-beta.1]: https://github.com/pelagios/plato-tools/compare/v0.9.0-alpha.3...v0.9.0-beta.1
 [0.9.0-alpha.3]: https://github.com/pelagios/plato-tools/compare/v0.9.0-alpha.2...v0.9.0-alpha.3
 [0.9.0-alpha.2]: https://github.com/pelagios/plato-tools/compare/v0.9.0-alpha.1...v0.9.0-alpha.2

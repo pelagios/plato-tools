@@ -45,9 +45,10 @@ let commit = pkg.plato?.commit;
 if (argv.includes('--latest') || ref || !commit) {
   const name = ref || 'main';
   commit = await resolve(name);
-  // A pin to anything but main is a draft: the ref it came from is kept beside the commit, so that the
+  const tag = await tagOf(commit);
+  // A pin to anything but main, or to a release by its tag (--ref v0.9.0-beta.1), is a draft: the ref it came from is kept beside the commit, so that the
   // prebuild vendoring (no flags) writes the same draft marking again.
-  pkg.plato = { repository: `https://github.com/${REPO}`, commit, ...(ref && ref !== 'main' ? { ref, draft: true } : {}), tag: await tagOf(commit) };
+  pkg.plato = { repository: `https://github.com/${REPO}`, commit, ...(ref && ref !== 'main' && ref !== tag ? { ref, draft: true } : {}), tag };
   await writeFile('package.json', JSON.stringify(pkg, null, 2) + '\n');
 } else if (argv.includes('--tag')) {
   pkg.plato = { ...pkg.plato, tag: await tagOf(commit) };

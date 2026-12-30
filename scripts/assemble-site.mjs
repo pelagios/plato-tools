@@ -24,8 +24,11 @@
 // to `site`). Copied here, those pages would each forward to themselves, for ever. So a tree whose pages
 // forward to this host is refused (forwardsHere, below), whichever branch it came from.
 //
+// And two files for search engines: robots.txt, which names the sitemap, and sitemap.xml, made from the pages that
+// are there: the tools, the guide's pages and the specification, each by the address the page itself says is its own.
+//
 //   node scripts/assemble-site.mjs <PLATO's published site> <dist> <out>
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -86,6 +89,21 @@ export function forwardsHere(html) {
 /** PLATO's pages that must be the pages themselves, each as its path in the tree. */
 export const MUST_NOT_FORWARD = ['index-en.html', 'guide/index.html', 'index.html'];
 
+export const ROBOTS = `User-agent: *\nAllow: /\n\nSitemap: https://${HOST}/sitemap.xml\n`;
+
+/** The site's pages for a sitemap: not the guide's index and search pages, nor a page that asks not to be listed. */
+export function sitemap(out) {
+  const guide = readdirSync(join(out, 'guide'), { recursive: true }).map((f) => String(f).replaceAll('\\', '/'))
+    .filter((f) => f.endsWith('.html') && !/(^|\/)_|^(genindex|search)\.html$/.test(f)).sort().map((f) => `guide/${f}`);
+  const pages = ['tools/index.html', ...guide, 'index-en.html'].flatMap((file) => {
+    const html = readFileSync(join(out, file), 'utf8');
+    if (/<meta\s[^>]*name=["']robots["'][^>]*noindex/i.test(html)) return [];
+    const own = /<link\s[^>]*rel=["']canonical["'][^>]*>/i.exec(html)?.[0].match(/href=["']([^"']+)["']/)?.[1];
+    return [own?.startsWith(`https://${HOST}/`) ? own : `https://${HOST}/${file.replace(/(^|\/)index\.html$/, '$1')}`];
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...new Set(pages)].map((u) => `  <url><loc>${u.replace(/&/g, '&amp;')}</loc></url>`).join('\n')}\n</urlset>\n`;
+}
+
 export function assemble(plato, dist, out) {
   for (const [dir, file] of [[plato, 'index-en.html'], [plato, 'guide/index.html'], [plato, 'ontology.ttl'], [dist, 'index.html']]) {
     if (!existsSync(join(dir, file))) throw new Error(`${dir} has no ${file}: not the site expected`);
@@ -96,7 +114,7 @@ export function assemble(plato, dist, out) {
     if (existsSync(join(plato, file)) && forwardsHere(readFileSync(join(plato, file), 'utf8'))) throw new Error(`${plato}/${file} forwards to ${HOST}: these are the pages kept at PLATO's former address (its gh-pages branch), not PLATO's site (its site branch), and published here they would forward to themselves`);
   }
   // A path of PLATO's that the site's own would take the place of: stop, rather than serve one for the other.
-  for (const mine of ['tools', '404.html']) if (existsSync(join(plato, mine))) throw new Error(`PLATO's published site has a ${mine} of its own, which this site's would replace`);
+  for (const mine of ['tools', '404.html', 'robots.txt', 'sitemap.xml']) if (existsSync(join(plato, mine))) throw new Error(`PLATO's published site has a ${mine} of its own, which this site's would replace`);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   cpSync(plato, out, { recursive: true, filter: (src) => !/(^|[\\/])\.git$/.test(src) });
@@ -105,6 +123,8 @@ export function assemble(plato, dist, out) {
   const theirs = existsSync(index) ? readFileSync(index, 'utf8') : null;
   writeFileSync(join(out, 'index.html'), rootPage(theirs));
   writeFileSync(join(out, '404.html'), NOT_FOUND_PAGE);
+  writeFileSync(join(out, 'robots.txt'), ROBOTS);
+  writeFileSync(join(out, 'sitemap.xml'), sitemap(out));
   return { root: theirs == null || goesToTheSpecification(theirs) ? 'written here (PLATO\'s still goes to index-en.html, or is absent)' : 'PLATO\'s own, with the forwarding to the tools first in it' };
 }
 
