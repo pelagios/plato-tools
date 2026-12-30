@@ -11140,7 +11140,7 @@ def chora_checks(pw, url, tmp):
     tooltip_checks(page, 'Chora tooltips', ('#chora-card .status-reported', 'as said by others'), ('#chora-card .status-doubted', 'and doubts it'),
                    ('.maplibregl-ctrl-zoom-in', 'Zoom in', 'right', '.maplibregl-ctrl-zoom-out'))
     page.set_viewport_size({'width': 1400, 'height': 900})
-    no_titles(page, 'Chora tooltips', ['Draw a point', 'Stop drawing', 'Show a historical map to trace from it', "goes onto it (hold Alt not to)", 'Zoom in', 'Zoom out', 'The source reports this as said by others.', 'market (1673), reported', 'being built in the open'])
+    no_titles(page, 'Chora tooltips', ['Draw a point', 'Stop drawing', 'Show a historical map to trace from it', "goes onto it (hold Alt not to)", 'Zoom in', 'Zoom out', 'The source reports this as said by others.', 'market (1673), reported', 'still being improved'])
     def withdrawn():
         chora_boot(page, base, [fixture(judgements, 'judgements-withdrawn.json', tmp)])
         chora_pick(page, 'littleworth')
