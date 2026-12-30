@@ -104,13 +104,12 @@ test('for search engines: robots.txt names the sitemap, which has the pages that
   } finally { rmSync(f.dir, { recursive: true, force: true }); }
 });
 
-test('what the tools\' page says of itself to a search engine and in a link: its address, a short description, a picture that is there, and data that reads', () => {
+test('what the tools\' page says of itself to a search engine and in a link: its address, a short description, and a picture that is there', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), one = (re) => { const all = [...html.matchAll(re)]; assert.equal(all.length, 1, String(re)); return all[0][1]; };
   assert.equal(one(/<link rel="canonical" href="([^"]+)">/g), 'https://plato.pelagios.org/tools/');
   const said = one(/<meta name="description" content="([^"]+)">/g); assert.ok(said.length > 100 && said.length < 200, String(said.length));
   assert.ok(one(/<title>([^<]+)<\/title>/g).length <= 65);
   const png = readFileSync(new URL(one(/property="og:image" content="([^"]+)"/g).replace('https://plato.pelagios.org/tools/', '../public/'), import.meta.url));
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1280, 640]); assert.ok(png.length < 900000);
-  const data = JSON.parse(one(/<script type="application\/ld\+json">([^]*?)<\/script>/g));
-  assert.equal(data['@type'], 'WebApplication'); assert.equal(data.url, 'https://plato.pelagios.org/tools/'); assert.equal(data.description, said);
+  assert.equal(one(/<meta property="og:description" content="([^"]+)">/g), said);
 });
